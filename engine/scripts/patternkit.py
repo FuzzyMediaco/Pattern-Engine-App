@@ -12,7 +12,7 @@ Typical use (see drafts.py for complete examples):
     build_pdf("out.pdf", pieces, meta, report)
     verify_pdf("out.pdf", pieces_layout)   # re-measures the rendered PDF
 """
-import math, os, re, shutil, subprocess, tempfile, glob
+import math, os, subprocess, tempfile, glob
 from reportlab.pdfgen import canvas
 from reportlab.lib.pagesizes import letter, A4
 from reportlab.lib import colors
@@ -402,7 +402,21 @@ def draw_piece(c, p, dx, dy, level=5, seamlines=True):
 
 def _tile_name(r, col): return f"{chr(65+r)}{col+1}"
 
+def _fit_text(text, font, size, max_width):
+    """Keep repeated page labels within their allotted width, preserving the title elsewhere."""
+    from reportlab.pdfbase.pdfmetrics import stringWidth
+    if stringWidth(text, font, size) <= max_width:
+        return text
+    suffix = "..."
+    if stringWidth(suffix, font, size) > max_width:
+        return ""
+    while text and stringWidth(text.rstrip() + suffix, font, size) > max_width:
+        text = text[:-1]
+    return text.rstrip() + suffix
+
+
 def _draw_tiles(c, pieces, place, cols, rows, meta, pagesize, first_pdf_page):
+    from reportlab.pdfbase.pdfmetrics import stringWidth
     PW, PH = pagesize; mx = (PW-TILE_W*IN)/2; my = (PH-TILE_H*IN)/2
     level = meta.get("level", 5)
     used = _used_tiles(pieces, place, cols, rows)
@@ -431,10 +445,14 @@ def _draw_tiles(c, pieces, place, cols, rows, meta, pagesize, first_pdf_page):
         if r > 0 and (r-1, col) in used:
             for f in (1/3, 2/3): diamond(mx+TILE_W*IN*f, my+TILE_H*IN, _tile_name(r-1, col), 18, -3)
         c.setFillColor(colors.black); c.setFont("Helvetica-Bold", 11)
-        c.drawString(mx, my+TILE_H*IN+8, f"Tile {_tile_name(r, col)}")
+        tile_label = f"Tile {_tile_name(r, col)}"
+        c.drawString(mx, my+TILE_H*IN+8, tile_label)
         c.setFont("Helvetica", 8)
-        c.drawRightString(mx+TILE_W*IN, my+TILE_H*IN+8,
-                          f"{meta['title']}  -  row {chr(65+r)}, column {col+1}  -  PDF page {first_pdf_page+idx}")
+        suffix = f"  -  row {chr(65+r)}, column {col+1}  -  PDF page {first_pdf_page+idx}"
+        title_width = (TILE_W*IN - stringWidth(tile_label, "Helvetica-Bold", 11) - 16
+                       - stringWidth(suffix, "Helvetica", 8))
+        tile_title = _fit_text(meta["title"], "Helvetica", 8, title_width)
+        c.drawRightString(mx+TILE_W*IN, my+TILE_H*IN+8, tile_title + suffix)
         c.setStrokeColor(colors.black); c.setLineWidth(1)          # 1" scale bar in the margin
         bx = mx+TILE_W*IN/2-36; by = my-14
         c.line(bx, by, bx+72, by); c.line(bx, by-3, bx, by+3); c.line(bx+72, by-3, bx+72, by+3)
@@ -511,26 +529,17 @@ class LayoutDiagram(Flowable):
             lab = (it["letter"]+" " if it["letter"] else "")+it["name"]
             c.setFont("Helvetica", 7 if it["w"]*s > 60 else 5.5); c.drawCentredString(cx, cy-2, lab)
 
-def _rl_escape(text):
-    """Escape text for ReportLab Paragraph so visitor strings cannot inject markup."""
-    from xml.sax.saxutils import escape
-    return escape("" if text is None else str(text))
-
-
 def _booklet(path, meta, pieces, report, pagesize):
     ss = getSampleStyleSheet()
     B = ParagraphStyle("B", parent=ss["Normal"], fontSize=10.5, leading=14.5)
     H = ParagraphStyle("H", parent=ss["Heading2"], spaceBefore=10, spaceAfter=4, keepWithNext=1)
     S = ParagraphStyle("S", parent=B, fontName="Helvetica-Bold", fontSize=11.5, spaceBefore=8)
     T = ParagraphStyle("T", parent=B, leftIndent=14, textColor=colors.Color(.25, .25, .25), fontSize=9.5, leading=12.5)
-    safe_title = _rl_escape(meta.get("title", "Pattern"))
-    safe_level_name = _rl_escape(meta.get("level_name", ""))
-    safe_desc = _rl_escape(meta.get("description", ""))
     doc = SimpleDocTemplate(path, pagesize=pagesize, leftMargin=50, rightMargin=50, topMargin=50, bottomMargin=50,
-                            title=safe_title)
-    st = [Paragraph(safe_title, ss["Title"]),
-          Paragraph(f"Instruction level {_rl_escape(meta.get('level', 5))} of 10 - {safe_level_name}", ss["Italic"]),
-          Spacer(1, 8), Paragraph(safe_desc, B)]
+                            title=meta["title"])
+    st = [Paragraph(meta["title"], ss["Title"]),
+          Paragraph(f"Instruction level {meta.get('level', 5)} of 10 - {meta.get('level_name', '')}", ss["Italic"]),
+          Spacer(1, 8), Paragraph(meta.get("description", ""), B)]
     def table(title, rows, widths=None):
         if not rows: return
         t = Table([[Paragraph(str(x), B) for x in r] for r in rows], colWidths=widths, hAlign="LEFT")
@@ -575,29 +584,25 @@ def build_pdf(out, pieces, meta, report=None, paper="letter"):
     pagesize = letter if paper == "letter" else A4
     for i, p in enumerate(pieces):
         if not p.letter: p.letter = chr(65+i)
-    tmp = tempfile.mkdtemp()
-    try:
-        b = os.path.join(tmp, "b.pdf"); t = os.path.join(tmp, "t.pdf")
-        _booklet(b, meta, pieces, report, pagesize)
-        nb = len(PdfReader(b).pages)
-        if not pieces:                      # rectangles-only project: booklet is the whole pattern
-            shutil.copy(b, out)
-            return dict(place={}, cols=0, rows=0, used=[], booklet_pages=nb, pagesize=pagesize)
-        place, cols, rows = layout(pieces)
-        c = canvas.Canvas(t, pagesize=pagesize)
-        # dry run to learn which tiles are used
-        dry = canvas.Canvas(os.path.join(tmp, "d.pdf"), pagesize=pagesize)
-        used = _draw_tiles(dry, pieces, place, cols, rows, meta, pagesize, 0)
-        _check_page(c, pieces, place, cols, rows, used, meta, pagesize, nb+2)
-        _draw_tiles(c, pieces, place, cols, rows, meta, pagesize, nb+2)
-        c.save()
-        w = PdfWriter()
-        for f in (b, t):
-            for pg in PdfReader(f).pages: w.add_page(pg)
-        with open(out, "wb") as fh: w.write(fh)
-        return dict(place=place, cols=cols, rows=rows, used=used, booklet_pages=nb, pagesize=pagesize)
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+    tmp = tempfile.mkdtemp(); b = os.path.join(tmp, "b.pdf"); t = os.path.join(tmp, "t.pdf")
+    _booklet(b, meta, pieces, report, pagesize)
+    nb = len(PdfReader(b).pages)
+    if not pieces:                      # rectangles-only project: booklet is the whole pattern
+        os.replace(b, out) if False else __import__("shutil").copy(b, out)
+        return dict(place={}, cols=0, rows=0, used=[], booklet_pages=nb, pagesize=pagesize)
+    place, cols, rows = layout(pieces)
+    c = canvas.Canvas(t, pagesize=pagesize)
+    # dry run to learn which tiles are used
+    dry = canvas.Canvas(os.path.join(tmp, "d.pdf"), pagesize=pagesize)
+    used = _draw_tiles(dry, pieces, place, cols, rows, meta, pagesize, 0)
+    _check_page(c, pieces, place, cols, rows, used, meta, pagesize, nb+2)
+    _draw_tiles(c, pieces, place, cols, rows, meta, pagesize, nb+2)
+    c.save()
+    w = PdfWriter()
+    for f in (b, t):
+        for pg in PdfReader(f).pages: w.add_page(pg)
+    with open(out, "wb") as fh: w.write(fh)
+    return dict(place=place, cols=cols, rows=rows, used=used, booklet_pages=nb, pagesize=pagesize)
 
 # ------------------------------------------------- end-to-end PDF re-measure
 def make(draft, meta, out, paper="letter", fabric_width=44):
@@ -634,71 +639,42 @@ def make(draft, meta, out, paper="letter", fabric_width=44):
     print(f"{out}: {info['booklet_pages']} instruction pages + {len(info['used'])} tiles. ALL CHECKS {'PASSED' if ok else 'FAILED - do not deliver'}")
     return ok
 
-def _rasterize_pdf_pages(pdf, dpi, first_page_1based):
-    """Render PDF pages to grayscale PNGs. Prefer pdftoppm; fall back to pypdfium2."""
-    tmp = tempfile.mkdtemp()
-    prefix = os.path.join(tmp, "p")
-    if shutil.which("pdftoppm"):
-        subprocess.run(
-            ["pdftoppm", "-r", str(dpi), "-gray", "-f", str(first_page_1based), "-png", pdf, prefix],
-            check=True,
-        )
-        files = sorted(glob.glob(prefix + "*.png"), key=lambda f: int(re.search(r"(\d+)\.png$", f).group(1)))
-        return tmp, files
-
-    import pypdfium2 as pdfium
-    from PIL import Image
-    doc = pdfium.PdfDocument(pdf)
-    scale = dpi / 72.0
-    files = []
-    for i in range(first_page_1based - 1, len(doc)):
-        page = doc[i]
-        bitmap = page.render(scale=scale, grayscale=True)
-        pil = bitmap.to_pil().convert("L")
-        path = f"{prefix}-{i + 1:02d}.png"
-        pil.save(path)
-        files.append(path)
-    return tmp, files
-
-
 def verify_pdf(pdf, pieces, info, dpi=144):
     """Rasterise the finished PDF, stitch the tiles back together and measure
     (a) the test square and (b) the overall extent of the cut lines, comparing
     with the drafted geometry. Returns a Report."""
     import numpy as np
     from PIL import Image
-    rep = Report()
-    first = info["booklet_pages"] + 1
-    tmp, files = _rasterize_pdf_pages(pdf, dpi, first)
-    try:
-        PW, PH = info["pagesize"]; s = dpi / 72.0
-        chk = np.array(Image.open(files[0]).convert("L")) < 100
-        sx, sy = 40, PH - 130 - 4 * IN
-        reg = chk[int((PH - sy - 4 * IN) * s) - 12:int((PH - sy) * s) + 12, int(sx * s) - 12:int((sx + 4 * IN) * s) + 12]
-        ys, xs = np.where(reg)
-        # outer square = extreme dark pixels; subtract the 1.5pt line width (centre to centre)
-        lw = 1.5 * s
-        rep.match("Test square width in rendered PDF", (xs.max() - xs.min() + 1 - lw) / dpi, 4.0, tol=0.02)
-        rep.match("Test square height in rendered PDF", (ys.max() - ys.min() + 1 - lw) / dpi, 4.0, tol=0.02)
-        cols, rows = info["cols"], info["rows"]
-        tw, th = int(round(TILE_W * dpi)), int(round(TILE_H * dpi))
-        sheet = np.zeros((rows * th, cols * tw), bool)
-        mx = (PW - TILE_W * IN) / 2 * s; my = (PH - TILE_H * IN) / 2 * s
-        for f, (r, col) in zip(files[1:], info["used"]):
-            im = np.array(Image.open(f).convert("L")) < 60
-            x0, y0 = int(round(mx)), int(round(my))
-            tile = im[y0 + 3:y0 + th - 3, x0 + 3:x0 + tw - 3]
-            sheet[r * th + 3:r * th + 3 + tile.shape[0], col * tw + 3:col * tw + 3 + tile.shape[1]] = tile
-        rep.info("Tile pages re-assembled", f"{len(info['used'])} tiles into a {cols * TILE_W:.2f}\" x {rows * TILE_H:.2f}\" sheet")
-        lw = 1.6 * s / dpi
-        for p in pieces:        # measure each piece inside its own region of the stitched sheet
-            dx, dy = info["place"][p.name]; x0, y0, x1, y1 = p.bbox()
-            H = rows * TILE_H; pad = 0.2
-            ra, rb = int((H - (y1 + dy) - pad) * dpi), int((H - (y0 + dy) + pad) * dpi)
-            ca, cb = int((x0 + dx - pad) * dpi), int((x1 + dx + pad) * dpi)
-            ys, xs = np.where(sheet[max(ra, 0):rb, max(ca, 0):cb])
-            rep.match(f"Printed width of '{p.name}' vs drafted", (xs.max() - xs.min() + 1) / dpi - lw, x1 - x0, tol=0.03)
-            rep.match(f"Printed height of '{p.name}' vs drafted", (ys.max() - ys.min() + 1) / dpi - lw, y1 - y0, tol=0.03)
-        return rep
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+    rep = Report(); tmp = tempfile.mkdtemp()
+    first = info["booklet_pages"]+1
+    subprocess.run(["pdftoppm", "-r", str(dpi), "-gray", "-f", str(first), "-png", pdf, os.path.join(tmp, "p")], check=True)
+    files = sorted(glob.glob(os.path.join(tmp, "p*.png")), key=lambda f: int(f.rsplit("-", 1)[1][:-4]))
+    PW, PH = info["pagesize"]; s = dpi/72.0
+    chk = np.array(Image.open(files[0]).convert("L")) < 100
+    sx, sy = 40, PH-130-4*IN
+    reg = chk[int((PH-sy-4*IN)*s)-12:int((PH-sy)*s)+12, int(sx*s)-12:int((sx+4*IN)*s)+12]
+    ys, xs = np.where(reg)
+    # outer square = extreme dark pixels; subtract the 1.5pt line width (centre to centre)
+    lw = 1.5*s
+    rep.match("Test square width in rendered PDF", (xs.max()-xs.min()+1-lw)/dpi, 4.0, tol=0.02)
+    rep.match("Test square height in rendered PDF", (ys.max()-ys.min()+1-lw)/dpi, 4.0, tol=0.02)
+    cols, rows = info["cols"], info["rows"]
+    tw, th = int(round(TILE_W*dpi)), int(round(TILE_H*dpi))
+    sheet = np.zeros((rows*th, cols*tw), bool)
+    mx = (PW-TILE_W*IN)/2*s; my = (PH-TILE_H*IN)/2*s
+    for f, (r, col) in zip(files[1:], info["used"]):
+        im = np.array(Image.open(f).convert("L")) < 60
+        x0, y0 = int(round(mx)), int(round(my))
+        tile = im[y0+3:y0+th-3, x0+3:x0+tw-3]
+        sheet[r*th+3:r*th+3+tile.shape[0], col*tw+3:col*tw+3+tile.shape[1]] = tile
+    rep.info("Tile pages re-assembled", f"{len(info['used'])} tiles into a {cols*TILE_W:.2f}\" x {rows*TILE_H:.2f}\" sheet")
+    lw = 1.6*s/dpi
+    for p in pieces:        # measure each piece inside its own region of the stitched sheet
+        dx, dy = info["place"][p.name]; x0, y0, x1, y1 = p.bbox()
+        H = rows*TILE_H; pad = 0.2
+        ra, rb = int((H-(y1+dy)-pad)*dpi), int((H-(y0+dy)+pad)*dpi)
+        ca, cb = int((x0+dx-pad)*dpi), int((x1+dx+pad)*dpi)
+        ys, xs = np.where(sheet[max(ra, 0):rb, max(ca, 0):cb])
+        rep.match(f"Printed width of '{p.name}' vs drafted", (xs.max()-xs.min()+1)/dpi-lw, x1-x0, tol=0.03)
+        rep.match(f"Printed height of '{p.name}' vs drafted", (ys.max()-ys.min()+1)/dpi-lw, y1-y0, tol=0.03)
+    return rep

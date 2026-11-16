@@ -1,0 +1,11 @@
+[PASS] Finished bag width (bottom seam): 14.000" vs 14.000" (diff 0.000") 
+[PASS] Finished bag height (side seam): 15.000" vs 15.000" (diff 0.000") 
+[PASS] Box-corner seam = bag depth (both cut-out sides together): 4.000" vs 4.000" (diff 0.000") 
+[PASS] Left and right side seams: 15.000" vs 15.000" (diff 0.000") 
+[PASS] Outline of 'Bag Body' is a clean shape: no crossings 
+[PASS] Test square width in rendered PDF: 4.000" vs 4.000" (diff 0.000") 
+[PASS] Test square height in rendered PDF: 4.000" vs 4.000" (diff 0.000") 
+[PASS] Tile pages re-assembled: 6 tiles into a 21.75" x 20.00" sheet 
+[PASS] Printed width of 'Bag Body' vs drafted: 18.999" vs 19.000" (diff 0.001") 
+[PASS] Printed height of 'Bag Body' vs drafted: 18.999" vs 19.000" (diff 0.001") 
+/workspace/shared/pattern-validation-temp/print-verification-tote_level-4.pdf: 3 instruction pages + 6 tiles. ALL CHECKS PASSED

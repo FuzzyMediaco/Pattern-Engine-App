@@ -1,8 +1,6 @@
-reportlab
-pypdf
-pillow
-numpy
-fastapi
-uvicorn[standard]
-python-multipart
-pypdfium2
+fastapi==0.141.1
+uvicorn==0.52.1
+reportlab==4.4.9
+pypdf==6.21.4
+pillow==13.0.0
+numpy==2.3.5
