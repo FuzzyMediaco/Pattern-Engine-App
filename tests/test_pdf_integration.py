@@ -14,7 +14,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 from pypdf import PdfReader
 from app import main
-from app.catalog import PROJECTS
+from app.catalog import PROJECTS, LEGACY_PROJECTS
 try:
     from tests.test_api import sample
 except ModuleNotFoundError:
@@ -26,7 +26,7 @@ class VerifiedPDFIntegration(unittest.TestCase):
     def test_all_seven_drafts_both_papers_and_units(self):
         evidence = []
         with TestClient(main.app) as client:
-            for project in PROJECTS:
+            for project in list(LEGACY_PROJECTS) + [next(p for p in PROJECTS if p['id'] == 'generate')]:
                 for paper, units in [('letter', 'in'), ('a4', 'cm')]:
                     with self.subTest(project=project['id'], paper=paper, units=units):
                         req = sample(project['id'], units, paper)

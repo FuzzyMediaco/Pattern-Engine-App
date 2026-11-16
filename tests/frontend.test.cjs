@@ -70,7 +70,7 @@ function check(name, fn) {
 }
 function req(id = "tote") {
   const p = catalog.projects.find((p) => p.id === id);
-  return {
+  const payload = {
     project: id,
     level: 3,
     units: "in",
@@ -78,21 +78,45 @@ function req(id = "tote") {
     fabric_width: 44,
     name: "A safe project",
     measurements: Object.fromEntries(
-      p.measurements.map((f) => [f.key, f.default]),
+      (id === "generate"
+        ? p.measurements.filter((f) =>
+            ["waist", "hip", "bust", "length"].includes(f.key),
+          )
+        : p.measurements
+      ).map((f) => [f.key, f.default]),
     ),
     options: Object.fromEntries(p.options.map((o) => [o.key, o.default])),
   };
+  if (id === "generate") {
+    payload.spec = {
+      version: 1,
+      family: "clothing",
+      category: "skirt",
+      silhouette: "gathered",
+      sleeves: "none",
+      closure: "elastic",
+      length_class: "knee",
+      title: "A safe project",
+      notes: "",
+      quiz: {},
+      vision: {},
+      style: {},
+      features: [],
+      confidence: 0.8,
+    };
+  }
+  return payload;
 }
-check("seven catalog defaults accepted", () =>
+check("catalog defaults accepted including generate", () =>
   catalog.projects.forEach((p) =>
     assert.equal(A.validateRequest(req(p.id)).length, 0),
   ),
 );
-check("seven cm conversions accepted", () =>
+check("cm conversions accepted including generate", () =>
   catalog.projects.forEach((p) => {
     const r = req(p.id);
     r.units = "cm";
-    p.measurements.forEach((f) => (r.measurements[f.key] *= 2.54));
+    Object.keys(r.measurements).forEach((k) => (r.measurements[k] *= 2.54));
     p.options
       .filter((o) => o.length)
       .forEach((o) => (r.options[o.key] *= 2.54));
@@ -202,7 +226,7 @@ check("malformed backups rejected atomically", () =>
 check("oversized backup rejected before parsing", () =>
   assert.throws(() => A.parseStudio(" ".repeat(512001))),
 );
-check("quiz has nine questions and distinct supported recommendations", () => {
+check("quiz has nine questions and generative recommendations", () => {
   for (const category of ["clothing", "accessories", "gifts", "home"]) {
     A.S.quiz.answers = {
       category,
@@ -212,12 +236,19 @@ check("quiz has nine questions and distinct supported recommendations", () => {
           : category === "accessories"
             ? "Hats"
             : "Pillows",
+      mood: "Easy & relaxed",
+      detail: "Pockets, please",
+      scale: "An everyday length",
+      experience: "3",
     };
     assert.equal(A.quizQuestions().length, 9);
     const recs = A.recommendations();
     assert.equal(recs.length, 3);
     assert.equal(new Set(recs.map((r) => r.name)).size, 3);
-    recs.forEach((r) => assert(catalog.projects.some((p) => p.id === r.id)));
+    recs.forEach((r) => {
+      assert.equal(r.id, "generate");
+      assert(r.spec && r.spec.category);
+    });
   }
 });
 check("illustrations reject arbitrary markup values and unknown IDs", () => {

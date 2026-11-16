@@ -28,9 +28,14 @@ from fastapi.staticfiles import StaticFiles
 from .catalog import CATALOG, PROJECT_BY_ID
 
 ROOT = Path(__file__).resolve().parents[1]
-MAX_BODY = 16 * 1024
+MAX_BODY = 48 * 1024
 MAX_OUTPUT = 30 * 1024 * 1024
 MAX_PREVIEW = 2 * 1024 * 1024
+ENGINE_SCRIPTS = ROOT / 'engine' / 'scripts'
+if str(ENGINE_SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(ENGINE_SCRIPTS))
+import measure as measure_mod  # noqa: E402
+from universal.schema import validate_spec as validate_design_spec, SpecError  # noqa: E402
 
 
 def env_int(name: str, default: int, low: int, high: int) -> int:
@@ -87,6 +92,43 @@ def _number(value, name: str, low: float, high: float) -> float:
     return float(value)
 
 
+def _validate_generate(raw: dict, units: str, paper: str, level: int, fabric_width: float) -> dict:
+    """Generative path: DesignIntent + measurements → brand-new pattern."""
+    try:
+        spec = validate_design_spec(raw.get('spec') or raw.get('options', {}).get('spec') or {})
+    except SpecError as exc:
+        raise ValidationError(str(exc)) from None
+    name = raw.get('name', spec.get('title') or 'Custom pattern')
+    if not isinstance(name, str) or not 1 <= len(name.strip()) <= 80 or not re.fullmatch(r"[A-Za-z0-9 _.,'()\-]+", name):
+        raise ValidationError('Title must be 1-80 characters using basic letters, numbers, spaces or . , ( ) - apostrophes.')
+    factor = 2.54 if units == 'cm' else 1
+    measurements = _mapping(raw.get('measurements', {}), 'Measurements')
+    known = measure_mod.FIELDS
+    if set(measurements) - set(known) - {'width', 'height', 'insert'}:
+        # allow soft-good dimension aliases used by the synthesizer
+        extra = set(measurements) - set(known) - {'width', 'height', 'insert'}
+        if extra:
+            raise ValidationError('Unsupported measurement fields: ' + ', '.join(sorted(extra)))
+    normalized = {}
+    for key, value in measurements.items():
+        if key in known:
+            label, _help, lo, hi = known[key]
+            num = _number(value, label, lo * factor, hi * factor)
+            normalized[key] = round(num / factor, 10)
+        else:
+            # width/height/insert for home & toys — inches after conversion
+            num = _number(value, key, 1 * factor, 120 * factor)
+            normalized[key] = round(num / factor, 10)
+    # Merge numeric style lengths from options.style already inside spec
+    if normalized.get('waist', 0) > normalized.get('hip', 1000) and spec.get('category') in ('skirt', 'pants', 'shorts'):
+        raise ValidationError('Hip should be at least waist for this construction. Re-check measurements.')
+    return dict(
+        project='generate', level=level, units='in', paper=paper,
+        fabric_width=fabric_width, name=name.strip(),
+        measurements=normalized, options={}, spec=spec,
+    )
+
+
 def validate_request(raw: dict) -> dict:
     """Allowlist and normalize a request. Returns lengths in inches.
 
@@ -94,13 +136,12 @@ def validate_request(raw: dict) -> dict:
     numeric fields are errors, so draft keywords cannot override internals.
     """
     raw = _mapping(raw, 'Request')
-    allowed = {'project', 'level', 'units', 'paper', 'fabric_width', 'name', 'measurements', 'options'}
+    allowed = {'project', 'level', 'units', 'paper', 'fabric_width', 'name', 'measurements', 'options', 'spec'}
     if set(raw) - allowed:
         raise ValidationError('Unknown request fields are not supported.')
     project_id = raw.get('project')
     if not isinstance(project_id, str) or project_id not in PROJECT_BY_ID:
-        raise ValidationError('Choose one of the seven supported projects.')
-    project = PROJECT_BY_ID[project_id]
+        raise ValidationError('Choose a supported project or the generative engine.')
     units = raw.get('units', 'in')
     if units not in ('in', 'cm'):
         raise ValidationError('Units must be in or cm.')
@@ -110,10 +151,15 @@ def validate_request(raw: dict) -> dict:
     level = raw.get('level', 4)
     if type(level) is not int or not 1 <= level <= 10:
         raise ValidationError('Instruction level must be an integer from 1 to 10.')
+    fabric_width = _number(raw.get('fabric_width', 44), 'Fabric width (inches)', 36, 72)
+
+    if project_id == 'generate':
+        return _validate_generate(raw, units, paper, level, fabric_width)
+
+    project = PROJECT_BY_ID[project_id]
     name = raw.get('name', project['name'])
     if not isinstance(name, str) or not 1 <= len(name.strip()) <= 80 or not re.fullmatch(r"[A-Za-z0-9 _.,'()\-]+", name):
         raise ValidationError('Title must be 1-80 characters using basic letters, numbers, spaces or . , ( ) - apostrophes.')
-    width = _number(raw.get('fabric_width', 44), 'Fabric width (inches)', 36, 72)
     factor = 2.54 if units == 'cm' else 1
     measurements = _mapping(raw.get('measurements', {}), 'Measurements')
     fields = {f['key']: f for f in project['measurements']}
@@ -156,7 +202,7 @@ def validate_request(raw: dict) -> dict:
     if project_id == 'aline_skirt' and normalized['length'] < normalized['hip_depth'] + 4:
         raise ValidationError('A-line skirt length must be at least hip depth plus 4 inches (10.16 cm).')
     return dict(project=project_id, level=level, units='in', paper=paper,
-                fabric_width=width, name=name.strip(), measurements=normalized, options=norm_options)
+                fabric_width=fabric_width, name=name.strip(), measurements=normalized, options=norm_options)
 
 
 def _terminate(proc: subprocess.Popen) -> None:

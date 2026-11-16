@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'engine' / 'scripts'))
 import drafts
 import patternkit
-from app.catalog import PROJECTS
+from app.catalog import PROJECTS, LEGACY_PROJECTS
 
 
 def shape(draft):
@@ -28,8 +28,9 @@ def shape(draft):
 
 class EngineInvariants(unittest.TestCase):
     def test_all_seven_defaults_have_valid_seams_and_clean_outlines(self):
-        self.assertEqual(len(PROJECTS), 7)
-        for project in PROJECTS:
+        self.assertEqual(len(LEGACY_PROJECTS), 7)
+        self.assertEqual(len(PROJECTS), 8)
+        for project in LEGACY_PROJECTS:
             with self.subTest(project=project['id']):
                 draft = getattr(drafts, project['id'])()
                 self.assertTrue(draft['report'].ok(), draft['report'].text())
@@ -38,11 +39,25 @@ class EngineInvariants(unittest.TestCase):
                     self.assertEqual(patternkit.crossings(piece.cutline()), 0)
 
     def test_instruction_depth_never_changes_cut_geometry(self):
-        for project in PROJECTS:
+        for project in LEGACY_PROJECTS:
             expected = shape(getattr(drafts, project['id'])(level=1))
             for level in range(2, 11):
                 with self.subTest(project=project['id'], level=level):
                     self.assertEqual(shape(getattr(drafts, project['id'])(level=level)), expected)
+
+    def test_generative_skirt_compiles_clean_outlines(self):
+        from universal.compile import compile_spec
+        from universal.schema import validate_spec
+        spec = validate_spec(dict(
+            family='clothing', category='skirt', silhouette='gathered',
+            sleeves='none', closure='elastic', length_class='knee',
+            title='Generated skirt', features=['pockets'],
+        ))
+        draft = compile_spec(dict(waist=30, hip=40, length=24), spec, level=3)
+        self.assertTrue(draft['report'].ok(), draft['report'].text())
+        for piece in draft['pieces']:
+            self.assertEqual(patternkit.crossings(piece.seamline()), 0)
+            self.assertEqual(patternkit.crossings(piece.cutline()), 0)
 
     def test_supported_tote_options_change_real_dimensions(self):
         draft = drafts.tote(width=20, height=18, depth=6, strap_len=30)

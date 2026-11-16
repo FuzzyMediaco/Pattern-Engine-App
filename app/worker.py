@@ -78,10 +78,17 @@ def main():
     from app.main import validate_request
 
     req = validate_request(json.load(sys.stdin))
-    kw = dict(req['measurements'], **req['options'])
-    if req['project'] == 'circle_skirt':
-        kw['fabric_width'] = req['fabric_width']
-    draft = getattr(drafts, req['project'])(level=req['level'], **kw)
+    if req['project'] == 'generate':
+        from universal.compile import compile_spec
+        from universal.instructions_gen import build_instructions
+        draft = compile_spec(req['measurements'], req['spec'], level=req['level'])
+        meta = build_instructions(draft, req['level'], req['name'])
+    else:
+        kw = dict(req['measurements'], **req['options'])
+        if req['project'] == 'circle_skirt':
+            kw['fabric_width'] = req['fabric_width']
+        draft = getattr(drafts, req['project'])(level=req['level'], **kw)
+        meta = instructions.BUILDERS[req['project']](draft, req['level'], req['name'])
     if not draft['report'].ok():
         raise ValueError('The selected dimensions did not pass the draft geometry checks. Adjust measurements or options.')
     # make() alone tolerates an impossible fabric layout. The web app does not.
@@ -93,7 +100,6 @@ def main():
         _place, cols, rows = layout(draft['pieces'])
         if cols * rows > MAX_TILES:
             raise ValueError('This draft exceeds the 64-tile print workspace limit. Reduce the dimensions or use a specialist large-format drafting workflow.')
-    meta = instructions.BUILDERS[req['project']](draft, req['level'], req['name'])
     if sys.argv[1:] == ['--preview']:
         return dict(ok=True, preview=draft_preview(req, draft, meta, fabric))
     captured = io.StringIO()

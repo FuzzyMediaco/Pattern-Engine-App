@@ -25,7 +25,8 @@ def select(key, label, default, choices):
                 choices=[dict(value=v, label=label) for v, label in choices])
 
 
-PROJECTS = [
+# Legacy named drafts remain available; the primary product path is `generate`.
+LEGACY_PROJECTS = [
     dict(id='elastic_pants', name='Everyday lounge pants', category='Clothing',
          description='Pull-on woven pants with an elastic casing and adjustable leg opening.',
          options=[number('ease', 'Hip ease', 4, 2.5, 9),
@@ -62,14 +63,35 @@ PROJECTS = [
          warnings=['Rectangle cutting plan only: this project has no tiled pattern pieces or scale-check page.']),
 ]
 
-for project in PROJECTS:
+GENERATE = dict(
+    id='generate',
+    name='Generative custom pattern',
+    category='Universal',
+    description='Synthesize a brand-new sewing pattern from your photo/quiz intent, measurements, and skill level — not a preset template.',
+    options=[],
+    warnings=['Generative geometry is computationally checked; always sew a test version before cutting final fabric.'],
+    measurements=[],  # filled dynamically from body fields; required set depends on DesignIntent
+)
+
+# Expose common body fields so the studio can collect them for generative mode.
+for key in ['bust', 'waist', 'hip', 'hip_depth', 'rise', 'outseam', 'length', 'top_length',
+            'crotch_length', 'head', 'bicep', 'neck', 'height', 'back_waist_length']:
+    label, help_text, low, high = measure.FIELDS[key]
+    GENERATE['measurements'].append(dict(
+        key=key, label=label, help=help_text, min=low, max=high,
+        default=DEFAULTS.get(key, low), required=False,
+    ))
+
+PROJECTS = [GENERATE] + LEGACY_PROJECTS
+
+for project in LEGACY_PROJECTS:
     required = measure.REQUIRED[project['id']]
     optional = measure.OPTIONAL.get(project['id'], [])
     project['measurements'] = []
     for key in required + optional:
         label, help_text, low, high = measure.FIELDS[key]
         if key == 'length':
-            low, high = 12, 36  # Bounded scope for safe print-at-home jobs.
+            low, high = 12, 36
         project['measurements'].append(dict(key=key, label=label, help=help_text,
             min=low, max=high, default=DEFAULTS[key], required=key in required))
 
@@ -77,9 +99,14 @@ PROJECT_BY_ID = {p['id']: p for p in PROJECTS}
 LEVEL_NAMES = ['First stitches', 'Learning the basics', 'Growing confidence', 'Confident beginner',
                'Making progress', 'Intermediate', 'Independent maker', 'Experienced', 'Advanced', 'Professional']
 CATALOG = dict(
-    version='1.0.0', projects=PROJECTS,
+    version='2.0.0', projects=PROJECTS,
     levels=[dict(value=i+1, label=name) for i, name in enumerate(LEVEL_NAMES)],
     units=['in', 'cm'], papers=['letter', 'a4'],
     fabric_width=dict(min=36, max=72, default=44, units='in'),
-    notice='Seven parametric drafts with geometry and print-scale checks. No physical sew testing has been completed; make a test garment first. Defaults are sample measurements, not your measurements.',
+    generative=True,
+    categories=['skirt', 'pants', 'shorts', 'top', 'dress', 'robe', 'cape', 'apron',
+                'blanket', 'pillow', 'runner', 'curtain',
+                'softie', 'octopus', 'plush_animal',
+                'bag', 'pouch', 'scarf', 'scrunchie', 'bib', 'generic_panel'],
+    notice='Generative Pattern Engine: each request synthesizes a new pattern from your intent, measurements, and skill level, with geometry checks. Make a test garment before cutting final fabric. Sample numbers are not your measurements.',
 )

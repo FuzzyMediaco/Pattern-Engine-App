@@ -5,6 +5,7 @@
 (function () {
   "use strict";
   const projects = new Set([
+    "generate",
     "elastic_pants",
     "circle_skirt",
     "gathered_skirt",
@@ -14,11 +15,11 @@
     "envelope_pillow",
   ]);
   const color = {
-    ink: "#785b6c",
-    seam: "#a88398",
-    cloth: "#e7ced8",
-    shade: "#d8b8c8",
-    light: "#f4e5eb",
+    ink: "#5d4f73",
+    seam: "#8b7aa8",
+    cloth: "#e4dcf0",
+    shade: "#cfc3e0",
+    light: "#f4f1f8",
   };
   const bounded = (value, fallback, min, max) => {
     if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
@@ -258,14 +259,15 @@
     if (!options || typeof options !== "object" || Array.isArray(options))
       options = {};
     let drawing;
-    if (project.endsWith("_skirt")) drawing = skirt(options, project);
+    if (project === "generate" || project.endsWith("_skirt"))
+      drawing = skirt(options, project === "generate" ? "gathered_skirt" : project);
     else if (project === "elastic_pants") drawing = pants(options);
     else if (project === "boxy_top") drawing = top(options);
     else if (project === "tote") drawing = tote(options);
     else drawing = pillow(options);
     const decor = compact
       ? ""
-      : `${circle(239, 68, 3, "#d8b9c8")}${circle(54, 229, 2, "#caa4b7")}${path("M251 214 v10 M246 219 h10", "none", "#cba7b8", 1)}${path("M48 79 v6 M45 82 h6", "none", "#cba7b8", 1)}`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" class="garment-art" viewBox="0 0 300 320" aria-hidden="true" focusable="false"><ellipse cx="150" cy="286" rx="83" ry="8" fill="#80596f" opacity=".07"/>${decor}${drawing}</svg>`;
+      : `${circle(239, 68, 3, "#cfc3e0")}${circle(54, 229, 2, "#b7a8cc")}${path("M251 214 v10 M246 219 h10", "none", "#a994bc", 1)}${path("M48 79 v6 M45 82 h6", "none", "#a994bc", 1)}`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" class="garment-art" viewBox="0 0 300 320" aria-hidden="true" focusable="false"><ellipse cx="150" cy="286" rx="83" ry="8" fill="#5d4f73" opacity=".07"/>${decor}${drawing}</svg>`;
   };
 })();

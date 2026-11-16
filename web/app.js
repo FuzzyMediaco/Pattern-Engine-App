@@ -18,11 +18,12 @@
   const STORE = "pattern-engine-studio-v1";
   // Original Miette palette, used only for local concept illustrations.
   const PALETTE = {
-    Petal: { base: "#d1a7b4", light: "#ebccd5", dark: "#b58d9f" },
-    Mauve: { base: "#b59eb8", light: "#d4c3d6", dark: "#98819f" },
-    Oat: { base: "#d7c5b5", light: "#f0e3d4", dark: "#b6a08f" },
+    Petal: { base: "#c4b4d4", light: "#ebe4f2", dark: "#8f7aa6" },
+    Mauve: { base: "#a994bc", light: "#ddd3e8", dark: "#7a668f" },
+    Oat: { base: "#d8d0e0", light: "#f4f1f7", dark: "#9a8eaa" },
   };
   const IDS = [
+    "generate",
     "elastic_pants",
     "circle_skirt",
     "gathered_skirt",
@@ -31,6 +32,24 @@
     "tote",
     "envelope_pillow",
   ];
+  function blankSpec() {
+    return {
+      version: 1,
+      family: "unknown",
+      category: "skirt",
+      silhouette: "gathered",
+      sleeves: "none",
+      closure: "elastic",
+      length_class: "knee",
+      title: "Custom pattern",
+      notes: "",
+      quiz: {},
+      vision: {},
+      style: {},
+      features: [],
+      confidence: 0,
+    };
+  }
   const PERSONAS = [
     {
       value: 1,
@@ -81,7 +100,7 @@
   const S = {
     catalog: null,
     route: "home",
-    project: "gathered_skirt",
+    project: "generate",
     units: "in",
     level: 3,
     paper: "letter",
@@ -96,10 +115,11 @@
     photoName: "",
     photoPreserve: "",
     photoChange: "",
-    photoDraft: "gathered_skirt",
+    photoDraft: "generate",
     photoGuesses: null,
     photoClassifying: false,
     photoVisionNote: "",
+    spec: null,
     quiz: { step: 0, answers: {} },
     chat: [],
     studio: [],
@@ -134,32 +154,80 @@
   }
   function defaultOptions(p) {
     return Object.fromEntries(
-      p.options.map((o) => [
+      (p.options || []).map((o) => [
         o.key,
         o.length ? displayed(o.default) : o.default,
       ]),
     );
   }
+  function activeSpec() {
+    return S.spec || blankSpec();
+  }
+  function applyIntent(intent) {
+    S.spec = { ...blankSpec(), ...intent, version: 1 };
+    S.project = "generate";
+    if (intent.title) S.name = String(intent.title).slice(0, 80);
+    if (intent.notes) S.notes = String(intent.notes).slice(0, 2000);
+  }
   function opts() {
     if (!S.options[S.project]) S.options[S.project] = defaultOptions(project());
     return S.options[S.project];
   }
+  function artForCategory(category) {
+    const map = {
+      skirt: "gathered_skirt",
+      dress: "gathered_skirt",
+      pants: "elastic_pants",
+      shorts: "elastic_pants",
+      top: "boxy_top",
+      robe: "boxy_top",
+      cape: "boxy_top",
+      apron: "boxy_top",
+      bag: "tote",
+      pouch: "tote",
+      pillow: "envelope_pillow",
+      blanket: "envelope_pillow",
+      curtain: "envelope_pillow",
+      runner: "envelope_pillow",
+      softie: "envelope_pillow",
+      octopus: "envelope_pillow",
+      plush_animal: "envelope_pillow",
+      scrunchie: "envelope_pillow",
+      scarf: "envelope_pillow",
+      bib: "envelope_pillow",
+      generate: "gathered_skirt",
+    };
+    return map[category] || (IDS.includes(category) ? category : "gathered_skirt");
+  }
   function art(id = S.project, values = null, compact = false) {
-    const p = project(id),
-      raw = values || (id === S.project ? opts() : defaultOptions(p));
+    const p = project(id) || project("generate");
+    const cat =
+      id === "generate" || !IDS.includes(id)
+        ? activeSpec().category
+        : id;
+    const artId = artForCategory(cat === id && IDS.includes(id) ? id : cat);
+    const raw =
+      values ||
+      (id === S.project || id === "generate"
+        ? opts()
+        : defaultOptions(p || project("generate")));
     const normalized = { ...raw };
-    p.options.forEach((o) => {
+    ((p && p.options) || []).forEach((o) => {
       if (o.type === "number") normalized[o.key] = Number(normalized[o.key]);
       if (o.length && normalized[o.key] !== "")
         normalized[o.key] = inInches(normalized[o.key]);
     });
     return window.PatternArt
-      ? tintArt(window.PatternArt(id, normalized, compact), S.color)
+      ? tintArt(window.PatternArt(artId, normalized, compact), S.color)
       : "";
   }
   function tintArt(svg, color = "Petal") {
     const palette = PALETTE[color] || PALETTE.Petal;
     return svg
+      .replaceAll("#e4dcf0", palette.base)
+      .replaceAll("#cfc3e0", palette.dark)
+      .replaceAll("#f4f1f8", palette.light)
+      // Legacy pink tokens (older illustrations / saved HTML)
       .replaceAll("#e7ced8", palette.base)
       .replaceAll("#d8b8c8", palette.dark)
       .replaceAll("#f4e5eb", palette.light);
@@ -219,31 +287,41 @@
     return `<div class="${cls}">${ids
       .map((id) => {
         const p = project(id);
-        return `<button class="pattern-card glass" data-choose="${id}"><div class="pattern-thumb">${art(id)}</div><div class="pattern-card-body"><span class="badge">Parametric draft</span><h3>${esc(p.name)}</h3><p>${id === "tote" ? "A useful little everyday make" : id === "envelope_pillow" ? "A softer corner of home" : "Made to your measurements"}</p></div></button>`;
+        if (!p) return "";
+        const badge = id === "generate" ? "Generative" : "Classic draft";
+        const blurb =
+          id === "generate"
+            ? "Synthesized from your brief and measurements"
+            : id === "tote"
+              ? "A useful little everyday make"
+              : id === "envelope_pillow"
+                ? "A softer corner of home"
+                : "Made to your measurements";
+        return `<button class="pattern-card glass" data-choose="${id}"><div class="pattern-thumb">${art(id)}</div><div class="pattern-card-body"><span class="badge">${badge}</span><h3>${esc(p.name)}</h3><p>${blurb}</p></div></button>`;
       })
       .join("")}</div>`;
   }
   function home() {
-    return `<section class="hero"><div class="hero-copy"><span class="eyebrow hero-eyebrow">${icon("spark")} Your next “I made this.”</span><h1>Patterns that<br>feel like <em>you.</em></h1><p class="lede">A picture, a daydream, a tiny what-if.<br>Let’s make room for something only you could make.</p></div><div class="hero-stage"><div class="pattern-peek"><small>A LITTLE INSPIRATION</small>${art("boxy_top")}</div><div class="fashion-window">${art("gathered_skirt")}</div><span class="float-chip top">${icon("builder")} Your shape. Your measurements.</span><span class="float-chip bottom">${icon("spark")} One idea. Your own pace.</span><span class="float-spark">✧</span></div>${button("Find my next make " + icon("arrow"), 'data-route="quiz"', "primary full-width")}<p class="hero-foot">♡ No idea needed. Just a little curiosity.</p></section><section aria-labelledby="start-heading"><div class="section-heading"><h2 id="start-heading">Where shall we start?</h2><p>Four ways to find your next make</p></div><div class="route-grid">${[
+    return `<section class="hero"><div class="hero-copy"><span class="eyebrow hero-eyebrow">${icon("spark")} Pattern Engine</span><h1>A brand-new pattern,<br>from <em>your</em> idea.</h1><p class="lede">Photo, quiz, measurements, skill level.<br>We synthesize a checked draft — not a library pick.</p></div><div class="hero-stage"><div class="pattern-peek"><small>YOUR BRIEF</small>${art("generate")}</div><div class="fashion-window">${art("gathered_skirt")}</div><span class="float-chip top">${icon("builder")} Intent · measurements · skill</span><span class="float-chip bottom">${icon("spark")} Fresh geometry every time</span><span class="float-spark">✧</span></div>${button("Find my next make " + icon("arrow"), 'data-route="quiz"', "primary full-width")}<p class="hero-foot">No template SKU. A pattern built for this make.</p></section><section aria-labelledby="start-heading"><div class="section-heading"><h2 id="start-heading">Where shall we start?</h2><p>Four ways into a custom draft</p></div><div class="route-grid">${[
       {
         route: "quiz",
         icon: "spark",
         title: "Find my idea",
-        text: "A few little questions. Three thoughtful places to start.",
+        text: "Answer a few questions. We build a generative brief just for you.",
         link: "Take the quiz",
       },
       {
         route: "photo",
         icon: "photo",
         title: "Bring a reference",
-        text: "Upload a garment photo. Local vision suggests the closest draft.",
+        text: "Upload a photo. Local vision shapes the brief; you set the fit.",
         link: "Add a photo",
       },
       {
         route: "builder",
         icon: "builder",
         title: "Build it your way",
-        text: "Choose a shape. Play with the details. Make it feel like you.",
+        text: "Tune construction cues, or open a classic parametric draft.",
         link: "Open the builder",
       },
       {
@@ -260,7 +338,7 @@
       )
       .join(
         "",
-      )}</div><div class="trust-row"><span>Seven real pattern drafts</span><span>Your measurements, your pace</span><span>Scale-checked printable PDFs</span></div></section><section><div class="section-heading"><h2>A few lovely beginnings</h2><button class="text-button" data-route="builder">See all seven <span>↗</span></button></div>${projectCards(["gathered_skirt", "tote", "boxy_top"])}</section><p class="bottom-note">A little idea. A little courage. Something entirely you.<br>Computationally checked drafts. Sew a test version before cutting your favourite fabric.</p>`;
+      )}</div><div class="trust-row"><span>Generative custom drafts</span><span>Your measurements, your pace</span><span>Scale-checked printable PDFs</span></div></section><section><div class="section-heading"><h2>Start generating</h2><button class="text-button" data-route="workspace">Open workspace <span>↗</span></button></div>${projectCards(["generate", "gathered_skirt", "tote"])}</section><p class="bottom-note">Photo + quiz + measurements + skill → a fresh, checked pattern.<br>Sew a test version before cutting your favourite fabric.</p>`;
   }
 
   const CATEGORIES = [
@@ -458,161 +536,147 @@
   function quiz() {
     if (S.quiz.step >= 9) return quizResults();
     const q = quizQuestions()[S.quiz.step];
-    return `<div class="narrow">${heading("Find your next make", "A little about <em>you.</em>", "Nine thoughtful questions, then three supported starting points.")}<section class="quiz-panel glass"><div class="quiz-progress" aria-label="Question ${S.quiz.step + 1} of 9">${Array.from({ length: 9 }, (_, i) => `<span class="${i <= S.quiz.step ? "done" : ""}"></span>`).join("")}</div><span class="eyebrow">Question ${S.quiz.step + 1} of 9</span><h2>${q.title}</h2><p class="muted small">${q.help}</p><div class="quiz-choices ${q.choices.length > 4 ? "compact" : ""}">${q.choices.map((c) => `<button class="quiz-choice" data-quiz-answer="${esc(c.value)}" aria-pressed="${S.quiz.answers[q.key] === c.value}"><b>${esc(c.label)}</b>${c.help ? `<span>${esc(c.help)}</span>` : ""}</button>`).join("")}</div><div class="quiz-footer">${button("← Back", 'data-action="quiz-back"', "tertiary", S.quiz.step === 0 ? "disabled" : "")}<p class="small muted">${S.quiz.step + 1} / 9</p>${button(S.quiz.step === 8 ? "Find my three ideas" : "Continue →", 'data-action="quiz-next"', "primary", S.quiz.answers[q.key] ? "" : "disabled")}</div></section></div>`;
+    return `<div class="narrow">${heading("Find your next make", "A little about <em>you.</em>", "Nine thoughtful questions, then three generative briefs built from your answers.")}<section class="quiz-panel glass"><div class="quiz-progress" aria-label="Question ${S.quiz.step + 1} of 9">${Array.from({ length: 9 }, (_, i) => `<span class="${i <= S.quiz.step ? "done" : ""}"></span>`).join("")}</div><span class="eyebrow">Question ${S.quiz.step + 1} of 9</span><h2>${q.title}</h2><p class="muted small">${q.help}</p><div class="quiz-choices ${q.choices.length > 4 ? "compact" : ""}">${q.choices.map((c) => `<button class="quiz-choice" data-quiz-answer="${esc(c.value)}" aria-pressed="${S.quiz.answers[q.key] === c.value}"><b>${esc(c.label)}</b>${c.help ? `<span>${esc(c.help)}</span>` : ""}</button>`).join("")}</div><div class="quiz-footer">${button("← Back", 'data-action="quiz-back"', "tertiary", S.quiz.step === 0 ? "disabled" : "")}<p class="small muted">${S.quiz.step + 1} / 9</p>${button(S.quiz.step === 8 ? "Find my three ideas" : "Continue →", 'data-action="quiz-next"', "primary", S.quiz.answers[q.key] ? "" : "disabled")}</div></section></div>`;
+  }
+  function kindToCategory(kind) {
+    const map = {
+      Skirts: "skirt",
+      Tops: "top",
+      "Pants or shorts": "pants",
+      Dresses: "dress",
+      Jackets: "robe",
+      Bags: "bag",
+      Pouches: "pouch",
+      Hats: "generic_panel",
+      Scrunchies: "scrunchie",
+      Pillows: "pillow",
+      "Everyday bags": "bag",
+      "Stuffed animals": "plush_animal",
+      "Baby gifts": "bib",
+      Keepsakes: "softie",
+      "Pillow covers": "pillow",
+      Curtains: "curtain",
+      Quilts: "blanket",
+      Baskets: "bag",
+      "Table linens": "runner",
+    };
+    return map[kind] || "generic_panel";
+  }
+  function familyFromCategory(cat, quizCat) {
+    if (["softie", "octopus", "plush_animal"].includes(cat)) return "soft_toy";
+    if (["bag", "pouch", "scarf", "scrunchie"].includes(cat)) return "accessory";
+    if (["pillow", "blanket", "curtain", "runner"].includes(cat)) return "home";
+    if (quizCat === "home") return "home";
+    if (quizCat === "accessories") return "accessory";
+    if (quizCat === "gifts" && ["pillow", "bag"].includes(cat)) return cat === "bag" ? "accessory" : "home";
+    return "clothing";
+  }
+  function moodSilhouette(mood, category) {
+    if (/movement|full/i.test(mood || "")) return category === "skirt" || category === "dress" ? "gathered" : "flared";
+    if (/clean|simple|neat/i.test(mood || "")) return category === "top" ? "boxy" : "a_line";
+    if (/soft|thoughtful/i.test(mood || "")) return "relaxed";
+    return category === "pants" || category === "shorts" ? "straight" : "gathered";
+  }
+  function lengthFromScale(scale, category) {
+    if (/shorter|small/i.test(scale || "")) return category === "pants" ? "crop" : "mini";
+    if (/longer|generous|roomier/i.test(scale || "")) return category === "top" ? "tunic" : "midi";
+    return category === "top" ? "hip" : "knee";
+  }
+  function buildQuizSpec(variant = 0) {
+    const a = S.quiz.answers;
+    const category = kindToCategory(a.kind);
+    const family = familyFromCategory(category, a.category);
+    const silhouettes = [moodSilhouette(a.mood, category), "a_line", "circle", "boxy", "flared", "fitted"];
+    const silhouette = silhouettes[variant % silhouettes.length];
+    const features = [];
+    if (/pockets/i.test(a.detail || "")) features.push("pockets");
+    if (/pull-on|easy/i.test(a.detail || "")) features.push("elastic");
+    const closure =
+      /shaped|neat/i.test(a.detail || "")
+        ? "zip"
+        : /pull-on|easy|simple/i.test(a.detail || "")
+          ? "elastic"
+          : category === "robe"
+            ? "wrap"
+            : "elastic";
+    const sleeves =
+      category === "top" || category === "dress" || category === "robe"
+        ? variant === 2
+          ? "long"
+          : "cut_on"
+        : "none";
+    const titleBits = [
+      "Your " + (a.kind || category).toString().toLowerCase(),
+      silhouette.replace(/_/g, " "),
+      a.mood ? String(a.mood).split("&")[0].trim() : "",
+    ].filter(Boolean);
+    return {
+      ...blankSpec(),
+      family,
+      category,
+      silhouette,
+      sleeves,
+      closure,
+      length_class: lengthFromScale(a.scale, category),
+      title: titleBits.slice(0, 2).join(" · ").slice(0, 80) || "Custom pattern",
+      notes: Object.entries(a)
+        .map(([k, v]) => `${k}: ${v}`)
+        .join("\n"),
+      quiz: { ...a, variant },
+      features,
+      style: {
+        fabric: a.fabric || "unsure",
+        mood: a.mood || "",
+        finish: a.finish || "",
+        priority: a.priority || "",
+      },
+      confidence: 0.8,
+    };
   }
   function recommendations() {
-    const a = S.quiz.answers,
-      isClothes = a.category === "clothing";
-    let items = [];
-    const len =
-      a.scale === "A shorter, lighter make"
-        ? 16
-        : a.scale === "A longer, roomier make"
-          ? 29
-          : 23;
-    if (isClothes && a.kind === "Tops")
-      items = [
-        {
-          id: "boxy_top",
-          name: "The everyday boxy top",
-          options: { ease: 6 },
-          detail: "Relaxed ease and a simple faced neckline.",
-        },
-        {
-          id: "boxy_top",
-          name: "The roomy weekend top",
-          options: { ease: 9 },
-          detail: "More room through the body, with the same cut-on sleeves.",
-        },
-        {
-          id: "boxy_top",
-          name: "The closer-fit woven top",
-          options: { ease: 4 },
-          detail: "A little less ease for a cleaner silhouette.",
-        },
-      ];
-    else if (isClothes && a.kind === "Pants or shorts")
-      items = [
-        {
-          id: "elastic_pants",
-          name: "The relaxed lounge pant",
-          options: { ease: 4, hem_circ: 20 },
-          detail: "Elastic waist and a straight leg.",
-        },
-        {
-          id: "elastic_pants",
-          name: "The roomy lounge pant",
-          options: { ease: 6, hem_circ: 24 },
-          detail: "Extra hip ease and a wider leg opening.",
-        },
-        {
-          id: "elastic_pants",
-          name: "The easy woven short",
-          options: { ease: 4, hem_circ: 26 },
-          detail: "A shorter variation. Enter your intended side length.",
-          measurements: { outseam: 20 },
-        },
-      ];
-    else if (isClothes)
-      items = [
-        {
-          id: "gathered_skirt",
-          name: "The everyday gathered skirt",
-          options: { fullness: 1.5, pockets: a.detail === "Pockets, please" },
-          detail: "An easy elastic waist, with your choice of pockets.",
-          measurements: { length: len },
-        },
-        {
-          id: "circle_skirt",
-          name: "The swishy half-circle",
-          options: { fullness: "half" },
-          detail: "A curved hem and a little everyday movement.",
-          measurements: { length: len },
-        },
-        {
-          id: "aline_skirt",
-          name: "The gentle A-line",
-          options: { flare: 1.5, lined: false },
-          detail: "A shaped waist and zip closure for a neat finish.",
-          measurements: { length: len },
-        },
-      ];
-    else if (a.category === "accessories" || a.kind === "Everyday bags")
-      items = [
-        {
-          id: "tote",
-          name: "The little errand tote",
-          options: { width: 12, height: 12, depth: 3, strap_len: 20 },
-          detail: "A smaller boxed-bottom bag for the essentials.",
-        },
-        {
-          id: "tote",
-          name: "The everyday carryall",
-          options: { width: 14, height: 15, depth: 4, strap_len: 24 },
-          detail: "A versatile shoulder bag with useful depth.",
-        },
-        {
-          id: "tote",
-          name: "The generous market tote",
-          options: { width: 17, height: 17, depth: 5, strap_len: 26 },
-          detail: "Extra room for a market day or a few good books.",
-        },
-      ];
-    else
-      items = [
-        {
-          id: "envelope_pillow",
-          name: "The small soft accent",
-          options: { insert: 14 },
-          detail: "A 14-inch envelope cover, made for a matching insert.",
-        },
-        {
-          id: "envelope_pillow",
-          name: "The everyday cushion",
-          options: { insert: 18 },
-          detail: "An 18-inch cover with a practical overlapping back.",
-        },
-        {
-          id: "envelope_pillow",
-          name: "The generous reading pillow",
-          options: { insert: 22 },
-          detail: "A 22-inch envelope cover for a comfortable corner.",
-        },
-      ];
-    if (a.priority === "simple")
-      items.sort((a, b) => (a.id === "aline_skirt") - (b.id === "aline_skirt"));
-    return items;
+    const a = S.quiz.answers;
+    const category = kindToCategory(a.kind);
+    const variants = [
+      {
+        name: `Custom ${String(a.kind || category).toLowerCase()}`,
+        detail: "Built from your quiz answers, measurements, and skill level — a fresh draft, not a catalog template.",
+      },
+      {
+        name: "Alternate silhouette",
+        detail: "Same category with a different construction cue for comparison.",
+      },
+      {
+        name: "Detail-forward take",
+        detail: "Leans into the finishing and detail choices you picked.",
+      },
+    ];
+    return variants.map((v, i) => {
+      const spec = buildQuizSpec(i);
+      if (i === 1 && category === "skirt") spec.silhouette = "circle";
+      if (i === 1 && category === "top") spec.silhouette = "fitted";
+      if (i === 1 && (category === "pants" || category === "shorts")) {
+        spec.category = "shorts";
+        spec.length_class = "mini";
+      }
+      if (i === 2 && !spec.features.includes("pockets")) spec.features.push("pockets");
+      if (i === 2 && category === "skirt") spec.silhouette = "a_line";
+      return {
+        id: "generate",
+        name: v.name,
+        detail: v.detail,
+        spec,
+        options: {},
+      };
+    });
   }
   function quizResults() {
-    const a = S.quiz.answers,
-      supported = [
-        "Skirts",
-        "Tops",
-        "Pants or shorts",
-        "Bags",
-        "Pillows",
-        "Everyday bags",
-        "Pillow covers",
-      ],
-      unsupported = !supported.includes(a.kind);
-    return `${heading("Your three starting points", "A few ideas, <em>just for you.</em>", "These are recommendations from the supported draft library. You’ll choose measurements before anything is printed.")}<p class="notice ${unsupported ? "warning" : ""}">${unsupported ? `${esc(a.kind)} do not yet have a printable draft here. These three ${a.category === "clothing" ? "garment" : a.category === "accessories" ? "tote" : "pillow"} alternatives use working patterns; they do not generate your original ${esc(a.kind).toLowerCase()} idea.` : "Each suggestion uses a working parametric draft. The illustration is an idea preview, not a cutting pattern."}</p><div class="recommendations">${recommendations()
+    return `${heading("Your three custom starts", "Built for <em>you</em> — not a library pick.", "Each idea is a generative brief. Your measurements and skill level create a brand-new checked pattern.")}<p class="notice">No fixed draft SKU. The engine synthesizes geometry from your quiz, then your body measurements, then your instruction level.</p><div class="recommendations">${recommendations()
       .map((r, i) => {
-        const localOpts = {
-          ...defaultOptions(project(r.id)),
-          ...Object.fromEntries(
-            Object.entries(r.options).map(([k, v]) => [
-              k,
-              project(r.id).options.find((o) => o.key === k)?.length
-                ? displayed(v)
-                : v,
-            ]),
-          ),
-        };
-        return `<article class="pattern-card glass"><div class="pattern-thumb">${art(r.id, localOpts)}</div><div class="pattern-card-body"><span class="badge">Supported draft · ${i + 1} of 3</span><h3>${r.name}</h3><p>${r.detail}</p>${button("Make this my starting point", 'data-recommendation="' + i + '"', "primary")}</div></article>`;
+        return `<article class="pattern-card glass"><div class="pattern-thumb">${art(r.spec.category)}</div><div class="pattern-card-body"><span class="badge">Generative · ${i + 1} of 3</span><h3>${esc(r.name)}</h3><p>${esc(r.detail)}</p><p class="small muted">${esc(r.spec.category)} · ${esc(r.spec.silhouette)} · ${esc(r.spec.length_class)}</p>${button("Generate from this brief", 'data-recommendation="' + i + '"', "primary")}</div></article>`;
       })
       .join(
         "",
-      )}</div><div class="actions">${button("← Refine my answers", 'data-action="quiz-refine"', "secondary")}${button("Start over", 'data-action="quiz-reset"', "tertiary")}</div><p class="bottom-note">Your quiz preferences become project notes. Only the visible supported options and entered measurements control the draft.</p>`;
+      )}</div><div class="actions">${button("← Refine my answers", 'data-action="quiz-refine"', "secondary")}${button("Start over", 'data-action="quiz-reset"', "tertiary")}</div><p class="bottom-note">Quiz answers become the design brief. Measurements you enter next set the fit. Skill level only changes instruction detail.</p>`;
   }
   function photoGuessPanel() {
     if (!S.photo) return "";
@@ -620,22 +684,26 @@
       return `<div class="notice" role="status"><span class="spinner"></span> Reading the silhouette locally…</div>`;
     }
     if (!S.photoGuesses || !S.photoGuesses.length) {
-      return `<div class="notice">Local vision could not rank a shape yet. Pick the closest supported draft below.</div>`;
+      return `<div class="notice">Local vision needs a clearer silhouette. Describe what you’re making below — we’ll still synthesize a custom pattern.</div>`;
     }
-    return `<div class="field"><span class="eyebrow">Local vision suggestion</span><p class="small muted" style="margin:6px 0 12px">${esc(S.photoVisionNote || "Confirm the closest supported shape before drafting.")}</p><div class="option-picks" role="list">${S.photoGuesses.map((g, i) => {
+    const current = activeSpec().category;
+    return `<div class="field"><span class="eyebrow">Local vision brief</span><p class="small muted" style="margin:6px 0 12px">${esc(S.photoVisionNote || "Confirm the construction family before we generate.")}</p><div class="option-picks" role="list">${S.photoGuesses.map((g, i) => {
       const pct = Math.round(clamp01(g.score) * 100);
-      return `<button type="button" class="option-pick" data-photo-guess="${esc(g.id)}" aria-pressed="${S.photoDraft === g.id}" role="listitem"><div class="mini-art">${art(g.id, null, true)}</div><span>${esc(g.name)}</span><span class="badge">${i === 0 ? "Top match · " : ""}${pct}%</span></button>`;
+      return `<button type="button" class="option-pick" data-photo-guess="${esc(g.id)}" aria-pressed="${current === g.id}" role="listitem"><div class="mini-art">${art(g.id, null, true)}</div><span>${esc(g.name)}</span><span class="badge">${i === 0 ? "Top match · " : ""}${pct}%</span></button>`;
     }).join("")}</div></div>`;
   }
   function clamp01(n) {
     return Math.max(0, Math.min(1, Number(n) || 0));
   }
   function photo() {
-    return `${heading("Bring a reference", "Keep what you <em>love.</em>", "Upload a garment photo. Local computer vision suggests the closest supported draft — your measurements still drive the fit.")}<div class="two-column"><section class="glass panel"><div class="reference-box" id="reference-drop">${S.photo ? `<img src="${esc(S.photo)}" alt="Your uploaded garment reference"><div class="reference-name">${esc(S.photoName)}</div><div class="actions">${button("Remove photo", 'data-action="remove-photo"', "secondary")}</div>` : `<span class="route-icon">${icon("photo")}</span><h3>A picture to begin with</h3><p>Garment laid flat or on a hanger works best.<br>PNG, JPEG or WebP, up to 8 MB.</p><label class="sr-only" for="photo-file">Choose a reference photo</label><input type="file" id="photo-file" accept="image/jpeg,image/png,image/webp"><p class="small muted" style="margin:12px 0 0">Or drop an image here.</p>`}</div><p class="small muted" style="margin:16px 0 0">Your image stays in this tab. Classification runs in your browser only — nothing is uploaded to a vision API or LLM.</p></section><section class="glass panel"><h2>Match it to a draft</h2><div class="stack">${photoGuessPanel()}<div class="field"><label for="photo-preserve">What do you want to keep?</label><div class="keep-chips" role="group" aria-label="Reference details to preserve">${["Silhouette", "Neckline", "Sleeves", "Details"].map((name) => `<button type="button" class="keep-chip" data-photo-keep="${name}" aria-pressed="${S.photoKeep.includes(name)}">${name}</button>`).join("")}</div><textarea id="photo-preserve" maxlength="1000" placeholder="The easy shape, the full skirt, the useful pockets…">${esc(S.photoPreserve)}</textarea></div><div class="field"><label for="photo-change">What would you change?</label><textarea id="photo-change" maxlength="1000" placeholder="A little shorter, a roomier fit, a different fabric…">${esc(S.photoChange)}</textarea></div><div class="field"><label for="photo-draft">Closest supported shape</label><select id="photo-draft">${S.catalog.projects.map((p) => `<option value="${p.id}" ${p.id === S.photoDraft ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></div><div class="notice">Vision only picks the garment <em>type</em> among the seven checked drafts. Body measurements you enter still create the fit. Photos cannot invent new constructions or copy exact styling.</div>${button("Continue with this starting point " + icon("arrow"), 'data-action="use-reference"', "primary")}</div></section></div>`;
+    const spec = activeSpec();
+    return `${heading("Bring a reference", "Keep what you <em>love.</em>", "Upload a photo. Local vision builds a design brief — then we synthesize a brand-new pattern from your measurements and skill level.")}<div class="two-column"><section class="glass panel"><div class="reference-box" id="reference-drop">${S.photo ? `<img src="${esc(S.photo)}" alt="Your uploaded reference"><div class="reference-name">${esc(S.photoName)}</div><div class="actions">${button("Remove photo", 'data-action="remove-photo"', "secondary")}</div>` : `<span class="route-icon">${icon("photo")}</span><h3>A picture to begin with</h3><p>Laid flat or on a hanger works best.<br>PNG, JPEG or WebP, up to 8 MB.</p><label class="sr-only" for="photo-file">Choose a reference photo</label><input type="file" id="photo-file" accept="image/jpeg,image/png,image/webp"><p class="small muted" style="margin:12px 0 0">Or drop an image here.</p>`}</div><p class="small muted" style="margin:16px 0 0">Your image stays in this tab. Vision runs in your browser only — nothing is uploaded to a vision API or LLM.</p></section><section class="glass panel"><h2>Shape the brief</h2><div class="stack">${photoGuessPanel()}<div class="field"><label for="photo-preserve">What do you want to keep?</label><div class="keep-chips" role="group" aria-label="Reference details to preserve">${["Silhouette", "Neckline", "Sleeves", "Details"].map((name) => `<button type="button" class="keep-chip" data-photo-keep="${name}" aria-pressed="${S.photoKeep.includes(name)}">${name}</button>`).join("")}</div><textarea id="photo-preserve" maxlength="1000" placeholder="The easy shape, the full skirt, the useful pockets…">${esc(S.photoPreserve)}</textarea></div><div class="field"><label for="photo-change">What would you change?</label><textarea id="photo-change" maxlength="1000" placeholder="A little shorter, a roomier fit, a different fabric…">${esc(S.photoChange)}</textarea></div><div class="notice">Current brief: <b>${esc(spec.category)}</b> · ${esc(spec.silhouette)} · ${esc(spec.length_class)}. Photos guide the construction cues; your measurements create the fit. Exact couture copying is not the goal — a new, checkable draft is.</div>${button("Continue to measurements " + icon("arrow"), 'data-action="use-reference"', "primary")}</div></section></div>`;
   }
   function optionFields() {
-    return project()
-      .options.map((o) => {
+    const options = project()?.options || [];
+    if (!options.length) return intentFields();
+    return options
+      .map((o) => {
         const val = opts()[o.key],
           id = "option-" + o.key;
         if (o.type === "boolean")
@@ -657,6 +725,40 @@
       })
       .join("");
   }
+  function intentFields() {
+    const spec = activeSpec();
+    const cats = (S.catalog.categories || [
+      "skirt",
+      "pants",
+      "top",
+      "dress",
+      "bag",
+      "pillow",
+      "softie",
+    ]).map((c) => ({ value: c, label: c.replace(/_/g, " ") }));
+    const silhouettes = [
+      "gathered",
+      "a_line",
+      "circle",
+      "flared",
+      "fitted",
+      "boxy",
+      "relaxed",
+      "wrap",
+      "straight",
+      "pencil",
+    ];
+    const sleeves = ["none", "cut_on", "short", "long"];
+    const closures = ["elastic", "zip", "wrap", "buttons", "none"];
+    const lengths = ["mini", "knee", "midi", "ankle", "floor", "crop", "hip", "tunic"];
+    const select = (key, label, choices, value) =>
+      `<div class="field"><label for="intent-${key}">${esc(label)}</label><select id="intent-${key}" data-intent="${key}">${choices.map((c) => {
+        const v = typeof c === "string" ? c : c.value;
+        const l = typeof c === "string" ? c.replace(/_/g, " ") : c.label;
+        return `<option value="${esc(v)}" ${value === v ? "selected" : ""}>${esc(l)}</option>`;
+      }).join("")}</select></div>`;
+    return `${select("category", "What you’re making", cats, spec.category)}${select("silhouette", "Silhouette", silhouettes, spec.silhouette)}${select("sleeves", "Sleeves", sleeves, spec.sleeves)}${select("closure", "Closure", closures, spec.closure)}${select("length_class", "Length cue", lengths, spec.length_class)}<div class="field full"><label class="check"><input type="checkbox" data-intent-feature="pockets" ${spec.features?.includes("pockets") ? "checked" : ""}><span>Include pockets when the construction allows</span></label></div><p class="small muted">These cues drive a brand-new draft — not a catalog template. Your measurements set the fit.</p>`;
+  }
   function numberField(
     id,
     label,
@@ -677,21 +779,21 @@
     return `<div class="segmented" role="group" aria-label="Measurement units"><button type="button" data-unit="in" aria-pressed="${S.units === "in"}">in</button><button type="button" data-unit="cm" aria-pressed="${S.units === "cm"}">cm</button></div>`;
   }
   function builder() {
-    return `${heading("Build it your way", "A shape. A detail.<br><em>Your kind of thing.</em>", "Start with a working pattern, then explore the details it can really draft.")}<div class="two-column"><div class="stack"><section class="glass panel"><div class="panel-heading"><span class="step-number">1</span><h2>Find your shape</h2></div><p class="small muted">Tap a shape, or drag it onto the sketch above.</p><div class="option-picks">${S.catalog.projects.map((p) => `<button class="option-pick" draggable="true" data-builder-project="${p.id}" aria-pressed="${S.project === p.id}"><div class="mini-art">${art(p.id, null, true)}</div>${esc(p.name)}</button>`).join("")}</div></section><section class="glass panel"><div class="field-top"><div class="panel-heading"><span class="step-number">2</span><h2>Play with the details</h2></div>${unitControl()}</div><div class="form-grid">${optionFields()}</div>${colorPicker()}<p class="small muted" style="margin:18px 0 0">Changes update the concept illustration. Exact cutting geometry is calculated when you generate the PDF.</p></section><details class="glass panel small muted"><summary>What about necklines, sleeves, bows and other details?</summary><p style="margin:14px 0 0">This version includes only the options shown for each draft. The boxy top has a fixed faced neckline and cut-on sleeves. New necklines, set-in sleeves, collars, bows and mixed-garment combinations need a new checked draft; they cannot be attached as printable components here.</p></details></div><aside class="glass preview-panel builder-preview"><div class="workspace-art builder-canvas" id="builder-art">${art()}</div><div class="preview-body"><span class="eyebrow">Your starting shape</span><h3>${esc(project().name)}</h3><p>${esc(project().description)}</p><span class="badge">Concept illustration · not to scale</span><div class="actions">${button("Reset this shape", 'data-action="reset-builder"', "tertiary")}${button("Add my measurements " + icon("arrow"), 'data-route="workspace"', "primary full-width")}</div></div><div class="preview-foot">Seven supported drafts, with real seam and print checks. A test make is still the best way to learn how yours fits.</div></aside></div>`;
+    return `${heading("Build it your way", "A shape. A detail.<br><em>Your kind of thing.</em>", "Start generative, or open a classic parametric draft. Details below feed the draft you chose.")}<div class="two-column"><div class="stack"><section class="glass panel"><div class="panel-heading"><span class="step-number">1</span><h2>Find your shape</h2></div><p class="small muted">Tap a shape, or drag it onto the sketch above.</p><div class="option-picks">${S.catalog.projects.map((p) => `<button class="option-pick" draggable="true" data-builder-project="${p.id}" aria-pressed="${S.project === p.id}"><div class="mini-art">${art(p.id, null, true)}</div>${esc(p.name)}</button>`).join("")}</div></section><section class="glass panel"><div class="field-top"><div class="panel-heading"><span class="step-number">2</span><h2>Play with the details</h2></div>${unitControl()}</div><div class="form-grid">${optionFields()}</div>${colorPicker()}<p class="small muted" style="margin:18px 0 0">Changes update the concept illustration. Exact cutting geometry is calculated when you generate the PDF.</p></section><details class="glass panel small muted"><summary>What about necklines, sleeves, bows and other details?</summary><p style="margin:14px 0 0">This version includes only the options shown for each draft. The boxy top has a fixed faced neckline and cut-on sleeves. New necklines, set-in sleeves, collars, bows and mixed-garment combinations need a new checked draft; they cannot be attached as printable components here.</p></details></div><aside class="glass preview-panel builder-preview"><div class="workspace-art builder-canvas" id="builder-art">${art()}</div><div class="preview-body"><span class="eyebrow">Your starting shape</span><h3>${esc(project().name)}</h3><p>${esc(project().description)}</p><span class="badge">Concept illustration · not to scale</span><div class="actions">${button("Reset this shape", 'data-action="reset-builder"', "tertiary")}${button("Add my measurements " + icon("arrow"), 'data-route="workspace"', "primary full-width")}</div></div><div class="preview-foot">Generative mode builds a fresh draft from your brief. Classic drafts remain available. Always sew a test make first.</div></aside></div>`;
   }
   function request() {
     const p = project(),
       m = {};
-    p.measurements.forEach((f) => {
+    (p.measurements || []).forEach((f) => {
       const v = S.measurements[f.key];
       if (v !== "" && v !== null && v !== undefined) m[f.key] = Number(v);
     });
     const options = {};
-    p.options.forEach((o) => {
+    (p.options || []).forEach((o) => {
       const v = opts()[o.key];
       options[o.key] = o.type === "number" ? (v === "" ? NaN : Number(v)) : v;
     });
-    return {
+    const payload = {
       project: S.project,
       level: S.level,
       units: S.units,
@@ -701,6 +803,16 @@
       measurements: m,
       options,
     };
+    if (S.project === "generate") {
+      // Design brief only — freeform S.notes stay in the browser.
+      const spec = {
+        ...activeSpec(),
+        title: payload.name,
+        notes: String(activeSpec().notes || "").slice(0, 2000),
+      };
+      payload.spec = spec;
+    }
+    return payload;
   }
   function validateRequest(r, requireAll = true) {
     const errors = [],
@@ -733,6 +845,37 @@
     if (!r.options || typeof r.options !== "object" || Array.isArray(r.options))
       return [...errors, "Options must be an object."];
     const convert = (n) => (r.units === "cm" ? n / 2.54 : n);
+    if (r.project === "generate") {
+      if (!r.spec || typeof r.spec !== "object")
+        errors.push("Describe what you want to make before generating.");
+      const fields = p.measurements || [];
+      Object.keys(r.measurements).forEach((k) => {
+        if (!fields.some((f) => f.key === k))
+          errors.push("Unexpected measurement: " + k);
+      });
+      fields.forEach((f) => {
+        const v = r.measurements[f.key];
+        if (v === undefined) return;
+        if (
+          typeof v !== "number" ||
+          !Number.isFinite(v) ||
+          convert(v) < f.min - 0.0001 ||
+          convert(v) > f.max + 0.0001
+        )
+          errors.push(
+            `${f.label} must be ${r.units === "cm" ? round(f.min * 2.54) : f.min}–${r.units === "cm" ? round(f.max * 2.54) : f.max} ${r.units}.`,
+          );
+      });
+      const clothing = ["skirt", "pants", "shorts", "top", "dress", "robe", "jacket"];
+      const bodyKeys = ["bust", "waist", "hip", "chest"];
+      if (
+        requireAll &&
+        clothing.includes(r.spec?.category) &&
+        !bodyKeys.some((k) => Number.isFinite(r.measurements[k]))
+      )
+        errors.push("Enter at least one body measurement (bust, waist, or hip).");
+      return errors;
+    }
     Object.keys(r.measurements).forEach((k) => {
       if (!p.measurements.some((f) => f.key === k))
         errors.push("Unexpected measurement: " + k);
@@ -800,7 +943,7 @@
   }
   function workspaceDesign() {
     const p = project();
-    return `${heading("Your pattern workspace", "Let’s make it <em>yours.</em>", "Choose your measurements and instruction detail. We’ll calculate the draft, plan the fabric and verify the PDF before you download it.")}<div class="workspace-grid"><form id="pattern-form" class="stack" novalidate><section class="glass panel"><div class="panel-heading"><span class="step-number">1</span><h2>The starting point</h2></div><div class="form-grid"><div class="field full"><label for="workspace-project">Supported pattern</label><select id="workspace-project">${S.catalog.projects.map((x) => `<option value="${x.id}" ${x.id === S.project ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div><div class="field full"><label for="workspace-name">Project name <span class="muted">(optional)</span></label><input type="text" id="workspace-name" maxlength="80" value="${esc(S.name)}" placeholder="${esc(p.name)}" autocomplete="off"></div>${optionFields()}</div>${colorPicker()}</section><section class="glass panel"><div class="field-top"><div><div class="panel-heading"><span class="step-number">2</span><h2>${p.measurements.length ? "Your measurements" : "Your project dimensions"}</h2></div></div>${unitControl()}</div>${p.measurements.length ? `<p class="small muted">Measure your body, not a clothing size. The draft adds its own wearing ease. Required fields are marked *.</p><div class="form-grid">${p.measurements.map((f) => numberField("measure-" + f.key, f.label, S.measurements[f.key], f.min, f.max, S.units, `data-measure="${f.key}"`, f.required, f.help)).join("")}</div><div class="divider"></div><label class="check"><input type="checkbox" id="sample-toggle" ${S.sample ? "checked" : ""}><span><b>Try clearly labelled sample measurements</b>For exploring the output. These are not your personal measurements. Turning this off clears the sample values.</span></label>${S.sample ? '<p class="notice warning" style="margin-top:14px">Sample mode is on. The PDF title will identify this as a sample, even if you adjust the numbers.</p>' : ""}` : `<p class="small muted">No body measurements are needed for this design. Set the dimensions in the options above; all dimensional options use ${S.units === "cm" ? "centimetres" : "inches"}.</p>`}</section><section class="glass panel"><div class="panel-heading"><span class="step-number">3</span><h2>At your own pace</h2></div><p class="small muted">Five starting points for instruction detail. Pattern geometry stays the same at every level.</p><div class="skill-grid" role="group" aria-label="Sewing experience">${PERSONAS.map((x) => `<button type="button" class="skill-choice" data-level="${x.value}" aria-pressed="${S.level === x.value}"><span aria-hidden="true">${x.icon}</span>${x.name}</button>`).join("")}</div><p class="small muted" id="level-description">${esc(PERSONAS.find((x) => x.value === S.level)?.text || "A custom instruction level, using the original engine’s ten-level scale.")}</p><details class="small muted"><summary>Fine-tune the instruction level (1–10)</summary><div class="field" style="margin-top:12px"><label for="exact-level">Exact instruction level</label><select id="exact-level">${S.catalog.levels.map((l) => `<option value="${l.value}" ${l.value === S.level ? "selected" : ""}>${l.value} — ${esc(l.label)}</option>`).join("")}</select></div></details>${instructionStyle()}</section><section class="glass panel"><div class="panel-heading"><span class="step-number">4</span><h2>Fabric, paper & notes</h2></div><div class="form-grid"><div class="field"><label for="paper">Print-at-home paper</label><select id="paper"><option value="letter" ${S.paper === "letter" ? "selected" : ""}>US Letter</option><option value="a4" ${S.paper === "a4" ? "selected" : ""}>A4</option></select><small>Same true-scale pieces, a different paper size.</small></div>${numberField("fabric-width", "Usable fabric width", S.fabric_width, S.catalog.fabric_width.min, S.catalog.fabric_width.max, "in", "data-fabric-width", true, "Always entered in inches, including in cm mode.", false)}<div class="field full"><label for="project-notes">Notes for your future self</label><textarea id="project-notes" maxlength="4000" placeholder="Fabric ideas, reference details, fitting notes…">${esc(S.notes)}</textarea><small>Notes stay in your tab unless you save a studio project. They are not sent for previews or PDF generation and do not change the pattern.</small></div></div><div class="notice" style="margin-top:18px">${esc(p.warnings?.join(" ") || "Use a suitable woven fabric and make a test version first. The PDF includes materials, construction steps and a calculated cutting plan.")}</div></section><section class="glass panel"><div class="panel-heading"><span class="step-number">5</span><h2>Ready for the making</h2></div><p class="small muted">Only entered measurements, the title, and supported pattern settings are sent to this app’s server. Photos and project notes stay in the browser.</p><div class="notice">These drafts pass computational checks. They have not been physically sewn or fit-tested. Sew a test version first, and verify your printer’s scale before cutting.</div><div class="actions"><button class="button primary" id="generate-button" type="submit" ${S.generation ? "disabled" : ""}>${icon("download")} ${S.generation ? "Checking your pattern…" : "Generate my checked PDF"}</button>${button("Save project", 'data-action="save"', "secondary")}</div><div id="generation-result">${generationResult()}</div><p class="status-line" id="print-output-description">${rectanglesOnly() ? "This design produces a rectangular cutting list and instruction booklet." : "Includes tiled pieces, a scale-check page, instructions and cutting plan."} SVG and large-format PDF export are not included in this version.</p></section></form>${preview()}</div>`;
+    return `${heading("Your pattern workspace", "Let’s make it <em>yours.</em>", "Choose your measurements and instruction detail. We’ll calculate the draft, plan the fabric and verify the PDF before you download it.")}<div class="workspace-grid"><form id="pattern-form" class="stack" novalidate><section class="glass panel"><div class="panel-heading"><span class="step-number">1</span><h2>The starting point</h2></div><div class="form-grid"><div class="field full"><label for="workspace-project">Pattern mode</label><select id="workspace-project">${S.catalog.projects.map((x) => `<option value="${x.id}" ${x.id === S.project ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div><div class="field full"><label for="workspace-name">Project name <span class="muted">(optional)</span></label><input type="text" id="workspace-name" maxlength="80" value="${esc(S.name)}" placeholder="${esc(p.name)}" autocomplete="off"></div>${optionFields()}</div>${colorPicker()}</section><section class="glass panel"><div class="field-top"><div><div class="panel-heading"><span class="step-number">2</span><h2>${p.measurements.length ? "Your measurements" : "Your project dimensions"}</h2></div></div>${unitControl()}</div>${p.measurements.length ? `<p class="small muted">Measure your body, not a clothing size. The draft adds its own wearing ease. Required fields are marked *.</p><div class="form-grid">${p.measurements.map((f) => numberField("measure-" + f.key, f.label, S.measurements[f.key], f.min, f.max, S.units, `data-measure="${f.key}"`, f.required, f.help)).join("")}</div><div class="divider"></div><label class="check"><input type="checkbox" id="sample-toggle" ${S.sample ? "checked" : ""}><span><b>Try clearly labelled sample measurements</b>For exploring the output. These are not your personal measurements. Turning this off clears the sample values.</span></label>${S.sample ? '<p class="notice warning" style="margin-top:14px">Sample mode is on. The PDF title will identify this as a sample, even if you adjust the numbers.</p>' : ""}` : `<p class="small muted">No body measurements are needed for this design. Set the dimensions in the options above; all dimensional options use ${S.units === "cm" ? "centimetres" : "inches"}.</p>`}</section><section class="glass panel"><div class="panel-heading"><span class="step-number">3</span><h2>At your own pace</h2></div><p class="small muted">Five starting points for instruction detail. Pattern geometry stays the same at every level.</p><div class="skill-grid" role="group" aria-label="Sewing experience">${PERSONAS.map((x) => `<button type="button" class="skill-choice" data-level="${x.value}" aria-pressed="${S.level === x.value}"><span aria-hidden="true">${x.icon}</span>${x.name}</button>`).join("")}</div><p class="small muted" id="level-description">${esc(PERSONAS.find((x) => x.value === S.level)?.text || "A custom instruction level, using the original engine’s ten-level scale.")}</p><details class="small muted"><summary>Fine-tune the instruction level (1–10)</summary><div class="field" style="margin-top:12px"><label for="exact-level">Exact instruction level</label><select id="exact-level">${S.catalog.levels.map((l) => `<option value="${l.value}" ${l.value === S.level ? "selected" : ""}>${l.value} — ${esc(l.label)}</option>`).join("")}</select></div></details>${instructionStyle()}</section><section class="glass panel"><div class="panel-heading"><span class="step-number">4</span><h2>Fabric, paper & notes</h2></div><div class="form-grid"><div class="field"><label for="paper">Print-at-home paper</label><select id="paper"><option value="letter" ${S.paper === "letter" ? "selected" : ""}>US Letter</option><option value="a4" ${S.paper === "a4" ? "selected" : ""}>A4</option></select><small>Same true-scale pieces, a different paper size.</small></div>${numberField("fabric-width", "Usable fabric width", S.fabric_width, S.catalog.fabric_width.min, S.catalog.fabric_width.max, "in", "data-fabric-width", true, "Always entered in inches, including in cm mode.", false)}<div class="field full"><label for="project-notes">Notes for your future self</label><textarea id="project-notes" maxlength="4000" placeholder="Fabric ideas, reference details, fitting notes…">${esc(S.notes)}</textarea><small>Notes stay in your tab unless you save a studio project. They are not sent for previews or PDF generation and do not change the pattern.</small></div></div><div class="notice" style="margin-top:18px">${esc(p.warnings?.join(" ") || "Use a suitable woven fabric and make a test version first. The PDF includes materials, construction steps and a calculated cutting plan.")}</div></section><section class="glass panel"><div class="panel-heading"><span class="step-number">5</span><h2>Ready for the making</h2></div><p class="small muted">Only entered measurements, the title, and supported pattern settings are sent to this app’s server. Photos and project notes stay in the browser.</p><div class="notice">These drafts pass computational checks. They have not been physically sewn or fit-tested. Sew a test version first, and verify your printer’s scale before cutting.</div><div class="actions"><button class="button primary" id="generate-button" type="submit" ${S.generation ? "disabled" : ""}>${icon("download")} ${S.generation ? "Checking your pattern…" : "Generate my checked PDF"}</button>${button("Save project", 'data-action="save"', "secondary")}</div><div id="generation-result">${generationResult()}</div><p class="status-line" id="print-output-description">${rectanglesOnly() ? "This design produces a rectangular cutting list and instruction booklet." : "Includes tiled pieces, a scale-check page, instructions and cutting plan."} SVG and large-format PDF export are not included in this version.</p></section></form>${preview()}</div>`;
   }
 
   function workspaceTabs() {
@@ -1654,24 +1797,42 @@
     S.photoVisionNote = "";
     render(false);
     try {
-      if (!globalThis.PatternVision?.classify) {
+      if (!globalThis.PatternVision?.interpret && !globalThis.PatternVision?.classify) {
         S.photoVisionNote =
-          "Local vision is unavailable in this browser session. Choose a draft manually.";
+          "Local vision is unavailable in this browser session. Describe what you’re making below.";
         return;
       }
-      const result = await PatternVision.classify(url);
-      S.photoGuesses = Array.isArray(result.guesses) ? result.guesses : [];
-      S.photoVisionNote = result.note || "";
-      if (S.photoGuesses[0]?.id) {
-        S.photoDraft = S.photoGuesses[0].id;
-        toast(
-          `Looks like ${S.photoGuesses[0].name} — confirm or pick another.`,
-        );
+      let intent;
+      if (PatternVision.interpret) {
+        intent = await PatternVision.interpret(url);
+      } else {
+        const result = await PatternVision.classify(url);
+        intent = result.intent || blankSpec();
+        S.photoGuesses = Array.isArray(result.guesses) ? result.guesses : [];
+        S.photoVisionNote = result.note || "";
+      }
+      if (intent) {
+        applyIntent({
+          ...intent,
+          notes: [intent.notes, S.photoPreserve, S.photoChange]
+            .filter(Boolean)
+            .join("\n"),
+        });
+        S.photoGuesses =
+          S.photoGuesses ||
+          (intent.alternatives || []).map((a) => ({
+            id: a.category,
+            name: String(a.category).replace(/_/g, " "),
+            score: a.score,
+          }));
+        S.photoVisionNote = intent.note || intent.notes || S.photoVisionNote;
+        S.photoDraft = "generate";
+        toast(`Brief ready: ${intent.category} — confirm, then add measurements.`);
       }
     } catch (e) {
       S.photoGuesses = null;
       S.photoVisionNote =
-        "Local vision could not read this photo. Choose the closest supported draft.";
+        "Local vision could not read this photo. Describe the make below and we’ll still synthesize a pattern.";
     } finally {
       S.photoClassifying = false;
       render(false);
@@ -1819,11 +1980,14 @@
       render(false);
       return;
     }
-    if (
-      d.photoGuess &&
-      S.catalog.projects.some((p) => p.id === d.photoGuess)
-    ) {
-      S.photoDraft = d.photoGuess;
+    if (d.photoGuess) {
+      applyIntent({
+        ...activeSpec(),
+        category: d.photoGuess,
+        family: familyFromCategory(d.photoGuess, S.quiz.answers.category),
+        title: "From your photo · " + String(d.photoGuess).replace(/_/g, " "),
+      });
+      S.photoDraft = "generate";
       render(false);
       return;
     }
@@ -1862,33 +2026,12 @@
     if (d.recommendation !== undefined) {
       const r = recommendations()[Number(d.recommendation)];
       if (!r) return;
-      const options = Object.fromEntries(
-        Object.entries(r.options).map(([k, v]) => [
-          k,
-          project(r.id).options.find((o) => o.key === k)?.length
-            ? displayed(v)
-            : v,
-        ]),
-      );
-      setProject(r.id, options);
+      applyIntent(r.spec);
       S.level = Number(S.quiz.answers.experience) || 3;
-      S.notes =
-        Object.entries(S.quiz.answers)
-          .map(([k, v]) => `${k}: ${v}`)
-          .join("\n") +
-        "\nSuggested concept: " +
-        r.name +
-        "\n" +
-        r.detail;
-      S.name = r.name;
+      S.notes = (r.spec.notes || "") + "\n" + r.detail;
+      S.name = r.spec.title || r.name;
       S.sample = false;
       S.measurements = {};
-      if (r.measurements)
-        S.notes +=
-          "\nSuggested design dimensions (inches, not body measurements): " +
-          Object.entries(r.measurements)
-            .map(([k, v]) => k + " " + v)
-            .join(", ");
       navigate("workspace");
       return;
     }
@@ -1963,24 +2106,26 @@
         S.photoVisionNote = "";
         render(false);
         break;
-      case "use-reference":
-        setProject(S.photoDraft);
-        S.notes = (
-          "Reference brief (local silhouette classification + your confirmation)\nPreserve: " +
-          [...S.photoKeep, S.photoPreserve].filter(Boolean).join(", ") +
-          "\nChange: " +
-          S.photoChange +
-          "\nSelected starting draft: " +
-          project().name +
-          (S.photoGuesses?.length
-            ? "\nVision top matches: " +
-              S.photoGuesses
-                .map((g) => `${g.name} (${Math.round(clamp01(g.score) * 100)}%)`)
-                .join(", ")
-            : "")
-        ).slice(0, 4000);
+      case "use-reference": {
+        const preserve = [...S.photoKeep, S.photoPreserve].filter(Boolean).join(", ");
+        applyIntent({
+          ...activeSpec(),
+          notes: ("Photo-guided " + activeSpec().category + " · " + activeSpec().silhouette).slice(0, 200),
+        });
+        // Freeform preserve/change stay in browser notes only (after applyIntent).
+        S.notes = [
+          "Reference brief (local silhouette cues + your confirmation — not image analysis)",
+          preserve ? "Preserve: " + preserve : "",
+          S.photoChange ? "Change: " + S.photoChange : "",
+          "Category: " + activeSpec().category,
+        ]
+          .filter(Boolean)
+          .join("\n")
+          .slice(0, 4000);
+        S.photoDraft = "generate";
         navigate("workspace");
         break;
+      }
       case "go-back":
         S.navigatingBack = true;
         navigate(S.routeHistory.pop() || "home");
@@ -2038,6 +2183,7 @@
     }
     if (d.option) {
       const o = project().options.find((x) => x.key === d.option);
+      if (!o) return;
       opts()[o.key] =
         o.type === "boolean"
           ? el.checked
@@ -2046,6 +2192,22 @@
             : el.value;
       changed();
       updatePreview();
+      return;
+    }
+    if (d.intent) {
+      S.spec = { ...activeSpec(), [d.intent]: el.value };
+      S.project = "generate";
+      changed();
+      updatePreview();
+      return;
+    }
+    if (d.intentFeature) {
+      const spec = activeSpec();
+      const set = new Set(spec.features || []);
+      if (el.checked) set.add(d.intentFeature);
+      else set.delete(d.intentFeature);
+      S.spec = { ...spec, features: [...set] };
+      changed();
       return;
     }
     if (el.hasAttribute("data-fabric-width")) {
@@ -2077,11 +2239,28 @@
   document.addEventListener("change", (event) => {
     const el = event.target;
     if (!S.catalog) return;
+    if (el.dataset?.intent) {
+      S.spec = { ...activeSpec(), [el.dataset.intent]: el.value };
+      S.project = "generate";
+      changed();
+      updatePreview();
+      return;
+    }
+    if (el.dataset?.intentFeature) {
+      const spec = activeSpec();
+      const set = new Set(spec.features || []);
+      if (el.checked) set.add(el.dataset.intentFeature);
+      else set.delete(el.dataset.intentFeature);
+      S.spec = { ...spec, features: [...set] };
+      changed();
+      return;
+    }
     switch (el.id) {
       case "workspace-project":
         setProject(el.value);
+        if (el.value === "generate" && !S.spec) S.spec = blankSpec();
         if (S.sample)
-          project().measurements.forEach(
+          (project().measurements || []).forEach(
             (f) => (S.measurements[f.key] = displayed(f.default)),
           );
         render(false);
@@ -2090,9 +2269,10 @@
         S.sample = el.checked;
         S.measurements = {};
         if (S.sample)
-          project().measurements.forEach(
-            (f) => (S.measurements[f.key] = displayed(f.default)),
-          );
+          (project().measurements || [])
+            .filter((f) => f.required || S.project === "generate")
+            .slice(0, S.project === "generate" ? 4 : 99)
+            .forEach((f) => (S.measurements[f.key] = displayed(f.default)));
         changed();
         render(false);
         break;

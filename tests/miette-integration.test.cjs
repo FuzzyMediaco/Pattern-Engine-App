@@ -113,7 +113,12 @@ check("local UI, reference photos, and notes never enter engine requests", () =>
   A.S.photoKeep = ["Silhouette", "Sleeves"];
   A.S.preview = { validation: "geometry-preview" };
   const request = A.request();
-  assert.deepEqual(Object.keys(request).sort(), ["fabric_width", "level", "measurements", "name", "options", "paper", "project", "units"]);
+  const keys = Object.keys(request).sort();
+  assert.deepEqual(
+    keys.filter((k) => k !== "spec"),
+    ["fabric_width", "level", "measurements", "name", "options", "paper", "project", "units"],
+  );
+  if (request.project === "generate") assert(request.spec && typeof request.spec === "object");
   assert(!JSON.stringify(request).includes("Private reference"));
   assert(!JSON.stringify(request).includes("private-photo"));
 });

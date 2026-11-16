@@ -8,24 +8,45 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 from app import main
-from app.catalog import CATALOG, PROJECTS
+from app.catalog import CATALOG, PROJECTS, LEGACY_PROJECTS
+
+
+LEGACY_IDS = {x['id'] for x in LEGACY_PROJECTS}
 
 
 def sample(project='tote', units='in', paper='letter', level=4):
     p = next(p for p in PROJECTS if p['id'] == project)
     factor = 2.54 if units == 'cm' else 1
-    return dict(project=project, name='Test pattern', level=level, units=units,
+    payload = dict(project=project, name='Test pattern', level=level, units=units,
                 paper=paper, fabric_width=44,
-                measurements={x['key']: x['default'] * factor for x in p['measurements']},
+                measurements={x['key']: x['default'] * factor for x in p['measurements']
+                              if project != 'generate' or x['key'] in ('waist', 'hip', 'bust', 'length')},
                 options={x['key']: x['default'] * factor if x.get('length') else x['default']
                          for x in p['options']})
+    if project == 'generate':
+        payload['spec'] = dict(
+            version=1, family='clothing', category='skirt', silhouette='gathered',
+            sleeves='none', closure='elastic', length_class='knee', title='Test pattern',
+            notes='', quiz={}, vision={}, style={}, features=['pockets'], confidence=0.8,
+        )
+        # keep a lean measurement set for generative requests
+        payload['measurements'] = {
+            'waist': 30 * factor, 'hip': 40 * factor, 'length': 24 * factor,
+        }
+    return payload
 
 
 class RequestValidation(unittest.TestCase):
     def test_catalog_covers_exactly_available_drafts(self):
-        self.assertEqual({x['id'] for x in PROJECTS}, {'elastic_pants', 'circle_skirt',
-            'gathered_skirt', 'aline_skirt', 'boxy_top', 'tote', 'envelope_pillow'})
+        self.assertEqual({x['id'] for x in PROJECTS}, LEGACY_IDS | {'generate'})
+        self.assertTrue(CATALOG.get('generative'))
         self.assertEqual(len(CATALOG['levels']), 10)
+
+    def test_generate_accepts_design_intent(self):
+        canonical = main.validate_request(sample('generate'))
+        self.assertEqual(canonical['project'], 'generate')
+        self.assertEqual(canonical['spec']['category'], 'skirt')
+        self.assertIn('waist', canonical['measurements'])
 
     def test_cm_and_inches_canonicalize_to_identical_dimensions(self):
         for p in PROJECTS:
@@ -44,6 +65,8 @@ class RequestValidation(unittest.TestCase):
 
     def test_omitted_options_follow_catalog_defaults_without_sample_measurements(self):
         for project in PROJECTS:
+            if project['id'] == 'generate':
+                continue
             with self.subTest(project=project['id']):
                 req = sample(project['id'])
                 req.pop('options')
@@ -117,7 +140,10 @@ class HTTPBoundary(unittest.TestCase):
 
     def test_catalog_and_health_routes(self):
         self.assertEqual(self.client.get('/api/catalog').status_code, 200)
-        self.assertEqual(len(self.client.get('/api/catalog').json()['projects']), 7)
+        catalog = self.client.get('/api/catalog').json()
+        self.assertEqual(len(catalog['projects']), 8)
+        self.assertTrue(catalog.get('generative'))
+        self.assertEqual(catalog['projects'][0]['id'], 'generate')
         self.assertEqual(self.client.get('/api/health').status_code, 200)
 
     def test_invalid_payload_never_starts_worker(self):

@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 from app import main
-from app.catalog import PROJECTS
+from app.catalog import PROJECTS, LEGACY_PROJECTS
 from app.worker import plain
 try:
     from tests.test_api import sample
@@ -33,6 +33,16 @@ def geometry(preview):
 
 def expected_geometry(request):
     req = main.validate_request(request)
+    if req['project'] == 'generate':
+        from universal.compile import compile_spec
+        draft = compile_spec(req['measurements'], req['spec'], level=req['level'])
+        result = {
+            'pieces': [{'count': p.count, 'cutline': p.cutline(), 'seamline': p.seamline(),
+                        'grain': p.grain} for p in draft['pieces']],
+            'rectangles': [dict(name=n, width=w, height=h, count=c)
+                           for n, w, h, c in draft.get('rects', [])],
+        }
+        return result
     kwargs = dict(req['measurements'], **req['options'])
     if req['project'] == 'circle_skirt':
         kwargs['fabric_width'] = req['fabric_width']
@@ -50,7 +60,7 @@ class RealGeometryPreview(unittest.TestCase):
     def test_all_seven_preview_real_geometry_units_and_instruction_levels(self):
         evidence = []
         with TestClient(main.app) as client:
-            for project in PROJECTS:
+            for project in LEGACY_PROJECTS:
                 pid = project['id']
                 previews = []
                 for units, level in [('in', 1), ('cm', 1), ('in', 9)]:

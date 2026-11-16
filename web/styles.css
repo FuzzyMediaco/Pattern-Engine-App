@@ -1,24 +1,23 @@
 :root {
-  --ink: #382d35;
-  --muted: #75646e;
-  --rose: #815768;
-  --rose-dark: #6c4455;
-  --rose-light: #e8d1db;
-  --line: rgba(122, 83, 103, 0.17);
-  --glass: rgba(255, 255, 255, 0.6);
-  --paper: #fbf8f8;
+  --ink: #3d3350;
+  --muted: #6f6480;
+  --rose: #7a6a94;
+  --rose-dark: #5d4f73;
+  --rose-light: #ddd3e8;
+  --line: rgba(90, 72, 120, 0.14);
+  --glass: rgba(255, 255, 255, 0.78);
+  --paper: #f7f4fb;
   --success: #44664e;
-  --radius: 25px;
-  --shadow: 0 14px 42px rgba(91, 55, 74, 0.06);
+  --radius: 22px;
+  --shadow: 0 10px 28px rgba(70, 55, 100, 0.08);
   font-family:
-    Inter,
-    ui-sans-serif,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
+    "Iowan Old Style",
+    "Palatino Linotype",
+    Palatino,
+    Georgia,
+    serif;
   color: var(--ink);
-  background: #f4ecee;
+  background: #ebe6f2;
   font-synthesis: none;
   line-height: 1.55;
   scroll-behavior: smooth;
@@ -30,7 +29,7 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: linear-gradient(135deg, #faf5f2 0, #f4e9ee 48%, #eee9f1 100%);
+  background: #ebe6f2;
   padding-bottom: 135px;
 }
 button,
