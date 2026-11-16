@@ -12,3 +12,7 @@ agent-tools/
 bundle/
 uploads/
 .cursor/
+
+*.skill
+out/
+__pycache__/

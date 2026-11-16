@@ -511,17 +511,26 @@ class LayoutDiagram(Flowable):
             lab = (it["letter"]+" " if it["letter"] else "")+it["name"]
             c.setFont("Helvetica", 7 if it["w"]*s > 60 else 5.5); c.drawCentredString(cx, cy-2, lab)
 
+def _rl_escape(text):
+    """Escape text for ReportLab Paragraph so visitor strings cannot inject markup."""
+    from xml.sax.saxutils import escape
+    return escape("" if text is None else str(text))
+
+
 def _booklet(path, meta, pieces, report, pagesize):
     ss = getSampleStyleSheet()
     B = ParagraphStyle("B", parent=ss["Normal"], fontSize=10.5, leading=14.5)
     H = ParagraphStyle("H", parent=ss["Heading2"], spaceBefore=10, spaceAfter=4, keepWithNext=1)
     S = ParagraphStyle("S", parent=B, fontName="Helvetica-Bold", fontSize=11.5, spaceBefore=8)
     T = ParagraphStyle("T", parent=B, leftIndent=14, textColor=colors.Color(.25, .25, .25), fontSize=9.5, leading=12.5)
+    safe_title = _rl_escape(meta.get("title", "Pattern"))
+    safe_level_name = _rl_escape(meta.get("level_name", ""))
+    safe_desc = _rl_escape(meta.get("description", ""))
     doc = SimpleDocTemplate(path, pagesize=pagesize, leftMargin=50, rightMargin=50, topMargin=50, bottomMargin=50,
-                            title=meta["title"])
-    st = [Paragraph(meta["title"], ss["Title"]),
-          Paragraph(f"Instruction level {meta.get('level', 5)} of 10 - {meta.get('level_name', '')}", ss["Italic"]),
-          Spacer(1, 8), Paragraph(meta.get("description", ""), B)]
+                            title=safe_title)
+    st = [Paragraph(safe_title, ss["Title"]),
+          Paragraph(f"Instruction level {_rl_escape(meta.get('level', 5))} of 10 - {safe_level_name}", ss["Italic"]),
+          Spacer(1, 8), Paragraph(safe_desc, B)]
     def table(title, rows, widths=None):
         if not rows: return
         t = Table([[Paragraph(str(x), B) for x in r] for r in rows], colWidths=widths, hAlign="LEFT")
@@ -566,25 +575,29 @@ def build_pdf(out, pieces, meta, report=None, paper="letter"):
     pagesize = letter if paper == "letter" else A4
     for i, p in enumerate(pieces):
         if not p.letter: p.letter = chr(65+i)
-    tmp = tempfile.mkdtemp(); b = os.path.join(tmp, "b.pdf"); t = os.path.join(tmp, "t.pdf")
-    _booklet(b, meta, pieces, report, pagesize)
-    nb = len(PdfReader(b).pages)
-    if not pieces:                      # rectangles-only project: booklet is the whole pattern
-        os.replace(b, out) if False else __import__("shutil").copy(b, out)
-        return dict(place={}, cols=0, rows=0, used=[], booklet_pages=nb, pagesize=pagesize)
-    place, cols, rows = layout(pieces)
-    c = canvas.Canvas(t, pagesize=pagesize)
-    # dry run to learn which tiles are used
-    dry = canvas.Canvas(os.path.join(tmp, "d.pdf"), pagesize=pagesize)
-    used = _draw_tiles(dry, pieces, place, cols, rows, meta, pagesize, 0)
-    _check_page(c, pieces, place, cols, rows, used, meta, pagesize, nb+2)
-    _draw_tiles(c, pieces, place, cols, rows, meta, pagesize, nb+2)
-    c.save()
-    w = PdfWriter()
-    for f in (b, t):
-        for pg in PdfReader(f).pages: w.add_page(pg)
-    with open(out, "wb") as fh: w.write(fh)
-    return dict(place=place, cols=cols, rows=rows, used=used, booklet_pages=nb, pagesize=pagesize)
+    tmp = tempfile.mkdtemp()
+    try:
+        b = os.path.join(tmp, "b.pdf"); t = os.path.join(tmp, "t.pdf")
+        _booklet(b, meta, pieces, report, pagesize)
+        nb = len(PdfReader(b).pages)
+        if not pieces:                      # rectangles-only project: booklet is the whole pattern
+            shutil.copy(b, out)
+            return dict(place={}, cols=0, rows=0, used=[], booklet_pages=nb, pagesize=pagesize)
+        place, cols, rows = layout(pieces)
+        c = canvas.Canvas(t, pagesize=pagesize)
+        # dry run to learn which tiles are used
+        dry = canvas.Canvas(os.path.join(tmp, "d.pdf"), pagesize=pagesize)
+        used = _draw_tiles(dry, pieces, place, cols, rows, meta, pagesize, 0)
+        _check_page(c, pieces, place, cols, rows, used, meta, pagesize, nb+2)
+        _draw_tiles(c, pieces, place, cols, rows, meta, pagesize, nb+2)
+        c.save()
+        w = PdfWriter()
+        for f in (b, t):
+            for pg in PdfReader(f).pages: w.add_page(pg)
+        with open(out, "wb") as fh: w.write(fh)
+        return dict(place=place, cols=cols, rows=rows, used=used, booklet_pages=nb, pagesize=pagesize)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 # ------------------------------------------------- end-to-end PDF re-measure
 def make(draft, meta, out, paper="letter", fabric_width=44):
