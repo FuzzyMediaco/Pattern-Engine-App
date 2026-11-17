@@ -18,3 +18,10 @@ out/
 output/
 outputs/
 *.log
+
+dist/
+tmp/
+
+web/studio.js
+web/studio.css
+web/studio.js.LEGAL.txt

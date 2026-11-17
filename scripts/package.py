@@ -6,13 +6,13 @@ import json
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT.parent / 'Pattern-Engine-Miette-source.zip'
+OUTPUT = ROOT.parent / 'Pattern-Engine-source.zip'
 ROOT_FILES = {'README.md', 'requirements.txt', 'requirements-dev.txt', 'Dockerfile',
-              'compose.yaml', '.dockerignore', '.gitignore'}
-SOURCE_DIRS = {'app', 'web', 'engine', 'tests', 'docs', 'archive', 'qa', 'scripts'}
+              'compose.yaml', '.dockerignore', '.gitignore', 'package.json', 'package-lock.json', 'DESIGN.md', 'THIRD-PARTY-NOTICES.txt'}
+SOURCE_DIRS = {'app', 'web', 'engine', 'tests', 'docs', 'archive', 'qa', 'scripts', 'studio'}
 SOURCE_SUFFIXES = {
     '.py', '.md', '.html', '.css', '.js', '.txt', '.json', '.yaml', '.yml',
-    '.svg', '.cjs', '.png', '.webmanifest',
+    '.svg', '.cjs', '.mjs', '.png', '.webmanifest',
 }
 EXCLUDED_PARTS = {'__pycache__', '.pytest_cache', 'node_modules', '.venv', 'venv', '.git', 'tmp', 'dist'}
 

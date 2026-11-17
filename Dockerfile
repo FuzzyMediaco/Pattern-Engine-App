@@ -1,24 +1,20 @@
-FROM python:3.12-slim
-
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1
-
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends poppler-utils \
-    && rm -rf /var/lib/apt/lists/* \
-    && groupadd --gid 10001 pattern \
-    && useradd --uid 10001 --gid pattern --no-create-home pattern
-
+FROM node:24-alpine AS build
 WORKDIR /app
-COPY requirements.txt ./requirements.txt
-RUN python -m pip install --no-cache-dir -r requirements.txt
-COPY --chown=pattern:pattern app ./app
-COPY --chown=pattern:pattern engine ./engine
-COPY --chown=pattern:pattern web ./web
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY THIRD-PARTY-NOTICES.txt ./
+COPY studio ./studio
+COPY scripts ./scripts
+COPY web ./web
+COPY tests ./tests
+RUN npm run build
 
-USER 10001:10001
+FROM node:24-alpine
+WORKDIR /app
+ENV PORT=8000 NODE_ENV=production
+COPY --from=build --chown=node:node /app/dist/worker.mjs ./dist/worker.mjs
+COPY --from=build --chown=node:node /app/scripts/serve.mjs ./scripts/serve.mjs
+USER node
 EXPOSE 8000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)" || exit 1
-CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--no-access-log"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD node -e "fetch('http://127.0.0.1:8000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+CMD ["node", "scripts/serve.mjs"]

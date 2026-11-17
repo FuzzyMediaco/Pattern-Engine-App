@@ -1,66 +1,56 @@
-# Pattern Engine
+# Pattern Engine 3
 
-A generative sewing-pattern studio. Give it a photo, quiz answers, the right measurements for that make, and a skill level — it **synthesizes a brand-new, checked pattern** (not a fixed draft from a library). The quiz branches: soft toys ask for finished sizes, shirts ask for body fit, pants ask for rise and outseam.
+A working sewing-pattern application with an embedded parametric drafting engine and vector PDF exporter.
 
-Monochrome light-purple / white UI. Local silhouette vision in the browser (no LLM). Print-at-home PDFs with geometry and scale checks.
+Live app: https://pattern-engine.fuzzymedia.workers.dev/
 
-The PDFs have computational geometry and scale checks. No pattern has been physically sewn and fit-tested. Make a test garment in inexpensive fabric before cutting your final material.
+## Use it
 
-## Start locally
+Choose a construction, enter body measurements or finished dimensions, choose paper and seam allowance, and select **Generate PDF**. It calculates real cutting pieces and downloads the print file. There is no sample mode or required backend connection in the browser workflow.
 
-Requires Python 3.12 and Poppler (`pdftoppm`). On Debian or Ubuntu:
+**Download app** saves a complete standalone HTML file containing the UI, drafting algorithms, dependency code and PDF renderer. Open it in a browser to run the tool locally. Project JSON files make portable backups; browser storage holds local saves.
 
-```sh
-sudo apt-get update
-sudo apt-get install -y python3-venv poppler-utils
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install -r requirements.txt
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8743 --workers 1
-```
+## Implemented construction types
 
-Open <http://127.0.0.1:8743>. On a phone (HTTPS live site), use **Add to Home Screen** / **Install app** to install Pattern Engine as a PWA.
+Kimono robe, hoodie, sweatshirt, joggers, complete sweatsuit, tailored sport-coat jacket, button-down shirt, T-shirt, circle skirt, zero-waste top, stretch-knit gloves, stuffed animal, octopus plush, shark plush, boxed tote, envelope cushion and custom pieces.
 
-On macOS, install Poppler with `brew install poppler`. On Windows, use WSL2 or Docker.
+Garment and several toy drafts use the MIT-licensed FreeSewing 4.10.2 collection. The kimono, stretch glove, simple animal, tote, cushion and custom geometric drafting algorithms are in this repository. Custom pieces accept rectangles, ellipses and polygon coordinates, with explicit cut counts and notes.
 
-```sh
-docker compose up --build
-```
+The listed constructions are implemented. This is not an arbitrary-image-to-perfect-garment solver. Stretch gloves are a simple two-panel knit construction, not a leather-glove draft. Complex garment construction requires sewing skills. Print the calibration page and make a test version before using final fabric; computational checks cannot establish physical fit.
 
-## What it does
+## Exports
 
-- **Generative custom patterns:** a `DesignIntent` brief (from quiz, photo, or manual cues) + body measurements + skill level → freshly composed pattern pieces, fabric plan, and instructions.
-- **Categories:** skirts, pants/shorts, tops, dresses, robes, bags, pillows, blankets, soft toys (softie / octopus / plush), scarves, and more construction strategies — algorithms, not SKUs.
-- **Local photo brief:** silhouette vision runs in your browser only. Images are never uploaded for vision or sent to an LLM.
-- **Skill-scaled instructions:** level 1–10 changes explanation depth, never geometry.
-- **My Studio:** browser-local project save / JSON backup.
+- Tiled Letter and A4 PDFs at actual size with 5 mm overlap, registration borders and per-piece row/column maps.
+- A0 copyshop sheets and one full-size PDF sheet per piece.
+- Full-size vector SVG and portable project JSON.
+- PDFs include a 100 mm square, an exact four-inch ruler, cutting labels, material notes, construction sequence and measurement record.
 
-## Print a pattern
+## Build and run
 
-1. Start from the quiz, a reference photo, or generative workspace cues.
-2. Enter measurements (or labeled sample values), paper size, and fabric width.
-3. Generate the PDF. The server drafts in an isolated temp workspace, checks geometry, and verifies print scale before responding.
-4. Print the check page at **100% / Actual size**. Measure the test square before the remaining tiles.
-5. Sew a muslin / test version before cutting final fabric.
-
-## Tests
+Node.js 24. No API keys or credentials are required for local use.
 
 ```sh
-python -m pip install -r requirements-dev.txt
-python -m unittest discover -s tests -v
-PATTERN_FULL_TESTS=1 python -m unittest discover -s tests -v
-node tests/frontend.test.cjs .
-node tests/paste-backup.test.cjs .
+npm ci
+npm run build
+npm test
+npm start
 ```
 
-## Source layout
+Open http://localhost:8743. `PORT` can override the port. `docker compose up --build` runs the same Node application on localhost:8000.
+
+The build produces `dist/worker.mjs`, `dist/Pattern-Engine.html`, `dist/build-manifest.json`, and `web/studio.js` / `web/studio.css`. All dependencies are pinned in the lockfile. The HTML and PDF engine use no external CDN or runtime AI service.
+
+## Code map
 
 | Path | Purpose |
 | --- | --- |
-| `web/` | Studio UI (no build step, no CDN) |
-| `app/` | FastAPI API, catalog, isolated generation worker |
-| `engine/scripts/universal/` | Generative synthesizer, schema, compile, instructions |
-| `engine/scripts/` | Classic drafts + patternkit primitives |
-| `tests/` | API, engine, frontend regression tests |
-| `docs/` | Architecture, deployment, security notes |
-| `archive/` | Preserved original bundles |
+| studio/catalog.mjs | Construction registry, required measurements and supported options |
+| studio/draft.mjs | Validation, FreeSewing adapter, custom geometry, seam offsets and layout |
+| studio/pdf.mjs | True-scale vector export, tiling, calibration and sewing booklet |
+| studio/browser.mjs | Working interface, project storage, import/export and local generation |
+| studio/cloudflare-worker.mjs | Production HTTP API and app distribution |
+| scripts/build.mjs | Reproducible browser, standalone HTML and Worker builds |
+| tests/studio.test.mjs | Geometry, dimension, export, API and application regression checks |
+| DESIGN.md | Interface tokens, behaviours and responsive contract |
+
+`app/`, `engine/`, the earlier frontend files and Python tests are retained as historical v2 implementation. They are not used by the v3 workspace or production Worker. The default npm checks exercise v3. See docs/ARCHITECTURE.md, docs/DEPLOYMENT.md and docs/QA-v3.md for current implementation and verification.
