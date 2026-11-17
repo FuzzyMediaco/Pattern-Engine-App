@@ -59,6 +59,41 @@ for origin in ALLOWED_ORIGINS:
         raise ValueError('PATTERN_ALLOWED_ORIGINS entries must be exact HTTP(S) origins')
 
 
+def _normalize_origin(scheme: str, host: str) -> str:
+    scheme = (scheme or 'https').split(',')[0].strip().lower()
+    host = (host or '').split(',')[0].strip().lower()
+    if scheme == 'https' and host.endswith(':443'):
+        host = host[:-4]
+    if scheme == 'http' and host.endswith(':80'):
+        host = host[:-3]
+    return f'{scheme}://{host}'.rstrip('/')
+
+
+def request_public_origin(request: Request) -> str:
+    """Public site origin, using proxy headers when the app sits behind a host."""
+    proto = request.headers.get('x-forwarded-proto') or request.url.scheme or 'https'
+    host = (
+        request.headers.get('x-forwarded-host')
+        or request.headers.get('host')
+        or request.url.netloc
+    )
+    return _normalize_origin(proto, host)
+
+
+def origin_allowed(request: Request, origin: str | None) -> bool:
+    """Allow same-site requests even when the ASGI URL is an internal proxy target."""
+    if not origin:
+        return True
+    origin = origin.strip().rstrip('/')
+    if origin in ALLOWED_ORIGINS:
+        return True
+    public = request_public_origin(request)
+    if origin == public:
+        return True
+    # Match host even if the edge terminates TLS and inner scheme differs.
+    return bool(urlsplit(origin).netloc) and urlsplit(origin).netloc.lower() == urlsplit(public).netloc.lower()
+
+
 class ValidationError(ValueError):
     pass
 
@@ -313,9 +348,8 @@ def catalog():
 
 async def draft_response(request: Request, *, preview: bool = False):
     origin = request.headers.get('origin')
-    same_origin = f'{request.url.scheme}://{request.url.netloc}'
-    if origin and origin != same_origin and origin not in ALLOWED_ORIGINS:
-        raise HTTPException(403, 'Use the Pattern Engine app on this server to generate a pattern.')
+    if not origin_allowed(request, origin):
+        raise HTTPException(403, 'Open Pattern Engine at its own site address to generate a pattern.')
     if not origin and request.headers.get('sec-fetch-site') == 'cross-site':
         raise HTTPException(403, 'Cross-site pattern requests are not allowed.')
     if request.headers.get('content-type', '').split(';')[0].strip().lower() != 'application/json':

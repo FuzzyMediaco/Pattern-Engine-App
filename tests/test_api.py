@@ -228,6 +228,24 @@ class TransportSecurity(unittest.TestCase):
             self.assertEqual(response.status_code, 415)
             worker.assert_not_called()
 
+    def test_proxied_public_origin_is_accepted(self):
+        """Published hosts sit behind a proxy; Origin must match the public host, not the inner URL."""
+        with TestClient(main.app) as client, patch.object(main, 'run_pattern', return_value=main.PatternResult(
+            b'%PDF-1.4', 'test.pdf', 1, 'geometry-and-raster-scale',
+        )) as worker:
+            response = client.post(
+                '/api/pattern',
+                json=sample(),
+                headers={
+                    'Origin': 'https://pattern-studio.apps.grok.bot',
+                    'Host': 'pattern-studio.apps.grok.bot',
+                    'X-Forwarded-Proto': 'https',
+                    'X-Forwarded-Host': 'pattern-studio.apps.grok.bot',
+                },
+            )
+            self.assertEqual(response.status_code, 200, response.text[:300])
+            worker.assert_called_once()
+
     def test_security_and_private_cache_headers(self):
         with TestClient(main.app) as client:
             response = client.get('/api/catalog')
