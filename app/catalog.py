@@ -25,7 +25,7 @@ def select(key, label, default, choices):
                 choices=[dict(value=v, label=label) for v, label in choices])
 
 
-# Legacy named drafts remain available; the primary product path is `generate`.
+# Named parametric drafts remain for engine/regression tests; the product UI is generative.
 LEGACY_PROJECTS = [
     dict(id='elastic_pants', name='Everyday lounge pants', category='Clothing',
          description='Pull-on woven pants with an elastic casing and adjustable leg opening.',

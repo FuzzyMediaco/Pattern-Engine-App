@@ -139,22 +139,37 @@ def _validate_generate(raw: dict, units: str, paper: str, level: int, fabric_wid
     factor = 2.54 if units == 'cm' else 1
     measurements = _mapping(raw.get('measurements', {}), 'Measurements')
     known = measure_mod.FIELDS
-    if set(measurements) - set(known) - {'width', 'height', 'insert'}:
-        # allow soft-good dimension aliases used by the synthesizer
-        extra = set(measurements) - set(known) - {'width', 'height', 'insert'}
-        if extra:
-            raise ValidationError('Unsupported measurement fields: ' + ', '.join(sorted(extra)))
+    # Finished-size aliases for soft toys / bags / home goods (also may collide with
+    # body field names like height/head — soft categories always use finished bounds).
+    soft_aliases = {'width', 'height', 'insert', 'depth', 'strap_len', 'head'}
+    soft_categories = {
+        'octopus', 'softie', 'plush_animal', 'bag', 'pouch', 'pillow', 'blanket',
+        'curtain', 'runner', 'apron', 'scarf', 'scrunchie', 'bib', 'generic_panel',
+    }
+    use_soft = spec.get('category') in soft_categories
+    allowed_extra = soft_aliases
+    extra = set(measurements) - set(known) - allowed_extra
+    if extra:
+        raise ValidationError('Unsupported measurement fields: ' + ', '.join(sorted(extra)))
     normalized = {}
     for key, value in measurements.items():
-        if key in known:
+        if use_soft and key in soft_aliases:
+            num = _number(value, key, 1 * factor, 120 * factor)
+            normalized[key] = round(num / factor, 10)
+        elif key in known:
             label, _help, lo, hi = known[key]
             num = _number(value, label, lo * factor, hi * factor)
             normalized[key] = round(num / factor, 10)
         else:
-            # width/height/insert for home & toys — inches after conversion
+            # width/insert/depth/strap_len for mixed briefs — inches after conversion
             num = _number(value, key, 1 * factor, 120 * factor)
             normalized[key] = round(num / factor, 10)
-    # Merge numeric style lengths from options.style already inside spec
+    # Merge finished-size aliases into style so synthesizer cues stay in sync.
+    style = dict(spec.get('style') or {})
+    for key in soft_aliases:
+        if key in normalized and key not in style:
+            style[key] = normalized[key]
+    spec = {**spec, 'style': style}
     if normalized.get('waist', 0) > normalized.get('hip', 1000) and spec.get('category') in ('skirt', 'pants', 'shorts'):
         raise ValidationError('Hip should be at least waist for this construction. Re-check measurements.')
     return dict(

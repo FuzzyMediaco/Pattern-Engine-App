@@ -1,6 +1,6 @@
 # Pattern Engine
 
-A generative sewing-pattern studio. Give it a photo, quiz answers, measurements, and a skill level — it **synthesizes a brand-new, checked pattern** (not a fixed draft from a library). Classic parametric drafts remain available as a secondary path.
+A generative sewing-pattern studio. Give it a photo, quiz answers, the right measurements for that make, and a skill level — it **synthesizes a brand-new, checked pattern** (not a fixed draft from a library). The quiz branches: soft toys ask for finished sizes, shirts ask for body fit, pants ask for rise and outseam.
 
 Monochrome light-purple / white UI. Local silhouette vision in the browser (no LLM). Print-at-home PDFs with geometry and scale checks.
 
@@ -33,7 +33,6 @@ docker compose up --build
 - **Categories:** skirts, pants/shorts, tops, dresses, robes, bags, pillows, blankets, soft toys (softie / octopus / plush), scarves, and more construction strategies — algorithms, not SKUs.
 - **Local photo brief:** silhouette vision runs in your browser only. Images are never uploaded for vision or sent to an LLM.
 - **Skill-scaled instructions:** level 1–10 changes explanation depth, never geometry.
-- **Classic drafts (optional):** the original seven parametric projects stay in the catalog for comparison.
 - **My Studio:** browser-local project save / JSON backup.
 
 ## Print a pattern

@@ -104,6 +104,8 @@ function req(id = "tote") {
       features: [],
       confidence: 0.8,
     };
+    // Generative skirt profile: waist / hip / length only (no outseam).
+    payload.measurements = { waist: 30, hip: 40, length: 24 };
   }
   return payload;
 }
@@ -226,30 +228,38 @@ check("malformed backups rejected atomically", () =>
 check("oversized backup rejected before parsing", () =>
   assert.throws(() => A.parseStudio(" ".repeat(512001))),
 );
-check("quiz has nine questions and generative recommendations", () => {
-  for (const category of ["clothing", "accessories", "gifts", "home"]) {
-    A.S.quiz.answers = {
-      category,
-      kind:
-        category === "clothing"
-          ? "Skirts"
-          : category === "accessories"
-            ? "Hats"
-            : "Pillows",
-      mood: "Easy & relaxed",
-      detail: "Pockets, please",
-      scale: "An everyday length",
-      experience: "3",
-    };
-    assert.equal(A.quizQuestions().length, 9);
-    const recs = A.recommendations();
-    assert.equal(recs.length, 3);
-    assert.equal(new Set(recs.map((r) => r.name)).size, 3);
-    recs.forEach((r) => {
-      assert.equal(r.id, "generate");
-      assert(r.spec && r.spec.category);
-    });
-  }
+check("quiz branches by make and asks relevant measurements", () => {
+  // Clothing skirt: body measurements, no soft-toy size step alone
+  A.S.quiz = { step: 0, answers: { category: "clothing", kind: "Skirts", shape: "gathered", scale: "knee", detail: "pockets", fabric: "cotton", experience: "3" } };
+  A.S.measurements = {};
+  let qs = A.quizQuestions();
+  assert(qs.length >= 6);
+  assert(qs.some((q) => q.key === "shape"));
+  const skirtMeasure = qs.find((q) => q.type === "measurements");
+  assert(skirtMeasure);
+  assert(skirtMeasure.fields.some((f) => f.key === "waist"));
+  assert(!skirtMeasure.fields.some((f) => f.key === "outseam" || f.key === "rise"));
+
+  // Top / shirt: no leg measurements
+  A.S.quiz.answers = { category: "clothing", kind: "Tops", shape: "boxy", sleeves: "cut_on", detail: "easy", fabric: "cotton", experience: "3" };
+  qs = A.quizQuestions();
+  const topMeasure = qs.find((q) => q.type === "measurements");
+  assert(topMeasure.fields.some((f) => f.key === "bust" || f.key === "top_length"));
+  assert(!topMeasure.fields.some((f) => f.key === "outseam" || f.key === "rise"));
+
+  // Soft toy: finished sizes, animal branch
+  A.S.quiz.answers = { category: "gifts", kind: "Stuffed animals", animal: "octopus", scale: "everyday", fabric: "cotton", experience: "1" };
+  qs = A.quizQuestions();
+  assert(qs.some((q) => q.key === "animal"));
+  const toyMeasure = qs.find((q) => q.type === "measurements");
+  assert(toyMeasure);
+  assert(toyMeasure.fields.some((f) => f.key === "head" || f.key === "width"));
+  assert(!toyMeasure.fields.some((f) => f.key === "waist" || f.key === "outseam"));
+
+  const recs = A.recommendations();
+  assert.equal(recs.length, 1);
+  assert.equal(recs[0].id, "generate");
+  assert.equal(recs[0].spec.category, "octopus");
 });
 check("illustrations reject arbitrary markup values and unknown IDs", () => {
   assert.equal(context.window.PatternArt("custom"), "");
