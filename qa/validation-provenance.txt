@@ -1,9 +1,0 @@
-test_deployment_sources_and_referenced_runtime_assets_are_present (test_provenance.SourceProvenance.test_deployment_sources_and_referenced_runtime_assets_are_present) ... ok
-test_original_engine_zip_is_complete_and_not_corrupt (test_provenance.SourceProvenance.test_original_engine_zip_is_complete_and_not_corrupt) ... ok
-test_stylesheets_reference_only_present_self_contained_assets (test_provenance.SourceProvenance.test_stylesheets_reference_only_present_self_contained_assets) ... ok
-test_supplied_originals_retain_exact_byte_identity (test_provenance.SourceProvenance.test_supplied_originals_retain_exact_byte_identity) ... ok
-
-----------------------------------------------------------------------
-Ran 4 tests in 0.027s
-
-OK

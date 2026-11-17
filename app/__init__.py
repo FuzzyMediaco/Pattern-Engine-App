@@ -1,1 +1,0 @@
-"""Pattern Engine web application."""

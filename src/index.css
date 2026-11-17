@@ -1,0 +1,97 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Outfit", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --mauve-bg: #FDFBFC;
+  --mauve-surface: #FFFFFF;
+  --mauve-tinted: #F9F4F7;
+  --mauve-border: #EADFE6;
+  --mauve-ink: #271C24;
+  --mauve-muted: #6E5A67;
+  --mauve-accent: #9D5C7A;
+  --mauve-accent-deep: #7C3F5B;
+  --mauve-soft: #F6ECF1;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--mauve-bg);
+    color: var(--mauve-ink);
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.drafting-grid {
+  background-color: #FFFFFF;
+  background-image:
+    linear-gradient(to right, rgba(39, 28, 36, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(39, 28, 36, 0.035) 1px, transparent 1px),
+    linear-gradient(to right, rgba(157, 92, 122, 0.085) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(157, 92, 122, 0.085) 1px, transparent 1px);
+  background-size: 20px 20px, 20px 20px, 100px 100px, 100px 100px;
+}
+
+/* Custom mauve range slider */
+input[type="range"].mauve-slider {
+  accent-color: #9D5C7A;
+}
+
+/* Official Google Sign-In button baseline tinted cleanly to match white & mauve atelier */
+.gsi-material-button {
+  -moz-user-select: none;
+  -webkit-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  background-color: #FFFFFF;
+  border: 1px solid #DFCFD8;
+  border-radius: 10px;
+  color: #271C24;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  height: 40px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 150ms ease, border-color 150ms ease;
+  white-space: nowrap;
+}
+
+.gsi-material-button:hover {
+  background-color: #F9F4F7;
+  border-color: #C7AAB9;
+}
+
+.gsi-material-button-content-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gsi-material-button-icon {
+  height: 18px;
+  width: 18px;
+  flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

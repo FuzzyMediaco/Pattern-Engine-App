@@ -1,0 +1,6 @@
+{
+  "name": "Pattern Engine",
+  "description": "AI-powered sewing pattern drafting studio with multimodal object identification, adaptive branching quiz, live audio transcription, Google Drive research sync, and print-ready tiled PDF/SVG tech packs.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

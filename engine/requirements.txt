@@ -1,4 +1,0 @@
-reportlab
-pypdf
-pillow
-numpy

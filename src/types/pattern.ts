@@ -1,0 +1,277 @@
+export type UnitSystem = 'in' | 'mm';
+export type PaperFormat = 'letter' | 'a4' | 'a0';
+export type SourceType = 'image' | 'prompt' | 'quiz' | 'voice';
+
+export type Piece3DFormType =
+  | 'curved-panel'
+  | 'dome-gore'
+  | 'cylinder-tube'
+  | 'tapered-limb'
+  | 'gusset-strip'
+  | 'folded-collar'
+  | 'pleated-skirt-panel'
+  | 'strap-band'
+  | 'applique-badge'
+  | 'stuffed-cushion';
+
+export type Piece3DMaterialFinish =
+  | 'minky-plush'
+  | 'woven-cotton'
+  | 'denim-twill'
+  | 'satin-silk'
+  | 'canvas-waxed'
+  | 'rib-knit'
+  | 'felt-matte'
+  | 'leather-trim';
+
+export interface Piece3DAssemblySpec {
+  formType: Piece3DFormType;
+  position: { x: number; y: number; z: number };
+  rotationDeg: { x: number; y: number; z: number };
+  scale: { x: number; y: number; z: number };
+  bendAngleDeg: number;
+  thicknessMm: number;
+  mirrorDuplicate?: boolean;
+  radialInstances?: number;
+  radialRadius?: number;
+  radialTiltDeg?: number;
+  colorHex?: string;
+  materialFinish?: Piece3DMaterialFinish;
+  explodeOffset?: { x: number; y: number; z: number };
+  partSummary?: string;
+}
+
+export interface IdentifiedObjectSpec {
+  objectName: string;
+  category: string;
+  subSilhouette: string;
+  primaryColor: string;
+  secondaryColors: string[];
+  constructionPanels: string[];
+  closures: string[];
+  estimatedFabricBehavior: string;
+  complexity: 'Beginner' | 'Intermediate' | 'Advanced';
+  visualSummary: string;
+}
+
+export interface SearchCitation {
+  title: string;
+  uri: string;
+}
+
+export interface IntakeMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+  imagePreviewUrl?: string;
+  identifiedObject?: IdentifiedObjectSpec;
+  quickOptions?: string[];
+  searchCitations?: SearchCitation[];
+  isError?: boolean;
+  retryable?: boolean;
+  timestamp: string;
+}
+
+export interface ConfirmedDraftSpec {
+  objectName: string;
+  category: string;
+  subSilhouette: string;
+  primaryColor: string;
+  targetDimensionsSummary: string;
+  scaleMm: {
+    height: number;
+    width: number;
+    depth?: number;
+  };
+  unitSystem: UnitSystem;
+  baseSize: string;
+  seamAllowanceMm: number;
+  fabricType: string;
+  closures: string[];
+  gradingStyle: 'multi-size' | 'single-size';
+  sourceType: SourceType;
+  proficiencyLevel?: number;
+  additionalNotes: string;
+}
+
+export interface QuizHistoryEntry {
+  step: number;
+  question: string;
+  answer: string;
+}
+
+export interface QuizQuestionPayload {
+  step: number;
+  question: string;
+  rationale: string;
+  options: Array<{ label: string; detail: string }>;
+  isComplete: boolean;
+  synthesizedSpec?: ConfirmedDraftSpec;
+}
+
+export interface Point2D {
+  x: number;
+  y: number;
+}
+
+export interface SeamEdgeDef {
+  edgeName: string;
+  startVertexIdx: number;
+  endVertexIdx: number;
+  matingPieceKey?: string;
+  matingEdgeName?: string;
+  computedLengthMm?: number;
+}
+
+export interface NotchMark {
+  x: number;
+  y: number;
+  angleDeg: number;
+  type: 'single' | 'double' | 'center';
+}
+
+export interface DartDef {
+  tip: Point2D;
+  leg1: Point2D;
+  leg2: Point2D;
+}
+
+export interface GradedContour {
+  sizeLabel: string;
+  dashArray: string;
+  strokeColor: string;
+  points: Point2D[];
+  pathD: string;
+}
+
+export interface PatternPiece {
+  pieceKey: string;
+  name: string;
+  cutQty: number;
+  cutOnFold: boolean;
+  mirror: boolean;
+  fabricZone: 'Main' | 'Lining' | 'Interfacing' | 'Contrast';
+  widthMm: number;
+  heightMm: number;
+  verticesMm: Point2D[];
+  seamAllowanceVerticesMm?: Point2D[];
+  pathD: string;
+  seamAllowancePathD: string;
+  gradedContours: GradedContour[];
+  grainlineStart: Point2D;
+  grainlineEnd: Point2D;
+  foldEdgeStart?: Point2D;
+  foldEdgeEnd?: Point2D;
+  notches: NotchMark[];
+  darts: DartDef[];
+  seamEdges: SeamEdgeDef[];
+  sewingNotes: string;
+  assembly3D?: Piece3DAssemblySpec;
+}
+
+export interface AssemblyStepPieceLayout {
+  pieceKey: string;
+  role: 'base' | 'joining' | 'folded';
+  rotateDeg?: number;
+  mirror?: boolean;
+}
+
+export interface AssemblyStep {
+  stepNumber: number;
+  title: string;
+  instruction: string;
+  piecesUsed: string[];
+  pieceKeysUsed?: string[];
+  stitchEdgeHint?: 'top' | 'bottom' | 'left' | 'right' | 'center' | 'perimeter';
+  actionCaption?: string;
+  diagramSvg: string;
+}
+
+export interface TechPack {
+  fabricSummary: string;
+  estimatedYardage: string;
+  materials: Array<{ item: string; spec: string; quantity: string }>;
+  notions: Array<{ item: string; spec: string; quantity: string }>;
+  cuttingInstructions: string[];
+  cuttingLayoutSvg: string;
+  assemblySteps: AssemblyStep[];
+}
+
+export interface SeamParityCheck {
+  pieceA: string;
+  edgeA: string;
+  lengthAMm: number;
+  pieceB: string;
+  edgeB: string;
+  lengthBMm: number;
+  deltaMm: number;
+  status: 'pass' | 'adjusted' | 'warn';
+}
+
+export interface ValidationReport {
+  passed: boolean;
+  maxDeltaMm: number;
+  symbolCompletenessScore: number;
+  seamParityChecks: SeamParityCheck[];
+  summaryNotes: string[];
+}
+
+export interface UniversalPatternBundle {
+  id: string;
+  title: string;
+  category: string;
+  subSilhouette: string;
+  primaryColor: string;
+  sourceType: SourceType;
+  proficiencyLevel: number;
+  finishedPreviewImageUrl?: string;
+  finishedPreviewCaption?: string;
+  unitSystem: UnitSystem;
+  baseSize: string;
+  seamAllowanceMm: number;
+  availableSizes: string[];
+  driveReferencesUsed: string[];
+  searchCitations: SearchCitation[];
+  pieces: PatternPiece[];
+  techPack: TechPack;
+  validation: ValidationReport;
+  createdAt: string;
+}
+
+export interface DriveFileNode {
+  id: string;
+  name: string;
+  mimeType: string;
+  folderRole: 'root' | 'Data' | 'Build' | 'Tools' | 'Tests';
+  category?: string;
+  subCategory?: string;
+  modifiedTime?: string;
+  webViewLink?: string;
+  size?: string;
+}
+
+export interface DriveWorkspaceSummary {
+  connected: boolean;
+  rootFolderId?: string;
+  folders: Record<string, string>;
+  dataFiles: DriveFileNode[];
+  buildFiles: DriveFileNode[];
+  testFiles: DriveFileNode[];
+  toolFiles: DriveFileNode[];
+  researchContextSummary: string;
+}
+
+export interface QaComparisonResult {
+  id: string;
+  patternId: string;
+  patternTitle: string;
+  referenceDriveFileId: string;
+  referenceFileName: string;
+  seamParityScore: number;
+  symbolCoverageScore: number;
+  visualNotes: string;
+  structuralAlignmentSummary: string;
+  recommendedRefinements: string[];
+  driveTestFileId?: string;
+  createdAt: string;
+}

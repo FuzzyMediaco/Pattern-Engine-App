@@ -1,0 +1,188 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'preferredUnit', 'preferredPaper', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'preferredUnit', 'preferredPaper', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid == userId && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.email is string && data.email.size() <= 254 &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120)) &&
+        data.preferredUnit in ['in', 'mm'] &&
+        data.preferredPaper in ['letter', 'a4', 'a0'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDraftSession(data, userId) {
+      return data.keys().hasAll(['userId', 'title', 'mode', 'rejectionCount', 'quizStep', 'status', 'messages', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'title', 'mode', 'rejectionCount', 'activeObjectName', 'quizStep', 'status', 'messages', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId == userId && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.mode in ['chat', 'quiz'] &&
+        data.rejectionCount is int && data.rejectionCount >= 0 && data.rejectionCount <= 50 &&
+        (!('activeObjectName' in data) || (data.activeObjectName is string && data.activeObjectName.size() <= 140)) &&
+        data.quizStep is int && data.quizStep >= 0 && data.quizStep <= 10 &&
+        data.status in ['active', 'drafted', 'archived'] &&
+        data.messages is list && data.messages.size() <= 40 &&
+        (data.messages.size() == 0 || data.messages[0] is map) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPatternProject(data, userId) {
+      return data.keys().hasAll(['userId', 'title', 'category', 'sourceType', 'unitSystem', 'baseSize', 'seamAllowanceMm', 'pieceCount', 'maxSeamDeltaMm', 'validationPassed', 'patternData', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'title', 'category', 'subSilhouette', 'primaryColor', 'sourceType', 'unitSystem', 'baseSize', 'seamAllowanceMm', 'pieceCount', 'maxSeamDeltaMm', 'validationPassed', 'driveBuildFileId', 'patternData', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId == userId && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+        (!('subSilhouette' in data) || (data.subSilhouette is string && data.subSilhouette.size() <= 140)) &&
+        (!('primaryColor' in data) || (data.primaryColor is string && data.primaryColor.size() <= 60)) &&
+        data.sourceType in ['image', 'prompt', 'quiz', 'voice'] &&
+        data.unitSystem in ['in', 'mm'] &&
+        data.baseSize is string && data.baseSize.size() >= 1 && data.baseSize.size() <= 32 &&
+        (data.seamAllowanceMm is number || data.seamAllowanceMm is int) && data.seamAllowanceMm >= 0 && data.seamAllowanceMm <= 50 &&
+        data.pieceCount is int && data.pieceCount >= 1 && data.pieceCount <= 60 &&
+        (data.maxSeamDeltaMm is number || data.maxSeamDeltaMm is int) && data.maxSeamDeltaMm >= 0 &&
+        data.validationPassed is bool &&
+        (!('driveBuildFileId' in data) || (data.driveBuildFileId is string && data.driveBuildFileId.size() <= 200)) &&
+        data.patternData is map &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidQaComparison(data, userId) {
+      return data.keys().hasAll(['userId', 'patternId', 'patternTitle', 'referenceDriveFileId', 'referenceFileName', 'seamParityScore', 'symbolCoverageScore', 'visualNotes', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'patternId', 'patternTitle', 'referenceDriveFileId', 'referenceFileName', 'seamParityScore', 'symbolCoverageScore', 'visualNotes', 'driveTestFileId', 'createdAt']) &&
+        data.userId is string && data.userId == userId && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        isValidId(data.patternId) &&
+        data.patternTitle is string && data.patternTitle.size() >= 1 && data.patternTitle.size() <= 160 &&
+        data.referenceDriveFileId is string && data.referenceDriveFileId.size() >= 1 && data.referenceDriveFileId.size() <= 200 &&
+        data.referenceFileName is string && data.referenceFileName.size() >= 1 && data.referenceFileName.size() <= 200 &&
+        (data.seamParityScore is number || data.seamParityScore is int) && data.seamParityScore >= 0 && data.seamParityScore <= 100 &&
+        (data.symbolCoverageScore is number || data.symbolCoverageScore is int) && data.symbolCoverageScore >= 0 && data.symbolCoverageScore <= 100 &&
+        data.visualNotes is string && data.visualNotes.size() <= 2000 &&
+        (!('driveTestFileId' in data) || (data.driveTestFileId is string && data.driveTestFileId.size() <= 200)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidDriveResearchEntry(data, userId) {
+      return data.keys().hasAll(['userId', 'driveFileId', 'fileName', 'folderCategory', 'mimeType', 'summaryNotes', 'indexedAt']) &&
+        data.keys().hasOnly(['userId', 'driveFileId', 'fileName', 'folderCategory', 'subCategory', 'mimeType', 'summaryNotes', 'indexedAt']) &&
+        data.userId is string && data.userId == userId && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.driveFileId is string && data.driveFileId.size() >= 1 && data.driveFileId.size() <= 200 &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 240 &&
+        data.folderCategory is string && data.folderCategory.size() >= 1 && data.folderCategory.size() <= 80 &&
+        (!('subCategory' in data) || (data.subCategory is string && data.subCategory.size() <= 100)) &&
+        data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 140 &&
+        data.summaryNotes is string && data.summaryNotes.size() <= 2000 &&
+        data.indexedAt is timestamp;
+    }
+
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow create: if isValidId(userId) && isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredUnit', 'preferredPaper', 'updatedAt']);
+
+      match /sessions/{sessionId} {
+        allow get: if isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(sessionId) && isOwner(userId) &&
+          isValidDraftSession(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(sessionId) && isOwner(userId) &&
+          existing().status != 'archived' &&
+          isValidDraftSession(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'mode', 'rejectionCount', 'activeObjectName', 'quizStep', 'status', 'messages', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+      }
+
+      match /patterns/{patternId} {
+        allow get: if isValidId(userId) && isValidId(patternId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(patternId) && isOwner(userId) &&
+          isValidPatternProject(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(patternId) && isOwner(userId) &&
+          isValidPatternProject(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'driveBuildFileId', 'unitSystem', 'seamAllowanceMm', 'patternData', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(patternId) && isOwner(userId);
+      }
+
+      match /qaComparisons/{comparisonId} {
+        allow get: if isValidId(userId) && isValidId(comparisonId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(comparisonId) && isOwner(userId) &&
+          isValidQaComparison(incoming(), userId) &&
+          exists(/databases/$(database)/documents/users/$(userId)/patterns/$(incoming().patternId)) &&
+          incoming().createdAt == request.time;
+        allow update: if isValidId(userId) && isValidId(comparisonId) && isOwner(userId) &&
+          isValidQaComparison(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().patternId == existing().patternId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['driveTestFileId', 'visualNotes']);
+        allow delete: if isValidId(userId) && isValidId(comparisonId) && isOwner(userId);
+      }
+
+      match /driveResearch/{entryId} {
+        allow get: if isValidId(userId) && isValidId(entryId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(entryId) && isOwner(userId) &&
+          isValidDriveResearchEntry(incoming(), userId) &&
+          incoming().indexedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(entryId) && isOwner(userId) &&
+          isValidDriveResearchEntry(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().driveFileId == existing().driveFileId &&
+          incoming().indexedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['fileName', 'folderCategory', 'subCategory', 'mimeType', 'summaryNotes', 'indexedAt']);
+        allow delete: if isValidId(userId) && isValidId(entryId) && isOwner(userId);
+      }
+    }
+  }
+}
