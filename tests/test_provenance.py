@@ -35,7 +35,9 @@ class AssetReferences(HTMLParser):
         values = dict(attributes)
         if tag == 'script' and values.get('src'):
             self.references.append(values['src'])
-        elif tag == 'link' and values.get('rel') in ('stylesheet', 'icon'):
+        elif tag == 'link' and values.get('rel') in (
+            'stylesheet', 'icon', 'manifest', 'apple-touch-icon',
+        ):
             self.references.append(values.get('href', ''))
         elif tag in ('img', 'source') and values.get('src'):
             self.references.append(values['src'])

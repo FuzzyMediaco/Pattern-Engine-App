@@ -28,6 +28,13 @@ body {
 .ambient {
   display: none;
 }
+.pwa-install {
+  margin-top: 16px;
+  text-align: left;
+}
+.pwa-hint {
+  margin-top: 12px;
+}
 .app-shell {
   position: relative;
   isolation: isolate;

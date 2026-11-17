@@ -19,7 +19,9 @@ python -m pip install -r requirements.txt
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8743 --workers 1
 ```
 
-Open <http://127.0.0.1:8743>. On macOS, install Poppler with `brew install poppler`. On Windows, use WSL2 or Docker.
+Open <http://127.0.0.1:8743>. On a phone (HTTPS live site), use **Add to Home Screen** / **Install app** to install Pattern Engine as a PWA.
+
+On macOS, install Poppler with `brew install poppler`. On Windows, use WSL2 or Docker.
 
 ```sh
 docker compose up --build

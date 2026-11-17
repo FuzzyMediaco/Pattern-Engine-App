@@ -139,7 +139,8 @@
     navigatingBack: false,
   };
   let toastTimer,
-    namingAction = null;
+    namingAction = null,
+    deferredInstall = null;
   function project(id = S.project) {
     return S.catalog.projects.find((p) => p.id === id);
   }
@@ -302,7 +303,7 @@
       .join("")}</div>`;
   }
   function home() {
-    return `<section class="hero"><div class="hero-copy"><span class="eyebrow hero-eyebrow">${icon("spark")} Pattern Engine</span><h1>A brand-new pattern,<br>from <em>your</em> idea.</h1><p class="lede">Photo, quiz, measurements, skill level.<br>We synthesize a checked draft — not a library pick.</p></div><div class="hero-stage"><div class="pattern-peek"><small>YOUR BRIEF</small>${art("generate")}</div><div class="fashion-window">${art("gathered_skirt")}</div><span class="float-chip top">${icon("builder")} Intent · measurements · skill</span><span class="float-chip bottom">${icon("spark")} Fresh geometry every time</span><span class="float-spark">✧</span></div>${button("Find my next make " + icon("arrow"), 'data-route="quiz"', "primary full-width")}<p class="hero-foot">No template SKU. A pattern built for this make.</p></section><section aria-labelledby="start-heading"><div class="section-heading"><h2 id="start-heading">Where shall we start?</h2><p>Four ways into a custom draft</p></div><div class="route-grid">${[
+    return `<section class="hero"><div class="hero-copy"><span class="eyebrow hero-eyebrow">${icon("spark")} Pattern Engine</span><h1>A brand-new pattern,<br>from <em>your</em> idea.</h1><p class="lede">Photo, quiz, measurements, skill level.<br>We synthesize a checked draft — not a library pick.</p></div><div class="hero-stage"><div class="pattern-peek"><small>YOUR BRIEF</small>${art("generate")}</div><div class="fashion-window">${art("gathered_skirt")}</div><span class="float-chip top">${icon("builder")} Intent · measurements · skill</span><span class="float-chip bottom">${icon("spark")} Fresh geometry every time</span><span class="float-spark">✧</span></div>${button("Find my next make " + icon("arrow"), 'data-route="quiz"', "primary full-width")}<p class="hero-foot">No template SKU. A pattern built for this make.</p>${installPromptMarkup()}</section><section aria-labelledby="start-heading"><div class="section-heading"><h2 id="start-heading">Where shall we start?</h2><p>Four ways into a custom draft</p></div><div class="route-grid">${[
       {
         route: "quiz",
         icon: "spark",
@@ -2130,6 +2131,15 @@
         S.navigatingBack = true;
         navigate(S.routeHistory.pop() || "home");
         break;
+      case "install-pwa":
+        if (deferredInstall) {
+          deferredInstall.prompt();
+          deferredInstall.userChoice.finally(() => {
+            deferredInstall = null;
+            render(false);
+          });
+        }
+        break;
       case "appearance":
         $("#appearance-dialog").showModal();
         break;
@@ -2400,7 +2410,31 @@
     if (S.photo) URL.revokeObjectURL(S.photo);
     if (S.result) URL.revokeObjectURL(S.result.url);
   });
+  function registerPwa() {
+    if (!("serviceWorker" in navigator)) return;
+    window.addEventListener("beforeinstallprompt", (event) => {
+      event.preventDefault();
+      deferredInstall = event;
+      render(false);
+    });
+    window.addEventListener("appinstalled", () => {
+      deferredInstall = null;
+      toast("Pattern Engine is on your home screen.");
+      render(false);
+    });
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }
+  function installPromptMarkup() {
+    const standalone =
+      window.matchMedia("(display-mode: standalone)").matches ||
+      window.navigator.standalone === true;
+    if (standalone) return "";
+    if (deferredInstall)
+      return `<div class="notice pwa-install" role="status"><b>Install Pattern Engine</b><p class="small muted" style="margin:6px 0 12px">Add it to your phone like an app — open offline shell, generate patterns when you’re online.</p>${button("Add to Home Screen", 'data-action="install-pwa"', "primary")}</div>`;
+    return `<p class="small muted pwa-hint">On iPhone: Share → Add to Home Screen. On Android: browser menu → Install app / Add to Home screen.</p>`;
+  }
   async function boot() {
+    registerPwa();
     try {
       const response = await fetch("/api/catalog", {
         signal: AbortSignal.timeout(10000),
