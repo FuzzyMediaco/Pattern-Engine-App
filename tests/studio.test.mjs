@@ -48,6 +48,8 @@ test('percentage options preserve actual engine defaults and accept bounded chan
 test('resolved jacket cut counts replace stale inherited block annotations',()=>{
  const r=draft(req('jaeger'));const front=r.pieces.find(p=>p.name==='Front');
  assert.match(front.svg,/Cut 2 mirrored from fabric/);assert.doesNotMatch(front.svg,/Cut 1 On Fold From Fabric/);
+ const back=r.pieces.find(p=>p.name==='Back');assert.match(back.cut,/Cut 2 mirrored from fabric/);assert.match(back.cut,/Cut 2 mirrored from lining/);assert.doesNotMatch(back.svg,/Cut 1 on the fold/);
+ assert.match(front.cut,/canvas/);assert.match(front.note,/without seam allowance/);
  assert.match(front.svg,/path\.sa\{stroke-dasharray:none/);
 });
 test('kimono wrap overlap does not increase the front shoulder seam',()=>{

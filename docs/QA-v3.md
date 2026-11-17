@@ -2,7 +2,7 @@
 
 ## Automated checks
 
-`npm run build` and `npm test`: 15 passing tests. The checks cover all 17 exposed construction types, three different measured bodies for advanced garments, missing and non-finite inputs, option bounds, resolved jacket cutting labels, matching kimono shoulder seams, seam-allowance effects, real tile coverage and overlap, Letter/A4/A0/full-size PDFs, large jacket export, cancellation, HTTP API content and field corrections, standalone code placement/syntax, unique interface IDs and an embedded engine PDF export with network access disabled.
+`npm run build` and `npm test`: 15 passing tests. The checks cover all 17 exposed construction types, three different measured bodies for advanced garments, missing and non-finite inputs, option bounds, resolved jacket cutting labels, mirrored shell/lining backs and canvas cutting notes, matching kimono shoulder seams, seam-allowance effects, real tile coverage and overlap, Letter/A4/A0/full-size PDFs, large jacket export, cancellation, HTTP API content and field corrections, standalone code placement/syntax, unique interface IDs and an embedded engine PDF export with network access disabled.
 
 The browser bundle and Worker build from the same source modules. No generated personal patterns are committed.
 

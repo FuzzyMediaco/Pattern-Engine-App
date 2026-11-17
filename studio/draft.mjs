@@ -71,6 +71,18 @@ function freeSewingPieces(d,r) {
   }).draft();
   const errors=[...p.store.logs.error,...p.setStores.flatMap(s=>s.logs.error)];
   if(errors.length)throw new InputError('The drafting solver could not fit these measurements. Recheck shoulder, chest, rise and length measurements before trying again.');
+  if(d.id==='jaeger'){
+    // 4.10.2 leaves the inherited block's fold/back cutlist in place. The
+    // finished jacket has a shaped centre-back seam and a vent, so it requires
+    // mirrored back panels. Keep the published garment cutting contract here.
+    const store=p.setStores[0],cut=(n,extra={})=>({cut:n,identical:false,onBias:false,onFold:false,...extra});
+    store.set(['cutlist','jaeger.back','materials'],{fabric:[cut(2)],lining:[cut(2)]});
+    store.unset(['cutlist','jaeger.back','cutOnFold']);
+    store.set(['cutlist','jaeger.front','materials'],{fabric:[cut(2)],canvas:[cut(2,{onBias:true})]});
+    store.set(['cutlist','jaeger.chestPiece','materials'],{canvas:[cut(2,{onBias:true})]});
+    store.set(['cutlist','jaeger.chestPocketWelt','materials'],{fabric:[cut(1)]});
+    store.set(['cutlist','jaeger.innerPocketWelt','materials'],{lining:[cut(2)]});
+  }
   // Inherited block annotations may be created before the final garment updates
   // its cutlist. Refresh from the resolved cutlist, never from stale block text.
   for(const [id,part]of Object.entries(p.parts[0])){
@@ -92,7 +104,7 @@ function freeSewingPieces(d,r) {
     const content=`<g transform="translate(${-s.topLeft.x+pad} ${-s.topLeft.y+pad})">${layout.svg}</g>`;
     const materials=p.setStores[0].get(['cutlist',id,'materials'],{});
     const cutText=Object.entries(materials).flatMap(([material,cuts])=>cuts.map(c=>`Cut ${c.cut}${!c.identical&&c.cut>1?' mirrored':''}${c.onFold?' on the fold':''}${c.onBias?' on the bias':''} from ${material}`)).join('; ');
-    pieces.push({name:humanize(id),width:w,height:h,content,style:head,svg:svgOpen(w,h)+head+content+'</svg>',cut:cutText||'Follow the cutting labels on the piece',note:'FreeSewing '+d.designConfig?.data?.name,sa:r.sa});
+    pieces.push({name:humanize(id),width:w,height:h,content,style:head,svg:svgOpen(w,h)+head+content+'</svg>',cut:cutText||'Follow the cutting labels on the piece',note:d.id==='jaeger'&&materials.canvas?'Canvas: cut on the stitching outline, without seam allowance. For front and chest canvas, use the bias grain.':'' ,sa:r.sa});
   }
   const warnings=[...p.store.logs.warn,...p.setStores.flatMap(s=>s.logs.warn)].map(w=>typeof w==='string'?w:String(w.msg||w.message||'Drafting adjustment'));
   return {pieces,warnings};
