@@ -1,0 +1,36 @@
+/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_aline_length_must_extend_below_hip_depth (test_api.CoupledMeasurements.test_aline_length_must_extend_below_hip_depth) ... ok
+test_waist_must_fit_implemented_hip_based_openings (test_api.CoupledMeasurements.test_waist_must_fit_implemented_hip_based_openings) ... ok
+test_busy_generation_returns_retryable_response_without_worker (test_api.HTTPBoundary.test_busy_generation_returns_retryable_response_without_worker) ... ok
+test_catalog_and_health_routes (test_api.HTTPBoundary.test_catalog_and_health_routes) ... ok
+test_failed_geometry_and_timeout_never_return_pdf_and_release_gate (test_api.HTTPBoundary.test_failed_geometry_and_timeout_never_return_pdf_and_release_gate) ... ok
+test_invalid_json_and_oversized_payload_blocked (test_api.HTTPBoundary.test_invalid_json_and_oversized_payload_blocked) ... ok
+test_invalid_payload_never_starts_worker (test_api.HTTPBoundary.test_invalid_payload_never_starts_worker) ... ok
+test_all_required_measurements_are_enforced (test_api.RequestValidation.test_all_required_measurements_are_enforced) ... ok
+test_all_ten_instruction_levels_are_accepted (test_api.RequestValidation.test_all_ten_instruction_levels_are_accepted) ... ok
+test_catalog_covers_exactly_available_drafts (test_api.RequestValidation.test_catalog_covers_exactly_available_drafts) ... ok
+test_cm_and_inches_canonicalize_to_identical_dimensions (test_api.RequestValidation.test_cm_and_inches_canonicalize_to_identical_dimensions) ... ok
+test_every_numeric_input_has_finite_strict_bounds (test_api.RequestValidation.test_every_numeric_input_has_finite_strict_bounds) ... ok
+test_omitted_options_follow_catalog_defaults_without_sample_measurements (test_api.RequestValidation.test_omitted_options_follow_catalog_defaults_without_sample_measurements) ... ok
+test_title_injection_control_characters_and_oversize_rejected (test_api.RequestValidation.test_title_injection_control_characters_and_oversize_rejected) ... ok
+test_unknown_fields_and_unimplemented_options_rejected (test_api.RequestValidation.test_unknown_fields_and_unimplemented_options_rejected) ... ok
+test_cross_site_and_wrong_content_type_do_not_start_worker (test_api.TransportSecurity.test_cross_site_and_wrong_content_type_do_not_start_worker) ... ok
+test_json_constants_duplicates_and_deep_nesting_rejected (test_api.TransportSecurity.test_json_constants_duplicates_and_deep_nesting_rejected) ... ok
+test_security_and_private_cache_headers (test_api.TransportSecurity.test_security_and_private_cache_headers) ... ok
+test_geometry_failure_withholds_pdf_and_cleans_scratch (test_api.WorkerLifecycle.test_geometry_failure_withholds_pdf_and_cleans_scratch) ... ok
+test_malformed_worker_output_withholds_pdf_and_cleans_scratch (test_api.WorkerLifecycle.test_malformed_worker_output_withholds_pdf_and_cleans_scratch) ... ok
+test_missing_poppler_fails_before_spawning (test_api.WorkerLifecycle.test_missing_poppler_fails_before_spawning) ... ok
+test_success_reads_bytes_then_cleans_nested_renderer_files (test_api.WorkerLifecycle.test_success_reads_bytes_then_cleans_nested_renderer_files) ... ok
+test_timeout_kills_process_group_reaps_child_and_cleans_scratch (test_api.WorkerLifecycle.test_timeout_kills_process_group_reaps_child_and_cleans_scratch) ... ok
+test_all_seven_defaults_have_valid_seams_and_clean_outlines (test_engine.EngineInvariants.test_all_seven_defaults_have_valid_seams_and_clean_outlines) ... ok
+test_instruction_depth_never_changes_cut_geometry (test_engine.EngineInvariants.test_instruction_depth_never_changes_cut_geometry) ... ok
+test_pillow_plan_has_three_rectangles_and_expected_overlap (test_engine.EngineInvariants.test_pillow_plan_has_three_rectangles_and_expected_overlap) ... ok
+test_short_pants_cannot_generate_impossible_legs (test_engine.EngineInvariants.test_short_pants_cannot_generate_impossible_legs) ... ok
+test_supported_tote_options_change_real_dimensions (test_engine.EngineInvariants.test_supported_tote_options_change_real_dimensions) ... ok
+test_all_seven_drafts_both_papers_and_units (test_pdf_integration.VerifiedPDFIntegration.test_all_seven_drafts_both_papers_and_units) ... skipped 'Set PATTERN_FULL_TESTS=1 for real PDF builds'
+
+----------------------------------------------------------------------
+Ran 29 tests in 0.458s
+
+OK (skipped=1)
