@@ -1,0 +1,1602 @@
+{
+  "name": "pattern-engine",
+  "version": "3.0.0",
+  "lockfileVersion": 3,
+  "requires": true,
+  "packages": {
+    "": {
+      "name": "pattern-engine",
+      "version": "3.0.0",
+      "dependencies": {
+        "@freesewing/config": "4.10.2",
+        "@freesewing/hi": "4.10.2",
+        "@freesewing/hugo": "4.10.2",
+        "@freesewing/jaeger": "4.10.2",
+        "@freesewing/octoplushy": "4.10.2",
+        "@freesewing/paco": "4.10.2",
+        "@freesewing/plugin-annotations": "4.10.2",
+        "@freesewing/plugin-i18n": "4.10.2",
+        "@freesewing/plugin-measurements": "4.10.2",
+        "@freesewing/plugin-theme": "4.10.2",
+        "@freesewing/plugin-transform": "4.10.2",
+        "@freesewing/sandy": "4.10.2",
+        "@freesewing/simon": "4.10.2",
+        "@freesewing/sven": "4.10.2",
+        "@freesewing/tamiko": "4.10.2",
+        "@freesewing/teagan": "4.10.2",
+        "blob-stream": "0.1.3",
+        "buffer": "6.0.3",
+        "clipper-lib": "6.4.2",
+        "pdf-lib": "1.17.1",
+        "pdfkit": "0.17.2",
+        "svg-to-pdfkit": "0.1.8"
+      },
+      "devDependencies": {
+        "@freesewing/models": "4.10.2",
+        "esbuild": "0.27.0",
+        "linkedom": "0.18.12"
+      }
+    },
+    "node_modules/@esbuild/aix-ppc64": {
+      "version": "0.27.0",
+      "resolved": "https://registry.npmjs.org/@esbuild/aix-ppc64/-/aix-ppc64-0.27.0.tgz",
+      "integrity": "sha512-KuZrd2hRjz01y5JK9mEBSD3Vj3mbCvemhT466rSuJYeE/hjuBrHfjjcjMdTm/sz7au+++sdbJZJmuBwQLuw68A==",
+      "cpu": [
+        "ppc64"
+      ],
+      "dev": true,
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "aix"
+      ],
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/@esbuild/android-arm": {
+      "version": "0.27.0",
+      "resolved": "https://registry.npmjs.org/@esbuild/android-arm/-/android-arm-0.27.0.tgz",
+      "integrity": "sha512-j67aezrPNYWJEOHUNLPj9maeJte7uSMM6gMoxfPC9hOg8N02JuQi/T7ewumf4tNvJadFkvLZMlAq73b9uwdMyQ==",
+      "cpu": [
+        "arm"
+      ],
+      "dev": true,
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "android"
+      ],
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/@esbuild/android-arm64": {
+      "version": "0.27.0",
+      "resolved": "https://registry.npmjs.org/@esbuild/android-arm64/-/android-arm64-0.27.0.tgz",
+      "integrity": "sha512-CC3vt4+1xZrs97/PKDkl0yN7w8edvU2vZvAFGD16n9F0Cvniy5qvzRXjfO1l94efczkkQE6g1x0i73Qf5uthOQ==",
+      "cpu": [
+        "arm64"
+      ],
+      "dev": true,
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "android"
+      ],
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/@esbuild/android-x64": {
+      "version": "0.27.0",
+      "resolved": "https://registry.npmjs.org/@esbuild/android-x64/-/android-x64-0.27.0.tgz",
+      "integrity": "sha512-wurMkF1nmQajBO1+0CJmcN17U4BP6GqNSROP8t0X/Jiw2ltYGLHpEksp9MpoBqkrFR3kv2/te6Sha26k3+yZ9Q==",
+      "cpu": [
+        "x64"
+      ],
+      "dev": true,
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "android"
+      ],
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/@esbuild/darwin-arm64": {
+      "version": "0.27.0",
+      "resolved": "https://registry.npmjs.org/@esbuild/darwin-arm64/-/darwin-arm64-0.27.0.tgz",
+      "integrity": "sha512-uJOQKYCcHhg07DL7i8MzjvS2LaP7W7Pn/7uA0B5S1EnqAirJtbyw4yC5jQ5qcFjHK9l6o/MX9QisBg12kNkdHg==",
+      "cpu": [
+        "arm64"
+      ],
+      "dev": true,
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "darwin"
+      ],
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/@esbuild/darwin-x64": {
+      "version": "0.27.0",
+      "resolved": "https://registry.npmjs.org/@esbuild/darwin-x64/-/darwin-x64-0.27.0.tgz",
+      "integrity": "sha512-8mG6arH3yB/4ZXiEnXof5MK72dE6zM9cDvUcPtxhUZsDjESl9JipZYW60C3JGreKCEP+p8P/72r69m4AZGJd5g==",
+      "cpu": [
+        "x64"
+      ],
+      "dev": true,
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "darwin"
+      ],
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/@esbuild/freebsd-arm64": {
+      "version": "0.27.0",
+      "resolved": "https://registry.npmjs.org/@esbuild/freebsd-arm64/-/freebsd-arm64-0.27.0.tgz",
+      "integrity": "sha512-9FHtyO988CwNMMOE3YIeci+UV+x5Zy8fI2qHNpsEtSF83YPBmE8UWmfYAQg6Ux7Gsmd4FejZqnEUZCMGaNQHQw==",
+      "cpu": [
+        "arm64"
+      ],
+      "dev": true,
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "freebsd"
+      ],
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/@esbuild/freebsd-x64": {
+      "version": "0.27.0",
+      "resolved": "https://registry.npmjs.org/@esbuild/freebsd-x64/-/freebsd-x64-0.27.0.tgz",
+      "integrity": "sha512-zCMeMXI4HS/tXvJz8vWGexpZj2YVtRAihHLk1imZj4efx1BQzN76YFeKqlDr3bUWI26wHwLWPd3rwh6pe4EV7g==",
+      "cpu": [
+        "x64"
+      ],
+      "dev": true,
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "freebsd"
+      ],
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/@esbuild/linux-arm": {
+      "version": "0.27.0",
+      "resolved": "https://registry.npmjs.org/@esbuild/linux-arm/-/linux-arm-0.27.0.tgz",
+      "integrity": "sha512-t76XLQDpxgmq2cNXKTVEB7O7YMb42atj2Re2Haf45HkaUpjM2J0UuJZDuaGbPbamzZ7bawyGFUkodL+zcE+jvQ==",
+      "cpu": [
+        "arm"
+      ],
+      "dev": true,
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "linux"
+      ],
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/@esbuild/linux-arm64": {
+      "version": "0.27.0",
+      "resolved": "https://registry.npmjs.org/@esbuild/linux-arm64/-/linux-arm64-0.27.0.tgz",
+      "integrity": "sha512-AS18v0V+vZiLJyi/4LphvBE+OIX682Pu7ZYNsdUHyUKSoRwdnOsMf6FDekwoAFKej14WAkOef3zAORJgAtXnlQ==",
+      "cpu": [
+        "arm64"
+      ],
+      "dev": true,
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "linux"
+      ],
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/@esbuild/linux-ia32": {
+      "version": "0.27.0",
+      "resolved": "https://registry.npmjs.org/@esbuild/linux-ia32/-/linux-ia32-0.27.0.tgz",
+      "integrity": "sha512-Mz1jxqm/kfgKkc/KLHC5qIujMvnnarD9ra1cEcrs7qshTUSksPihGrWHVG5+osAIQ68577Zpww7SGapmzSt4Nw==",
+      "cpu": [
+        "ia32"
+      ],
+      "dev": true,
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "linux"
+      ],
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/@esbuild/linux-loong64": {
+      "version": "0.27.0",
+      "resolved": "https://registry.npmjs.org/@esbuild/linux-loong64/-/linux-loong64-0.27.0.tgz",
+      "integrity": "sha512-QbEREjdJeIreIAbdG2hLU1yXm1uu+LTdzoq1KCo4G4pFOLlvIspBm36QrQOar9LFduavoWX2msNFAAAY9j4BDg==",
+      "cpu": [
+        "loong64"
+      ],
+      "dev": true,
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "linux"
+      ],
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/@esbuild/linux-mips64el": {
+      "version": "0.27.0",
+      "resolved": "https://registry.npmjs.org/@esbuild/linux-mips64el/-/linux-mips64el-0.27.0.tgz",
+      "integrity": "sha512-sJz3zRNe4tO2wxvDpH/HYJilb6+2YJxo/ZNbVdtFiKDufzWq4JmKAiHy9iGoLjAV7r/W32VgaHGkk35cUXlNOg==",
+      "cpu": [
+        "mips64el"
+      ],
+      "dev": true,
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "linux"
+      ],
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/@esbuild/linux-ppc64": {
+      "version": "0.27.0",
+      "resolved": "https://registry.npmjs.org/@esbuild/linux-ppc64/-/linux-ppc64-0.27.0.tgz",
+      "integrity": "sha512-z9N10FBD0DCS2dmSABDBb5TLAyF1/ydVb+N4pi88T45efQ/w4ohr/F/QYCkxDPnkhkp6AIpIcQKQ8F0ANoA2JA==",
+      "cpu": [
+        "ppc64"
+      ],
+      "dev": true,
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "linux"
+      ],
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/@esbuild/linux-riscv64": {
+      "version": "0.27.0",
+      "resolved": "https://registry.npmjs.org/@esbuild/linux-riscv64/-/linux-riscv64-0.27.0.tgz",
+      "integrity": "sha512-pQdyAIZ0BWIC5GyvVFn5awDiO14TkT/19FTmFcPdDec94KJ1uZcmFs21Fo8auMXzD4Tt+diXu1LW1gHus9fhFQ==",
+      "cpu": [
+        "riscv64"
+      ],
+      "dev": true,
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "linux"
+      ],
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/@esbuild/linux-s390x": {
+      "version": "0.27.0",
+      "resolved": "https://registry.npmjs.org/@esbuild/linux-s390x/-/linux-s390x-0.27.0.tgz",
+      "integrity": "sha512-hPlRWR4eIDDEci953RI1BLZitgi5uqcsjKMxwYfmi4LcwyWo2IcRP+lThVnKjNtk90pLS8nKdroXYOqW+QQH+w==",
+      "cpu": [
+        "s390x"
+      ],
+      "dev": true,
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "linux"
+      ],
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/@esbuild/linux-x64": {
+      "version": "0.27.0",
+      "resolved": "https://registry.npmjs.org/@esbuild/linux-x64/-/linux-x64-0.27.0.tgz",
+      "integrity": "sha512-1hBWx4OUJE2cab++aVZ7pObD6s+DK4mPGpemtnAORBvb5l/g5xFGk0vc0PjSkrDs0XaXj9yyob3d14XqvnQ4gw==",
+      "cpu": [
+        "x64"
+      ],
+      "dev": true,
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "linux"
+      ],
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/@esbuild/netbsd-arm64": {
+      "version": "0.27.0",
+      "resolved": "https://registry.npmjs.org/@esbuild/netbsd-arm64/-/netbsd-arm64-0.27.0.tgz",
+      "integrity": "sha512-6m0sfQfxfQfy1qRuecMkJlf1cIzTOgyaeXaiVaaki8/v+WB+U4hc6ik15ZW6TAllRlg/WuQXxWj1jx6C+dfy3w==",
+      "cpu": [
+        "arm64"
+      ],
+      "dev": true,
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "netbsd"
+      ],
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/@esbuild/netbsd-x64": {
+      "version": "0.27.0",
+      "resolved": "https://registry.npmjs.org/@esbuild/netbsd-x64/-/netbsd-x64-0.27.0.tgz",
+      "integrity": "sha512-xbbOdfn06FtcJ9d0ShxxvSn2iUsGd/lgPIO2V3VZIPDbEaIj1/3nBBe1AwuEZKXVXkMmpr6LUAgMkLD/4D2PPA==",
+      "cpu": [
+        "x64"
+      ],
+      "dev": true,
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "netbsd"
+      ],
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/@esbuild/openbsd-arm64": {
+      "version": "0.27.0",
+      "resolved": "https://registry.npmjs.org/@esbuild/openbsd-arm64/-/openbsd-arm64-0.27.0.tgz",
+      "integrity": "sha512-fWgqR8uNbCQ/GGv0yhzttj6sU/9Z5/Sv/VGU3F5OuXK6J6SlriONKrQ7tNlwBrJZXRYk5jUhuWvF7GYzGguBZQ==",
+      "cpu": [
+        "arm64"
+      ],
+      "dev": true,
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "openbsd"
+      ],
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/@esbuild/openbsd-x64": {
+      "version": "0.27.0",
+      "resolved": "https://registry.npmjs.org/@esbuild/openbsd-x64/-/openbsd-x64-0.27.0.tgz",
+      "integrity": "sha512-aCwlRdSNMNxkGGqQajMUza6uXzR/U0dIl1QmLjPtRbLOx3Gy3otfFu/VjATy4yQzo9yFDGTxYDo1FfAD9oRD2A==",
+      "cpu": [
+        "x64"
+      ],
+      "dev": true,
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "openbsd"
+      ],
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/@esbuild/openharmony-arm64": {
+      "version": "0.27.0",
+      "resolved": "https://registry.npmjs.org/@esbuild/openharmony-arm64/-/openharmony-arm64-0.27.0.tgz",
+      "integrity": "sha512-nyvsBccxNAsNYz2jVFYwEGuRRomqZ149A39SHWk4hV0jWxKM0hjBPm3AmdxcbHiFLbBSwG6SbpIcUbXjgyECfA==",
+      "cpu": [
+        "arm64"
+      ],
+      "dev": true,
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "openharmony"
+      ],
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/@esbuild/sunos-x64": {
+      "version": "0.27.0",
+      "resolved": "https://registry.npmjs.org/@esbuild/sunos-x64/-/sunos-x64-0.27.0.tgz",
+      "integrity": "sha512-Q1KY1iJafM+UX6CFEL+F4HRTgygmEW568YMqDA5UV97AuZSm21b7SXIrRJDwXWPzr8MGr75fUZPV67FdtMHlHA==",
+      "cpu": [
+        "x64"
+      ],
+      "dev": true,
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "sunos"
+      ],
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/@esbuild/win32-arm64": {
+      "version": "0.27.0",
+      "resolved": "https://registry.npmjs.org/@esbuild/win32-arm64/-/win32-arm64-0.27.0.tgz",
+      "integrity": "sha512-W1eyGNi6d+8kOmZIwi/EDjrL9nxQIQ0MiGqe/AWc6+IaHloxHSGoeRgDRKHFISThLmsewZ5nHFvGFWdBYlgKPg==",
+      "cpu": [
+        "arm64"
+      ],
+      "dev": true,
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "win32"
+      ],
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/@esbuild/win32-ia32": {
+      "version": "0.27.0",
+      "resolved": "https://registry.npmjs.org/@esbuild/win32-ia32/-/win32-ia32-0.27.0.tgz",
+      "integrity": "sha512-30z1aKL9h22kQhilnYkORFYt+3wp7yZsHWus+wSKAJR8JtdfI76LJ4SBdMsCopTR3z/ORqVu5L1vtnHZWVj4cQ==",
+      "cpu": [
+        "ia32"
+      ],
+      "dev": true,
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "win32"
+      ],
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/@esbuild/win32-x64": {
+      "version": "0.27.0",
+      "resolved": "https://registry.npmjs.org/@esbuild/win32-x64/-/win32-x64-0.27.0.tgz",
+      "integrity": "sha512-aIitBcjQeyOhMTImhLZmtxfdOcuNRpwlPNmlFKPcHQYPhEssw75Cl1TSXJXpMkzaua9FUetx/4OQKq7eJul5Cg==",
+      "cpu": [
+        "x64"
+      ],
+      "dev": true,
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "win32"
+      ],
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/@freesewing/bent": {
+      "version": "4.10.2",
+      "resolved": "https://registry.npmjs.org/@freesewing/bent/-/bent-4.10.2.tgz",
+      "integrity": "sha512-9Sh4xM2DBCbK9XtzvcVM5PWGyPHNkUMHQ2oLkkWsWtUR90riwqRaGVIqI44u6BhIYWl8zkbXB1DSEP3vvpAO4g==",
+      "license": "MIT",
+      "peer": true,
+      "engines": {
+        "node": ">= 20"
+      },
+      "funding": {
+        "type": "individual",
+        "url": "https://freesewing.eu/patrons/join"
+      },
+      "peerDependencies": {
+        "@freesewing/brian": "4.10.2",
+        "@freesewing/core": "4.10.2",
+        "@freesewing/plugin-bust": "4.10.2"
+      }
+    },
+    "node_modules/@freesewing/brian": {
+      "version": "4.10.2",
+      "resolved": "https://registry.npmjs.org/@freesewing/brian/-/brian-4.10.2.tgz",
+      "integrity": "sha512-X2Q4Q2faxjeRpniU/dfVCgKWgzkyYL0s/8kHYgEX2BiFYezQBlLcl39orAzcrxejILUQjd5j5PG8x4yfBOpGrQ==",
+      "license": "MIT",
+      "peer": true,
+      "engines": {
+        "node": ">= 20"
+      },
+      "funding": {
+        "type": "individual",
+        "url": "https://freesewing.eu/patrons/join"
+      },
+      "peerDependencies": {
+        "@freesewing/core": "4.10.2",
+        "@freesewing/library": "4.10.2",
+        "@freesewing/plugin-bust": "4.10.2"
+      }
+    },
+    "node_modules/@freesewing/config": {
+      "version": "4.10.2",
+      "resolved": "https://registry.npmjs.org/@freesewing/config/-/config-4.10.2.tgz",
+      "integrity": "sha512-pjJQzRNQPHaUr2I/0bLJeW8MbODe66GZ7mf7YRxTsK+rOuK6veSWrkg8OWVDBUlD4EZyj14P3+tIb3xRcrpxvw==",
+      "license": "MIT",
+      "engines": {
+        "node": ">= 20"
+      },
+      "funding": {
+        "type": "individual",
+        "url": "https://freesewing.eu/patrons/join"
+      }
+    },
+    "node_modules/@freesewing/core": {
+      "version": "4.10.2",
+      "resolved": "https://registry.npmjs.org/@freesewing/core/-/core-4.10.2.tgz",
+      "integrity": "sha512-sq1uNV7jAx0ox3YHvlhPQvYviWq9SToF88ckSNBDBHoPRO+a2xRo5lgkIAatNzu6zk5j3D0lMZr35trUgJ8ajw==",
+      "license": "MIT",
+      "peer": true,
+      "dependencies": {
+        "@freesewing/core-plugins": "4.10.2",
+        "bezier-js": "6.1.4",
+        "hooks": "0.3.2",
+        "lodash.clonedeep": "^4.5.0",
+        "lodash.get": "4.4.2",
+        "lodash.set": "4.3.2",
+        "lodash.unset": "4.5.2"
+      },
+      "engines": {
+        "node": ">= 20"
+      },
+      "funding": {
+        "type": "individual",
+        "url": "https://freesewing.eu/patrons/join"
+      }
+    },
+    "node_modules/@freesewing/core-plugins": {
+      "version": "4.10.2",
+      "resolved": "https://registry.npmjs.org/@freesewing/core-plugins/-/core-plugins-4.10.2.tgz",
+      "integrity": "sha512-iZe6v/JV4JlH4+aifMuGFDhH5PV/Ou1KO5SXfq5fD90WqjtCZhmQWrwjEe9AU9PCSAcCswEZsltuKkl1edT4cQ==",
+      "license": "MIT",
+      "peer": true,
+      "dependencies": {
+        "@freesewing/plugin-annotations": "4.10.2",
+        "@freesewing/plugin-bin-pack": "4.10.2",
+        "@freesewing/plugin-measurements": "4.10.2",
+        "@freesewing/plugin-mirror": "4.10.2",
+        "@freesewing/plugin-round": "4.10.2",
+        "@freesewing/plugin-sprinkle": "4.10.2"
+      },
+      "engines": {
+        "node": ">= 20"
+      },
+      "funding": {
+        "type": "individual",
+        "url": "https://freesewing.eu/patrons/join"
+      },
+      "peerDependencies": {
+        "@freesewing/core": "4.10.2"
+      }
+    },
+    "node_modules/@freesewing/hi": {
+      "version": "4.10.2",
+      "resolved": "https://registry.npmjs.org/@freesewing/hi/-/hi-4.10.2.tgz",
+      "integrity": "sha512-ci6/ysueJro6gq+1lnf+MUQ16GE2rzC73jkDISvZUmrCQQ4kwbCj91poUdBpSeH3hhgIkumxR07ZXkipZOoA+g==",
+      "license": "MIT",
+      "engines": {
+        "node": ">= 20"
+      },
+      "funding": {
+        "type": "individual",
+        "url": "https://freesewing.eu/patrons/join"
+      },
+      "peerDependencies": {
+        "@freesewing/core": "4.10.2"
+      }
+    },
+    "node_modules/@freesewing/hugo": {
+      "version": "4.10.2",
+      "resolved": "https://registry.npmjs.org/@freesewing/hugo/-/hugo-4.10.2.tgz",
+      "integrity": "sha512-f7K98Xy0hrE7YDG/Psjr2qd5A3UdpUAyD+sLkC7wZZQwWU8KuxbZR5GQ1t0jC1ejfhWOU9Tatihpuvnr9lMvVQ==",
+      "license": "MIT",
+      "engines": {
+        "node": ">= 20"
+      },
+      "funding": {
+        "type": "individual",
+        "url": "https://freesewing.eu/patrons/join"
+      },
+      "peerDependencies": {
+        "@freesewing/brian": "4.10.2",
+        "@freesewing/core": "4.10.2",
+        "@freesewing/plugin-bust": "4.10.2"
+      }
+    },
+    "node_modules/@freesewing/jaeger": {
+      "version": "4.10.2",
+      "resolved": "https://registry.npmjs.org/@freesewing/jaeger/-/jaeger-4.10.2.tgz",
+      "integrity": "sha512-tUS/ImAq/e2WIgEnCPRkmQD/7wlPTNJOiXkO6WLQGvfbDqtbvlKjm6rvcUGKtlX4g19NzIUi84YC5nBxkByK0w==",
+      "license": "MIT",
+      "engines": {
+        "node": ">= 20"
+      },
+      "funding": {
+        "type": "individual",
+        "url": "https://freesewing.eu/patrons/join"
+      },
+      "peerDependencies": {
+        "@freesewing/bent": "4.10.2",
+        "@freesewing/brian": "4.10.2",
+        "@freesewing/core": "4.10.2",
+        "@freesewing/plugin-bust": "4.10.2"
+      }
+    },
+    "node_modules/@freesewing/library": {
+      "version": "4.10.2",
+      "resolved": "https://registry.npmjs.org/@freesewing/library/-/library-4.10.2.tgz",
+      "integrity": "sha512-8NG6l6YP8HTrltGHXuSE4MoY2x9ICPgTT56CHh4Gs01K/HFRnecQLZpuZbU29UGLVnRUlcxRER8EBEIGxL3FDA==",
+      "license": "MIT",
+      "peer": true,
+      "engines": {
+        "node": ">= 20"
+      },
+      "funding": {
+        "type": "individual",
+        "url": "https://freesewing.eu/patrons/join"
+      },
+      "peerDependencies": {
+        "@freesewing/core": "4.10.2"
+      }
+    },
+    "node_modules/@freesewing/models": {
+      "version": "4.10.2",
+      "resolved": "https://registry.npmjs.org/@freesewing/models/-/models-4.10.2.tgz",
+      "integrity": "sha512-mTQ4iGcDR8M/q0Nd/nTnCJy0Cur4g9Ky5X4ZeBYGdvRqYGWrMiIX/UosowfMaup02BLwqPwx4WPYRSZM5lmsSw==",
+      "dev": true,
+      "license": "MIT",
+      "engines": {
+        "node": ">= 20"
+      },
+      "funding": {
+        "type": "individual",
+        "url": "https://freesewing.eu/patrons/join"
+      }
+    },
+    "node_modules/@freesewing/octoplushy": {
+      "version": "4.10.2",
+      "resolved": "https://registry.npmjs.org/@freesewing/octoplushy/-/octoplushy-4.10.2.tgz",
+      "integrity": "sha512-Wz8uKgZ62st25p3mQ1V0nRy4GMwXoS7cm2BpEFzxEx6N61vmEK+pCm3q5yO1VvUEGt7m9XotejYn/4xN3UHsCg==",
+      "license": "MIT",
+      "engines": {
+        "node": ">= 20"
+      },
+      "funding": {
+        "type": "individual",
+        "url": "https://freesewing.eu/patrons/join"
+      },
+      "peerDependencies": {
+        "@freesewing/core": "4.10.2"
+      }
+    },
+    "node_modules/@freesewing/paco": {
+      "version": "4.10.2",
+      "resolved": "https://registry.npmjs.org/@freesewing/paco/-/paco-4.10.2.tgz",
+      "integrity": "sha512-EpjzIC6R+8jmcSxhlAVdAefrtPq7V8abVJbuEzByoabiRwixIkkdYblWe7TuJRTbTFTB4kpSG5H0c3iFj8NLfg==",
+      "license": "MIT",
+      "engines": {
+        "node": ">= 20"
+      },
+      "funding": {
+        "type": "individual",
+        "url": "https://freesewing.eu/patrons/join"
+      },
+      "peerDependencies": {
+        "@freesewing/core": "4.10.2",
+        "@freesewing/snapseries": "4.10.2",
+        "@freesewing/titan": "4.10.2"
+      }
+    },
+    "node_modules/@freesewing/plugin-annotations": {
+      "version": "4.10.2",
+      "resolved": "https://registry.npmjs.org/@freesewing/plugin-annotations/-/plugin-annotations-4.10.2.tgz",
+      "integrity": "sha512-VURDT//f5EvGA9F2ABhyQMyCDzHLJCfot/dJhYkDHljYDLm1QZWqlHyVgCWPI8gwAW2AIDSnwVeGUpRwfvxxJg==",
+      "license": "MIT",
+      "engines": {
+        "node": ">= 20"
+      },
+      "funding": {
+        "type": "individual",
+        "url": "https://freesewing.eu/patrons/join"
+      },
+      "peerDependencies": {
+        "@freesewing/core": "4.10.2"
+      }
+    },
+    "node_modules/@freesewing/plugin-bin-pack": {
+      "version": "4.10.2",
+      "resolved": "https://registry.npmjs.org/@freesewing/plugin-bin-pack/-/plugin-bin-pack-4.10.2.tgz",
+      "integrity": "sha512-Xmul4wK4hcmhFht9BVWfrnzKEOjnaXgPuLuAuAHzJwy+5xGcPPAMfZRrSAmSZFNOFsFSglutc/3fz7un+RjvHA==",
+      "license": "MIT",
+      "peer": true,
+      "engines": {
+        "node": ">= 20"
+      },
+      "funding": {
+        "type": "individual",
+        "url": "https://freesewing.eu/patrons/join"
+      },
+      "peerDependencies": {
+        "@freesewing/core": "4.10.2"
+      }
+    },
+    "node_modules/@freesewing/plugin-bust": {
+      "version": "4.10.2",
+      "resolved": "https://registry.npmjs.org/@freesewing/plugin-bust/-/plugin-bust-4.10.2.tgz",
+      "integrity": "sha512-IdH2Uab8IjgrLdywe71SeL8wMZrOGOrmCBpd4Qb30YbObQPAa4smDopJAD8UVVrb18mIa0uwMIA4vjY7I5xSdg==",
+      "license": "MIT",
+      "peer": true,
+      "engines": {
+        "node": ">= 20"
+      },
+      "funding": {
+        "type": "individual",
+        "url": "https://freesewing.eu/patrons/join"
+      },
+      "peerDependencies": {
+        "@freesewing/core": "4.10.2"
+      }
+    },
+    "node_modules/@freesewing/plugin-flip": {
+      "version": "4.10.2",
+      "resolved": "https://registry.npmjs.org/@freesewing/plugin-flip/-/plugin-flip-4.10.2.tgz",
+      "integrity": "sha512-1allVk++mCvEmGSyRXkuyLH/VCJ4vcuh/h5fUOkq21vekwG5+Ab0+gkcL6s10/90NfZ0S4Dr9K4wnpPWB+7QCA==",
+      "license": "MIT",
+      "peer": true,
+      "engines": {
+        "node": ">= 20"
+      },
+      "funding": {
+        "type": "individual",
+        "url": "https://freesewing.eu/patrons/join"
+      },
+      "peerDependencies": {
+        "@freesewing/core": "4.10.2"
+      }
+    },
+    "node_modules/@freesewing/plugin-i18n": {
+      "version": "4.10.2",
+      "resolved": "https://registry.npmjs.org/@freesewing/plugin-i18n/-/plugin-i18n-4.10.2.tgz",
+      "integrity": "sha512-ssXcK3n1WGUsIWA21IN96EZBrkTQ/NYkaqQmgU/XsgY7l+131H9boBqkbaEQIKZeV1krZvKvKyNFkoQJikGB9w==",
+      "license": "MIT",
+      "engines": {
+        "node": ">= 20"
+      },
+      "funding": {
+        "type": "individual",
+        "url": "https://freesewing.eu/patrons/join"
+      },
+      "peerDependencies": {
+        "@freesewing/core": "4.10.2"
+      }
+    },
+    "node_modules/@freesewing/plugin-measurements": {
+      "version": "4.10.2",
+      "resolved": "https://registry.npmjs.org/@freesewing/plugin-measurements/-/plugin-measurements-4.10.2.tgz",
+      "integrity": "sha512-0aPYQ4/zIZ+jA1frABSafeK/a7oODupJCUu954qphqbrn9XD2y657lZEdX29DgbS+vlZjLPcqeW9Zr5qVcG/cQ==",
+      "license": "MIT",
+      "engines": {
+        "node": ">= 20"
+      },
+      "funding": {
+        "type": "individual",
+        "url": "https://freesewing.eu/patrons/join"
+      },
+      "peerDependencies": {
+        "@freesewing/core": "4.10.2"
+      }
+    },
+    "node_modules/@freesewing/plugin-mirror": {
+      "version": "4.10.2",
+      "resolved": "https://registry.npmjs.org/@freesewing/plugin-mirror/-/plugin-mirror-4.10.2.tgz",
+      "integrity": "sha512-KxPezYV7ms4wFLWZktxcq5T8C8C/pUYxpIRBsCcADPUt9LjOZsJ/DzD5/syQtKLgMUl0B7Md8pbIO/hEhPET3Q==",
+      "license": "MIT",
+      "peer": true,
+      "engines": {
+        "node": ">= 20"
+      },
+      "funding": {
+        "type": "individual",
+        "url": "https://freesewing.eu/patrons/join"
+      },
+      "peerDependencies": {
+        "@freesewing/core": "4.10.2"
+      }
+    },
+    "node_modules/@freesewing/plugin-ringsector": {
+      "version": "4.10.2",
+      "resolved": "https://registry.npmjs.org/@freesewing/plugin-ringsector/-/plugin-ringsector-4.10.2.tgz",
+      "integrity": "sha512-NsKMplVECc8u39mfgGLEYU7NbNCD60070w0VqGE5LDqe9JgtWCcEXJZbkDswM30Q921yl1tUwgE6/W9KS9pOAw==",
+      "license": "MIT",
+      "peer": true,
+      "engines": {
+        "node": ">= 20"
+      },
+      "funding": {
+        "type": "individual",
+        "url": "https://freesewing.eu/patrons/join"
+      },
+      "peerDependencies": {
+        "@freesewing/core": "4.10.2"
+      }
+    },
+    "node_modules/@freesewing/plugin-round": {
+      "version": "4.10.2",
+      "resolved": "https://registry.npmjs.org/@freesewing/plugin-round/-/plugin-round-4.10.2.tgz",
+      "integrity": "sha512-AmJuAWMr2pqmpQy/wUd8I7dVJluU74eLcN8fIysqSc1p4ll0ecARJMp2uVe+xzPBtv8tqnmtPG6mJDuTS8C3NA==",
+      "license": "MIT",
+      "peer": true,
+      "engines": {
+        "node": ">= 20"
+      },
+      "funding": {
+        "type": "individual",
+        "url": "https://freesewing.eu/patrons/join"
+      },
+      "peerDependencies": {
+        "@freesewing/core": "4.10.2"
+      }
+    },
+    "node_modules/@freesewing/plugin-sprinkle": {
+      "version": "4.10.2",
+      "resolved": "https://registry.npmjs.org/@freesewing/plugin-sprinkle/-/plugin-sprinkle-4.10.2.tgz",
+      "integrity": "sha512-eZhlZjbtIftW6Wh8yfaiEu1/ZEIfx5t4Q67W+Wno5AHtPXV4d8m3QZqW3uCPuNseKBfko7MS2eZ2zZuYzwFEpQ==",
+      "license": "MIT",
+      "peer": true,
+      "engines": {
+        "node": ">= 20"
+      },
+      "funding": {
+        "type": "individual",
+        "url": "https://freesewing.eu/patrons/join"
+      },
+      "peerDependencies": {
+        "@freesewing/core": "4.10.2"
+      }
+    },
+    "node_modules/@freesewing/plugin-theme": {
+      "version": "4.10.2",
+      "resolved": "https://registry.npmjs.org/@freesewing/plugin-theme/-/plugin-theme-4.10.2.tgz",
+      "integrity": "sha512-25Xk0MUWREVOJCZ+55amI2IxibV0jB9p4uEeXIe0i4MSnNWbuMr+sXpNrAH9av/sccaO0f0VSY5LY9A3q6o2RQ==",
+      "license": "MIT",
+      "engines": {
+        "node": ">= 20"
+      },
+      "funding": {
+        "type": "individual",
+        "url": "https://freesewing.eu/patrons/join"
+      },
+      "peerDependencies": {
+        "@freesewing/core": "4.10.2"
+      }
+    },
+    "node_modules/@freesewing/plugin-transform": {
+      "version": "4.10.2",
+      "resolved": "https://registry.npmjs.org/@freesewing/plugin-transform/-/plugin-transform-4.10.2.tgz",
+      "integrity": "sha512-yRLp7iYDNkb1WdSJWhLltfNFUrj4F90YgnKpGrosz808CsVOh+ye+PpC8dnFG+j5BM5aXH3rJHAnChS9jVZOuA==",
+      "license": "MIT",
+      "engines": {
+        "node": ">= 20"
+      },
+      "funding": {
+        "type": "individual",
+        "url": "https://freesewing.eu/patrons/join"
+      },
+      "peerDependencies": {
+        "@freesewing/core": "4.10.2"
+      }
+    },
+    "node_modules/@freesewing/sandy": {
+      "version": "4.10.2",
+      "resolved": "https://registry.npmjs.org/@freesewing/sandy/-/sandy-4.10.2.tgz",
+      "integrity": "sha512-mL+8QYEXgdX3orEQsFrAexU8X/eP6uukF7DHf9j0PmrFgc2Gy74x1SUQDmGdyJTN0eVzSttyhCT58yLd1Q3BwQ==",
+      "license": "MIT",
+      "engines": {
+        "node": ">= 20"
+      },
+      "funding": {
+        "type": "individual",
+        "url": "https://freesewing.eu/patrons/join"
+      },
+      "peerDependencies": {
+        "@freesewing/core": "4.10.2",
+        "@freesewing/plugin-ringsector": "4.10.2",
+        "@freesewing/snapseries": "4.10.2"
+      }
+    },
+    "node_modules/@freesewing/simon": {
+      "version": "4.10.2",
+      "resolved": "https://registry.npmjs.org/@freesewing/simon/-/simon-4.10.2.tgz",
+      "integrity": "sha512-SBwk8VFFbUsyxmJKxjsK4sfjx3t4d9qo2mTBc1X50Lqf9wHiHOp1Xaxf6uVkgJrPwmta7LRef+GEk9L2Q0XMVg==",
+      "license": "MIT",
+      "engines": {
+        "node": ">= 20"
+      },
+      "funding": {
+        "type": "individual",
+        "url": "https://freesewing.eu/patrons/join"
+      },
+      "peerDependencies": {
+        "@freesewing/brian": "4.10.2",
+        "@freesewing/core": "4.10.2",
+        "@freesewing/plugin-bust": "4.10.2",
+        "@freesewing/plugin-flip": "4.10.2"
+      }
+    },
+    "node_modules/@freesewing/snapseries": {
+      "version": "4.10.2",
+      "resolved": "https://registry.npmjs.org/@freesewing/snapseries/-/snapseries-4.10.2.tgz",
+      "integrity": "sha512-2Mzsp3aGGBpb41KN92WCiWTgiaEnyM0q8TF8eBE3iEEOPRvwYMEWGrFy7HpGHMvieL/9Bp2AMCXoi0/AS4O/7Q==",
+      "license": "MIT",
+      "peer": true,
+      "engines": {
+        "node": ">= 20"
+      },
+      "funding": {
+        "type": "individual",
+        "url": "https://freesewing.eu/patrons/join"
+      }
+    },
+    "node_modules/@freesewing/sven": {
+      "version": "4.10.2",
+      "resolved": "https://registry.npmjs.org/@freesewing/sven/-/sven-4.10.2.tgz",
+      "integrity": "sha512-zpNPo2Ij/Fq8zDbtGg3geT3Z+mKtUfRlZXwkto6FYsKSsCsgXJTHF9B1DSSJc1qQCkoN+LFU6Drjzvhdgm3UlQ==",
+      "license": "MIT",
+      "engines": {
+        "node": ">= 20"
+      },
+      "funding": {
+        "type": "individual",
+        "url": "https://freesewing.eu/patrons/join"
+      },
+      "peerDependencies": {
+        "@freesewing/brian": "4.10.2",
+        "@freesewing/core": "4.10.2",
+        "@freesewing/plugin-bust": "4.10.2"
+      }
+    },
+    "node_modules/@freesewing/tamiko": {
+      "version": "4.10.2",
+      "resolved": "https://registry.npmjs.org/@freesewing/tamiko/-/tamiko-4.10.2.tgz",
+      "integrity": "sha512-4Fld9CT03HcQFhdOmpJV3xRyIBiNXIn7d8KgJMu8nDr7jnrepa+VY742a6TCwPLOIjvYzeLMz3mNU7aROEx2mQ==",
+      "license": "MIT",
+      "engines": {
+        "node": ">= 20"
+      },
+      "funding": {
+        "type": "individual",
+        "url": "https://freesewing.eu/patrons/join"
+      },
+      "peerDependencies": {
+        "@freesewing/core": "4.10.2",
+        "@freesewing/plugin-bust": "4.10.2"
+      }
+    },
+    "node_modules/@freesewing/teagan": {
+      "version": "4.10.2",
+      "resolved": "https://registry.npmjs.org/@freesewing/teagan/-/teagan-4.10.2.tgz",
+      "integrity": "sha512-bzG0DpFKYXJDBgzVPaR4vuQ8/1ch5cdKfYXX1xIGltZSrfx/Uh2YRltQjjlkMvp+PMZCjMTxxoLBzmh7vUlHHQ==",
+      "license": "MIT",
+      "engines": {
+        "node": ">= 20"
+      },
+      "funding": {
+        "type": "individual",
+        "url": "https://freesewing.eu/patrons/join"
+      },
+      "peerDependencies": {
+        "@freesewing/brian": "4.10.2",
+        "@freesewing/core": "4.10.2",
+        "@freesewing/plugin-bust": "4.10.2"
+      }
+    },
+    "node_modules/@freesewing/titan": {
+      "version": "4.10.2",
+      "resolved": "https://registry.npmjs.org/@freesewing/titan/-/titan-4.10.2.tgz",
+      "integrity": "sha512-euyXkYIboh7qPqyLT/e3yURKdmgg/rNKFIeQ9wBdV6Auzs67P1re6+jrpswVOi1vPecEI+ocFukhxkZvWT8u1w==",
+      "license": "MIT",
+      "peer": true,
+      "engines": {
+        "node": ">= 20"
+      },
+      "funding": {
+        "type": "individual",
+        "url": "https://freesewing.eu/patrons/join"
+      },
+      "peerDependencies": {
+        "@freesewing/core": "4.10.2",
+        "@freesewing/snapseries": "4.10.2"
+      }
+    },
+    "node_modules/@pdf-lib/standard-fonts": {
+      "version": "1.0.0",
+      "resolved": "https://registry.npmjs.org/@pdf-lib/standard-fonts/-/standard-fonts-1.0.0.tgz",
+      "integrity": "sha512-hU30BK9IUN/su0Mn9VdlVKsWBS6GyhVfqjwl1FjZN4TxP6cCw0jP2w7V3Hf5uX7M0AZJ16vey9yE0ny7Sa59ZA==",
+      "license": "MIT",
+      "dependencies": {
+        "pako": "^1.0.6"
+      }
+    },
+    "node_modules/@pdf-lib/upng": {
+      "version": "1.0.1",
+      "resolved": "https://registry.npmjs.org/@pdf-lib/upng/-/upng-1.0.1.tgz",
+      "integrity": "sha512-dQK2FUMQtowVP00mtIksrlZhdFXQZPC+taih1q4CvPZ5vqdxR/LKBaFg0oAfzd1GlHZXXSPdQfzQnt+ViGvEIQ==",
+      "license": "MIT",
+      "dependencies": {
+        "pako": "^1.0.10"
+      }
+    },
+    "node_modules/@swc/helpers": {
+      "version": "0.5.24",
+      "resolved": "https://registry.npmjs.org/@swc/helpers/-/helpers-0.5.24.tgz",
+      "integrity": "sha512-6tcXo4kA8HgGO7AVmawB57RYi/piBPYVHVcO6dXjX+SZw8GoHmi262sp4v2Ha2kNP9Cx84qei27yT+fjS1lxgg==",
+      "license": "Apache-2.0"
+    },
+    "node_modules/base64-js": {
+      "version": "1.5.1",
+      "resolved": "https://registry.npmjs.org/base64-js/-/base64-js-1.5.1.tgz",
+      "integrity": "sha512-AKpaYlHn8t4SVbOHCy+b5+KKgvR4vrsD8vbvrbiQJps7fKDTkjkDry6ji0rUJjC0kzbNePLwzxq8iypo41qeWA==",
+      "funding": [
+        {
+          "type": "github",
+          "url": "https://github.com/sponsors/feross"
+        },
+        {
+          "type": "patreon",
+          "url": "https://www.patreon.com/feross"
+        },
+        {
+          "type": "consulting",
+          "url": "https://feross.org/support"
+        }
+      ],
+      "license": "MIT"
+    },
+    "node_modules/bezier-js": {
+      "version": "6.1.4",
+      "resolved": "https://registry.npmjs.org/bezier-js/-/bezier-js-6.1.4.tgz",
+      "integrity": "sha512-PA0FW9ZpcHbojUCMu28z9Vg/fNkwTj5YhusSAjHHDfHDGLxJ6YUKrAN2vk1fP2MMOxVw4Oko16FMlRGVBGqLKg==",
+      "license": "MIT",
+      "peer": true,
+      "funding": {
+        "type": "individual",
+        "url": "https://github.com/Pomax/bezierjs/blob/master/FUNDING.md"
+      }
+    },
+    "node_modules/blob": {
+      "version": "0.0.4",
+      "resolved": "https://registry.npmjs.org/blob/-/blob-0.0.4.tgz",
+      "integrity": "sha512-YRc9zvVz4wNaxcXmiSgb9LAg7YYwqQ2xd0Sj6osfA7k/PKmIGVlnOYs3wOFdkRC9/JpQu8sGt/zHgJV7xzerfg=="
+    },
+    "node_modules/blob-stream": {
+      "version": "0.1.3",
+      "resolved": "https://registry.npmjs.org/blob-stream/-/blob-stream-0.1.3.tgz",
+      "integrity": "sha512-xXwyhgVmPsFVFFvtM5P0syI17/oae+MIjLn5jGhuD86mmSJ61EWMWmbPrV/0+bdcH9jQ2CzIhmTQKNUJL7IPog==",
+      "license": "MIT",
+      "dependencies": {
+        "blob": "0.0.4"
+      }
+    },
+    "node_modules/boolbase": {
+      "version": "1.0.0",
+      "resolved": "https://registry.npmjs.org/boolbase/-/boolbase-1.0.0.tgz",
+      "integrity": "sha512-JZOSA7Mo9sNGB8+UjSgzdLtokWAky1zbztM3WRLCbZ70/3cTANmQmOdR7y2g+J0e2WXywy1yS468tY+IruqEww==",
+      "dev": true,
+      "license": "ISC"
+    },
+    "node_modules/brotli": {
+      "version": "1.3.3",
+      "resolved": "https://registry.npmjs.org/brotli/-/brotli-1.3.3.tgz",
+      "integrity": "sha512-oTKjJdShmDuGW94SyyaoQvAjf30dZaHnjJ8uAF+u2/vGJkJbJPJAT1gDiOJP5v1Zb6f9KEyW/1HpuaWIXtGHPg==",
+      "license": "MIT",
+      "dependencies": {
+        "base64-js": "^1.1.2"
+      }
+    },
+    "node_modules/browserify-zlib": {
+      "version": "0.2.0",
+      "resolved": "https://registry.npmjs.org/browserify-zlib/-/browserify-zlib-0.2.0.tgz",
+      "integrity": "sha512-Z942RysHXmJrhqk88FmKBVq/v5tqmSkDz7p54G/MGyjMnCFFnC79XWNbg+Vta8W6Wb2qtSZTSxIGkJrRpCFEiA==",
+      "license": "MIT",
+      "dependencies": {
+        "pako": "~1.0.5"
+      }
+    },
+    "node_modules/buffer": {
+      "version": "6.0.3",
+      "resolved": "https://registry.npmjs.org/buffer/-/buffer-6.0.3.tgz",
+      "integrity": "sha512-FTiCpNxtwiZZHEZbcbTIcZjERVICn9yq/pDFkTl95/AxzD1naBctN7YO68riM/gLSDY7sdrMby8hofADYuuqOA==",
+      "funding": [
+        {
+          "type": "github",
+          "url": "https://github.com/sponsors/feross"
+        },
+        {
+          "type": "patreon",
+          "url": "https://www.patreon.com/feross"
+        },
+        {
+          "type": "consulting",
+          "url": "https://feross.org/support"
+        }
+      ],
+      "license": "MIT",
+      "dependencies": {
+        "base64-js": "^1.3.1",
+        "ieee754": "^1.2.1"
+      }
+    },
+    "node_modules/clipper-lib": {
+      "version": "6.4.2",
+      "resolved": "https://registry.npmjs.org/clipper-lib/-/clipper-lib-6.4.2.tgz",
+      "integrity": "sha512-knglhjQX5ihNj/XCIs6zCHrTemdvHY3LPZP9XB2nq2/3igyYMFueFXtfp84baJvEE+f8pO1ZS4UVeEgmLnAprQ==",
+      "license": "BSL"
+    },
+    "node_modules/clone": {
+      "version": "2.1.2",
+      "resolved": "https://registry.npmjs.org/clone/-/clone-2.1.2.tgz",
+      "integrity": "sha512-3Pe/CF1Nn94hyhIYpjtiLhdCoEoz0DqQ+988E9gmeEdQZlojxnOb74wctFyuwWQHzqyf9X7C7MG8juUpqBJT8w==",
+      "license": "MIT",
+      "engines": {
+        "node": ">=0.8"
+      }
+    },
+    "node_modules/crypto-js": {
+      "version": "4.2.0",
+      "resolved": "https://registry.npmjs.org/crypto-js/-/crypto-js-4.2.0.tgz",
+      "integrity": "sha512-KALDyEYgpY+Rlob/iriUtjV6d5Eq+Y191A5g4UqLAi8CyGP9N1+FdVbkc1SxKc2r4YAYqG8JzO2KGL+AizD70Q==",
+      "deprecated": "Active development of CryptoJS has been discontinued. This library is no longer maintained.",
+      "license": "MIT"
+    },
+    "node_modules/css-select": {
+      "version": "5.2.2",
+      "resolved": "https://registry.npmjs.org/css-select/-/css-select-5.2.2.tgz",
+      "integrity": "sha512-TizTzUddG/xYLA3NXodFM0fSbNizXjOKhqiQQwvhlspadZokn1KDy0NZFS0wuEubIYAV5/c1/lAr0TaaFXEXzw==",
+      "dev": true,
+      "license": "BSD-2-Clause",
+      "dependencies": {
+        "boolbase": "^1.0.0",
+        "css-what": "^6.1.0",
+        "domhandler": "^5.0.2",
+        "domutils": "^3.0.1",
+        "nth-check": "^2.0.1"
+      },
+      "funding": {
+        "url": "https://github.com/sponsors/fb55"
+      }
+    },
+    "node_modules/css-what": {
+      "version": "6.2.2",
+      "resolved": "https://registry.npmjs.org/css-what/-/css-what-6.2.2.tgz",
+      "integrity": "sha512-u/O3vwbptzhMs3L1fQE82ZSLHQQfto5gyZzwteVIEyeaY5Fc7R4dapF/BvRoSYFeqfBk4m0V1Vafq5Pjv25wvA==",
+      "dev": true,
+      "license": "BSD-2-Clause",
+      "engines": {
+        "node": ">= 6"
+      },
+      "funding": {
+        "url": "https://github.com/sponsors/fb55"
+      }
+    },
+    "node_modules/cssom": {
+      "version": "0.5.0",
+      "resolved": "https://registry.npmjs.org/cssom/-/cssom-0.5.0.tgz",
+      "integrity": "sha512-iKuQcq+NdHqlAcwUY0o/HL69XQrUaQdMjmStJ8JFmUaiiQErlhrmuigkg/CU4E2J0IyUKUrMAgl36TvN67MqTw==",
+      "dev": true,
+      "license": "MIT"
+    },
+    "node_modules/dfa": {
+      "version": "1.2.0",
+      "resolved": "https://registry.npmjs.org/dfa/-/dfa-1.2.0.tgz",
+      "integrity": "sha512-ED3jP8saaweFTjeGX8HQPjeC1YYyZs98jGNZx6IiBvxW7JG5v492kamAQB3m2wop07CvU/RQmzcKr6bgcC5D/Q==",
+      "license": "MIT"
+    },
+    "node_modules/dom-serializer": {
+      "version": "2.0.0",
+      "resolved": "https://registry.npmjs.org/dom-serializer/-/dom-serializer-2.0.0.tgz",
+      "integrity": "sha512-wIkAryiqt/nV5EQKqQpo3SToSOV9J0DnbJqwK7Wv/Trc92zIAYZ4FlMu+JPFW1DfGFt81ZTCGgDEabffXeLyJg==",
+      "dev": true,
+      "license": "MIT",
+      "dependencies": {
+        "domelementtype": "^2.3.0",
+        "domhandler": "^5.0.2",
+        "entities": "^4.2.0"
+      },
+      "funding": {
+        "url": "https://github.com/cheeriojs/dom-serializer?sponsor=1"
+      }
+    },
+    "node_modules/domelementtype": {
+      "version": "2.3.0",
+      "resolved": "https://registry.npmjs.org/domelementtype/-/domelementtype-2.3.0.tgz",
+      "integrity": "sha512-OLETBj6w0OsagBwdXnPdN0cnMfF9opN69co+7ZrbfPGrdpPVNBUj02spi6B1N7wChLQiPn4CSH/zJvXw56gmHw==",
+      "dev": true,
+      "funding": [
+        {
+          "type": "github",
+          "url": "https://github.com/sponsors/fb55"
+        }
+      ],
+      "license": "BSD-2-Clause"
+    },
+    "node_modules/domhandler": {
+      "version": "5.0.3",
+      "resolved": "https://registry.npmjs.org/domhandler/-/domhandler-5.0.3.tgz",
+      "integrity": "sha512-cgwlv/1iFQiFnU96XXgROh8xTeetsnJiDsTc7TYCLFd9+/WNkIqPTxiM/8pSd8VIrhXGTf1Ny1q1hquVqDJB5w==",
+      "dev": true,
+      "license": "BSD-2-Clause",
+      "dependencies": {
+        "domelementtype": "^2.3.0"
+      },
+      "engines": {
+        "node": ">= 4"
+      },
+      "funding": {
+        "url": "https://github.com/fb55/domhandler?sponsor=1"
+      }
+    },
+    "node_modules/domutils": {
+      "version": "3.2.2",
+      "resolved": "https://registry.npmjs.org/domutils/-/domutils-3.2.2.tgz",
+      "integrity": "sha512-6kZKyUajlDuqlHKVX1w7gyslj9MPIXzIFiz/rGu35uC1wMi+kMhQwGhl4lt9unC9Vb9INnY9Z3/ZA3+FhASLaw==",
+      "dev": true,
+      "license": "BSD-2-Clause",
+      "dependencies": {
+        "dom-serializer": "^2.0.0",
+        "domelementtype": "^2.3.0",
+        "domhandler": "^5.0.3"
+      },
+      "funding": {
+        "url": "https://github.com/fb55/domutils?sponsor=1"
+      }
+    },
+    "node_modules/entities": {
+      "version": "4.5.0",
+      "resolved": "https://registry.npmjs.org/entities/-/entities-4.5.0.tgz",
+      "integrity": "sha512-V0hjH4dGPh9Ao5p0MoRY6BVqtwCjhz6vI5LT8AJ55H+4g9/4vbHx1I54fS0XuclLhDHArPQCiMjDxjaL8fPxhw==",
+      "dev": true,
+      "license": "BSD-2-Clause",
+      "engines": {
+        "node": ">=0.12"
+      },
+      "funding": {
+        "url": "https://github.com/fb55/entities?sponsor=1"
+      }
+    },
+    "node_modules/esbuild": {
+      "version": "0.27.0",
+      "resolved": "https://registry.npmjs.org/esbuild/-/esbuild-0.27.0.tgz",
+      "integrity": "sha512-jd0f4NHbD6cALCyGElNpGAOtWxSq46l9X/sWB0Nzd5er4Kz2YTm+Vl0qKFT9KUJvD8+fiO8AvoHhFvEatfVixA==",
+      "dev": true,
+      "hasInstallScript": true,
+      "license": "MIT",
+      "bin": {
+        "esbuild": "bin/esbuild"
+      },
+      "engines": {
+        "node": ">=18"
+      },
+      "optionalDependencies": {
+        "@esbuild/aix-ppc64": "0.27.0",
+        "@esbuild/android-arm": "0.27.0",
+        "@esbuild/android-arm64": "0.27.0",
+        "@esbuild/android-x64": "0.27.0",
+        "@esbuild/darwin-arm64": "0.27.0",
+        "@esbuild/darwin-x64": "0.27.0",
+        "@esbuild/freebsd-arm64": "0.27.0",
+        "@esbuild/freebsd-x64": "0.27.0",
+        "@esbuild/linux-arm": "0.27.0",
+        "@esbuild/linux-arm64": "0.27.0",
+        "@esbuild/linux-ia32": "0.27.0",
+        "@esbuild/linux-loong64": "0.27.0",
+        "@esbuild/linux-mips64el": "0.27.0",
+        "@esbuild/linux-ppc64": "0.27.0",
+        "@esbuild/linux-riscv64": "0.27.0",
+        "@esbuild/linux-s390x": "0.27.0",
+        "@esbuild/linux-x64": "0.27.0",
+        "@esbuild/netbsd-arm64": "0.27.0",
+        "@esbuild/netbsd-x64": "0.27.0",
+        "@esbuild/openbsd-arm64": "0.27.0",
+        "@esbuild/openbsd-x64": "0.27.0",
+        "@esbuild/openharmony-arm64": "0.27.0",
+        "@esbuild/sunos-x64": "0.27.0",
+        "@esbuild/win32-arm64": "0.27.0",
+        "@esbuild/win32-ia32": "0.27.0",
+        "@esbuild/win32-x64": "0.27.0"
+      }
+    },
+    "node_modules/fast-deep-equal": {
+      "version": "3.1.3",
+      "resolved": "https://registry.npmjs.org/fast-deep-equal/-/fast-deep-equal-3.1.3.tgz",
+      "integrity": "sha512-f3qQ9oQy9j2AhBe/H9VC91wLmKBCCU/gDOnKNAYG5hswO7BLKj09Hc5HYNz9cGI++xlpDCIgDaitVs03ATR84Q==",
+      "license": "MIT"
+    },
+    "node_modules/fontkit": {
+      "version": "2.0.4",
+      "resolved": "https://registry.npmjs.org/fontkit/-/fontkit-2.0.4.tgz",
+      "integrity": "sha512-syetQadaUEDNdxdugga9CpEYVaQIxOwk7GlwZWWZ19//qW4zE5bknOKeMBDYAASwnpaSHKJITRLMF9m1fp3s6g==",
+      "license": "MIT",
+      "dependencies": {
+        "@swc/helpers": "^0.5.12",
+        "brotli": "^1.3.2",
+        "clone": "^2.1.2",
+        "dfa": "^1.2.0",
+        "fast-deep-equal": "^3.1.3",
+        "restructure": "^3.0.0",
+        "tiny-inflate": "^1.0.3",
+        "unicode-properties": "^1.4.0",
+        "unicode-trie": "^2.0.0"
+      }
+    },
+    "node_modules/hooks": {
+      "version": "0.3.2",
+      "resolved": "https://registry.npmjs.org/hooks/-/hooks-0.3.2.tgz",
+      "integrity": "sha512-TqeFzUf12rSzcbm5lUls81jimUC8TmXZ4ANPxxeeMou09hrjBcHYhAQ0WgyN5YqNCXOzz7L6xVNl/+ctFuSeOw==",
+      "peer": true,
+      "engines": {
+        "node": ">=0.4.0"
+      }
+    },
+    "node_modules/html-escaper": {
+      "version": "3.0.3",
+      "resolved": "https://registry.npmjs.org/html-escaper/-/html-escaper-3.0.3.tgz",
+      "integrity": "sha512-RuMffC89BOWQoY0WKGpIhn5gX3iI54O6nRA0yC124NYVtzjmFWBIiFd8M0x+ZdX0P9R4lADg1mgP8C7PxGOWuQ==",
+      "dev": true,
+      "license": "MIT"
+    },
+    "node_modules/htmlparser2": {
+      "version": "10.1.0",
+      "resolved": "https://registry.npmjs.org/htmlparser2/-/htmlparser2-10.1.0.tgz",
+      "integrity": "sha512-VTZkM9GWRAtEpveh7MSF6SjjrpNVNNVJfFup7xTY3UpFtm67foy9HDVXneLtFVt4pMz5kZtgNcvCniNFb1hlEQ==",
+      "dev": true,
+      "funding": [
+        "https://github.com/fb55/htmlparser2?sponsor=1",
+        {
+          "type": "github",
+          "url": "https://github.com/sponsors/fb55"
+        }
+      ],
+      "license": "MIT",
+      "dependencies": {
+        "domelementtype": "^2.3.0",
+        "domhandler": "^5.0.3",
+        "domutils": "^3.2.2",
+        "entities": "^7.0.1"
+      }
+    },
+    "node_modules/htmlparser2/node_modules/entities": {
+      "version": "7.0.1",
+      "resolved": "https://registry.npmjs.org/entities/-/entities-7.0.1.tgz",
+      "integrity": "sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA==",
+      "dev": true,
+      "license": "BSD-2-Clause",
+      "engines": {
+        "node": ">=0.12"
+      },
+      "funding": {
+        "url": "https://github.com/fb55/entities?sponsor=1"
+      }
+    },
+    "node_modules/ieee754": {
+      "version": "1.2.1",
+      "resolved": "https://registry.npmjs.org/ieee754/-/ieee754-1.2.1.tgz",
+      "integrity": "sha512-dcyqhDvX1C46lXZcVqCpK+FtMRQVdIMN6/Df5js2zouUsqG7I6sFxitIC+7KYK29KdXOLHdu9zL4sFnoVQnqaA==",
+      "funding": [
+        {
+          "type": "github",
+          "url": "https://github.com/sponsors/feross"
+        },
+        {
+          "type": "patreon",
+          "url": "https://www.patreon.com/feross"
+        },
+        {
+          "type": "consulting",
+          "url": "https://feross.org/support"
+        }
+      ],
+      "license": "BSD-3-Clause"
+    },
+    "node_modules/jpeg-exif": {
+      "version": "1.1.4",
+      "resolved": "https://registry.npmjs.org/jpeg-exif/-/jpeg-exif-1.1.4.tgz",
+      "integrity": "sha512-a+bKEcCjtuW5WTdgeXFzswSrdqi0jk4XlEtZlx5A94wCoBpFjfFTbo/Tra5SpNCl/YFZPvcV1dJc+TAYeg6ROQ==",
+      "deprecated": "Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.",
+      "license": "MIT"
+    },
+    "node_modules/linebreak": {
+      "version": "1.1.0",
+      "resolved": "https://registry.npmjs.org/linebreak/-/linebreak-1.1.0.tgz",
+      "integrity": "sha512-MHp03UImeVhB7XZtjd0E4n6+3xr5Dq/9xI/5FptGk5FrbDR3zagPa2DS6U8ks/3HjbKWG9Q1M2ufOzxV2qLYSQ==",
+      "license": "MIT",
+      "dependencies": {
+        "base64-js": "0.0.8",
+        "unicode-trie": "^2.0.0"
+      }
+    },
+    "node_modules/linebreak/node_modules/base64-js": {
+      "version": "0.0.8",
+      "resolved": "https://registry.npmjs.org/base64-js/-/base64-js-0.0.8.tgz",
+      "integrity": "sha512-3XSA2cR/h/73EzlXXdU6YNycmYI7+kicTxks4eJg2g39biHR84slg2+des+p7iHYhbRg/udIS4TD53WabcOUkw==",
+      "license": "MIT",
+      "engines": {
+        "node": ">= 0.4"
+      }
+    },
+    "node_modules/linkedom": {
+      "version": "0.18.12",
+      "resolved": "https://registry.npmjs.org/linkedom/-/linkedom-0.18.12.tgz",
+      "integrity": "sha512-jalJsOwIKuQJSeTvsgzPe9iJzyfVaEJiEXl+25EkKevsULHvMJzpNqwvj1jOESWdmgKDiXObyjOYwlUqG7wo1Q==",
+      "dev": true,
+      "license": "ISC",
+      "dependencies": {
+        "css-select": "^5.1.0",
+        "cssom": "^0.5.0",
+        "html-escaper": "^3.0.3",
+        "htmlparser2": "^10.0.0",
+        "uhyphen": "^0.2.0"
+      },
+      "engines": {
+        "node": ">=16"
+      },
+      "peerDependencies": {
+        "canvas": ">= 2"
+      },
+      "peerDependenciesMeta": {
+        "canvas": {
+          "optional": true
+        }
+      }
+    },
+    "node_modules/lodash.clonedeep": {
+      "version": "4.5.0",
+      "resolved": "https://registry.npmjs.org/lodash.clonedeep/-/lodash.clonedeep-4.5.0.tgz",
+      "integrity": "sha512-H5ZhCF25riFd9uB5UCkVKo61m3S/xZk1x4wA6yp/L3RFP6Z/eHH1ymQcGLo7J3GMPfm0V/7m1tryHuGVxpqEBQ==",
+      "license": "MIT",
+      "peer": true
+    },
+    "node_modules/lodash.get": {
+      "version": "4.4.2",
+      "resolved": "https://registry.npmjs.org/lodash.get/-/lodash.get-4.4.2.tgz",
+      "integrity": "sha512-z+Uw/vLuy6gQe8cfaFWD7p0wVv8fJl3mbzXh33RS+0oW2wvUqiRXiQ69gLWSLpgB5/6sU+r6BlQR0MBILadqTQ==",
+      "deprecated": "This package is deprecated. Use the optional chaining (?.) operator instead.",
+      "license": "MIT",
+      "peer": true
+    },
+    "node_modules/lodash.set": {
+      "version": "4.3.2",
+      "resolved": "https://registry.npmjs.org/lodash.set/-/lodash.set-4.3.2.tgz",
+      "integrity": "sha512-4hNPN5jlm/N/HLMCO43v8BXKq9Z7QdAGc/VGrRD61w8gN9g/6jF9A4L1pbUgBLCffi0w9VsXfTOij5x8iTyFvg==",
+      "license": "MIT",
+      "peer": true
+    },
+    "node_modules/lodash.unset": {
+      "version": "4.5.2",
+      "resolved": "https://registry.npmjs.org/lodash.unset/-/lodash.unset-4.5.2.tgz",
+      "integrity": "sha512-bwKX88k2JhCV9D1vtE8+naDKlLiGrSmf8zi/Y9ivFHwbmRfA8RxS/aVJ+sIht2XOwqoNr4xUPUkGZpc1sHFEKg==",
+      "license": "MIT",
+      "peer": true
+    },
+    "node_modules/nth-check": {
+      "version": "2.1.1",
+      "resolved": "https://registry.npmjs.org/nth-check/-/nth-check-2.1.1.tgz",
+      "integrity": "sha512-lqjrjmaOoAnWfMmBPL+XNnynZh2+swxiX3WUE0s4yEHI6m+AwrK2UZOimIRl3X/4QctVqS8AiZjFqyOGrMXb/w==",
+      "dev": true,
+      "license": "BSD-2-Clause",
+      "dependencies": {
+        "boolbase": "^1.0.0"
+      },
+      "funding": {
+        "url": "https://github.com/fb55/nth-check?sponsor=1"
+      }
+    },
+    "node_modules/pako": {
+      "version": "1.0.11",
+      "resolved": "https://registry.npmjs.org/pako/-/pako-1.0.11.tgz",
+      "integrity": "sha512-4hLB8Py4zZce5s4yd9XzopqwVv/yGNhV1Bl8NTmCq1763HeK2+EwVTv+leGeL13Dnh2wfbqowVPXCIO0z4taYw==",
+      "license": "(MIT AND Zlib)"
+    },
+    "node_modules/pdf-lib": {
+      "version": "1.17.1",
+      "resolved": "https://registry.npmjs.org/pdf-lib/-/pdf-lib-1.17.1.tgz",
+      "integrity": "sha512-V/mpyJAoTsN4cnP31vc0wfNA1+p20evqqnap0KLoRUN0Yk/p3wN52DOEsL4oBFcLdb76hlpKPtzJIgo67j/XLw==",
+      "license": "MIT",
+      "dependencies": {
+        "@pdf-lib/standard-fonts": "^1.0.0",
+        "@pdf-lib/upng": "^1.0.1",
+        "pako": "^1.0.11",
+        "tslib": "^1.11.1"
+      }
+    },
+    "node_modules/pdfkit": {
+      "version": "0.17.2",
+      "resolved": "https://registry.npmjs.org/pdfkit/-/pdfkit-0.17.2.tgz",
+      "integrity": "sha512-UnwF5fXy08f0dnp4jchFYAROKMNTaPqb/xgR8GtCzIcqoTnbOqtp3bwKvO4688oHI6vzEEs8Q6vqqEnC5IUELw==",
+      "license": "MIT",
+      "dependencies": {
+        "crypto-js": "^4.2.0",
+        "fontkit": "^2.0.4",
+        "jpeg-exif": "^1.1.4",
+        "linebreak": "^1.1.0",
+        "png-js": "^1.0.0"
+      }
+    },
+    "node_modules/png-js": {
+      "version": "1.1.0",
+      "resolved": "https://registry.npmjs.org/png-js/-/png-js-1.1.0.tgz",
+      "integrity": "sha512-PM/uYGzGdNSzqeOgly68+6wKQDL1SY0a/N+OEa/+br6LnHWOAJB0Npiamnodfq3jd2LS/i2fMeOKSAILjA+m5Q==",
+      "dependencies": {
+        "browserify-zlib": "^0.2.0"
+      }
+    },
+    "node_modules/restructure": {
+      "version": "3.0.2",
+      "resolved": "https://registry.npmjs.org/restructure/-/restructure-3.0.2.tgz",
+      "integrity": "sha512-gSfoiOEA0VPE6Tukkrr7I0RBdE0s7H1eFCDBk05l1KIQT1UIKNc5JZy6jdyW6eYH3aR3g5b3PuL77rq0hvwtAw==",
+      "license": "MIT"
+    },
+    "node_modules/svg-to-pdfkit": {
+      "version": "0.1.8",
+      "resolved": "https://registry.npmjs.org/svg-to-pdfkit/-/svg-to-pdfkit-0.1.8.tgz",
+      "integrity": "sha512-QItiGZBy5TstGy+q8mjQTMGRlDDOARXLxH+sgVm1n/LYeo0zFcQlcCh8m4zi8QxctrxB9Kue/lStc/RD5iLadQ==",
+      "license": "MIT",
+      "dependencies": {
+        "pdfkit": ">=0.8.1"
+      }
+    },
+    "node_modules/tiny-inflate": {
+      "version": "1.0.3",
+      "resolved": "https://registry.npmjs.org/tiny-inflate/-/tiny-inflate-1.0.3.tgz",
+      "integrity": "sha512-pkY1fj1cKHb2seWDy0B16HeWyczlJA9/WW3u3c4z/NiWDsO3DOU5D7nhTLE9CF0yXv/QZFY7sEJmj24dK+Rrqw==",
+      "license": "MIT"
+    },
+    "node_modules/tslib": {
+      "version": "1.14.1",
+      "resolved": "https://registry.npmjs.org/tslib/-/tslib-1.14.1.tgz",
+      "integrity": "sha512-Xni35NKzjgMrwevysHTCArtLDpPvye8zV/0E4EyYn43P7/7qvQwPh9BGkHewbMulVntbigmcT7rdX3BNo9wRJg==",
+      "license": "0BSD"
+    },
+    "node_modules/uhyphen": {
+      "version": "0.2.0",
+      "resolved": "https://registry.npmjs.org/uhyphen/-/uhyphen-0.2.0.tgz",
+      "integrity": "sha512-qz3o9CHXmJJPGBdqzab7qAYuW8kQGKNEuoHFYrBwV6hWIMcpAmxDLXojcHfFr9US1Pe6zUswEIJIbLI610fuqA==",
+      "dev": true,
+      "license": "ISC"
+    },
+    "node_modules/unicode-properties": {
+      "version": "1.4.1",
+      "resolved": "https://registry.npmjs.org/unicode-properties/-/unicode-properties-1.4.1.tgz",
+      "integrity": "sha512-CLjCCLQ6UuMxWnbIylkisbRj31qxHPAurvena/0iwSVbQ2G1VY5/HjV0IRabOEbDHlzZlRdCrD4NhB0JtU40Pg==",
+      "license": "MIT",
+      "dependencies": {
+        "base64-js": "^1.3.0",
+        "unicode-trie": "^2.0.0"
+      }
+    },
+    "node_modules/unicode-trie": {
+      "version": "2.0.0",
+      "resolved": "https://registry.npmjs.org/unicode-trie/-/unicode-trie-2.0.0.tgz",
+      "integrity": "sha512-x7bc76x0bm4prf1VLg79uhAzKw8DVboClSN5VxJuQ+LKDOVEW9CdH+VY7SP+vX7xCYQqzzgQpFqz15zeLvAtZQ==",
+      "license": "MIT",
+      "dependencies": {
+        "pako": "^0.2.5",
+        "tiny-inflate": "^1.0.0"
+      }
+    },
+    "node_modules/unicode-trie/node_modules/pako": {
+      "version": "0.2.9",
+      "resolved": "https://registry.npmjs.org/pako/-/pako-0.2.9.tgz",
+      "integrity": "sha512-NUcwaKxUxWrZLpDG+z/xZaCgQITkA/Dv4V/T6bw7VON6l1Xz/VnrBqrYjZQ12TamKHzITTfOEIYUj48y2KXImA==",
+      "license": "MIT"
+    }
+  }
+}

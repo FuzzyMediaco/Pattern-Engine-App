@@ -1,0 +1,9 @@
+PASS pasted backup persists alongside existing project
+PASS exact pasted duplicates do not add a project
+PASS malformed pasted JSON reports inline error without mutation
+PASS unsupported pasted project fails atomically
+PASS multibyte pasted text limit counts UTF-8 bytes
+PASS saving large multilingual notes rejects storage and state mutation
+PASS save guard includes readable formatting and exportedAt overhead
+PASS ordinary saved collection exports within import cap
+TOTAL 8 paste-backup checks passed
