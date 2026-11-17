@@ -1189,29 +1189,206 @@
     }
   }
 
+  function intentFromPrompt(text) {
+    const t = text.toLowerCase();
+    const base = {
+      ...blankSpec(),
+      notes: text.slice(0, 500),
+      quiz: { source: "chat", prompt: text.slice(0, 200) },
+      confidence: 0.75,
+    };
+    if (/\boctopus|octo\b/.test(t))
+      return {
+        ...base,
+        family: "soft_toy",
+        category: "octopus",
+        title: "Stuffed octopus",
+        style: { head: 7, width: 8 },
+        features: [],
+      };
+    if (/\b(stuffed|plush|softie|soft toy|teddy|stuffie|animal)\b/.test(t))
+      return {
+        ...base,
+        family: "soft_toy",
+        category: /animal|bear|bunny|cat|dog/.test(t) ? "plush_animal" : "softie",
+        title: "Soft stuffed make",
+        style: { width: 10, height: 14, limbs: 4 },
+        features: /ear/.test(t) ? ["ears"] : [],
+      };
+    if (/\b(scrunchie|scrunchy)\b/.test(t))
+      return {
+        ...base,
+        family: "accessory",
+        category: "scrunchie",
+        title: "Scrunchie",
+        style: { width: 4 },
+      };
+    if (/\b(pouch|clutch)\b/.test(t))
+      return {
+        ...base,
+        family: "accessory",
+        category: "pouch",
+        title: "Simple pouch",
+        style: { width: 8, height: 6 },
+      };
+    if (/\b(scarf|wrap)\b/.test(t) && !/\b(robe|dress)\b/.test(t))
+      return {
+        ...base,
+        family: "accessory",
+        category: "scarf",
+        title: "Simple scarf",
+        style: { width: 12, height: 60 },
+      };
+    if (/\b(curtain|drape)\b/.test(t))
+      return {
+        ...base,
+        family: "home",
+        category: "curtain",
+        title: "Curtain panel",
+        style: { width: 48, height: 72 },
+      };
+    if (/\b(quilt|blanket|throw)\b/.test(t))
+      return {
+        ...base,
+        family: "home",
+        category: "blanket",
+        title: "Simple blanket",
+        style: { width: 50, height: 60 },
+      };
+    if (/\b(bib)\b/.test(t) || /\bbaby\b/.test(t))
+      return {
+        ...base,
+        family: "accessory",
+        category: "bib",
+        title: "Simple bib",
+        style: { width: 9, height: 11 },
+      };
+    if (/\b(pillow|cushion)\b/.test(t))
+      return {
+        ...base,
+        family: "home",
+        category: "pillow",
+        title: "Pillow cover",
+        style: { width: 18 },
+      };
+    if (/\b(bag|tote|market)\b/.test(t))
+      return {
+        ...base,
+        family: "accessory",
+        category: "bag",
+        title: "Everyday bag",
+        style: { width: 14, height: 15 },
+        features: ["handles"],
+      };
+    if (/\b(pant|pants|shorts|pajama|pyjama|trouser)\b/.test(t))
+      return {
+        ...base,
+        family: "clothing",
+        category: /short/.test(t) ? "shorts" : "pants",
+        silhouette: "straight",
+        closure: "elastic",
+        length_class: /short/.test(t) ? "mini" : "ankle",
+        title: /short/.test(t) ? "Custom shorts" : "Custom pants",
+      };
+    if (/\b(dress)\b/.test(t))
+      return {
+        ...base,
+        family: "clothing",
+        category: "dress",
+        silhouette: /wrap/.test(t) ? "wrap" : "a_line",
+        sleeves: /long/.test(t) ? "long" : "short",
+        length_class: "knee",
+        title: "Custom dress",
+      };
+    if (/\b(robe|wrap jacket|jacket)\b/.test(t))
+      return {
+        ...base,
+        family: "clothing",
+        category: "robe",
+        silhouette: "wrap",
+        sleeves: "long",
+        closure: "wrap",
+        length_class: "midi",
+        title: "Wrap robe",
+        features: /pocket/.test(t) ? ["pockets"] : [],
+      };
+    if (/\b(cape|cloak)\b/.test(t))
+      return {
+        ...base,
+        family: "clothing",
+        category: "cape",
+        silhouette: "flared",
+        sleeves: "none",
+        length_class: "midi",
+        title: "Simple cape",
+      };
+    if (/\b(apron)\b/.test(t))
+      return {
+        ...base,
+        family: "clothing",
+        category: "apron",
+        silhouette: "a_line",
+        title: "Kitchen apron",
+        features: /pocket/.test(t) ? ["pockets"] : [],
+      };
+    if (/\b(top|blouse|shirt|tee)\b/.test(t))
+      return {
+        ...base,
+        family: "clothing",
+        category: "top",
+        silhouette: /fitted|close/.test(t) ? "fitted" : "boxy",
+        sleeves: /long/.test(t) ? "long" : "cut_on",
+        length_class: "hip",
+        title: "Custom top",
+      };
+    if (/\b(skirt|pocket|circle|aline|a-line)\b/.test(t))
+      return {
+        ...base,
+        family: "clothing",
+        category: "skirt",
+        silhouette: /circle/.test(t)
+          ? "circle"
+          : /a-line|aline|zip|shaped/.test(t)
+            ? "a_line"
+            : "gathered",
+        closure: /zip|shaped|a-line|aline/.test(t) ? "zip" : "elastic",
+        length_class: "knee",
+        title: "Custom skirt",
+        features: /pocket/.test(t) ? ["pockets"] : [],
+      };
+    if (/\b(make|sew|pattern|want|like to)\b/.test(t) && t.length > 12)
+      return {
+        ...base,
+        family: "unknown",
+        category: "generic_panel",
+        title: "Custom make",
+        style: { width: 12, height: 16 },
+      };
+    return null;
+  }
   function chat() {
     if (!S.chat.length)
       S.chat = [
         {
           role: "guide",
-          text: "Hello, maker. I can help you choose one of the seven supported patterns, explain a sewing term, or find your way through measurements and printing.\n\nI’m an offline, rule-based guide—not an AI designer. Tell me what you’d like to make.",
+          text: "Hello, maker. Tell me what you want to sew — a skirt, tote, stuffed octopus, pillow, anything in that spirit.\n\nI’ll turn your words into a generative brief, then you add measurements and get a checked PDF. I’m offline and rule-based, not a cloud AI.",
         },
       ];
-    return `${heading("Talk it through", "A little guidance.<br><em>A little confidence.</em>", "Practical help from a small, offline sewing guide. No messages leave this tab.")}<section class="chat-panel glass"><span class="badge">Offline guide · rule-based replies</span><div class="chat-log" id="chat-log" role="log" aria-live="polite" aria-label="Conversation with the offline sewing guide">${S.chat.map((m) => `<div class="chat-message ${m.role === "user" ? "user" : ""}"><span class="chat-meta">${m.role === "user" ? "You" : "Sewing guide"}</span>${esc(m.text)}${m.project ? `<div class="actions">${button("Open " + esc(project(m.project).name), 'data-chat-project="' + m.project + '"', "secondary")}</div>` : ""}</div>`).join("")}</div><div class="chat-suggestions">${["I’m new to sewing", "Help me choose a skirt", "How do I measure?", "How do I print?"].map((t) => `<button class="chip" data-chat-prompt="${esc(t)}">${esc(t)}</button>`).join("")}</div><form id="chat-form" class="chat-form"><label class="sr-only" for="chat-message">Your message to the sewing guide</label><textarea id="chat-message" class="chat-input" maxlength="1000" rows="2" required placeholder="What are you thinking of making?"></textarea><button class="button primary" type="submit" aria-label="Send message">${icon("send")}</button></form><p class="small muted" style="margin:14px 0 0">This guide explains and suggests. It does not interpret images, invent patterns, or modify geometry through conversation.</p></section>`;
+    return `${heading("Talk it through", "Say what you want.<br><em>We’ll draft it.</em>", "Describe a make in plain words. This offline guide builds a generative brief — no messages leave this tab.")}<section class="chat-panel glass"><span class="badge">Offline guide · generative briefs</span><div class="chat-log" id="chat-log" role="log" aria-live="polite" aria-label="Conversation with the offline sewing guide">${S.chat.map((m, i) => `<div class="chat-message ${m.role === "user" ? "user" : ""}"><span class="chat-meta">${m.role === "user" ? "You" : "Sewing guide"}</span>${esc(m.text)}${m.spec ? `<div class="actions">${button("Generate this pattern " + icon("arrow"), 'data-chat-generate="' + i + '"', "primary")}</div>` : ""}${m.project && !m.spec ? `<div class="actions">${button("Open " + esc(project(m.project).name), 'data-chat-project="' + m.project + '"', "secondary")}</div>` : ""}</div>`).join("")}</div><div class="chat-suggestions">${["I want a stuffed octopus", "Help me choose a skirt", "How do I measure?", "How do I print?"].map((t) => `<button class="chip" data-chat-prompt="${esc(t)}">${esc(t)}</button>`).join("")}</div><form id="chat-form" class="chat-form"><label class="sr-only" for="chat-message">Your message to the sewing guide</label><textarea id="chat-message" class="chat-input" maxlength="1000" rows="2" required placeholder="What are you thinking of making?"></textarea><button class="button primary" type="submit" aria-label="Send message">${icon("send")}</button></form><p class="small muted" style="margin:14px 0 0">Prompts become a design brief. Your measurements still set the fit. Geometry is synthesized and checked — not a freehand couture copy.</p></section>`;
   }
   function guideReply(text) {
     const t = text.toLowerCase();
     if (/\b(print|pdf|paper|tile|scale)\b/.test(t))
       return {
-        text: "Generate the PDF in your Pattern workspace. For designs with pattern pieces, print its check page first at 100% or Actual size, never Fit to page. Measure the square with a real ruler before printing the tiles. Match the page-map rows and columns, then tape the tiles.\n\nPillow covers and gathered skirts without pockets use rectangular cutting lists instead of tiled pieces. Read their listed dimensions. A4 and US Letter are supported; SVG and large-format output are not.",
+        text: "Generate the PDF in your Pattern workspace. For designs with pattern pieces, print its check page first at 100% or Actual size, never Fit to page. Measure the square with a real ruler before printing the tiles. Match the page-map rows and columns, then tape the tiles.\n\nSome soft goods use rectangular cutting lists instead of tiled pieces. Read their listed dimensions. A4 and US Letter are supported; SVG and large-format output are not.",
       };
     if (/\b(measur|measurement|waist|hip|bust|rise|centimet)/.test(t))
       return {
-        text: "Tie a ribbon around your natural waist. Keep the tape level and snug without pulling it tight. Measure hips at the fullest part, and bust at its fullest point with arms relaxed. For pants rise, sit on a firm chair and measure from your waist down to the seat.\n\nChoose a draft in the Pattern workspace for the exact required measurements and help beside every field. Do not add ease yourself; the draft does that. Switch between inches and cm to convert entered dimensions.",
+        text: "Tie a ribbon around your natural waist. Keep the tape level and snug without pulling it tight. Measure hips at the fullest part, and bust at its fullest point with arms relaxed. For pants rise, sit on a firm chair and measure from your waist down to the seat.\n\nIn the Pattern workspace, enter the fields for your make. Soft toys and home goods use finished dimensions more than body measurements. Do not add ease yourself; clothing drafts do that.",
       };
     if (/\b(ease)\b/.test(t))
       return {
-        text: "Ease is the extra room beyond your body measurement that lets you move and gives a garment its shape. Enter your actual body measurement; the supported draft adds ease. The top and pants let you change that amount. More ease gives a roomier shape, but cannot guarantee fit without a test garment.",
+        text: "Ease is the extra room beyond your body measurement that lets you move and gives a garment its shape. Enter your actual body measurement; clothing drafts add ease from the silhouette cues. Soft toys and bags use finished sizes instead.",
       };
     if (/seam allowance|grainline|notch|right sides|understitch/.test(t))
       return {
@@ -1219,58 +1396,34 @@
       };
     if (/\b(fabric|linen|cotton|knit|stretch|jersey)\b/.test(t))
       return {
-        text: "These drafts are for woven fabric. Stable cotton is a useful first choice; canvas suits totes, and lightweight cotton or linen blends suit relaxed garments. Knit/stretch patterns are not supported.\n\nPrewash as appropriate for the fabric, check its usable width, and read the generated materials and cutting plan before cutting. The plan is an estimate and does not account for print matching, shrinkage or one-way designs.",
-      };
-    if (
-      /\b(dress|jacket|collar|sleeve|hat|quilt|stuffed|plush|baby|pouch|scrunch|curtain|basket)\b/.test(
-        t,
-      )
-    )
-      return {
-        text: "That idea needs features or a pattern type beyond the seven available drafts. I can’t generate a checked custom pattern for it.\n\nThe supported starting points are three skirt shapes, pull-on pants or shorts, a boxy woven top with cut-on sleeves, a tote, and an envelope pillow cover. You can save inspiration notes, but they do not change the cutting geometry.",
-      };
-    if (/\b(pillow|cushion|home|decor)\b/.test(t))
-      return {
-        text: "An envelope pillow cover is a gentle home project. It uses one front and two overlapping back rectangles, without a zip. Measure your square pillow insert and set that size in the builder. Your PDF gives a cutting list and sewing instructions rather than tiled pattern pages.",
-        project: "envelope_pillow",
-      };
-    if (/\b(bag|tote|market)\b/.test(t))
-      return {
-        text: "The tote has a boxed bottom and two straps. You can set its width, height, depth and strap length in the builder. Choose a stable woven fabric and check the finished dimensions suit what you’ll carry. The PDF includes a bag-body pattern and a strap cutting list.",
-        project: "tote",
-      };
-    if (/\b(pant|pants|shorts|pajama|pyjama|trouser)\b/.test(t))
-      return {
-        text: "Pull-on pants or shorts use an elastic waist and a woven-fabric draft. You’ll need waist, hip, seated rise and desired side length. Crotch length is optional but helpful. The engine checks seam relationships; crotch fit remains personal, so make a test pair before using your favourite fabric.",
-        project: "elastic_pants",
-      };
-    if (/\b(top|blouse|shirt)\b/.test(t))
-      return {
-        text: "The boxy top is a relaxed woven shape with cut-on sleeves and a faced neckline. Enter bust, hip and top length; head and upper-arm measurements can refine the checks. Change ease to make it closer or roomier. Neckline and sleeve style are fixed in this draft.",
-        project: "boxy_top",
-      };
-    if (/\b(skirt|pocket|circle|aline|a-line)\b/.test(t)) {
-      const id = /circle/.test(t)
-        ? "circle_skirt"
-        : /a-line|aline|zip|shaped/.test(t)
-          ? "aline_skirt"
-          : "gathered_skirt";
-      return {
-        text: "Three skirts, three different starting points: a gathered skirt with an elastic waist and optional pockets; a full- or half-circle skirt for movement; and a darted A-line skirt with a zip and optional lining.\n\nThe gathered skirt is a good place to explore a simple pull-on shape. Waist, hip and desired length are required. You can compare the alternatives in the builder.",
-        project: id,
-      };
-    }
-    if (/\b(beginner|new|first|easy|simple|start)\b/.test(t))
-      return {
-        text: "Start with an envelope pillow cover or a tote in stable woven cotton. Use instruction level 1 for the most detail. Keep your first fabric inexpensive and treat the make as a chance to learn.\n\nFor a first garment, consider the gathered skirt without pockets. Your PDF will include a cutting list and an elastic-waist construction guide.",
-        project: "envelope_pillow",
+        text: "Most drafts here assume woven fabric. Stable cotton is a useful first choice; canvas suits bags; quilting cotton or fleece works for soft toys. Knit/stretch clothing patterns are not supported yet.\n\nPrewash as appropriate, check usable width, and read the generated materials plan before cutting.",
       };
     if (/\b(save|studio|private|privacy|photo|upload|data)\b/.test(t))
       return {
-        text: "Save projects explicitly to My studio to keep their settings, notes and entered measurements in this browser’s local storage. Export a JSON backup to move them. Photos and this conversation remain in the current tab and are never uploaded or exported.\n\nPreviewing a draft or generating a PDF sends only the title, measurements and supported settings to the app server. The server deletes its temporary generation files after the response. Browser storage is not an account or cloud backup.",
+        text: "Save projects explicitly to My studio to keep their settings, notes and entered measurements in this browser’s local storage. Export a JSON backup to move them. Photos and this conversation remain in the current tab and are never uploaded or exported.\n\nPreviewing a draft or generating a PDF sends the title, measurements and design brief to the app server. The server deletes temporary files after the response.",
       };
+    if (/\b(beginner|new|first|easy|simple|start)\b/.test(t) && !intentFromPrompt(text))
+      return {
+        text: "Start with a pillow, tote, or stuffed octopus in inexpensive fabric. Use instruction level 1 for the most detail. Tell me what you’d like to make and I’ll open a generative brief for it.",
+      };
+
+    const intent = intentFromPrompt(text);
+    if (intent) {
+      const label = intent.title || intent.category.replace(/_/g, " ");
+      return {
+        text:
+          `Great — I can synthesize a brand-new ${label.toLowerCase()} pattern from that prompt.\n\n` +
+          `Brief: ${intent.category.replace(/_/g, " ")}` +
+          (intent.silhouette && intent.silhouette !== "unknown"
+            ? ` · ${intent.silhouette.replace(/_/g, " ")}`
+            : "") +
+          `.\n\nTap Generate this pattern, add any measurements or finished sizes, set your skill level, then download the checked PDF. Sew a test version first.`,
+        spec: intent,
+        project: "generate",
+      };
+    }
     return {
-      text: "I can offer guidance on the seven supported patterns, measuring, fabric, sewing terms, printing and saving. Try “I want a tote”, “Help me choose a skirt”, or “How do I print?”\n\nI can’t infer a new pattern from unrestricted text. For a design idea, choose a supported starting shape and keep extra ideas in your project notes.",
+      text: "Tell me what you want to make — “stuffed octopus”, “gathered skirt with pockets”, “market tote”, “pillow cover”, “wrap robe”, and similar ideas all become generative briefs.\n\nI can also help with measuring, printing, fabric, and sewing terms.",
     };
   }
   function sendChat(text) {
@@ -1302,10 +1455,10 @@
     }<p class="studio-foot">Saved only on this browser and device. Clearing browser data removes these projects. Export a backup before changing devices. Reference photos, conversations and generated PDFs are not stored or included in backups. Keep exported measurements somewhere private. Up to 50 projects.</p>`;
   }
   function guide() {
-    return `${heading("A little guide to making", "From an idea<br>to <em>“I made this.”</em>", "A thoughtful starting point, real measurements, and a little patience. Here’s what happens along the way.", false)}<div class="guide-grid"><section class="glass guide-step"><span class="step-number">1</span><h3>Find your starting shape</h3><p>Take the quiz, upload a photo for local type matching, talk with the offline guide, or open the builder. All roads lead to one of seven supported drafts.</p></section><section class="glass guide-step"><span class="step-number">2</span><h3>Make it your own</h3><p>Enter actual measurements, choose the supported details, and set your instruction level. A concept illustration helps you picture the result.</p></section><section class="glass guide-step"><span class="step-number">3</span><h3>Check, print, make</h3><p>The engine calculates and checks your draft, then produces a PDF with instructions and a cutting plan. Check print scale and make a test version.</p></section></div><section class="glass panel" style="margin-top:22px"><div class="guide-print"><div class="paper-diagram" aria-hidden="true"><span class="paper-square">4 in</span></div><div><span class="eyebrow">A small check that matters</span><h2>Print the PDF, at 100%.</h2><p class="small muted" style="margin-bottom:0">For tiled patterns, print the PDF’s check page first at Actual size. Its test square must measure 4 inches (10.16 cm). If it doesn’t, adjust your printer settings before printing the rest. The illustration on this website is never a cutting template.</p></div></div></section><section class="glass faq"><span class="eyebrow">Good things to know</span><h2>A few answers before you begin.</h2>${[
+    return `${heading("A little guide to making", "From an idea<br>to <em>“I made this.”</em>", "A thoughtful starting point, real measurements, and a little patience. Here’s what happens along the way.", false)}<div class="guide-grid"><section class="glass guide-step"><span class="step-number">1</span><h3>Describe your make</h3><p>Take the quiz, upload a photo, talk with the offline guide, or open generative cues in the workspace. Your idea becomes a fresh design brief — not a catalog SKU.</p></section><section class="glass guide-step"><span class="step-number">2</span><h3>Make it your own</h3><p>Enter measurements or finished sizes, tune silhouette cues, and set your instruction level. A concept illustration helps you picture the result.</p></section><section class="glass guide-step"><span class="step-number">3</span><h3>Check, print, make</h3><p>The engine synthesizes and checks your draft, then produces a PDF with instructions and a cutting plan. Check print scale and make a test version.</p></section></div><section class="glass panel" style="margin-top:22px"><div class="guide-print"><div class="paper-diagram" aria-hidden="true"><span class="paper-square">4 in</span></div><div><span class="eyebrow">A small check that matters</span><h2>Print the PDF, at 100%.</h2><p class="small muted" style="margin-bottom:0">For tiled patterns, print the PDF’s check page first at Actual size. Its test square must measure 4 inches (10.16 cm). If it doesn’t, adjust your printer settings before printing the rest. The illustration on this website is never a cutting template.</p></div></div></section><section class="glass faq"><span class="eyebrow">Good things to know</span><h2>A few answers before you begin.</h2>${[
       [
         "Which patterns can I actually make?",
-        "Seven parametric drafts: elastic-waist pants or shorts, a full- or half-circle skirt, a gathered skirt with optional pockets, an A-line or pencil skirt with optional lining, a boxy woven top, a boxed-bottom tote, and an envelope pillow cover. Only the options shown for each draft affect its geometry.",
+        "Generative mode synthesizes skirts, pants/shorts, tops, dresses, robes, cape, apron, bags, pillows, blankets, soft toys (including octopus), scrunchies, and more from your brief. Classic parametric drafts remain available if you want them.",
       ],
       [
         "What does “checked” mean?",
@@ -1313,7 +1466,7 @@
       ],
       [
         "Can I make a pattern from any photo or chat request?",
-        "Almost — for the seven supported drafts. A photo is classified locally in your browser (silhouette matching, not an LLM or cloud vision API) so the studio can suggest the closest shape. You confirm the draft, enter your measurements, and the engine drafts that pattern. Photos do not invent new constructions such as jackets, dresses, set-in sleeves, hats or quilts.",
+        "Yes for supported construction families. A chat prompt or photo builds a design brief; you confirm, enter measurements, and the engine synthesizes a brand-new checked pattern. It is not freehand couture reverse-engineering — it is algorithmic drafting from your cues.",
       ],
       [
         "Why does my PDF have no tiled pattern pages?",
@@ -2040,10 +2193,30 @@
       sendChat(d.chatPrompt);
       return;
     }
-    if (d.chatProject) {
-      setProject(d.chatProject);
+    if (d.chatGenerate !== undefined) {
+      const msg = S.chat[Number(d.chatGenerate)];
+      if (!msg?.spec) return;
+      applyIntent(msg.spec);
+      S.name = msg.spec.title || S.name;
       S.notes = (
-        "Conversation inspiration (notes do not change cutting geometry)\n" +
+        "From chat prompt\n" +
+        S.chat
+          .filter((m) => m.role === "user")
+          .map((m) => m.text)
+          .join("\n")
+      ).slice(0, 4000);
+      S.sample = false;
+      navigate("workspace");
+      return;
+    }
+    if (d.chatProject) {
+      if (d.chatProject === "generate") {
+        applyIntent(activeSpec());
+      } else {
+        setProject(d.chatProject);
+      }
+      S.notes = (
+        "Conversation inspiration\n" +
         S.chat
           .filter((m) => m.role === "user")
           .map((m) => m.text)
