@@ -738,9 +738,17 @@ function PatternEngineStudio() {
       <header className="sticky top-0 z-30 bg-white/95 border-b border-[#EADFE6] px-4 md:px-6 h-14 flex items-center justify-between gap-4 md:gap-8">
         <a
           href="/"
-          className="text-base md:text-lg font-display font-bold tracking-tight text-[#271C24] whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 text-base md:text-lg font-display font-bold tracking-tight text-[#271C24] whitespace-nowrap shrink-0"
         >
-          Pattern Engine
+          <img
+            src="/brand-symbol.svg"
+            alt=""
+            aria-hidden="true"
+            width="28"
+            height="28"
+            className="h-7 w-7 shrink-0 object-contain"
+          />
+          <span>Pattern Engine</span>
         </a>
 
         <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[#6E5A67]">
