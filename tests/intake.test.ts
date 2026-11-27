@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { recipeInfo } from '../src/local/recipeInfo';
+import { catalogDesigns } from '../src/local/catalogInfo';
 import { processLocalIntake } from '../src/local/intake';
 import { nextLocalQuizStep, validateQuizAnswer } from '../src/local/intakeQuiz';
 import type { ConfirmedDraftSpec, QuizHistoryEntry } from '../src/types/pattern';
@@ -67,7 +69,7 @@ test('soft toy counts, photos and measured clothing retain their meanings', asyn
 });
 
 test('every listed construction has a complete, navigable quiz', () => {
-  let count = 0;
+  const visited = new Set<string>();
   const quiz = (history: QuizHistoryEntry[]) => ({
     history,
     unitSystem: 'mm' as const,
@@ -92,10 +94,11 @@ test('every listed construction has a complete, navigable quiz', () => {
       const confirmed = nextLocalQuizStep(quiz(history)).synthesizedSpec!;
       assert.equal(confirmed.sourceType, 'quiz');
       assert.ok(confirmed.constructionId);
-      count++;
+      assert.ok(!visited.has(confirmed.constructionId!));
+      visited.add(confirmed.constructionId!);
     }
   }
-  assert.equal(count, 22);
+  assert.deepEqual(visited, new Set([...recipeInfo,...catalogDesigns].map(d=>d.id)));
 });
 
 test('a change to an authored project preserves its panels and seam plan', async () => {

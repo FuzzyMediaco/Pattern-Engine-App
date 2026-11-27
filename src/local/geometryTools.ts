@@ -1,3 +1,5 @@
+import {planCuttingLayout} from './materialLayout.ts';
+export {planCuttingLayout} from './materialLayout.ts';
 import type {
   AssemblyStep,
   ConfirmedDraftSpec,
@@ -32,15 +34,6 @@ export interface RawPieceInput {
   sewingNotes: string;
   assembly3D?: Piece3DAssemblySpec;
 }
-
-const GRADE_STYLES = [
-  { label: 'XS', scaleDelta: -0.1, dashArray: '3 3', strokeColor: '#8B7280' },
-  { label: 'S', scaleDelta: -0.05, dashArray: '7 3', strokeColor: '#B07D95' },
-  { label: 'M', scaleDelta: 0, dashArray: 'none', strokeColor: '#9D5C7A' },
-  { label: 'L', scaleDelta: 0.055, dashArray: '10 3 2 3', strokeColor: '#7C3F5B' },
-  { label: 'XL', scaleDelta: 0.11, dashArray: '5 2 5 2', strokeColor: '#5B2B42' },
-  { label: '2XL', scaleDelta: 0.165, dashArray: '12 4', strokeColor: '#A1627E' },
-];
 
 export function distance(a: Point2D, b: Point2D): number {
   return Math.hypot(b.x - a.x, b.y - a.y);
@@ -84,8 +77,8 @@ export function normalizeVertices(rawPoints: Point2D[]): {
     y: Number((pt.y - minY).toFixed(2)),
   }));
 
-  const widthMm = Math.max(10, Number((maxX - minX).toFixed(2)));
-  const heightMm = Math.max(10, Number((maxY - minY).toFixed(2)));
+  const widthMm = Math.max(0.01, Number((maxX - minX).toFixed(2)));
+  const heightMm = Math.max(0.01, Number((maxY - minY).toFixed(2)));
 
   let cx = 0;
   let cy = 0;
@@ -102,14 +95,18 @@ export function normalizeVertices(rawPoints: Point2D[]): {
 }
 
 /** The same corner fillets drive the SVG outline and seam-length measurement. */
-function cornerFillet(points: Point2D[], i: number) {
+export function cornerFillet(points: Point2D[], i: number) {
   const n = points.length;
   const prev = points[(i-1+n)%n], curr = points[i], next = points[(i+1)%n];
   const incoming = distance(prev,curr), outgoing = distance(curr,next);
   if (incoming < 8 || outgoing < 8) return { start: curr, mid: curr, end: curr };
   const ix = (curr.x-prev.x)/incoming, iy = (curr.y-prev.y)/incoming;
   const ox = (next.x-curr.x)/outgoing, oy = (next.y-curr.y)/outgoing;
-  if (ix*ox + iy*oy < Math.cos(42 * Math.PI / 180)) return { start: curr, mid: curr, end: curr };
+  const cosine = ix * ox + iy * oy;
+  // Registration marks that split a straight edge stay at their exact measured
+  // positions, including when the two adjacent segments have different lengths.
+  if (cosine < Math.cos(42 * Math.PI / 180) || (cosine > 0 && Math.abs(ix * oy - iy * ox) < 1e-7))
+    return { start: curr, mid: curr, end: curr };
   const before = Math.min(incoming * 0.25,14), after = Math.min(outgoing * 0.25,14);
   const start = {x:curr.x-ix*before,y:curr.y-iy*before}, end = {x:curr.x+ox*after,y:curr.y+oy*after};
   return { start, mid: curr, end };
@@ -229,55 +226,6 @@ export function computeEdgeArcLength(points: Point2D[], startIdx: number, endIdx
   return Number(length.toFixed(2));
 }
 
-export function generateGradedContours(
-  points: Point2D[],
-  centroid: Point2D,
-  cutOnFold: boolean,
-  foldEdgeStart?: Point2D,
-  foldEdgeEnd?: Point2D,
-  baseSize = 'M',
-  singleSize = false
-): GradedContour[] {
-  const anchor =
-    cutOnFold && foldEdgeStart && foldEdgeEnd
-      ? {
-          x: (foldEdgeStart.x + foldEdgeEnd.x) / 2,
-          y: (foldEdgeStart.y + foldEdgeEnd.y) / 2,
-        }
-      : centroid;
-
-  const baseGrade = GRADE_STYLES.find(grade => grade.label === baseSize.toUpperCase());
-  const grades = singleSize || !baseGrade
-    ? [{ label: baseSize, scaleDelta: 0, strokeColor: '#9D5C7A', dashArray: 'none' }]
-    : GRADE_STYLES;
-  return grades.map((grade) => {
-    const factor = singleSize ? 1 : (1 + grade.scaleDelta) / (1 + (baseGrade?.scaleDelta ?? 0));
-    const scaled = points.map((pt) => {
-      if (cutOnFold && foldEdgeStart && foldEdgeEnd) {
-        const segLen = distance(foldEdgeStart, foldEdgeEnd);
-        if (segLen > 1 && Math.abs(distance(pt, foldEdgeStart) + distance(pt, foldEdgeEnd) - segLen) < 2) {
-          return {
-            x: pt.x,
-            y: Number((anchor.y + (pt.y - anchor.y) * factor).toFixed(2)),
-          };
-        }
-      }
-      return {
-        x: Number((anchor.x + (pt.x - anchor.x) * factor).toFixed(2)),
-        y: Number((anchor.y + (pt.y - anchor.y) * factor).toFixed(2)),
-      };
-    });
-
-    return {
-      sizeLabel: grade.label,
-      dashArray: grade.dashArray,
-      strokeColor: grade.strokeColor,
-      points: scaled,
-      pathD: buildClosedPathD(scaled),
-    };
-  });
-}
-
 export function finalizeAndValidatePatternPieces(
   rawPieces: RawPieceInput[],
   seamAllowanceMm: number,
@@ -333,7 +281,15 @@ export function finalizeAndValidatePatternPieces(
     }));
 
     const saPoints = offsetPolygonOutward(norm.points, seamAllowanceMm, raw.cutOnFold, foldStart, foldEnd);
-    const gradedContours = generateGradedContours(norm.points, norm.centroid, raw.cutOnFold, foldStart, foldEnd, options.baseSize, options.singleSize);
+    // Raw geometry represents one set of measurements. The construction engine
+    // supplies any additional contours from independent dimension schedules.
+    const gradedContours: GradedContour[] = [{
+      sizeLabel: options.baseSize ?? 'M',
+      dashArray: 'none',
+      strokeColor: '#9D5C7A',
+      points: norm.points,
+      pathD: buildClosedPathD(norm.points),
+    }];
 
     return {
       pieceKey: raw.pieceKey,
@@ -405,7 +361,7 @@ export function finalizeAndValidatePatternPieces(
         edgeB: edgeB.edgeName,
         lengthBMm: lenB,
         deltaMm: delta,
-        status: delta <= 4 ? 'pass' : 'warn',
+        status: delta <= 1.5 ? 'pass' : 'warn',
       });
     }
   }
@@ -431,7 +387,7 @@ export function finalizeAndValidatePatternPieces(
   return {
     pieces: normalizedList,
     validation: {
-      passed: maxDeltaMm <= 4 && checks.length > 0 && issues.length === 0,
+      passed: maxDeltaMm <= 1.5 && checks.length > 0 && issues.length === 0,
       maxDeltaMm,
       symbolCompletenessScore,
       seamParityChecks: checks,
@@ -916,32 +872,6 @@ export function buildPieceAccurateStepDiagramSvg(
 }
 
 /** A conservative, grain-aligned cutting layout. Each material gets its own length of fabric. */
-export function planCuttingLayout(pieces: PatternPiece[], fabricWidthMm = 1400) {
-  const gap = 8;
-  return [...new Set(pieces.map(piece => piece.fabricZone))].map(zone => {
-    let x = gap, y = gap, rowHeight = 0;
-    const placements: Array<{ piece: PatternPiece; x: number; y: number }> = [];
-    for (const piece of pieces.filter(p => p.fabricZone === zone)) {
-      const points = piece.seamAllowanceVerticesMm?.length ? piece.seamAllowanceVerticesMm : piece.verticesMm;
-      const left = Math.min(0, ...points.map(p => p.x));
-      const top = Math.min(0, ...points.map(p => p.y));
-      const width = Math.max(piece.widthMm, ...points.map(p => p.x)) - left;
-      const height = Math.max(piece.heightMm, ...points.map(p => p.y)) - top;
-      for (let copy = 0; copy < piece.cutQty; copy++) {
-        if (x > gap && x + width + gap > fabricWidthMm) {
-          x = gap;
-          y += rowHeight + gap;
-          rowHeight = 0;
-        }
-        placements.push({ piece, x: x-left, y: y-top });
-        x += width + gap;
-        rowHeight = Math.max(rowHeight, height);
-      }
-    }
-    return { zone, placements, lengthMm: Math.ceil(y + rowHeight + gap) };
-  });
-}
-
 export function buildCuttingLayoutSvg(pieces: PatternPiece[], fabricWidthMm = 1400): string {
   const rows = planCuttingLayout(pieces, fabricWidthMm);
   const layers: string[] = [];
@@ -949,8 +879,15 @@ export function buildCuttingLayoutSvg(pieces: PatternPiece[], fabricWidthMm = 14
   for (const row of rows) {
     const titleHeight = 42;
     layers.push(`<g transform="translate(0 ${y})"><text x="8" y="25" font-family="sans-serif" font-size="18" fill="#62394F">${escapeXml(row.zone)} · ${fabricWidthMm} mm fabric width · ${row.lengthMm} mm layout</text><g transform="translate(0 ${titleHeight})"><rect width="${fabricWidthMm}" height="${row.lengthMm}" fill="#FDFBFC" stroke="#C9B6C3" stroke-width="2"/>`);
-    for (const {piece, x, y: pieceY} of row.placements) {
-      layers.push(`<g transform="translate(${x.toFixed(2)} ${pieceY.toFixed(2)})"><path d="${piece.seamAllowancePathD || piece.pathD}" fill="#FAF1F5" stroke="#9D5C7A" stroke-width="1.4"/><path d="${piece.pathD}" fill="none" stroke="#271C24" stroke-dasharray="5 4"/><line x1="${piece.grainlineStart.x}" y1="${piece.grainlineStart.y}" x2="${piece.grainlineEnd.x}" y2="${piece.grainlineEnd.y}" stroke="#7C3F5B" stroke-width="1.5"/><text x="${piece.widthMm/2}" y="${piece.heightMm/2}" text-anchor="middle" font-size="${Math.min(13, Math.max(3, piece.widthMm / (piece.name.length * 0.55)))}" fill="#271C24">${escapeXml(piece.name)}</text></g>`);
+    for (const placement of row.placements) {
+      const {piece,transform,unfolded,bounds}=placement;
+      for(const matrix of [transform,unfolded].filter(m=>m!==undefined)){
+        const coords=matrix.map(n=>n.toFixed(5)).join(' ');
+        layers.push(`<g transform="matrix(${coords})"><path d="${piece.seamAllowancePathD || piece.pathD}" fill="#FAF1F5" stroke="#9D5C7A" stroke-width="1.4"/><path d="${piece.pathD}" fill="none" stroke="#271C24" stroke-dasharray="5 4"/><line x1="${piece.grainlineStart.x}" y1="${piece.grainlineStart.y}" x2="${piece.grainlineEnd.x}" y2="${piece.grainlineEnd.y}" stroke="#7C3F5B" stroke-width="1.5"/></g>`);
+      }
+      const name=piece.name+(unfolded?' · fold':'');
+      const font=Math.min(13,Math.max(3,(bounds.right-bounds.left)/(name.length*0.55)));
+      layers.push(`<text x="${(bounds.left+bounds.right)/2}" y="${(bounds.top+bounds.bottom)/2}" text-anchor="middle" font-size="${font}" fill="#271C24">${escapeXml(name)}</text>`);
     }
     layers.push('</g></g>');
     y += titleHeight + row.lengthMm + 20;

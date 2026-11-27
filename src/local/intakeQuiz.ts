@@ -1,3 +1,4 @@
+import { expandedIds } from './expandedInfo';
 import type {
   ConfirmedDraftSpec,
   QuizHistoryEntry,
@@ -11,8 +12,9 @@ import { getRecipeInfo, recipeInfo } from './recipeInfo';
 
 const groups: Record<string, string[]> = {
   'Bags and organizers': ['tote', 'backpack', 'pouch', 'roll'],
-  'Toys and home': ['octopus', 'plush', 'cushion', 'octoplushy', 'hi'],
+  'Toys and home': [...expandedIds('Soft toy'), ...expandedIds('Home'), 'octopus', 'plush', 'cushion', 'octoplushy', 'hi'],
   'Clothing and accessories': [
+    ...expandedIds('Accessories'),
     'skirt',
     'sandy',
     'jaeger',

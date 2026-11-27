@@ -1,3 +1,4 @@
+import { expandedDetails, matchExpanded } from './expandedInfo';
 import type {
   ConfirmedDraftSpec,
   IntakeMessage,
@@ -81,6 +82,8 @@ export function matchConstruction(text: string): string | undefined {
     !/\bdress shirt\b/i.test(text)
   )
     return undefined;
+  const expanded = matchExpanded(text);
+  if (expanded) return expanded;
   const catalog = matchCatalogDesign(text);
   if (catalog && !['tote', 'pillow', 'plush'].includes(catalog)) return catalog;
   if (/\b(?:roll[- ]top|framed|hiking|ruckframe)\s+(?:backpack|daypack)\b/i.test(text))
@@ -102,7 +105,7 @@ export function matchConstruction(text: string): string | undefined {
 export function constructionInfo(id: string): Construction | undefined {
   const recipe = getRecipeInfo(id);
   if (recipe) {
-    const [category, description, fabric, closure] = constructionDetails[id];
+    const [category, description, fabric, closure] = constructionDetails[id] || expandedDetails[id];
     return {
       id,
       name: recipe.name,
@@ -515,7 +518,7 @@ export async function processLocalIntake(params: IntakeParams) {
       confirmedSpec: undefined,
     };
   }
-  const bodyFields = getCatalogDesign(id)?.measurements.length || id === 'skirt';
+  const bodyFields = getCatalogDesign(id)?.measurements.length || getRecipeInfo(id)?.measurements.length;
   const instruction = bodyFields
     ? 'Review the measurement fields before drafting.'
     : 'Check the suggested dimensions and options, then generate when ready.';

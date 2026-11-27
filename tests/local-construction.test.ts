@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { draftLocalPattern, updateLocalGuide } from '../src/local/construction';
 import { recipeInfo, type RecipeId } from '../src/local/recipeInfo';
-import { finalizeAndValidatePatternPieces, planCuttingLayout } from '../src/server/geometryTools';
+import { finalizeAndValidatePatternPieces, planCuttingLayout } from '../src/local/geometryTools';
 import { block, rect } from '../src/local/blocks';
 import type { ConfirmedDraftSpec } from '../src/types/pattern';
 
@@ -25,7 +25,7 @@ function spec(id: RecipeId, update: Partial<ConfirmedDraftSpec> = {}): Confirmed
     proficiencyLevel: 4,
     additionalNotes: '',
     targetDimensionsSummary: '',
-    ...(id === 'skirt' ? { measurements: { waist: 800, hip: 1020 } } : {}),
+    ...(id === 'skirt' ? { measurements: { waist: 800, hip: 1020 } } : ['beret','bucket-hat'].includes(id) ? {measurements:{head:570,headCircumference:570}} : {}),
     ...update,
   };
 }

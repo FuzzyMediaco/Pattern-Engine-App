@@ -1,5 +1,7 @@
 import { DOMParser, XMLSerializer, type Element } from '@xmldom/xmldom';
 import svgpath from 'svgpath';
+import { tamikoOutline } from './tamikoOutline';
+import { sharkGrain } from './sharkGrain';
 import { svgPathProperties } from 'svg-path-properties';
 import type { PatternPiece, Point2D } from '../types/pattern';
 
@@ -84,6 +86,43 @@ function pathPoints(path: string) {
   return points;
 }
 
+/** Retain every native segment endpoint; a uniform arc-length sampling drops corners and seam junctions. */
+export function sampleCatalogOutline(d: string) {
+  const segments = new svgPathProperties(d).getParts().filter((s) => s.length > 0.002);
+  const points: Point2D[] = [],
+    nodes: number[] = [];
+  for (const segment of segments) {
+    nodes.push(points.length);
+    const chord = Math.hypot(segment.start.x - segment.end.x, segment.start.y - segment.end.y);
+    const subdivisions =
+      Math.abs(segment.length - chord) < 0.0003 ? 1 : Math.max(4, Math.ceil(segment.length / 2));
+    for (let i = 0; i < subdivisions; i++) {
+      const p =
+        i === 0 ? segment.start : segment.getPointAtLength((i * segment.length) / subdivisions);
+      points.push({ x: +p.x.toFixed(4), y: +p.y.toFixed(4) });
+    }
+  }
+  nodes.push(points.length);
+  return { points, nodes };
+}
+
+const inVerifiedCatalog = (id: string) =>
+  [
+    'teagan',
+    'sven',
+    'sandy',
+    'kimono',
+    'glove',
+    'panel',
+    'simon',
+    'hugo',
+    'paco',
+    'octoplushy',
+    'tamiko',
+    'hi',
+    'jaeger',
+  ].includes(id);
+
 function area(points: Point2D[]) {
   return Math.abs(
     points.reduce((sum, a, i) => {
@@ -129,6 +168,24 @@ function endpoints(el: Element | undefined) {
   return [line.getPointAtLength(0), line.getPointAtLength(line.getTotalLength())];
 }
 
+export function catalogAnnotationPath(piece: PatternPiece, classes: string[], segments: number) {
+  const root = new DOMParser().parseFromString(
+    piece.catalogDrawing!.svg,
+    'image/svg+xml',
+  ).documentElement!;
+  const el = all(root, 'path').find(
+    (p) =>
+      classes.every((c) => hasClass(p, c)) &&
+      new svgPathProperties(p.getAttribute('d') || 'M0 0').getParts().length === segments,
+  );
+  if (!el) throw Error('Missing construction marking on ' + piece.name);
+  return worldPath(el, el.getAttribute('d')!);
+}
+
+export function catalogAnnotation(piece: PatternPiece, classes: string[], segments: number) {
+  const bits = new svgPathProperties(catalogAnnotationPath(piece,classes,segments)).getParts();
+  return [bits[0].start, ...bits.map((b) => b.end)];
+}
 function scopeDrawing(root: Element, prefix: string) {
   const ids = new Map<string, string>();
   const elements = all(root);
@@ -193,9 +250,20 @@ export function studioPiece(
               points.push({ x: segment[1], y: segment[2] });
           });
       else points.push(...pathPoints(d));
-      return { d, points, area: area(points) };
+      return {
+        d,
+        points,
+        area: area(points),
+        materialClass: /^(fabric|lining|canvas|interfacing|various)$/.test(
+          (p.getAttribute('class') || '').trim(),
+        ),
+      };
     })
-    .sort((a, b) => b.area - a.area);
+    .sort(
+      (a, b) =>
+        (designId === 'jaeger' ? Number(b.materialClass) - Number(a.materialClass) : 0) ||
+        b.area - a.area,
+    );
   if (!outlines.length)
     throw new Error(`The ${piece.name} piece did not produce a stitching outline.`);
   let seam = outlines[0];
@@ -205,23 +273,71 @@ export function studioPiece(
     seam = outlines.find((p) => /z$/i.test(p.d)) || seam;
   const allowances = paths.filter((p) => hasClass(p, 'sa'));
   let cutPath = allowances.map((p) => worldPath(p, p.getAttribute('d')!)).join(' ') || seam.d;
+  if (designId === 'tamiko') {
+    const { perimeter, cut } = tamikoOutline(seam.d, cutPath);
+    seam = { ...seam, d: perimeter };
+    cutPath = cut;
+  }
   if (designId === 'hi' && /^(Upper|Lower) Teeth$/.test(piece.name)) {
     const [sewn, rawTips] = seams.map((p) => worldPath(p, p.getAttribute('d')!));
     // Only the smooth edge is stitched. The tooth tips are cut directly on the marked zigzag.
     const shape = joinCutEdges(sewn, rawTips);
-    seam = { ...seam, d: sewn, points: pathPoints(shape) };
+    seam = { ...seam, d: shape, points: pathPoints(shape) };
     cutPath = joinCutEdges(cutPath, rawTips);
   }
-  const grain = endpoints(
-    [...paths, ...all(root, 'line')].find(
-      (p) => hasClass(p, 'grain') || p.getAttribute('data-text')?.includes('grainline'),
+  const axisElements = [...all(root, 'line'), ...paths];
+  let grain = endpoints(
+    axisElements.find(
+      (el) => hasClass(el, 'grain') || /grainline/i.test(el.getAttribute('data-text') || ''),
     ),
   );
   const fold = endpoints(
-    [...paths, ...all(root, 'line')].find(
+    axisElements.find(
       (p) => hasClass(p, 'fold') || p.getAttribute('data-text')?.includes('cutOnFold'),
     ),
   );
+  if (inVerifiedCatalog(designId)) {
+    // The fold is the fourth boundary on printed half-templates. The native engines
+    // leave the cut path open on this boundary; include its real fold segment in
+    // the machine-readable outline. Sven emits a pen-up move along that same fold.
+    if (fold && (designId === 'teagan' || designId === 'sandy' || designId === 'sven')) {
+      if (designId === 'sven') cutPath = cutPath.replace(/M/g, (c, offset) => (offset ? 'L' : c));
+      if (!/z$/i.test(cutPath)) cutPath += ' Z';
+      if (!/z$/i.test(seam.d)) seam = { ...seam, d: seam.d + ' Z' };
+    }
+    seam = { ...seam, points: sampleCatalogOutline(seam.d).points };
+  }
+  if (['paco', 'hugo'].includes(designId) && !/z$/i.test(cutPath)) {
+    // An outlined three-sided allowance terminates on the native cut-on-fold line.
+    if (fold) cutPath = cutPath.replace(/M/g, (c, offset) => (offset ? 'L' : c));
+    cutPath += ' Z';
+  }
+  if (
+    (designId === 'paco' && piece.name === 'Back Pocket Welt Interfacing') ||
+    (designId === 'hugo' && piece.name === 'Pocket Facing') ||
+    (designId === 'octoplushy' && /Section1/.test(piece.name))
+  ) {
+    const xs = seam.points.map((p) => p.x),
+      ys = seam.points.map((p) => p.y);
+    const x = (Math.min(...xs) + Math.max(...xs)) / 2,
+      y = Math.min(...ys),
+      h = Math.max(...ys) - y;
+    grain = [
+      { x, y: y + h * 0.3 },
+      { x, y: y + h * 0.7 },
+    ];
+    const el = root.ownerDocument!.createElement('line');
+    for (const [k, v] of Object.entries({
+      x1: x,
+      y1: grain[0].y,
+      x2: x,
+      y2: grain[1].y,
+      stroke: '#454545',
+      'stroke-width': 0.7,
+    }))
+      el.setAttribute(k, String(v));
+    root.appendChild(el);
+  }
   const notches = all(group || root, 'use')
     .filter((p) => /notch$/i.test(p.getAttribute('xlink:href') || ''))
     .map((p) => {
@@ -230,6 +346,38 @@ export function studioPiece(
       ).getPointAtLength(0);
       return { ...point, angleDeg: 0, type: 'single' as const };
     });
+  if (!grain && designId === 'sven' && /^(cuff|waistband)$/i.test(piece.name)) {
+    // Sven's folded rib trims run with the course along their long edge.
+    const xs = seam.points.map((p) => p.x),
+      ys = seam.points.map((p) => p.y);
+    const left = Math.min(...xs),
+      right = Math.max(...xs),
+      y = (Math.max(...ys) + Math.min(...ys)) / 2;
+    grain = [
+      { x: left + (right - left) * 0.2, y },
+      { x: left + (right - left) * 0.8, y },
+    ];
+    const axis = root.ownerDocument!.createElement('line');
+    for (const [name, value] of Object.entries({x1: grain[0].x, y1:y, x2:grain[1].x, y2:y, stroke:'#454545', 'stroke-width':0.65}))
+      axis.setAttribute(name,String(value));
+    root.appendChild(axis);
+  }
+  if (!grain && designId === 'hi') {
+    grain = sharkGrain(seam.points, piece.name, sampleCatalogOutline(seam.d).nodes);
+    const axis = root.ownerDocument!.createElementNS('http://www.w3.org/2000/svg', 'path');
+    const [a, b] = grain,
+      ang = Math.atan2(b.y - a.y, b.x - a.x);
+    const back = (offset: number) =>
+      [b.x - 3 * Math.cos(ang + offset), b.y - 3 * Math.sin(ang + offset)].join(' ');
+    axis.setAttribute(
+      'd',
+      `M${a.x} ${a.y} L${b.x} ${b.y} M${back(-0.45)} L${b.x} ${b.y} L${back(0.45)}`,
+    );
+    axis.setAttribute('stroke', '#36404a');
+    axis.setAttribute('stroke-width', '0.35');
+    axis.setAttribute('fill', 'none');
+    root.appendChild(axis);
+  }
   const key = designId + '-' + (index + 1);
   inlineStyles(root);
   // FreeSewing serializes its definition registry with auxiliary text nodes between the symbols.
@@ -247,11 +395,15 @@ export function studioPiece(
   return {
     pieceKey: key,
     name: piece.name,
+    ...(designId==='hi' && /from belly contrast/i.test(piece.cut) ? {materialGroup:'Belly contrast'} : {}),
+    ...(designId==='hi' && /from mouth contrast/i.test(piece.cut) ? {materialGroup:'Mouth contrast'} : {}),
+    ...(designId==='hi' && /from tooth felt/i.test(piece.cut) ? {materialGroup:'Tooth felt',materialSpec:'Non-fraying felt'} : {}),
     cutQty: qty,
     mirror: /mirrored/i.test(piece.cut),
     cutOnFold: /on (the )?fold/i.test(piece.cut),
-    fabricZone:
-      material === 'lining'
+    fabricZone: /from (ribbing|undersideFabric)/i.test(piece.cut)
+      ? 'Contrast'
+      : material === 'lining'
         ? 'Lining'
         : material === 'interfacing'
           ? 'Interfacing'
@@ -263,7 +415,9 @@ export function studioPiece(
     verticesMm: seam.points,
     pathD: seam.d,
     seamAllowancePathD: cutPath,
-    seamAllowanceVerticesMm: pathPoints(cutPath),
+    seamAllowanceVerticesMm: inVerifiedCatalog(designId)
+      ? sampleCatalogOutline(cutPath).points
+      : pathPoints(cutPath),
     gradedContours: [],
     grainlineStart: grain?.[0] || fallback,
     grainlineEnd: grain?.[1] || fallback,

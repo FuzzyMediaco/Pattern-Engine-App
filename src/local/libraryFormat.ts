@@ -7,7 +7,7 @@ const text = z.string().max(16000);
 const label = z.string().max(512);
 const name = label.min(1);
 const strings = z.array(text).max(512);
-const unit = z.enum(['in', 'mm']);
+const unit = z.enum(['in', 'cm', 'mm']);
 const source = z.enum(['image', 'prompt', 'quiz', 'voice']);
 const skill = z.number().int().min(1).max(10);
 const millimetres = z.number().min(-30000).max(30000);
@@ -31,6 +31,112 @@ const safeKey = z
   .regex(/^[\w.-]+$/)
   .refine((k) => !['__proto__', 'constructor', 'prototype'].includes(k));
 
+const edgeCopy = z.number().int().min(0).max(511);
+const edgePosition = z.number().min(0).max(24000);
+const edgeRef = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('rim'),
+    piece: pieceKey,
+    copy: edgeCopy,
+    start: edgePosition,
+    end: edgePosition,
+  }),
+  z.object({
+    kind: z.literal('line'),
+    piece: pieceKey,
+    copy: edgeCopy,
+    points: z.array(point).min(2).max(12000),
+  }),
+]);
+const marks = z
+  .array(
+    z.object({
+      kind: z.enum(['notch', 'opening', 'nap', 'stretch', 'placement']),
+      label,
+      points: z.array(point).min(2).max(12000),
+      copy: edgeCopy.optional(),
+    }),
+  )
+  .max(32768);
+const dims = z.object({ height: length, width: length, depth: length.optional() });
+const constructionGraph = z.object({
+  version: z.literal(1),
+  sizes: z
+    .array(
+      z.object({
+        size: name,
+        brief: z.object({
+          constructionId: safeKey.optional(),
+          options: z.record(safeKey, z.union([z.number(), z.boolean(), text])).optional(),
+          features: strings.optional(),
+          closures: strings.optional(),
+          dimensions: dims,
+          measurements: z.record(safeKey, millimetres),
+          fabric: text,
+          fabricWidthMm: length.positive(),
+          seamAllowanceMm: length,
+        }),
+        joins: z
+          .array(
+            z.object({
+              id: name,
+              a: edgeRef,
+              b: edgeRef,
+              step: name,
+              orientation: z.enum(['same', 'opposite']),
+              easeRatio: z.number().positive().max(100),
+              insertion: text.optional(),
+              overlay: z.enum(['b', 'both']).optional(),
+              lane: label.optional(),
+            }),
+          )
+          .max(16384),
+        finishes: z
+          .array(
+            z.object({
+              ref: edgeRef,
+              kind: z.enum(['finish', 'hem', 'fold', 'opening']),
+              label,
+              step: name,
+              allowanceMm: length.optional(),
+            }),
+          )
+          .max(32768),
+        measures: z
+          .array(
+            z.object({
+              label,
+              targetMm: length,
+              comparison: z.enum(['exact', 'minimum']),
+              terms: z
+                .array(
+                  z.object({ ref: edgeRef, factor: z.number().min(-1000).max(1000).optional() }),
+                )
+                .max(2048),
+              span: z.object({ piece: pieceKey, axis: z.enum(['width', 'height']) }).optional(),
+            }),
+          )
+          .max(4096),
+        openings: z
+          .array(
+            z.object({
+              label,
+              refs: z.array(edgeRef).min(1).max(2048),
+              minimumMm: length,
+              step: name,
+            }),
+          )
+          .max(4096),
+        separateItems: z
+          .array(z.object({ piece: pieceKey, copy: edgeCopy }))
+          .max(256)
+          .optional(),
+        blockers: strings,
+      }),
+    )
+    .min(1)
+    .max(64),
+});
 const assembly = z.object({
   formType: z.enum([
     'curved-panel',
@@ -70,12 +176,15 @@ const assembly = z.object({
   partSummary: text.optional(),
 });
 const piece = z.object({
+  constructionMarks: marks.optional(),
   pieceKey,
   name,
   cutQty: z.number().int().min(1).max(999),
   cutOnFold: z.boolean(),
   mirror: z.boolean(),
   fabricZone: z.enum(['Main', 'Lining', 'Interfacing', 'Contrast']),
+  materialGroup: label.optional(),
+  materialSpec: text.optional(),
   widthMm: length.positive(),
   heightMm: length.positive(),
   verticesMm: points,
@@ -89,6 +198,11 @@ const piece = z.object({
   gradedContours: z
     .array(
       z.object({
+        constructionMarks: marks.optional(),
+        grainlineStart: point.optional(),
+        grainlineEnd: point.optional(),
+        foldEdgeStart: point.optional(),
+        foldEdgeEnd: point.optional(),
         sizeLabel: name,
         dashArray: label.regex(/^(?:none|[\s\d,.]+)$/),
         strokeColor: color,
@@ -125,9 +239,13 @@ const piece = z.object({
     .max(1024),
   sewingNotes: text,
   assembly3D: assembly.optional(),
-  catalogDrawing: z.object({ svg: diagram.pipe(z.string().min(1)), cutInstructions: text }).optional(),
+  catalogDrawing: z
+    .object({ svg: diagram.pipe(z.string().min(1)), cutInstructions: text })
+    .optional(),
 });
 const step = z.object({
+  sourceInstruction: text.optional(),
+  joinIds: strings.optional(),
   stepNumber: z.number().int().nonnegative(),
   title: name,
   instruction: text,
@@ -173,6 +291,9 @@ const spec = z.object({
         height: length,
         count: z.number().int().min(1).max(999),
         fold: z.boolean().optional(),
+        edgeTreatments: z
+          .record(z.string().regex(/^\d{1,3}$/), z.enum(['hem', 'finish', 'opening']))
+          .optional(),
         note: text.optional(),
         points: z
           .array(z.tuple([millimetres, millimetres]))
@@ -200,6 +321,7 @@ const spec = z.object({
 });
 
 const bundle = z.object({
+  constructionGraph: constructionGraph.optional(),
   id: name,
   title: name,
   category: label,
@@ -246,6 +368,7 @@ const bundle = z.object({
     assemblySteps: z.array(step).max(300),
   }),
   validation: z.object({
+    blockers: strings.optional(),
     passed: z.boolean(),
     maxDeltaMm: z.number().nonnegative(),
     symbolCompletenessScore: z.number().min(0).max(100),
@@ -278,6 +401,7 @@ export function readProjectJson(content: string): UniversalPatternBundle {
 }
 
 export async function readProjectFile(file: File): Promise<UniversalPatternBundle> {
-  if (file.size > maxProjectBytes) throw new Error('Choose a Pattern Engine JSON file smaller than 32 MB.');
+  if (file.size > maxProjectBytes)
+    throw new Error('Choose a Pattern Engine JSON file smaller than 32 MB.');
   return readProjectJson(await file.text());
 }

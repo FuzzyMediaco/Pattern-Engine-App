@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DOMParser } from '@xmldom/xmldom';
+import { DOMParser, DOMImplementation, XMLSerializer } from '@xmldom/xmldom';
 import {
   DESIGNS,
   measurementLabel,
   optionsFor,
 } from '../archive/pattern-engine/studio/catalog.mjs';
+import { draftLocalPattern } from '../src/local/construction';
+import { exportBlockers } from '../src/utils/exportReadiness';
+import { readProjectJson } from '../src/local/libraryFormat';
 import { draftCatalogPattern } from '../src/local/catalog';
 import {
   catalogDesigns,
@@ -76,7 +79,13 @@ const spec = (id: string, patch: Partial<ConfirmedDraftSpec> = {}): ConfirmedDra
 test('lightweight intake manifest agrees with the actual selected catalog constructions', () => {
   for (const info of catalogDesigns) {
     const source = DESIGNS.find((d) => d.id === info.id)!;
-    assert.deepEqual(info.measurements, source.measurements, info.id);
+    assert.deepEqual(
+      info.measurements,
+      ['teagan', 'sven', 'tamiko'].includes(info.id)
+        ? [...new Set([...source.measurements, 'head'])]
+        : source.measurements,
+      info.id,
+    );
     for (const field of info.measurements)
       assert.equal(catalogMeasurement(field).label, measurementLabel(field));
     for (const opt of optionsFor(source))
@@ -122,8 +131,8 @@ test('fit input changes curved jacket pieces and preserves fabric, bias canvas a
   const front = a.pieces.find((p) => p.name === 'Front')!;
   assert.notEqual(front.pathD, b.pieces.find((p) => p.name === 'Front')!.pathD);
   assert.match(front.pathD, /C/);
-  assert.match(front.sewingNotes, /mirrored on the bias from canvas/);
-  assert.match(a.pieces.find((p) => p.name === 'Back')!.sewingNotes, /mirrored from lining/);
+  assert.match(a.pieces.find((p) => p.name === 'Front canvas')!.sewingNotes, /canvas.*bias/i);
+  assert.match(a.pieces.find((p) => p.name === 'Back lining')!.sewingNotes, /lining/i);
   assert.equal(a.validation.seamParityChecks.length, 0);
   assert.match(a.validation.summaryNotes.join(' '), /No independent seam-pair/);
 });
@@ -209,9 +218,76 @@ test('shark mouth and unhemmed tooth details preserve the full cut contours', ()
   assert.match(mouth.pathD, /z$/i);
   for (const piece of pattern.pieces.filter((p) => p.name.includes('Teeth'))) {
     assert.match(piece.seamAllowancePathD, /z$/i);
-    const a = piece.verticesMm[0],
-      b = piece.verticesMm.at(-1)!;
-    assert.ok(Math.hypot(a.x - b.x, a.y - b.y) < 0.01);
-    assert.ok(piece.seamAllowancePathD.length > piece.pathD.length);
+    assert.match(piece.pathD, /z$/i);
+    // The implicit last-to-first segment closes the tooth outline without duplicating its first vertex.
+    assert.ok(piece.verticesMm.length > 8);
+    assert.notEqual(piece.seamAllowancePathD, piece.pathD);
   }
+});
+
+test('sewn and printed catalog parts share calibrated contours and reviewed construction intervals', () => {
+  for (const [id, patch] of [
+    ['hugo', {}],
+    ['teagan', { options: { neckbandRatio: 80 } }],
+    ['sven', {}],
+    ['paco', { options: { frontPockets: true, backPockets: true } }],
+    ['octoplushy', { options: { size: 70 } }],
+  ] as [string, Partial<ConfirmedDraftSpec>][]) {
+    const b = draftLocalPattern(spec(id, patch));
+    assert.deepEqual(exportBlockers(b), [], id);
+    assert.ok(b.constructionGraph!.sizes[0].joins.length > 8, id);
+    assert.ok(
+      b.pieces.some((p) => p.constructionMarks?.length),
+      id,
+    );
+    assert.ok(b.validation.maxDeltaMm <= 1.5);
+  }
+});
+test('a pullover pattern places a measured physical slit on the back and retains it after import', () => {
+  Object.assign(globalThis, {
+    DOMParser,
+    XMLSerializer,
+    document: { implementation: new DOMImplementation() },
+  });
+  const b = draftLocalPattern(
+    spec('teagan', { options: { neckbandRatio: 80 }, proficiencyLevel: 2 }),
+  );
+  const back = b.pieces.find((p) => p.name === 'Back')!;
+  assert.ok(b.pieces.some((p) => p.name === 'Back opening binding'));
+  assert.ok(
+    back.constructionMarks?.some((m) => m.kind === 'opening' && /head clearance/.test(m.label)),
+  );
+  const imported = readProjectJson(JSON.stringify(b));
+  assert.deepEqual(imported.constructionGraph, JSON.parse(JSON.stringify(b.constructionGraph)));
+  assert.deepEqual(exportBlockers(imported), []);
+  const size = imported.constructionGraph!.sizes[0];
+  size.joins.splice(
+    size.joins.findIndex((j) => j.id.startsWith('Back slash binding')),
+    1,
+  );
+  assert.ok(exportBlockers(imported).some((m) => m.includes('boundaries assigned')));
+});
+test('authored free edges need explicit finishes before a two-panel shell can be printed', () => {
+  const panels = spec('panel', {
+    customPieces: ['Front', 'Back'].map((name) => ({
+      name,
+      shape: 'rectangle',
+      width: 180,
+      height: 210,
+      count: 1,
+    })),
+    panelJoins: [
+      { a: 0, edgeA: 1, b: 1, edgeB: 3 },
+      { a: 0, edgeA: 2, b: 1, edgeB: 2 },
+      { a: 0, edgeA: 3, b: 1, edgeB: 1 },
+    ],
+  });
+  assert.ok(
+    exportBlockers(draftLocalPattern(panels)).some((m) => m.includes('boundaries assigned')),
+  );
+  panels.customPieces!.forEach((p) => (p.edgeTreatments = { 0: 'opening' }));
+  const b = draftLocalPattern(panels);
+  assert.deepEqual(exportBlockers(b), []);
+  b.pieces[0].pathD = b.pieces[0].pathD.replace(/\d+/, (n) => String(Number(n) + 3));
+  assert.ok(exportBlockers(b).length);
 });

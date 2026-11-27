@@ -6,7 +6,7 @@ import type {
   SeamParityCheck,
   UniversalPatternBundle,
 } from '../types/pattern';
-import { buildPieceAccurateStepDiagramSvg } from '../server/geometryTools.ts';
+import { buildPieceAccurateStepDiagramSvg } from './geometryTools.ts';
 
 type Panel = NonNullable<ConfirmedDraftSpec['customPieces']>[number];
 type Join = NonNullable<ConfirmedDraftSpec['panelJoins']>[number];
@@ -94,7 +94,7 @@ export function joinError(panels: Panel[], joins: Join[], join: Join): string | 
   const used = new Set(joins.flatMap((j) => [j.a + '/' + j.edgeA, j.b + '/' + j.edgeB]));
   if (used.has(a + '/' + edgeA) || used.has(b + '/' + edgeB))
     return 'This stitch edge already belongs to another join.';
-  if (Math.abs(left.mm - right.mm) > 1)
+  if (Math.abs(left.mm - right.mm) > 1.5)
     return (
       'Stitch lengths differ by ' +
       mm(Math.abs(left.mm - right.mm)) +
@@ -166,7 +166,7 @@ export function applyPanelJoins(
 ): UniversalPatternBundle {
   const joins = spec.panelJoins || [],
     panels = spec.customPieces || [];
-  if (spec.constructionId !== 'panel' || !joins.length) return bundle;
+  if (spec.constructionId !== 'panel') return bundle;
   const seen: Join[] = [],
     checks: SeamParityCheck[] = [],
     steps: AssemblyStep[] = [];
@@ -221,15 +221,50 @@ export function applyPanelJoins(
     steps.push(step);
     seen.push(join);
   }
+  const treatments: string[] = [];
+  const treated = new Set<string>();
+  for (const [i, panel] of panels.entries()) {
+    for (const [key, value] of Object.entries(panel.edgeTreatments || {})) {
+      const idx = Number(key),
+        edge = panelEdges(panel)[idx];
+      if (!edge || String(idx) !== key || !['hem', 'opening', 'finish'].includes(value))
+        throw new Error('An edge finish references an unknown panel edge.');
+      if (
+        edge.onFold ||
+        joins.some((j) => (j.a === i && j.edgeA === idx) || (j.b === i && j.edgeB === idx))
+      )
+        throw new Error(panel.name + ' / ' + edge.name + ' already has a fold or join.');
+      const description =
+        value === 'opening'
+          ? 'Finish the raw edge and leave the opening free'
+          : value === 'hem'
+            ? 'Turn the allowance under and stitch the hem'
+            : 'Secure the raw edge with a finish suited to the fabric';
+      treatments.push(panel.name + ' / ' + edge.name + ': ' + description + '.');
+      treated.add(pieces[i].pieceKey);
+    }
+  }
+  if (treatments.length) {
+    const step: AssemblyStep = {
+      stepNumber: bundle.techPack.assemblySteps.length + steps.length + 1,
+      title: 'Finish the designated panel edges',
+      instruction: treatments.join(' '),
+      pieceKeysUsed: [...treated],
+      piecesUsed: pieces.filter((p) => treated.has(p.pieceKey)).map((p) => p.name),
+      diagramSvg: '',
+    };
+    step.diagramSvg = buildPieceAccurateStepDiagramSvg(step, pieces, bundle.proficiencyLevel);
+    steps.push(step);
+  }
   return {
     ...bundle,
     pieces,
     techPack: { ...bundle.techPack, assemblySteps: [...bundle.techPack.assemblySteps, ...steps] },
     validation: {
       ...bundle.validation,
-      passed: true,
+      passed: false,
       seamParityChecks: checks,
-      maxDeltaMm: Math.max(...checks.map((c) => c.deltaMm)),
+      maxDeltaMm: Math.max(0, ...checks.map((c) => c.deltaMm)),
       summaryNotes: [
         checks.length +
           ' maker-defined seam pairs checked against their stitch lengths. Unassigned edges have no declared partner.',

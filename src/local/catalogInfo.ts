@@ -59,9 +59,30 @@ export const neckbandOptions: CatalogOption[] = [
     max: 35,
   },
 ];
-export const catalogDesigns: CatalogDesign[] = (metadata.designs as CatalogDesign[]).map((d) =>
-  ['teagan', 'sven'].includes(d.id) ? { ...d, options: [...d.options, ...neckbandOptions] } : d,
-);
+const nativeDesigns = metadata.designs as CatalogDesign[];
+export const catalogDesigns: CatalogDesign[] = nativeDesigns.map((d) => {
+  if (d.id === 'tracksuit') {
+    const options = ['hugo', 'paco'].flatMap((id) => {
+      const garment = id === 'hugo' ? 'Hoodie' : 'Joggers';
+      return nativeDesigns
+        .find((part) => part.id === id)!
+        .options.map((field) => ({
+          ...field,
+          key: id + '.' + field.key,
+          label: garment + ' · ' + field.label,
+        }));
+    });
+    return { ...d, options };
+  }
+  if (['teagan', 'sven'].includes(d.id))
+    return {
+      ...d,
+      measurements: [...new Set([...d.measurements, 'head'])],
+      options: [...d.options, ...neckbandOptions],
+    };
+  if (d.id === 'tamiko') return { ...d, measurements: [...new Set([...d.measurements, 'head'])] };
+  return d;
+});
 
 export function getCatalogDesign(id?: string) {
   return catalogDesigns.find((d) => d.id === id);

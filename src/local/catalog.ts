@@ -1,10 +1,12 @@
+import { selectTamikoGrain } from './tamikoOutline';
 import { BY_ID, optionsFor } from '../../archive/pattern-engine/studio/catalog.mjs';
 import { draft, validate } from '../../archive/pattern-engine/studio/draft.mjs';
 import {
   buildCuttingLayoutSvg,
+  planCuttingLayout,
   buildPieceAccurateStepDiagramSvg,
   ensurePiece3DDefaults,
-} from '../server/geometryTools';
+} from './geometryTools';
 import type {
   AssemblyStep,
   ConfirmedDraftSpec,
@@ -14,6 +16,14 @@ import type {
 import { studioPiece, type EnginePiece } from './catalogDrawing';
 import { getCatalogDesign, neckbandOptions, type CatalogOption } from './catalogInfo';
 import { catalogSteps } from './catalogSteps';
+import { catalogGuideOperations } from './catalogOperations';
+import { prepareJaegerPieces } from './catalogJaeger';
+import { prepareHugo } from './catalogHugo';
+import { prepareSimonPieces } from './simonPieces';
+import { prepareOctoplushy } from './catalogOctoplushy';
+import { hasCrossingBoundary } from './offsetBoundaries';
+import { replaceCatalogCut, normalizeCatalogCut } from './catalogContours';
+import { prepareTrims, prepareTee } from './catalogTrim';
 
 type Panel = NonNullable<ConfirmedDraftSpec['customPieces']>[number];
 
@@ -86,10 +96,13 @@ function requestFor(spec: ConfirmedDraftSpec) {
       throw new Error('Define between 1 and 40 custom pieces.');
     custom.forEach(validatePanel);
   }
+  const body = { ...spec.measurements };
+  // A pull-on casing must clear the seat before the elastic contracts to the waist.
+  if (spec.constructionId === 'paco' && Number.isFinite(body.seat)) body.seat += 30;
   return {
     design: spec.constructionId,
     title: spec.objectName,
-    measurements: spec.measurements || {},
+    measurements: body,
     options: spec.options || {},
     sa: spec.seamAllowanceMm,
     level: spec.proficiencyLevel,
@@ -172,7 +185,24 @@ const stepsFor = (id: string) =>
       ]
     : catalogSteps[id];
 
-function guideSteps(id: string, pieces: PatternPiece[], level: number): AssemblyStep[] {
+function guideSteps(
+  id: string,
+  pieces: PatternPiece[],
+  level: number,
+  spec: ConfirmedDraftSpec,
+): AssemblyStep[] {
+  const operations = catalogGuideOperations(id, pieces, spec);
+  if (operations)
+    return operations.map(({ title, instruction, used }, i) => {
+      const item = {
+        stepNumber: i + 1,
+        title,
+        instruction,
+        piecesUsed: used.map((p) => p.name),
+        pieceKeysUsed: used.map((p) => p.pieceKey),
+      };
+      return { ...item, diagramSvg: buildPieceAccurateStepDiagramSvg(item, pieces, level) };
+    });
   return stepsFor(id).map((text, index) => {
     const words = text.toLowerCase();
     const used = pieces
@@ -202,19 +232,32 @@ export function draftCatalogPattern(spec: ConfirmedDraftSpec): UniversalPatternB
   if (!design) return;
   const result = draft(requestFor(spec));
   const enginePieces: EnginePiece[] = [...result.pieces];
-  const band = neckbandPiece(spec);
-  if (band) enginePieces.push(band);
-  const pieces = ensurePiece3DDefaults(
-    enginePieces.flatMap((rawPiece, index) => {
-      const piece =
-        design.id === 'panel' && spec.customPieces?.[index]?.fold
-          ? { ...rawPiece, cut: rawPiece.cut + ' on the fold' }
-          : rawPiece;
-      const item = studioPiece(piece, index, design.id);
-      return item ? [item] : [];
-    }),
-    spec,
-  );
+  prepareTrims(enginePieces, spec, neckbandPiece(spec));
+  let rawPieces = enginePieces.flatMap((rawPiece, index) => {
+    const piece =
+      design.id === 'panel' && spec.customPieces?.[index]?.fold
+        ? { ...rawPiece, cut: rawPiece.cut + ' on the fold' }
+        : rawPiece;
+    const item = studioPiece(piece, index, design.id);
+    return item ? [item] : [];
+  });
+  if (design.id === 'hi')
+    for (const p of rawPieces)
+      if (p.name === 'Body' && hasCrossingBoundary(p.seamAllowanceVerticesMm!))
+        normalizeCatalogCut(p);
+  if (design.id === 'hugo') prepareHugo(rawPieces, spec);
+  rawPieces = prepareSimonPieces(rawPieces, spec);
+  if (design.id === 'jaeger') rawPieces = prepareJaegerPieces(rawPieces, spec);
+  if (design.id === 'teagan' || design.id === 'sven') prepareTee(rawPieces, spec);
+  if (design.id === 'octoplushy') prepareOctoplushy(rawPieces, spec);
+  if (design.id === 'paco')
+    for (const p of rawPieces)
+      if (['Front', 'Back'].includes(p.name)) {
+        if (spec.options?.elasticatedCuff ?? true) replaceCatalogCut(p, spec.seamAllowanceMm);
+        else normalizeCatalogCut(p);
+      }
+  if (design.id === 'tamiko') for (const p of rawPieces) selectTamikoGrain(p, spec);
+  const pieces = ensurePiece3DDefaults(rawPieces, spec);
   if (!pieces.length) throw new Error('These settings did not produce any cuttable pieces.');
   const level = spec.proficiencyLevel || 4;
   const instructions = pieces.map((p) => p.name + ' — ' + p.sewingNotes);
@@ -223,11 +266,19 @@ export function draftCatalogPattern(spec: ConfirmedDraftSpec): UniversalPatternB
     `Single measured size. ${spec.seamAllowanceMm} mm seam allowance; follow the individual fold and material markings.`,
     'Check the printed calibration square, fabric behaviour and sewn fit on a test piece.',
   ];
-  const materials = new Set(
-    pieces.flatMap((p) =>
-      [...p.catalogDrawing!.cutInstructions.matchAll(/from ([A-Za-z]+)/gi)].map((m) => m[1]),
-    ),
-  );
+  const fabricWidthMm = Number(spec.options?.fabricWidthMm ?? 1400);
+  const materials = planCuttingLayout(pieces, fabricWidthMm).map((row) => ({
+    item: row.zone === 'Main' ? 'Main fabric' : row.zone + ' fabric',
+    spec:
+      row.zone === 'Main'
+        ? spec.fabricType
+        : design.id === 'jaeger' && row.zone === 'Interfacing'
+          ? 'Tailoring hair canvas'
+          : design.id === 'jaeger' && row.zone === 'Contrast'
+            ? 'Undercollar melton or collar felt'
+            : 'Follow the printed cutting labels.',
+    quantity: `${(Math.ceil(row.lengthMm / 50) / 20).toFixed(2)} m × ${fabricWidthMm} mm wide`,
+  }));
   const notions: Record<string, string> = {
     jaeger: 'Buttons, shoulder pads and sleeve heads',
     simon: 'Shirt buttons and fusible interfacing',
@@ -238,8 +289,9 @@ export function draftCatalogPattern(spec: ConfirmedDraftSpec): UniversalPatternB
     octoplushy: 'Toy filling and embroidery thread',
     hugo: 'Cuff and hem ribbing',
     sven: 'Cuff and hem ribbing',
+    teagan: 'Neck ribbing',
   };
-  const guide = guideSteps(design.id, pieces, level);
+  const guide = guideSteps(design.id, pieces, level, spec);
   return {
     id: crypto.randomUUID(),
     title: spec.objectName,
@@ -281,15 +333,19 @@ export function draftCatalogPattern(spec: ConfirmedDraftSpec): UniversalPatternB
       fabricSummary: [spec.fabricType, design.fabric]
         .filter((v, i, a) => v && a.indexOf(v) === i)
         .join('. '),
-      estimatedYardage:
-        'Lay the listed quantities on your usable fabric width to allow for grain, folds and nap.',
-      materials: [...(materials.size ? materials : new Set(['fabric']))].map((item) => ({
-        item,
-        spec: item === 'fabric' ? spec.fabricType : 'Follow the cutting list for this material.',
-        quantity: 'See the piece cutting list',
-      })),
+      estimatedYardage: materials.map((m) => m.item + ' ' + m.quantity).join(' · '),
+      materials,
       notions: [
         { item: 'Thread', spec: 'Compatible with the fabric and needle', quantity: 'As needed' },
+        ...(pieces.some((p) => p.name === 'Back opening binding')
+          ? [
+              {
+                item: 'Back-neck button and thread loop',
+                spec: 'A small flat button and strong thread for a loop',
+                quantity: '1 set',
+              },
+            ]
+          : []),
         ...(notions[design.id]
           ? [
               {
@@ -304,7 +360,7 @@ export function draftCatalogPattern(spec: ConfirmedDraftSpec): UniversalPatternB
         ...instructions,
         'Mark every notch, grainline, fold and internal construction line before lifting the paper.',
       ],
-      cuttingLayoutSvg: buildCuttingLayoutSvg(pieces),
+      cuttingLayoutSvg: buildCuttingLayoutSvg(pieces, fabricWidthMm),
       assemblySteps: guide,
     },
   };

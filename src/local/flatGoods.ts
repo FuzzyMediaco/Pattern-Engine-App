@@ -178,7 +178,7 @@ export function buildSkirt(plan: Plan, spec: ConfirmedDraftSpec, w: number, h: n
     step(
       plan,
       'Add the shorter lining',
-      'Join the lining side seams right sides together. Finish and hem its lower edge separately. Slip inside the outer skirt with the wrong sides touching, align the side seams and baste the waist edges together.',
+      'Join the lining side seams right sides together. Finish the cut edge, press the included 12 mm hem upward, and stitch it separately. Slip inside the outer skirt with the wrong sides touching, align the side seams and baste the waist edges together.',
       ['lining-front', 'lining-back', 'skirt-front'],
     );
   }
@@ -210,7 +210,7 @@ export function buildSkirt(plan: Plan, spec: ConfirmedDraftSpec, w: number, h: n
   step(
     plan,
     'Level and hem the skirt',
-    `Try on and level the hem. Finish the outer raw edge, fold the included ${mm(spec.seamAllowanceMm)} allowance up and stitch. Press lightly and confirm the elastic and hem move freely.`,
+    `Try on and level the hem. Finish the outer raw edge, fold the included 25 mm hem allowance up and stitch. Press lightly and confirm the elastic and hem move freely.`,
     ['skirt-front', 'skirt-back'],
     'bottom',
   );

@@ -14,19 +14,37 @@ import {
   normalizeVertices,
   offsetPolygonOutward,
   planCuttingLayout,
-} from '../server/geometryTools.ts';
+} from './geometryTools.ts';
 import { stitchMarksPath } from '../utils/stitchMarks.ts';
+import {
+  applyGraphDrawings,
+  checkConstruction,
+  gradePieces,
+  GraphBuilder,
+} from './constructionGraph.ts';
+import { declareNative } from './nativeGraph.ts';
+import { declareCatalog } from './catalogQuality.ts';
+import { buildExpanded, declareExpanded } from './expandedRecipes.ts';
+import { instructionAtLevel } from './skillGuide.ts';
 import { buildBag } from './bags.ts';
 import { mm, numeric, pt, type Plan } from './blocks.ts';
 import { draftCatalogPattern } from './catalog.ts';
+import { draftTracksuit } from './tracksuit.ts';
 import { buildCushion, buildRoll, buildSkirt } from './flatGoods.ts';
 import { applyPanelJoins } from './panelJoins.ts';
-import { getRecipeInfo, inferRecipeId, validateRecipeSpec, type RecipeId, type RecipeInfo } from './recipeInfo.ts';
+import {
+  getRecipeInfo,
+  inferRecipeId,
+  validateRecipeSpec,
+  type RecipeId,
+  type RecipeInfo,
+} from './recipeInfo.ts';
 import { buildOctopus, buildPlush } from './softToys.ts';
 
 function makePlan(spec: ConfirmedDraftSpec, id: RecipeId): Plan {
   const { width, height, depth = 0 } = spec.scaleMm;
   const plan: Plan = { blocks: [], steps: [], notions: [], cutting: [] };
+  if (buildExpanded(plan, spec, id)) return plan;
   switch (id) {
     case 'octopus':
       buildOctopus(plan, spec, width, height);
@@ -68,12 +86,12 @@ function gradePlans(spec: ConfirmedDraftSpec, info: RecipeInfo, base: Plan) {
     spec.gradingStyle === 'single-size'
       ? [spec.baseSize]
       : namedIndex < 0
-        ? ['90%', spec.baseSize, '110%']
+        ? ['Smaller', spec.baseSize, 'Larger']
         : sizeNames;
   const baseIndex = sizes.length === 1 ? 0 : namedIndex < 0 ? 1 : namedIndex;
   const grades = sizes.map((size, i) => {
     const offset = i - baseIndex;
-    if (!offset) return { size, plan: base };
+    if (!offset) return { size, plan: base, spec };
     const dimensions = { ...spec.scaleMm };
     const measurements = { ...spec.measurements };
     if (info.id === 'skirt') {
@@ -84,17 +102,30 @@ function gradePlans(spec: ConfirmedDraftSpec, info: RecipeInfo, base: Plan) {
       measurements.hip = Math.max(210, hip + offset * 40);
       dimensions.width = Math.max(90, dimensions.width + offset * 20);
     } else {
-      const factor = Math.max(0.5, 1 + offset * (namedIndex < 0 ? 0.1 : 0.075));
-      dimensions.width *= factor;
-      dimensions.height *= factor;
-      if (dimensions.depth != null) dimensions.depth *= factor;
+      // Rebuild from a dimension schedule in millimetres. Hardware and seam widths
+      // stay fixed while each independent finished dimension follows its own increment.
+      dimensions.width = Math.max(25, dimensions.width + offset * Math.min(20, dimensions.width * 0.1));
+      dimensions.height = Math.max(
+        25,
+        dimensions.height + offset * Math.min(10, dimensions.height * 0.07),
+      );
+      if (info.id === 'triangle-ball')
+        dimensions.height = (spec.scaleMm.height / spec.scaleMm.width) * dimensions.width;
+      if (dimensions.depth) dimensions.depth = Math.max(0, dimensions.depth + offset * 5);
+      if (measurements.head) measurements.head += offset * 5;
+      if (measurements.headCircumference) measurements.headCircumference += offset * 5;
     }
-    return { size, plan: makePlan({ ...spec, scaleMm: dimensions, measurements }, info.id) };
+    const sized = { ...spec, baseSize: size, scaleMm: dimensions, measurements };
+    return { size, plan: makePlan(sized, info.id), spec: sized };
   });
   return { grades, baseIndex };
 }
 
-function addGrades(piece: PatternPiece, grades: ReturnType<typeof gradePlans>, allowance: number): PatternPiece {
+function addGrades(
+  piece: PatternPiece,
+  grades: ReturnType<typeof gradePlans>,
+  allowance: number,
+): PatternPiece {
   const contours: GradedContour[] = grades.grades.map(({ size, plan }, i) => {
     const raw = plan.blocks.find((block) => block.pieceKey === piece.pieceKey);
     if (!raw) throw new Error(`Missing piece "${piece.name}" in size ${size}.`);
@@ -103,15 +134,26 @@ function addGrades(piece: PatternPiece, grades: ReturnType<typeof gradePlans>, a
       dy = (piece.heightMm - normalized.heightMm) / 2;
     const base = i === grades.baseIndex;
     const points = base ? piece.verticesMm : normalized.points.map((p) => pt(p.x + dx, p.y + dy));
-    const originX = Math.min(...raw.verticesMm.map(p => p.x));
-    const originY = Math.min(...raw.verticesMm.map(p => p.y));
-    const place = (p: {x: number; y: number}) => pt(p.x - originX + dx, p.y - originY + dy);
-    const cutPoints = base && piece.seamAllowanceVerticesMm ? piece.seamAllowanceVerticesMm
-      : offsetPolygonOutward(points, allowance, raw.cutOnFold,
-          raw.foldEdgeStart && place(raw.foldEdgeStart), raw.foldEdgeEnd && place(raw.foldEdgeEnd));
+    const originX = Math.min(...raw.verticesMm.map((p) => p.x));
+    const originY = Math.min(...raw.verticesMm.map((p) => p.y));
+    const place = (p: { x: number; y: number }) => pt(p.x - originX + dx, p.y - originY + dy);
+    const cutPoints =
+      base && piece.seamAllowanceVerticesMm
+        ? piece.seamAllowanceVerticesMm
+        : offsetPolygonOutward(
+            points,
+            allowance,
+            raw.cutOnFold,
+            raw.foldEdgeStart && place(raw.foldEdgeStart),
+            raw.foldEdgeEnd && place(raw.foldEdgeEnd),
+          );
     const [dash, color] = lineStyles[i % lineStyles.length];
     return {
       sizeLabel: size,
+      grainlineStart: place(raw.grainlineStart),
+      grainlineEnd: place(raw.grainlineEnd),
+      foldEdgeStart: raw.foldEdgeStart && place(raw.foldEdgeStart),
+      foldEdgeEnd: raw.foldEdgeEnd && place(raw.foldEdgeEnd),
       points,
       pathD: base ? piece.pathD : buildClosedPathD(points),
       cutPoints,
@@ -124,58 +166,12 @@ function addGrades(piece: PatternPiece, grades: ReturnType<typeof gradePlans>, a
   return { ...piece, gradedContours: contours };
 }
 
-const skillHints: Array<[RegExp, string, string]> = [
-  [
-    /zipper/i,
-    'A zipper foot lets the needle sew close to the teeth. Check that the slider travels freely before moving on.',
-    'Test slider travel after topstitching.',
-  ],
-  [
-    /elastic|waist/i,
-    'Pin the loose end of the elastic so it cannot disappear into the casing.',
-    'Keep the elastic untwisted.',
-  ],
-  [
-    /fill|stuff|pad|turn and fit/i,
-    'A blunt turning tool protects the stitches while you smooth the corners or spread the filling.',
-    'Check the seam junctions under gentle tension.',
-  ],
-  [
-    /strap|handle|tie|cord/i,
-    'Pin in place and check that the length is comfortable and untwisted before stitching permanently.',
-    'Check orientation before securing stress points.',
-  ],
-  [
-    /pocket|slot/i,
-    'Use a removable fabric marker to mark placement while the panel is flat.',
-    'Secure both ends of each pocket opening.',
-  ],
-  [
-    /ear|gore|tentacle|dome|curv/i,
-    'Start by matching the ends and centre marks, then add pins between them. Sew curves slowly with the needle down when you pause.',
-    'Match registration marks before easing curved seams.',
-  ],
-  [
-    /hem|finish|press|settle/i,
-    'Test your iron on a scrap first. Press by lifting and setting the iron down instead of stretching the fabric.',
-    'Press using a temperature suited to the fabric.',
-  ],
-  [
-    /sew|join|close|anchor/i,
-    'Right sides together means the attractive faces touch. Sew along the marked seam line and secure the stitching at each end.',
-    'Verify alignment at each seam junction.',
-  ],
-  [/./, 'Practise the operation on a scrap if it is new to you.', 'Check placement before stitching.'],
-];
-const guideBreak = '\n\nWorkshop note: ';
 function guideSteps(steps: AssemblyStep[], pieces: PatternPiece[], level: number): AssemblyStep[] {
   return steps.map((step) => {
-    const base = step.instruction.split(guideBreak)[0];
-    const hints = skillHints.find(([match]) => match.test(step.title))!;
-    const instruction =
-      level <= 3 ? base + guideBreak + hints[1] : level <= 6 ? base + guideBreak + hints[2] : base;
+    const base = step.sourceInstruction || step.instruction.split('\n\nWorkshop note: ')[0];
+    const instruction = instructionAtLevel(base, step.title, level);
     // Imported designs can provide original, fully annotated assembly illustrations.
-    const illustrated = { ...step, instruction };
+    const illustrated = { ...step, sourceInstruction: base, instruction };
     const native = !pieces.some((p) => p.catalogDrawing);
     return {
       ...illustrated,
@@ -204,14 +200,20 @@ export function updateLocalGuide(
 }
 
 export function draftLocalPattern(input: ConfirmedDraftSpec): UniversalPatternBundle {
-  const id =
-    input.constructionId || inferRecipeId(input.objectName) || inferRecipeId(input.subSilhouette);
+  const id = input.constructionId;
+  if (id === 'tracksuit') {
+    const combined = draftTracksuit(input, draftLocalPattern);
+    return updateLocalGuide(finalizeCertification(combined), input.proficiencyLevel ?? 4);
+  }
   const info = getRecipeInfo(id);
   if (!info) {
     const catalog = draftCatalogPattern(input);
     if (catalog) {
       const joined = id === 'panel' ? applyPanelJoins(catalog, input) : catalog;
-      return updateLocalGuide(joined, input.proficiencyLevel ?? 4);
+      return updateLocalGuide(
+        certify(joined, [{ size: joined.baseSize, spec: input }], true),
+        input.proficiencyLevel ?? 4,
+      );
     }
     throw new Error('Choose a supported construction or define custom panels and their seam joins.');
   }
@@ -221,13 +223,24 @@ export function draftLocalPattern(input: ConfirmedDraftSpec): UniversalPatternBu
     constructionId: info.id,
     baseSize: input.baseSize || 'Custom',
     proficiencyLevel: Math.round(numeric(input.proficiencyLevel, 4, 1, 10)),
-    options: { ...Object.fromEntries(info.options.map(option => [option.key, option.value])), ...input.options },
+    options: {
+      ...Object.fromEntries(info.options.map((option) => [option.key, option.value])),
+      ...input.options,
+    },
     seamAllowanceMm: input.seamAllowanceMm,
     scaleMm: {
       height: input.scaleMm.height,
       width: input.scaleMm.width,
       ...(info.dimensions.includes('depth')
-        ? { depth: input.scaleMm.depth ?? Math.min(info.defaultScaleMm.depth ?? 0, input.scaleMm.width * 0.8, input.scaleMm.height * 0.8) }
+        ? {
+            depth:
+              input.scaleMm.depth ??
+              Math.min(
+                info.defaultScaleMm.depth ?? 0,
+                input.scaleMm.width * 0.8,
+                input.scaleMm.height * 0.8,
+              ),
+          }
         : {}),
     },
   };
@@ -271,7 +284,7 @@ export function draftLocalPattern(input: ConfirmedDraftSpec): UniversalPatternBu
     quantity: `${(Math.ceil(lengthMm / 50) * 0.05).toFixed(2)} m × ${mm(width)} wide`,
   }));
   const preparation = [
-    `Print at 100% actual size and measure the 50 mm calibration square before joining sheets. These pieces include ${mm(spec.seamAllowanceMm)} seam allowance. With seam allowance enabled, trace the cutting outline for your size and transfer its marks. Switch off seam allowance to see the stitching lines.`,
+    `Print at 100% actual size and measure the 100 mm and 4 inch calibration squares before joining sheets. These pieces include ${mm(spec.seamAllowanceMm)} seam allowance. With seam allowance enabled, trace the cutting outline for your size and transfer its marks. Switch off seam allowance to see the stitching lines.`,
     ...plan.cutting,
     ...pieces.map(
       (p) =>
@@ -314,5 +327,77 @@ export function draftLocalPattern(input: ConfirmedDraftSpec): UniversalPatternBu
       assemblySteps: steps,
     },
   };
-  return updateLocalGuide(bundle, spec.proficiencyLevel!);
+  return updateLocalGuide(certify(bundle, grades.grades, false), spec.proficiencyLevel!);
+}
+
+function certify(
+  bundle: UniversalPatternBundle,
+  sizes: { size: string; spec: ConfirmedDraftSpec }[],
+  catalog: boolean,
+) {
+  bundle.constructionGraph = { version: 1, sizes: [] };
+  for (const { size, spec } of sizes) {
+    const graph = new GraphBuilder(
+      gradePieces(bundle, size),
+      bundle.techPack.assemblySteps,
+      spec,
+      size,
+    );
+    try {
+      if (catalog) declareCatalog(graph, spec);
+      else if (!declareExpanded(graph, spec)) declareNative(graph, spec);
+    } catch (error) {
+      graph.block('Unresolved construction: ' + (error as Error).message);
+    }
+    bundle.constructionGraph.sizes.push(graph.data);
+    if (size === bundle.baseSize) {
+      for (const step of bundle.techPack.assemblySteps) {
+        const joins = graph.data.joins.filter((j) => j.step === step.title);
+        step.joinIds = joins.map((j) => j.id);
+        const keys = new Set([
+          ...(step.pieceKeysUsed || []),
+          ...joins.flatMap((j) => [j.a.piece, j.b.piece]),
+        ]);
+        for (const finish of graph.data.finishes)
+          if (finish.step === step.title) keys.add(finish.ref.piece);
+        step.pieceKeysUsed = [...keys];
+        step.piecesUsed = step.pieceKeysUsed.map((key) => graph.p(key).name);
+      }
+    }
+    applyGraphDrawings(bundle, graph.data);
+  }
+  return finalizeCertification(bundle);
+}
+
+function finalizeCertification(bundle: UniversalPatternBundle) {
+  const fabricWidth = Number(bundle.draftSpec?.options?.fabricWidthMm ?? 1400);
+  bundle.techPack.cuttingLayoutSvg = buildCuttingLayoutSvg(bundle.pieces, fabricWidth);
+  const materialDetails = bundle.techPack.materials;
+  bundle.techPack.materials = planCuttingLayout(bundle.pieces, fabricWidth).map((row) => {
+    const title = row.zone === 'Main' ? 'Main fabric' : row.zone + ' fabric';
+    const spec =
+      row.placements[0].piece.materialSpec ||
+      (row.placements[0].piece.materialGroup && bundle.draftSpec?.fabricType + ', '+row.zone.toLowerCase()) ||
+      materialDetails.find((m) => m.item.toLowerCase() === title.toLowerCase())?.spec ||
+      (row.zone === 'Main' ? bundle.techPack.fabricSummary : row.zone);
+    return {
+      item: title,
+      spec,
+      quantity: `${(Math.ceil(row.lengthMm / 50) * 0.05).toFixed(2)} m × ${mm(fabricWidth)} wide`,
+    };
+  });
+  bundle.techPack.estimatedYardage = bundle.techPack.materials
+    .map((m) => m.item + ' ' + m.quantity.split(' ×')[0])
+    .join(' · ');
+  const verdict = checkConstruction(bundle);
+  const delta = Math.max(0, ...verdict.seamParityChecks.map((c) => c.deltaMm));
+  bundle.validation = {
+    ...bundle.validation,
+    passed: verdict.passed,
+    seamParityChecks: verdict.seamParityChecks,
+    maxDeltaMm: delta,
+    blockers: verdict.blockers,
+    summaryNotes: [...verdict.notes, ...verdict.blockers.slice(0, 8)],
+  };
+  return bundle;
 }

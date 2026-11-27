@@ -1,7 +1,8 @@
 import { jsPDF } from 'jspdf';
+import { requireExportable } from './exportReadiness';
 import { stitchMarksPath } from './stitchMarks';
 import { safePreviewUrl, sanitizeDiagramSvg } from '../local/librarySvg';
-import type { PaperFormat, PatternPiece, Point2D, UniversalPatternBundle } from '../types/pattern';
+import type { ConstructionMark, PaperFormat, PatternPiece, Point2D, UniversalPatternBundle } from '../types/pattern';
 
 type PrintOptions = { multiSize: boolean; showSeamAllowance: boolean };
 type Bounds = { left: number; top: number; right: number; bottom: number };
@@ -17,6 +18,7 @@ const overlap = 5;
 const svgNamespace = 'http://www.w3.org/2000/svg';
 const ink = '#271C24';
 const accent = '#7C3F5B';
+const cutPen = '#59324E';
 
 function xml(value: string | number): string {
   return String(value).replace(/[&<>"']/g, (char) => (
@@ -54,6 +56,8 @@ function pieceBounds(piece: PatternPiece): Bounds {
   for (const pts of [piece.verticesMm, piece.seamAllowanceVerticesMm || [], ...piece.gradedContours.flatMap(g => [g.points, g.cutPoints || []])]) {
     pts.forEach(enclose);
   }
+  for (const marks of [piece.constructionMarks, ...piece.gradedContours.map(g => g.constructionMarks)])
+    marks?.forEach(mark => mark.points.forEach(enclose));
   piece.notches.forEach(enclose);
   [piece.grainlineStart, piece.grainlineEnd, piece.foldEdgeStart, piece.foldEdgeEnd].forEach(p => p && enclose(p));
   piece.darts.forEach(dart => [dart.leg1, dart.leg2, dart.tip].forEach(enclose));
@@ -64,9 +68,9 @@ function pieceBounds(piece: PatternPiece): Bounds {
 export function packPatternPieces(pieces: PatternPiece[], maxSheetWidthMm = 806) {
   const gap = 10;
   let x = gap;
-  let y = 81;
+  let y = 133;
   let rowHeight = 0;
-  let right = 175;
+  let right = 220;
   const slots: LayoutSlot[] = [];
 
   for (const piece of pieces) {
@@ -86,6 +90,31 @@ export function packPatternPieces(pieces: PatternPiece[], maxSheetWidthMm = 806)
   return { slots, totalWidthMm: Math.ceil(right + gap), totalHeightMm: Math.ceil(y + rowHeight + gap) };
 }
 
+function constructionMarks(marks: ConstructionMark[] | undefined, piece: PatternPiece, color: string, labels = true) {
+  if (!marks?.length) return '';
+  return marks.map(mark => {
+    const [a,b] = mark.points;
+    if (!a || !b) return '';
+    const line = mark.points.map((p,i) => (i ? 'L ' : 'M ') + p.x + ' ' + p.y).join(' ');
+    const length = Math.hypot(b.x-a.x,b.y-a.y);
+    const dx = length ? (b.x-a.x)/length : 0, dy = length ? (b.y-a.y)/length : 1;
+    const arrow = (point: Point2D, sign: number) => {
+      const x = point.x + sign*dx*3, y = point.y + sign*dy*3;
+      return `M ${x + dy} ${y - dx} L ${point.x} ${point.y} L ${x - dy} ${y + dx}`;
+    };
+    let extra = '';
+    if (mark.kind === 'nap' || mark.kind === 'stretch') extra += arrow(b,-1);
+    if (mark.kind === 'stretch') extra += ' '+arrow(a,1);
+    if (mark.kind === 'opening') extra = `M ${a.x-dy*2} ${a.y+dx*2} L ${a.x+dy*2} ${a.y-dx*2}`;
+    const anchor = a.x > piece.widthMm/2 ? 'end' : 'start';
+    const x = a.x + (anchor === 'end' ? -2 : 2);
+    const y = a.y + (a.y < piece.heightMm/2 ? 4.5 : -2);
+    const label = mark.label + (piece.cutQty > 1 && mark.copy !== undefined ? ' #' + (mark.copy+1) : '');
+    const font = Math.max(1.8, Math.min(3, (piece.widthMm*0.78)/Math.max(1,label.length*0.58)));
+    return `<g><title>${xml(label)}</title><path d="${line} ${extra}" fill="none" stroke="${xml(color)}" stroke-width="0.48"${mark.kind === 'placement' ? ' stroke-dasharray="2 1"' : ''}/>${labels ? `<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="sans-serif" font-size="${font}" fill="${xml(color)}">${xml(label)}</text>` : ''}</g>`;
+  }).join('');
+}
+
 export function pieceDrawing(piece: PatternPiece, options: PrintOptions): string {
   if (piece.catalogDrawing?.svg) {
     const drawing = sanitizeDiagramSvg(piece.catalogDrawing.svg);
@@ -93,32 +122,44 @@ export function pieceDrawing(piece: PatternPiece, options: PrintOptions): string
       const element = parseSvg(drawing);
       element.setAttribute('width', String(piece.widthMm));
       element.setAttribute('height', String(piece.heightMm));
-      if (!options.showSeamAllowance) element.querySelectorAll('.sa').forEach(p => p.remove());
-      return new XMLSerializer().serializeToString(element);
+      // Some catalog outlines omit a fold edge or have multiple decorative cut strokes.
+      // Print the complete verified cutting contour in the piece's own millimetre frame.
+      element.querySelectorAll('.sa').forEach(p => p.remove());
+      const cut = options.showSeamAllowance && piece.seamAllowancePathD
+        ? `<path d="${xml(piece.seamAllowancePathD)}" fill="none" stroke="${cutPen}" stroke-width="0.5" stroke-linejoin="round"/>`
+        : '';
+      return new XMLSerializer().serializeToString(element) + cut + constructionMarks(piece.constructionMarks, piece, accent);
     }
   }
 
   const line = (a: Point2D, b: Point2D, color: string, width: number) =>
     `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${color}" stroke-width="${width}"/>`;
   const path = (d: string, color: string, width: number, dash = 'none') =>
-    `<path d="${xml(d)}" stroke="${xml(color)}" stroke-width="${width}"${dash !== 'none' ? ` stroke-dasharray="${xml(dash)}"` : ''} fill="none"/>`;
+    `<path d="${xml(d)}" stroke="${xml(color)}" stroke-width="${width}" stroke-linejoin="round"${dash !== 'none' ? ` stroke-dasharray="${xml(dash)}"` : ''} fill="none"/>`;
   const result: string[] = [];
 
   const graded = options.multiSize && piece.gradedContours.length > 1;
   const exactGrades = graded && piece.gradedContours.every(g => Boolean(g.cutPathD));
-  if (!exactGrades && options.showSeamAllowance && piece.seamAllowancePathD) result.push(path(piece.seamAllowancePathD, accent, 0.5, '4 2'));
+  if (!exactGrades && options.showSeamAllowance && piece.seamAllowancePathD) result.push(path(piece.seamAllowancePathD, cutPen, 0.5));
   if (graded) {
     for (const grade of piece.gradedContours) {
       const outline = exactGrades && options.showSeamAllowance ? grade.cutPathD! : grade.pathD;
       result.push(path(outline, grade.strokeColor, 0.45, grade.dashArray));
       if (exactGrades && grade.marksPathD) result.push(path(grade.marksPathD, grade.strokeColor, 0.45));
+      if (exactGrades && grade.pathD !== piece.pathD) result.push(constructionMarks(grade.constructionMarks, piece, grade.strokeColor, false));
     }
   } else {
-    result.push(path(piece.pathD, ink, 0.45));
+    result.push(path(piece.pathD, ink, 0.45, options.showSeamAllowance ? '3 2' : 'none'));
   }
   if (piece.cutOnFold && piece.foldEdgeStart && piece.foldEdgeEnd) {
     const a = piece.foldEdgeStart, b = piece.foldEdgeEnd;
     result.push(line(a, b, '#B83A4B', 0.7));
+    const length = Math.hypot(b.x-a.x,b.y-a.y);
+    if (length > 0) {
+      let nx = (a.y-b.y)/length, ny = (b.x-a.x)/length;
+      if (nx*(piece.widthMm/2-a.x) + ny*(piece.heightMm/2-a.y) < 0) { nx = -nx; ny = -ny; }
+      for (const tip of [a,b]) result.push(line(tip,{x:tip.x+nx*4,y:tip.y+ny*4},'#B83A4B',0.7));
+    }
     const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
     let angle = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
     if (angle > 90) angle -= 180;
@@ -129,6 +170,7 @@ export function pieceDrawing(piece: PatternPiece, options: PrintOptions): string
     const marks = stitchMarksPath(piece.notches, piece.darts);
     if (marks) result.push(path(marks, ink, 0.4));
   }
+  result.push(constructionMarks(piece.constructionMarks, piece, accent));
   const a = piece.grainlineStart, b = piece.grainlineEnd;
   result.push(line(a, b, accent, 0.35));
   const length = Math.hypot(b.x - a.x, b.y - a.y);
@@ -148,15 +190,9 @@ export function pieceDrawing(piece: PatternPiece, options: PrintOptions): string
   return result.join('');
 }
 
-function prepareSheet(pattern: UniversalPatternBundle, options: PrintOptions) {
-  const layout = packPatternPieces(pattern.pieces);
-  const { totalWidthMm, totalHeightMm } = layout;
-  const slots = layout.slots.map(slot => ({
-    ...slot,
-    drawing: `<g transform="translate(${slot.x} ${slot.y})">${pieceDrawing(slot.piece, options)}</g>`,
-  }));
+export function sheetHeader(pattern: UniversalPatternBundle, options: PrintOptions, totalWidthMm: number) {
   const headerWidth = Math.min(totalWidthMm, 310);
-  const titleWidth = headerWidth - 89;
+  const titleWidth = headerWidth - 146;
   const titleSize = Math.min(9, titleWidth * 1.6 / Math.max(pattern.title.length, 1));
   const grades = options.multiSize && pattern.availableSizes.length > 1 ? pattern.availableSizes.join(' / ') : pattern.baseSize;
   const nested = options.multiSize && pattern.pieces.find(p => p.gradedContours.length > 1)?.gradedContours;
@@ -172,13 +208,31 @@ function prepareSheet(pattern: UniversalPatternBundle, options: PrintOptions) {
   const header = `<g font-family="sans-serif" fill="${ink}">
     <text x="9" y="19" font-size="${titleSize}" font-weight="bold">${xml(pattern.title)}</text>
     <text x="9" y="29" font-size="3.8">Scale 1:1 · Size ${xml(grades)}</text>
-    <text x="9" y="36" font-size="3.5">${options.showSeamAllowance ? 'Seam allowance shown' : 'Seam allowance hidden'} · ${pattern.seamAllowanceMm} mm</text>
+    <text x="9" y="36" font-size="3.5">${options.showSeamAllowance ? 'Allowance shown' : 'Allowance hidden'} · Standard seam ${pattern.seamAllowanceMm} mm</text>
     ${nested ? `<text x="9" y="43" font-size="3.3">${xml(lineKey)}</text>` : ''}
+    ${!nested && !pattern.pieces.some(p => p.catalogDrawing) && options.showSeamAllowance ? '<text x="9" y="43" font-size="3.3">Solid cutting line · Dashed stitching line</text>' : ''}
     ${legend}
-    <g transform="translate(${headerWidth - 60} 9)" stroke="${ink}" stroke-width="0.35" fill="none">
-      <rect width="50" height="50"/><rect width="25.4" height="25.4" stroke="${accent}"/>
+    <text x="9" y="76" font-size="3.4" font-weight="bold">Marking key</text>
+    <text x="9" y="83" font-size="3.1">Align the grain arrow with the fabric length.</text>
+    <text x="9" y="90" font-size="3.1">Place the bracketed fold edge on folded fabric.</text>
+    <text x="9" y="97" font-size="3.1">Match named notches. Leave opening marks unsewn.</text>
+    <text x="9" y="104" font-size="3.1">Follow nap and stretch arrows when laying out fabric.</text>
+    <g transform="translate(${headerWidth - 123} 8)" fill="none" stroke-width="0.35">
+      <rect width="100" height="100" stroke="${ink}"/>
+      <rect x="8" y="8" width="101.6" height="101.6" stroke="${accent}"/>
     </g>
-    <text x="${headerWidth - 35}" y="66" font-size="3.5" text-anchor="middle">50 mm / 1 inch</text></g>`;
+    <text x="${headerWidth - 121}" y="122" font-size="3.5">100 mm square · 4 in (101.6 mm) square</text></g>`;
+  return { header, headerWidth, gradedAllowances };
+}
+
+function prepareSheet(pattern: UniversalPatternBundle, options: PrintOptions) {
+  const layout = packPatternPieces(pattern.pieces);
+  const { totalWidthMm, totalHeightMm } = layout;
+  const slots = layout.slots.map(slot => ({
+    ...slot,
+    drawing: `<g transform="translate(${slot.x} ${slot.y})">${pieceDrawing(slot.piece, options)}</g>`,
+  }));
+  const { header, headerWidth, gradedAllowances } = sheetHeader(pattern, options, totalWidthMm);
   return { slots, totalWidthMm, totalHeightMm, header, headerWidth, gradedAllowances };
 }
 
@@ -187,6 +241,7 @@ function svg(view: number[], width: string | number, height: string | number, co
 }
 
 export function buildStandaloneSvg(pattern: UniversalPatternBundle, options: PrintOptions): string {
+  requireExportable(pattern);
   const { slots, totalWidthMm: w, totalHeightMm: h, header } = prepareSheet(pattern, options);
   const drawings = slots.map(({ piece, drawing }) => {
     const metadata = `data-pattern-piece="true" data-piece-key="${xml(piece.pieceKey)}" data-piece-name="${xml(piece.name)}" data-seam-path="${xml(piece.pathD)}" data-cut-qty="${xml(piece.cutQty)}" data-on-fold="${piece.cutOnFold ? 'true' : 'false'}"`;
@@ -214,11 +269,12 @@ function parseSvg(markup: string): SVGSVGElement {
 function calibration(pdf: jsPDF, x: number, y: number) {
   pdf.setDrawColor(39, 28, 36);
   pdf.setLineWidth(0.35);
-  pdf.rect(x, y, 50, 50);
-  pdf.rect(x, y, 25.4, 25.4);
-  pdf.setFontSize(8);
-  pdf.text('1 inch', x + 12.7, y + 14, { align: 'center' });
-  pdf.text('50 mm', x + 25, y + 46, { align: 'center' });
+  pdf.rect(x, y, 100, 100);
+  pdf.setDrawColor(124, 63, 91);
+  pdf.rect(x + 8, y + 8, 101.6, 101.6);
+  pdf.setFontSize(9);
+  pdf.text('100 mm × 100 mm', x + 2, y + 5.5);
+  pdf.text('4 in × 4 in (101.6 mm)', x + 106, y + 107, { align: 'right' });
 }
 
 function registration(pdf: jsPDF, x: number, y: number, w: number, h: number) {
@@ -242,6 +298,7 @@ function registration(pdf: jsPDF, x: number, y: number, w: number, h: number) {
 }
 
 export async function exportPatternPdf(pattern: UniversalPatternBundle, format: PaperFormat, options: PrintOptions) {
+  requireExportable(pattern);
   const { svg2pdf } = await import('svg2pdf.js');
   const { slots, totalWidthMm, totalHeightMm, header, headerWidth, gradedAllowances } = prepareSheet(pattern, options);
   const { width, height, margin, tileWidth, tileHeight } = paperTileLayout(format);
@@ -252,7 +309,7 @@ export async function exportPatternPdf(pattern: UniversalPatternBundle, format: 
     const left = c * (tileWidth - overlap), top = r * (tileHeight - overlap);
     const visible = slots.filter(({ bounds: b }) =>
       b.left < left + tileWidth && b.right > left && b.top < top + tileHeight && b.bottom > top);
-    const hasHeader = top < 70 && left < headerWidth;
+    const hasHeader = top < 126 && left < headerWidth;
     if (!hasHeader && !visible.length) continue;
     const code = `${sheetRowLabel(r)}${c + 1}`;
     occupied.add(code);
@@ -261,6 +318,18 @@ export async function exportPatternPdf(pattern: UniversalPatternBundle, format: 
   const pdf = new jsPDF({ unit: 'mm', format: [width, height], precision: 5, compress: true });
   pdf.setProperties({ title: pattern.title, subject: 'Actual-size sewing pattern', creator: 'Pattern Engine' });
   const paper = format === 'letter' ? 'US Letter' : format.toUpperCase();
+
+  function drawMap(x:number, y:number, cell:number, rowStart=0, rowEnd=rows, colStart=0, colEnd=cols) {
+    pdf.setLineWidth(.2);
+    pdf.setDrawColor(98);
+    pdf.setTextColor(47);
+    pdf.setFontSize(Math.min(8, cell*1.1));
+    for (let r=rowStart;r<rowEnd;r++) for(let c=colStart;c<colEnd;c++){
+      const left=x+(c-colStart)*cell,top=y+(r-rowStart)*cell,code=sheetRowLabel(r)+(c+1);
+      pdf.rect(left,top,cell,cell);
+      if(occupied.has(code))pdf.text(code,left+cell/2,top+cell*.57,{align:'center'});
+    }
+  }
 
   if (format !== 'a0') {
     let y = 22;
@@ -278,9 +347,8 @@ export async function exportPatternPdf(pattern: UniversalPatternBundle, format: 
       'Trim to the dashed page borders, overlap the printed area by 5 mm and align the crosses.',
       `Base size ${pattern.baseSize}. Seam allowance ${pattern.seamAllowanceMm} mm (${options.showSeamAllowance ? 'shown' : 'hidden'}).`,
       ...(options.multiSize && pattern.availableSizes.length > 1 ? [
-        options.showSeamAllowance && gradedAllowances ? 'Each size line is its cutting outline, with the stated allowance already included.'
-          : options.showSeamAllowance ? `Nested lines mark stitching lines. For sizes other than ${pattern.baseSize}, trace the size and add ${pattern.seamAllowanceMm} mm except on fold edges.`
-          : `Each size line is its stitching outline. Add ${pattern.seamAllowanceMm} mm except on fold edges before cutting.`,
+        options.showSeamAllowance && gradedAllowances ? 'Each size line is a cutting outline. Construction-specific seam and hem allowances are included.'
+          : 'These lines show stitching positions. For cutting, print again with the construction-specific seam and hem allowances shown.',
       ] : []),
     ]) {
       const lines = pdf.splitTextToSize(message, width - 32);
@@ -288,14 +356,22 @@ export async function exportPatternPdf(pattern: UniversalPatternBundle, format: 
       y += 4.5 * lines.length + 3;
     }
     calibration(pdf, 16, y + 1);
-    y += 64;
+    y += 120;
     const cell = Math.min(18, (width - 32) / cols, (height - y - 12) / rows);
-    if (cell >= 3) {
-      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-        pdf.rect(16 + c * cell, y + r * cell, cell, cell);
-        pdf.setFontSize(Math.min(8, cell * 1.1));
-        const code = `${sheetRowLabel(r)}${c + 1}`;
-        if (occupied.has(code)) pdf.text(code, 16 + (c + 0.5) * cell, y + (r + 0.55) * cell, { align: 'center' });
+    if(cell>=5)drawMap(16,y,cell);
+    else {
+      // Large jackets may need more map rows than fit below the cover calibration.
+      // Keep tile IDs readable and paginate the map rather than silently omitting it.
+      pdf.setFontSize(9);
+      pdf.text('The tile map follows this calibration page.',16,y);
+      const mapCell=7,maxRows=Math.floor((height-50)/mapCell),maxCols=Math.floor((width-32)/mapCell);
+      for(let r=0;r<rows;r+=maxRows)for(let c=0;c<cols;c+=maxCols){
+        const endRow=Math.min(rows,r+maxRows),endCol=Math.min(cols,c+maxCols);
+        pdf.addPage([width,height],'portrait');pdf.setFontSize(14);
+        pdf.text('Pattern tile map',16,20);
+        pdf.setFontSize(9);
+        pdf.text(`Rows ${sheetRowLabel(r)}–${sheetRowLabel(endRow-1)} · columns ${c+1}–${endCol}. Blank cells need no sheet.`,16,28);
+        drawMap(16,35,mapCell,r,endRow,c,endCol);
       }
     }
   }
@@ -310,6 +386,12 @@ export async function exportPatternPdf(pattern: UniversalPatternBundle, format: 
     pdf.discardPath();
     await svg2pdf(tile, pdf, { x: margin, y: margin, width: tileWidth, height: tileHeight, loadExternalStyleSheets: false });
     pdf.restoreGraphicsState();
+    if(format==='a0' && index===0 && tiles.length>1){
+      // A plotter map fits in the unoccupied header band of the first sheet.
+      const cell=Math.min(12,94/rows,(width-365)/cols);
+      pdf.setFontSize(10);pdf.text('Plotter sheet map',margin+325,margin+14);
+      drawMap(margin+325,margin+20,cell);
+    }
     registration(pdf, margin, margin, tileWidth, tileHeight);
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(8);
@@ -325,6 +407,7 @@ function imageSvgData(url: string) {
 }
 
 export async function exportTechPackPdf(pattern: UniversalPatternBundle) {
+  requireExportable(pattern);
   const { svg2pdf } = await import('svg2pdf.js');
   const pdf = new jsPDF({ unit: 'mm', format: 'letter', compress: true, precision: 5 });
   pdf.setProperties({ title: `${pattern.title} — Tech Pack`, creator: 'Pattern Engine' });
@@ -397,6 +480,7 @@ export async function exportTechPackPdf(pattern: UniversalPatternBundle) {
     space(step.diagramSvg ? 111 : 27);
     heading(`Step ${step.stepNumber}. ${step.title}`);
     if (step.piecesUsed.length) write(step.piecesUsed.join(', '), 9);
+    if (step.joinIds?.length) write('Seams: ' + [...new Set(step.joinIds)].join(', '), 9);
     if (step.diagramSvg) await drawDiagram(step.diagramSvg, 78);
     write(step.instruction);
   }

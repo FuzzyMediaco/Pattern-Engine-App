@@ -22,8 +22,12 @@ export function lengthMm(value: string, suffix: string | undefined, fallback: Un
   return Math.round(number * factor * 100) / 100;
 }
 
+export function mmPerUnit(units:UnitSystem):number {
+  return units==='in' ? 25.4 : units==='cm' ? 10 : 1;
+}
+
 export function formatLength(value: number, units: UnitSystem): string {
-  return units === 'in' ? `${Number((value / 25.4).toFixed(2))} in` : `${Number(value.toFixed(1))} mm`;
+  return `${Number((value/mmPerUnit(units)).toFixed(2))} ${units}`;
 }
 
 export function namedLength(text: string, names: string, units: UnitSystem): number | undefined {

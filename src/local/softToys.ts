@@ -1,4 +1,4 @@
-import { computeEdgeArcLength } from '../server/geometryTools.ts';
+import { computeEdgeArcLength } from './geometryTools.ts';
 import type { ConfirmedDraftSpec } from '../types/pattern.ts';
 import {
   addApplique,
@@ -20,7 +20,8 @@ export function buildOctopus(plan: Plan, spec: ConfirmedDraftSpec, w: number, h:
   // Width is fingertip span. Keep the dome narrow enough to leave a distinct arm on each side.
   const diameter = Math.min(w * 0.45, h * 1.02);
   const length = (w - diameter) / 2;
-  const samplesPerGore = 6;
+  // Sampling by quarters also preserves the disk diameter with an odd gore count.
+  const samplesPerGore = 8;
   const basePts = ellipse(diameter, diameter, gores * samplesPerGore);
   // The printed disk follows the smoothed stitch path through its perimeter points.
   const baseArc = computeEdgeArcLength(basePts, 0, samplesPerGore);
@@ -84,7 +85,7 @@ export function buildOctopus(plan: Plan, spec: ConfirmedDraftSpec, w: number, h:
   step(
     plan,
     'Sew the head gores',
-    `Join the ${gores} head gores in pairs or short groups, right sides together, matching tips and base marks. Join the groups to make a closed dome. Leave a ${mm(Math.max(25, capHeight * 0.35))} turning gap in the middle of the last seam. Backstitch on both sides of the gap.`,
+    `Join the ${gores} head gores in pairs or short groups, right sides together, matching tips and base marks. Join the groups to make a closed dome. Leave a ${mm(Math.max(50, capHeight * 0.35))} turning gap in the middle of the last seam. Backstitch on both sides of the gap.`,
     ['head-gore'],
   );
   step(
@@ -173,7 +174,7 @@ export function buildPlush(plan: Plan, spec: ConfirmedDraftSpec, w: number, h: n
   step(
     plan,
     'Join the body',
-    'Put the front and back right sides together, sandwiching any ears inside. Match the side notches and sew around the contour. Leave a turning gap of about one quarter of the body width along a lower side. Clip curves closely without cutting the stitches.',
+    `Put the front and back right sides together, sandwiching any ears inside. Match the paired notches and sew around the contour. Leave the marked ${mm(Math.max(50,w*0.25))} turning gap on the lower side. Clip curves closely without cutting the stitches.`,
     ['front', 'back'],
   );
   step(

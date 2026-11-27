@@ -1,3 +1,4 @@
+import { sharkFit } from './shark-fit.mjs';
 import { plugin as theme } from '@freesewing/plugin-theme';
 import { plugin as intl } from '@freesewing/plugin-i18n';
 import { i18n as annotationI18n } from '@freesewing/plugin-annotations';
@@ -68,7 +69,9 @@ function freeSewingPieces(d,r) {
   const p=new d.D({measurements:r.measurements,options,sa:r.sa,margin:10,locale:'en',units:'metric',scale:1,metadata:{setName:r.title}}).use(theme).use(intl,(text,locale)=>{
     const key=String(text);const translated=d.i18n?.[locale]?.[key]||annotationI18n?.[locale]?.[key];
     return translated||(key.includes(':')?humanize(key):/\s/.test(key)?key:humanize(key));
-  }).draft();
+  });
+  if(d.id==='hi')p.use(sharkFit);
+  p.draft();
   const errors=[...p.store.logs.error,...p.setStores.flatMap(s=>s.logs.error)];
   if(errors.length)throw new InputError('The drafting solver could not fit these measurements. Recheck shoulder, chest, rise and length measurements before trying again.');
   if(d.id==='jaeger'){

@@ -1,4 +1,4 @@
-import type { RawPieceInput } from '../server/geometryTools.ts';
+import type { RawPieceInput } from './geometryTools.ts';
 import type {
   AssemblyStep,
   ConfirmedDraftSpec,

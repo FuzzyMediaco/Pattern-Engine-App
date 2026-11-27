@@ -1,3 +1,4 @@
+import { expandedRecipeInfo, matchExpanded, type ExpandedId } from './expandedInfo';
 import type { ConfirmedDraftSpec } from '../types/pattern.ts';
 
 export type RecipeId =
@@ -8,7 +9,8 @@ export type RecipeId =
   | 'pouch'
   | 'cushion'
   | 'skirt'
-  | 'roll';
+  | 'roll'
+  | ExpandedId;
 type Dimension = 'height' | 'width' | 'depth';
 export interface RecipeOption {
   key: string;
@@ -34,6 +36,7 @@ const strapOptions = (length: number): RecipeOption[] => [
 ];
 
 export const recipeInfo: RecipeInfo[] = [
+  ...expandedRecipeInfo,
   {
     id: 'octopus',
     name: 'Gored octopus plush',
@@ -114,6 +117,8 @@ export function getRecipeInfo(id?: string): RecipeInfo | undefined {
   return recipeInfo.find((recipe) => recipe.id === id);
 }
 export function inferRecipeId(name: string): RecipeId | undefined {
+  const expanded = matchExpanded(name);
+  if (expanded) return expanded;
   if (/octopus|cephalopod|tentacle/i.test(name)) return 'octopus';
   if (/backpack|rucksack|daypack|knapsack/i.test(name)) return 'backpack';
   if (/roll.?up|tool.?roll|brush.?roll|wrap.?case|organizer|organiser/i.test(name)) return 'roll';
@@ -123,6 +128,12 @@ export function inferRecipeId(name: string): RecipeId | undefined {
   if (/skirt/i.test(name)) return 'skirt';
   if (/plush|stuffed|soft toy|animal|bear|bunny|rabbit|doll|cat toy|creature/i.test(name))
     return 'plush';
+}
+
+export function minimumDimension(id: string, dimension: string): number {
+  if (dimension === 'depth') return 0;
+  // A folded beret band is much narrower than a hat crown or body panel.
+  return id === 'beret' && dimension === 'height' ? 10 : 25;
 }
 
 export function validateRecipeSpec(
@@ -150,9 +161,15 @@ export function validateRecipeSpec(
       dimension === 'depth'
         ? Math.min(1200, 0.8 * spec.scaleMm.width, 0.8 * spec.scaleMm.height)
         : 3500;
-    check(v, dimension, dimension === 'depth' ? 0 : 25, max);
+    check(v, dimension, minimumDimension(info.id,dimension), max);
   }
   check(spec.seamAllowanceMm, 'seam allowance', 1, 35);
+  if (info.id === 'beret' || info.id === 'bucket-hat') {
+    check(spec.measurements?.head, 'head circumference', 350, 750);
+    const openingDiameter = (spec.measurements!.head + 8) / Math.PI;
+    if (spec.scaleMm.width <= openingDiameter)
+      throw new Error('The outer diameter must exceed the diameter of the head opening.');
+  }
   if (info.id === 'skirt') {
     check(spec.measurements?.waist, 'body waist circumference', 200, 2400);
     check(spec.measurements?.hip ?? spec.measurements?.hips, 'body hip circumference', 200, 3000);

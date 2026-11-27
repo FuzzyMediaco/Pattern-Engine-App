@@ -1,4 +1,4 @@
-import { computeEdgeArcLength } from '../server/geometryTools.ts';
+import { computeEdgeArcLength } from './geometryTools.ts';
 import type { PatternPiece, Point2D, SeamEdgeDef, UniversalPatternBundle } from '../types/pattern';
 
 const round = (value: number) => Math.round(value * 100) / 100;
