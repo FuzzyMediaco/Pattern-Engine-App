@@ -1,6 +1,6 @@
 # Reproducing the offline campaign
 
-The 50 fixed briefs span six categories and 31 construction families. Bodies A and B are independent measurements in millimetres. Each of the first 18 briefs is drafted twice, once per body. Each phase runs 68 cases. The report identifies every repeated construction by its ID. Some rows are variants of one design, such as three circle ratios or three tote configurations.
+The 50 fixed briefs span six categories and 31 construction families. Bodies A and B have independent measurements. Lengths are in millimetres and shoulder slope is in degrees. Each of the first 18 briefs is drafted twice, once per body. Each phase runs 68 cases. The report identifies every repeated construction by its ID. Some rows are variants of one design, such as three circle ratios or three tote configurations.
 
 ## Run
 
@@ -18,7 +18,7 @@ npm run campaign -- --summarize --skip-sweep --reuse-measurements --strict
 python3 scripts/campaign-package.py --output artifacts/campaign --archive artifacts/pattern-engine-quality.zip
 ```
 
-Set `--output` to select another artifact directory, and `--reports` to retain derived JSON outside `docs/qa`. To refresh one design, pass `--only C01` and `--skip-sweep`. To remeasure existing files and rebuild the reports, pass `--summarize --skip-sweep`. With `--reuse-measurements`, a result is reusable only if the inspector, PDF, SVG and project still match the saved SHA-256. `--sweep-only` runs the parameter trials independently. `--strict` exits unsuccessfully if the complete set has a non-passing brief or sweep trial. It otherwise writes the evidence for reviewing incomplete and experimental constructions.
+Set `--output` to select another artifact directory, and `--reports` to retain derived JSON outside `docs/qa`. To refresh one design, pass `--only C01` and `--skip-sweep`. For a guide-layout-only change, `--tech-packs-only` reopens the saved editable projects, rechecks export eligibility, and replaces the tech-pack PDFs. To remeasure existing files and rebuild the reports, pass `--summarize --skip-sweep`. With `--reuse-measurements`, a result is reusable only if the inspector, PDF, SVG and project still match the saved SHA-256. `--sweep-only` runs the parameter trials independently. `--strict` exits unsuccessfully if the complete set has a non-passing brief or sweep trial. It otherwise writes the evidence for reviewing incomplete and experimental constructions.
 
 ## What runs
 
@@ -29,6 +29,12 @@ For each successful draft the harness records piece inventory, cut quantity, gra
 The independent Python inspector reads the downloaded PDF. It rasterizes the cover, measures the 100 mm and 101.6 mm calibration squares to a 0.25 mm tolerance, identifies actual drawing strokes within printed registration frames, reconstructs their sheet positions and measures the resulting vector and raster cut extents to 0.5 mm per piece. A downloadable PDF alone receives no print pass. A complete brief must pass for both bodies when two are required. Reference-comparison scoring and physical sew tests are separate evidence.
 
 The sweep uses 80 deterministic stratified parameter sets for each of the 31 fixture families plus tracksuit and custom joined panels, for 2,640 cases per revision. It varies applicable body dimensions, finished dimensions, allowance, fabric width and selected construction controls. Two inputs per generated family are drafted again and compared by contour fingerprint. The aggregate JSON lists all per-family ranges, repeat counts, failure frequencies, representative full input specs and their indices. It also records SHA-256 fingerprints of the full ordered input stream per family. The per-family sample status string uses one character per index from 0 to 79 (P passed, F failed, R unresolved, U unverified). A rejected input remains in the results.
+
+## Source snapshots and tooling
+
+The evidence run used Node 24.22.3, Chromium 156.0.8078.79, Playwright 1.62.0, PyMuPDF 1.26.6, svgpathtools 1.8.0, Pillow 13.0.0, NumPy 2.3.5 and SciPy 1.17.0. Each drawing was drafted from its confirmed measurements. Replays preserved the input order and SHA-256 fingerprints when a source change concerned a particular construction. The effective input count remains 2,640 per phase.
+
+`campaign-snapshots.json` records the source used by each final draft, Letter packet, technical guide and construction family. It also identifies the final full-map guide renderer. The source-tree digest covers sorted paths and SHA-256 digests beneath `src/`. The imported archive drafting wrapper, catalog, shark plugin and npm lockfile have separate fingerprints. The Hi shark was redrafted and swept against the corrected upstream wrapper. Its special fin and cutlist hook is used only by that catalog design. The final jacket packets and sweep include the corrected side-panel grain, collar-copy identification, join directions and dart markings. Reopening the remaining saved projects for the guide-only layout change also recomputed their four skill-level word counts and confirmed whether the selected wording changed.
 
 ## Evidence files
 

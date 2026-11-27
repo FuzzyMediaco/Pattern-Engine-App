@@ -15,21 +15,38 @@ const option = (key, fallback) => {
   return i < 0 ? fallback : args[i + 1];
 };
 const phase = option('phase', 'after');
+const techPacksOnly = args.includes('--tech-packs-only');
 if (!['before', 'after'].includes(phase)) throw new Error('Use --phase before or --phase after.');
 const baseline = 'f0c3b8c71f8a9149797be3db1b2f3c087f34a818';
 const source = path.resolve(option('source', root));
-const sourceFolder=path.join(source,'src');
-const sourceTree=createHash('sha256');
-for(const name of fs.readdirSync(sourceFolder,{recursive:true}).sort()) {
-  const target=path.join(sourceFolder,name);
-  if(fs.statSync(target).isFile())sourceTree.update(name.replaceAll(path.sep,'/')+'\0'+createHash('sha256').update(fs.readFileSync(target)).digest('hex')+'\n');
+const sourceFolder = path.join(source, 'src');
+const sourceTree = createHash('sha256');
+for (const name of fs.readdirSync(sourceFolder, { recursive: true }).sort()) {
+  const target = path.join(sourceFolder, name);
+  if (fs.statSync(target).isFile())
+    sourceTree.update(
+      name.replaceAll(path.sep, '/') +
+        '\0' +
+        createHash('sha256').update(fs.readFileSync(target)).digest('hex') +
+        '\n',
+    );
 }
-const sourceTreeSha256=sourceTree.digest('hex');
-const runtimeFiles=['package-lock.json','archive/pattern-engine/studio/catalog.mjs','archive/pattern-engine/studio/draft.mjs','archive/pattern-engine/studio/shark-fit.mjs'];
-const runtimeSha256=Object.fromEntries(runtimeFiles.map(file=>{
-  const resolved=path.join(source,file);
-  return [file,fs.existsSync(resolved)?createHash('sha256').update(fs.readFileSync(resolved)).digest('hex'):null];
-}));
+const sourceTreeSha256 = sourceTree.digest('hex');
+const runtimeFiles = [
+  'package-lock.json',
+  'archive/pattern-engine/studio/catalog.mjs',
+  'archive/pattern-engine/studio/draft.mjs',
+  'archive/pattern-engine/studio/shark-fit.mjs',
+];
+const runtimeSha256 = Object.fromEntries(
+  runtimeFiles.map((file) => {
+    const resolved = path.join(source, file);
+    return [
+      file,
+      fs.existsSync(resolved) ? createHash('sha256').update(fs.readFileSync(resolved)).digest('hex') : null,
+    ];
+  }),
+);
 const stageRoot = path.resolve(option('output', path.join(root, 'artifacts/campaign')));
 const output = path.join(stageRoot, phase);
 const reportDir = path.resolve(option('reports', path.join(root, 'docs/qa')));
@@ -100,7 +117,10 @@ try {
   }
   if (!args.includes('--summarize') && !args.includes('--sweep-only')) {
     const selectedJson = path.join(temp, 'cases.json');
-    json(selectedJson, selected.map(item=>({...item,sourceTreeSha256,runtimeSha256})));
+    json(
+      selectedJson,
+      selected.map((item) => ({ ...item, sourceTreeSha256, runtimeSha256 })),
+    );
     const out = path.join(temp, 'browser.js');
     await bundle('scripts/campaign-browser.mjs', out, 'browser');
     cmd('python3', [
@@ -110,9 +130,10 @@ try {
       output,
       '--jobs',
       String(jobs),
+      ...(techPacksOnly ? ['--tech-packs-only'] : []),
     ]);
   }
-  if (!args.includes('--skip-print-check') && !args.includes('--sweep-only')) {
+  if (!args.includes('--skip-print-check') && !args.includes('--sweep-only') && !techPacksOnly) {
     const queue = selected.filter((item) => {
       const metrics = path.join(output, item.path, 'metrics.json');
       return fs.existsSync(metrics);
@@ -164,7 +185,7 @@ try {
       }),
     );
   }
-  if (!args.includes('--skip-sweep')) {
+  if (!args.includes('--skip-sweep') && !techPacksOnly) {
     const sweepScript = path.join(temp, 'sweep.mjs');
     await bundle('scripts/campaign-sweep.mjs', sweepScript, 'node');
     const families = {};
@@ -308,7 +329,8 @@ try {
             failed,
             geometrySha256,
             browserBundleSha256: m.browserBundleSha256,
-            sourceTreeSha256: m.sourceTreeSha256 ?? (phase==='before'?sourceTreeSha256:undefined),
+            techPackSourceTreeSha256: m.techPackSourceTreeSha256,
+            sourceTreeSha256: m.sourceTreeSha256 ?? (phase === 'before' ? sourceTreeSha256 : undefined),
             inventory: g?.pieces,
             measuredSeams: g?.seams,
             guide: g?.guideRewrites,
@@ -366,7 +388,9 @@ try {
     const result = {
       phase,
       baseRevision: rev.stdout?.trim(),
-      sourceTreeSha256s: [...new Set(records.flatMap(row=>row.drafts.map(d=>d.sourceTreeSha256).filter(Boolean)))],
+      sourceTreeSha256s: [
+        ...new Set(records.flatMap((row) => row.drafts.map((d) => d.sourceTreeSha256).filter(Boolean))),
+      ],
       briefCount: records.length,
       independentSizeRuns: cases.length,
       counts: records.reduce((a, r) => ((a[r.status] = (a[r.status] || 0) + 1), a), {}),

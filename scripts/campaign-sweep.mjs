@@ -5,7 +5,9 @@ import { draftLocalPattern } from 'campaign:construction';
 import { exportBlockers } from 'campaign:readiness';
 
 const [inputFile, outputFile, indexText, totalText] = process.argv.slice(2);
-const { families, bodies, count, sourceTreeSha256, runtimeSha256 } = JSON.parse(fs.readFileSync(inputFile, 'utf8'));
+const { families, bodies, count, sourceTreeSha256, runtimeSha256 } = JSON.parse(
+  fs.readFileSync(inputFile, 'utf8'),
+);
 const shard = Number(indexText),
   shards = Number(totalText);
 const strata = Object.keys(families).sort();

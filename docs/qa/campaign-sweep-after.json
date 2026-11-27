@@ -1,0 +1,3411 @@
+{
+  "phase": "after",
+  "method": "80 deterministic stratified inputs per construction, using the same ordered input fingerprints as the baseline. The actual export gate is evaluated for every generated sample. Two contour replays per generated family. See campaign-snapshots.json for equivalent source snapshots and exact corrected-family replays.",
+  "attempts": 2640,
+  "generated": 2640,
+  "passed": 2640,
+  "failed": 0,
+  "unresolved": 0,
+  "unverified": 0,
+  "deterministicRepeats": 66,
+  "repeatMismatches": 0,
+  "families": [
+    {
+      "construction": "backpack",
+      "sweepBundleSha256": "4661a612cd8f0af2eefdeed001199d9b78f08d06118eb0630a44f1fb84fd5a4f",
+      "sourceTreeSha256": "8594ab31c1b5fa7e8ebcca76311471c3c2efd8d2cba0b36a1e8eec29b1acedcb",
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          240,
+          369
+        ],
+        "height": [
+          320,
+          492
+        ],
+        "depth": [
+          74.7,
+          104.4
+        ],
+        "seamAllowanceMm": [
+          8.5,
+          11.5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "df508feab787f56a4b56848d13603303730012b76329734d3055c92931457f23",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "033567296e271983ae511ee489a89db32a16f033b019207f413bdeb0e1304eb2",
+        "archive/pattern-engine/studio/shark-fit.mjs": null
+      }
+    },
+    {
+      "construction": "beret",
+      "sweepBundleSha256": "d5ad98b8573553f945eaf7725c3b542c012dc1dfabe6e02f3f36754f20ab10e0",
+      "sourceTreeSha256": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          220,
+          338.3
+        ],
+        "height": [
+          22.4,
+          34.4
+        ],
+        "biceps": [
+          290,
+          380.1
+        ],
+        "chest": [
+          871,
+          1129.4
+        ],
+        "hips": [
+          908.7,
+          1070.9
+        ],
+        "hip": [
+          908.7,
+          1070.9
+        ],
+        "hpsToBust": [
+          248.7,
+          298.2
+        ],
+        "hpsToWaistBack": [
+          405.8,
+          473.9
+        ],
+        "neck": [
+          346.4,
+          413.4
+        ],
+        "shoulderToShoulder": [
+          373.2,
+          477
+        ],
+        "shoulderSlope": [
+          10.9,
+          16
+        ],
+        "waistToArmpit": [
+          180.1,
+          219.8
+        ],
+        "waistToHips": [
+          181.1,
+          208.7
+        ],
+        "waist": [
+          720.1,
+          945.3
+        ],
+        "shoulderToWrist": [
+          567.7,
+          656.9
+        ],
+        "shoulderToElbow": [
+          317.2,
+          377.6
+        ],
+        "wrist": [
+          150.6,
+          188.5
+        ],
+        "head": [
+          539.9,
+          604.5
+        ],
+        "crossSeam": [
+          724.1,
+          901
+        ],
+        "crossSeamFront": [
+          324.4,
+          418.8
+        ],
+        "knee": [
+          360.1,
+          441.9
+        ],
+        "seat": [
+          951.2,
+          1138.4
+        ],
+        "seatBack": [
+          497.4,
+          597.5
+        ],
+        "waistBack": [
+          367.2,
+          483
+        ],
+        "waistToFloor": [
+          987.8,
+          1151.5
+        ],
+        "waistToKnee": [
+          586.5,
+          688.2
+        ],
+        "waistToSeat": [
+          254.4,
+          295.4
+        ],
+        "waistToUpperLeg": [
+          302.4,
+          362.5
+        ],
+        "heel": [
+          301.4,
+          373.6
+        ],
+        "hand": [
+          185.8,
+          217.1
+        ],
+        "palmLength": [
+          94.1,
+          106.8
+        ],
+        "indexLength": [
+          66.1,
+          81.9
+        ],
+        "middleLength": [
+          75.3,
+          87.6
+        ],
+        "ringLength": [
+          69.3,
+          82.7
+        ],
+        "littleLength": [
+          53.5,
+          65.4
+        ],
+        "thumbLength": [
+          56.5,
+          68.5
+        ],
+        "fingerCirc": [
+          56.3,
+          70.7
+        ],
+        "garmentLength": [
+          1006.6,
+          1182.8
+        ],
+        "seamAllowanceMm": [
+          8.5,
+          11.5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "6422d5128f84657fe48780902b74678222044836663ea54d018dfd12454333bb",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "033567296e271983ae511ee489a89db32a16f033b019207f413bdeb0e1304eb2",
+        "archive/pattern-engine/studio/shark-fit.mjs": null
+      }
+    },
+    {
+      "construction": "bolster",
+      "sweepBundleSha256": "4661a612cd8f0af2eefdeed001199d9b78f08d06118eb0630a44f1fb84fd5a4f",
+      "sourceTreeSha256": "8594ab31c1b5fa7e8ebcca76311471c3c2efd8d2cba0b36a1e8eec29b1acedcb",
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          284,
+          688.8
+        ],
+        "height": [
+          96,
+          246
+        ],
+        "seamAllowanceMm": [
+          8.5,
+          11.5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "fbb801de2b865dd8bdf5d269ea8266f3030ad87d50ec962e4e0553094ebcf12e",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "033567296e271983ae511ee489a89db32a16f033b019207f413bdeb0e1304eb2",
+        "archive/pattern-engine/studio/shark-fit.mjs": null
+      }
+    },
+    {
+      "construction": "boxed-cushion",
+      "sweepBundleSha256": "4661a612cd8f0af2eefdeed001199d9b78f08d06118eb0630a44f1fb84fd5a4f",
+      "sourceTreeSha256": "8594ab31c1b5fa7e8ebcca76311471c3c2efd8d2cba0b36a1e8eec29b1acedcb",
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          368,
+          565.8
+        ],
+        "height": [
+          320,
+          492
+        ],
+        "depth": [
+          49.8,
+          69.6
+        ],
+        "seamAllowanceMm": [
+          8.5,
+          11.5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "d38e10e746c6554be80a667b2b439ffef3ef0f7c4702f3abe21846a3dc315a4e",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "033567296e271983ae511ee489a89db32a16f033b019207f413bdeb0e1304eb2",
+        "archive/pattern-engine/studio/shark-fit.mjs": null
+      }
+    },
+    {
+      "construction": "bucket-hat",
+      "sweepBundleSha256": "4661a612cd8f0af2eefdeed001199d9b78f08d06118eb0630a44f1fb84fd5a4f",
+      "sourceTreeSha256": "8594ab31c1b5fa7e8ebcca76311471c3c2efd8d2cba0b36a1e8eec29b1acedcb",
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          232,
+          356.7
+        ],
+        "height": [
+          76,
+          116.9
+        ],
+        "biceps": [
+          290,
+          380.1
+        ],
+        "chest": [
+          871,
+          1129.4
+        ],
+        "hips": [
+          908.7,
+          1070.9
+        ],
+        "hip": [
+          908.7,
+          1070.9
+        ],
+        "hpsToBust": [
+          248.7,
+          298.2
+        ],
+        "hpsToWaistBack": [
+          405.8,
+          473.9
+        ],
+        "neck": [
+          346.4,
+          413.4
+        ],
+        "shoulderToShoulder": [
+          373.2,
+          477
+        ],
+        "shoulderSlope": [
+          10.9,
+          16
+        ],
+        "waistToArmpit": [
+          180.1,
+          219.8
+        ],
+        "waistToHips": [
+          181.1,
+          208.7
+        ],
+        "waist": [
+          720.1,
+          945.3
+        ],
+        "shoulderToWrist": [
+          567.7,
+          656.9
+        ],
+        "shoulderToElbow": [
+          317.2,
+          377.6
+        ],
+        "wrist": [
+          150.6,
+          188.5
+        ],
+        "head": [
+          539.9,
+          604.5
+        ],
+        "crossSeam": [
+          724.1,
+          901
+        ],
+        "crossSeamFront": [
+          324.4,
+          418.8
+        ],
+        "knee": [
+          360.1,
+          441.9
+        ],
+        "seat": [
+          951.2,
+          1138.4
+        ],
+        "seatBack": [
+          497.4,
+          597.5
+        ],
+        "waistBack": [
+          367.2,
+          483
+        ],
+        "waistToFloor": [
+          987.8,
+          1151.5
+        ],
+        "waistToKnee": [
+          586.5,
+          688.2
+        ],
+        "waistToSeat": [
+          254.4,
+          295.4
+        ],
+        "waistToUpperLeg": [
+          302.4,
+          362.5
+        ],
+        "heel": [
+          301.4,
+          373.6
+        ],
+        "hand": [
+          185.8,
+          217.1
+        ],
+        "palmLength": [
+          94.1,
+          106.8
+        ],
+        "indexLength": [
+          66.1,
+          81.9
+        ],
+        "middleLength": [
+          75.3,
+          87.6
+        ],
+        "ringLength": [
+          69.3,
+          82.7
+        ],
+        "littleLength": [
+          53.5,
+          65.4
+        ],
+        "thumbLength": [
+          56.5,
+          68.5
+        ],
+        "fingerCirc": [
+          56.3,
+          70.7
+        ],
+        "garmentLength": [
+          1006.6,
+          1182.8
+        ],
+        "seamAllowanceMm": [
+          8.5,
+          11.5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "27066dd1faf2eae7cbf15f76d8924195eefe4429a1b29f8dd3a1aab05b6549de",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "033567296e271983ae511ee489a89db32a16f033b019207f413bdeb0e1304eb2",
+        "archive/pattern-engine/studio/shark-fit.mjs": null
+      }
+    },
+    {
+      "construction": "cozy",
+      "sweepBundleSha256": "4661a612cd8f0af2eefdeed001199d9b78f08d06118eb0630a44f1fb84fd5a4f",
+      "sourceTreeSha256": "8594ab31c1b5fa7e8ebcca76311471c3c2efd8d2cba0b36a1e8eec29b1acedcb",
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          284,
+          436.7
+        ],
+        "height": [
+          116,
+          178.4
+        ],
+        "seamAllowanceMm": [
+          8.5,
+          11.5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "ed694a3fe4fe3aaaeb268693fe1bddf5128b5fd681f254fe46914b94cb862dea",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "033567296e271983ae511ee489a89db32a16f033b019207f413bdeb0e1304eb2",
+        "archive/pattern-engine/studio/shark-fit.mjs": null
+      }
+    },
+    {
+      "construction": "curtain",
+      "sweepBundleSha256": "4661a612cd8f0af2eefdeed001199d9b78f08d06118eb0630a44f1fb84fd5a4f",
+      "sourceTreeSha256": "8594ab31c1b5fa7e8ebcca76311471c3c2efd8d2cba0b36a1e8eec29b1acedcb",
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          552,
+          848.7
+        ],
+        "height": [
+          440,
+          676.5
+        ],
+        "seamAllowanceMm": [
+          8.5,
+          11.5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "f55c9ff1b45efe176b2e41911b13430b682f70626af3ae664366edcd80dc4c15",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "033567296e271983ae511ee489a89db32a16f033b019207f413bdeb0e1304eb2",
+        "archive/pattern-engine/studio/shark-fit.mjs": null
+      }
+    },
+    {
+      "construction": "cushion",
+      "sweepBundleSha256": "4661a612cd8f0af2eefdeed001199d9b78f08d06118eb0630a44f1fb84fd5a4f",
+      "sourceTreeSha256": "8594ab31c1b5fa7e8ebcca76311471c3c2efd8d2cba0b36a1e8eec29b1acedcb",
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          360,
+          792.4
+        ],
+        "height": [
+          306.1,
+          587.8
+        ],
+        "seamAllowanceMm": [
+          8.5,
+          11.5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "bcd0a6be48974a6deb2e1e538dbfc52ced499f4bbae9c99c17bb08a3571f62ad",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "033567296e271983ae511ee489a89db32a16f033b019207f413bdeb0e1304eb2",
+        "archive/pattern-engine/studio/shark-fit.mjs": null
+      }
+    },
+    {
+      "construction": "glove",
+      "sweepBundleSha256": "4661a612cd8f0af2eefdeed001199d9b78f08d06118eb0630a44f1fb84fd5a4f",
+      "sourceTreeSha256": "8594ab31c1b5fa7e8ebcca76311471c3c2efd8d2cba0b36a1e8eec29b1acedcb",
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          320,
+          492
+        ],
+        "height": [
+          440,
+          676.5
+        ],
+        "biceps": [
+          290,
+          380.1
+        ],
+        "chest": [
+          871,
+          1129.4
+        ],
+        "hips": [
+          908.7,
+          1070.9
+        ],
+        "hip": [
+          908.7,
+          1070.9
+        ],
+        "hpsToBust": [
+          248.7,
+          298.2
+        ],
+        "hpsToWaistBack": [
+          405.8,
+          473.9
+        ],
+        "neck": [
+          346.4,
+          413.4
+        ],
+        "shoulderToShoulder": [
+          373.2,
+          477
+        ],
+        "shoulderSlope": [
+          10.9,
+          16
+        ],
+        "waistToArmpit": [
+          180.1,
+          219.8
+        ],
+        "waistToHips": [
+          181.1,
+          208.7
+        ],
+        "waist": [
+          720.1,
+          945.3
+        ],
+        "shoulderToWrist": [
+          567.7,
+          656.9
+        ],
+        "shoulderToElbow": [
+          317.2,
+          377.6
+        ],
+        "wrist": [
+          150.6,
+          188.5
+        ],
+        "head": [
+          539.9,
+          604.5
+        ],
+        "crossSeam": [
+          724.1,
+          901
+        ],
+        "crossSeamFront": [
+          324.4,
+          418.8
+        ],
+        "knee": [
+          360.1,
+          441.9
+        ],
+        "seat": [
+          951.2,
+          1138.4
+        ],
+        "seatBack": [
+          497.4,
+          597.5
+        ],
+        "waistBack": [
+          367.2,
+          483
+        ],
+        "waistToFloor": [
+          987.8,
+          1151.5
+        ],
+        "waistToKnee": [
+          586.5,
+          688.2
+        ],
+        "waistToSeat": [
+          254.4,
+          295.4
+        ],
+        "waistToUpperLeg": [
+          302.4,
+          362.5
+        ],
+        "heel": [
+          301.4,
+          373.6
+        ],
+        "hand": [
+          185.8,
+          217.1
+        ],
+        "palmLength": [
+          94.1,
+          106.8
+        ],
+        "indexLength": [
+          66.1,
+          81.9
+        ],
+        "middleLength": [
+          75.3,
+          87.6
+        ],
+        "ringLength": [
+          69.3,
+          82.7
+        ],
+        "littleLength": [
+          53.5,
+          65.4
+        ],
+        "thumbLength": [
+          56.5,
+          68.5
+        ],
+        "fingerCirc": [
+          56.3,
+          70.7
+        ],
+        "garmentLength": [
+          1006.6,
+          1182.8
+        ],
+        "seamAllowanceMm": [
+          3,
+          5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "37deb64c32e5fe8a9b20245f4664b72bc7e34d3025d96141ae7d414ea11579a2",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "033567296e271983ae511ee489a89db32a16f033b019207f413bdeb0e1304eb2",
+        "archive/pattern-engine/studio/shark-fit.mjs": null
+      }
+    },
+    {
+      "construction": "headband",
+      "sweepBundleSha256": "4661a612cd8f0af2eefdeed001199d9b78f08d06118eb0630a44f1fb84fd5a4f",
+      "sourceTreeSha256": "8594ab31c1b5fa7e8ebcca76311471c3c2efd8d2cba0b36a1e8eec29b1acedcb",
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          640,
+          984
+        ],
+        "height": [
+          52,
+          80
+        ],
+        "seamAllowanceMm": [
+          8.5,
+          11.5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "d17dba25f38cd211fb7c5fb9557d2e72cf232141be81c97a58f9636173df148c",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "033567296e271983ae511ee489a89db32a16f033b019207f413bdeb0e1304eb2",
+        "archive/pattern-engine/studio/shark-fit.mjs": null
+      }
+    },
+    {
+      "construction": "hi",
+      "sweepBundleSha256": "d8bd974d15c317d2072b7cb001d8de14338288113573a89d009ee31733cf30ac",
+      "sourceTreeSha256": "95c471fff382a5b8efcf730fb7ddb2668e167c1ef347ae79881f4051eadc2cfb",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "7d76ea8011175a7e6a692d0c03f2272464887defa3838c745325144e3412a940",
+        "archive/pattern-engine/studio/shark-fit.mjs": "6984f16c58f968a448a3d490037d0ecba8985a9924e6619f485ef020bc268d25"
+      },
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          320,
+          492
+        ],
+        "height": [
+          440,
+          676.5
+        ],
+        "seamAllowanceMm": [
+          8.5,
+          11.5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "a1676be66c2333746a8a56a0555b2f5d03828281d082b58012a7dad70442cf0d"
+    },
+    {
+      "construction": "hugo",
+      "sweepBundleSha256": "d5ad98b8573553f945eaf7725c3b542c012dc1dfabe6e02f3f36754f20ab10e0",
+      "sourceTreeSha256": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          320,
+          492
+        ],
+        "height": [
+          440,
+          676.5
+        ],
+        "biceps": [
+          290,
+          380.1
+        ],
+        "chest": [
+          871,
+          1129.4
+        ],
+        "hips": [
+          908.7,
+          1070.9
+        ],
+        "hip": [
+          908.7,
+          1070.9
+        ],
+        "hpsToBust": [
+          248.7,
+          298.2
+        ],
+        "hpsToWaistBack": [
+          405.8,
+          473.9
+        ],
+        "neck": [
+          346.4,
+          413.4
+        ],
+        "shoulderToShoulder": [
+          373.2,
+          477
+        ],
+        "shoulderSlope": [
+          10.9,
+          16
+        ],
+        "waistToArmpit": [
+          180.1,
+          219.8
+        ],
+        "waistToHips": [
+          181.1,
+          208.7
+        ],
+        "waist": [
+          720.1,
+          945.3
+        ],
+        "shoulderToWrist": [
+          567.7,
+          656.9
+        ],
+        "shoulderToElbow": [
+          317.2,
+          377.6
+        ],
+        "wrist": [
+          150.6,
+          188.5
+        ],
+        "head": [
+          539.9,
+          604.5
+        ],
+        "crossSeam": [
+          724.1,
+          901
+        ],
+        "crossSeamFront": [
+          324.4,
+          418.8
+        ],
+        "knee": [
+          360.1,
+          441.9
+        ],
+        "seat": [
+          951.2,
+          1138.4
+        ],
+        "seatBack": [
+          497.4,
+          597.5
+        ],
+        "waistBack": [
+          367.2,
+          483
+        ],
+        "waistToFloor": [
+          987.8,
+          1151.5
+        ],
+        "waistToKnee": [
+          586.5,
+          688.2
+        ],
+        "waistToSeat": [
+          254.4,
+          295.4
+        ],
+        "waistToUpperLeg": [
+          302.4,
+          362.5
+        ],
+        "heel": [
+          301.4,
+          373.6
+        ],
+        "hand": [
+          185.8,
+          217.1
+        ],
+        "palmLength": [
+          94.1,
+          106.8
+        ],
+        "indexLength": [
+          66.1,
+          81.9
+        ],
+        "middleLength": [
+          75.3,
+          87.6
+        ],
+        "ringLength": [
+          69.3,
+          82.7
+        ],
+        "littleLength": [
+          53.5,
+          65.4
+        ],
+        "thumbLength": [
+          56.5,
+          68.5
+        ],
+        "fingerCirc": [
+          56.3,
+          70.7
+        ],
+        "garmentLength": [
+          1006.6,
+          1182.8
+        ],
+        "seamAllowanceMm": [
+          8.5,
+          11.5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "28bc5cf246733aaad5370e8c48772049677c57e60614d295ade0ab56d51177e6",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "033567296e271983ae511ee489a89db32a16f033b019207f413bdeb0e1304eb2",
+        "archive/pattern-engine/studio/shark-fit.mjs": null
+      }
+    },
+    {
+      "construction": "jaeger",
+      "sweepBundleSha256": "9474acb77693ed327bb9a3392a4b7443ff360f01bf02f1224e54389bf23af9f6",
+      "sourceTreeSha256": "8afec43b69f60185a0a52b053b23fb1d64f0a12c20d0bc4473b461c883402a42",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "7d76ea8011175a7e6a692d0c03f2272464887defa3838c745325144e3412a940",
+        "archive/pattern-engine/studio/shark-fit.mjs": "6984f16c58f968a448a3d490037d0ecba8985a9924e6619f485ef020bc268d25"
+      },
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          320,
+          492
+        ],
+        "height": [
+          440,
+          676.5
+        ],
+        "biceps": [
+          290,
+          380.1
+        ],
+        "chest": [
+          871,
+          1129.4
+        ],
+        "hips": [
+          908.7,
+          1070.9
+        ],
+        "hip": [
+          908.7,
+          1070.9
+        ],
+        "hpsToBust": [
+          248.7,
+          298.2
+        ],
+        "hpsToWaistBack": [
+          405.8,
+          473.9
+        ],
+        "neck": [
+          346.4,
+          413.4
+        ],
+        "shoulderToShoulder": [
+          373.2,
+          477
+        ],
+        "shoulderSlope": [
+          10.9,
+          16
+        ],
+        "waistToArmpit": [
+          180.1,
+          219.8
+        ],
+        "waistToHips": [
+          181.1,
+          208.7
+        ],
+        "waist": [
+          720.1,
+          945.3
+        ],
+        "shoulderToWrist": [
+          567.7,
+          656.9
+        ],
+        "shoulderToElbow": [
+          317.2,
+          377.6
+        ],
+        "wrist": [
+          150.6,
+          188.5
+        ],
+        "head": [
+          539.9,
+          604.5
+        ],
+        "crossSeam": [
+          724.1,
+          901
+        ],
+        "crossSeamFront": [
+          324.4,
+          418.8
+        ],
+        "knee": [
+          360.1,
+          441.9
+        ],
+        "seat": [
+          951.2,
+          1138.4
+        ],
+        "seatBack": [
+          497.4,
+          597.5
+        ],
+        "waistBack": [
+          367.2,
+          483
+        ],
+        "waistToFloor": [
+          987.8,
+          1151.5
+        ],
+        "waistToKnee": [
+          586.5,
+          688.2
+        ],
+        "waistToSeat": [
+          254.4,
+          295.4
+        ],
+        "waistToUpperLeg": [
+          302.4,
+          362.5
+        ],
+        "heel": [
+          301.4,
+          373.6
+        ],
+        "hand": [
+          185.8,
+          217.1
+        ],
+        "palmLength": [
+          94.1,
+          106.8
+        ],
+        "indexLength": [
+          66.1,
+          81.9
+        ],
+        "middleLength": [
+          75.3,
+          87.6
+        ],
+        "ringLength": [
+          69.3,
+          82.7
+        ],
+        "littleLength": [
+          53.5,
+          65.4
+        ],
+        "thumbLength": [
+          56.5,
+          68.5
+        ],
+        "fingerCirc": [
+          56.3,
+          70.7
+        ],
+        "garmentLength": [
+          1006.6,
+          1182.8
+        ],
+        "seamAllowanceMm": [
+          8.5,
+          11.5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "837355fe84b5af5f9c3ed956aeb041604b092704dd501e5454a55db32c2817e5"
+    },
+    {
+      "construction": "kimono",
+      "sweepBundleSha256": "4661a612cd8f0af2eefdeed001199d9b78f08d06118eb0630a44f1fb84fd5a4f",
+      "sourceTreeSha256": "8594ab31c1b5fa7e8ebcca76311471c3c2efd8d2cba0b36a1e8eec29b1acedcb",
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          320,
+          492
+        ],
+        "height": [
+          440,
+          676.5
+        ],
+        "biceps": [
+          290,
+          380.1
+        ],
+        "chest": [
+          871,
+          1129.4
+        ],
+        "hips": [
+          908.7,
+          1070.9
+        ],
+        "hip": [
+          908.7,
+          1070.9
+        ],
+        "hpsToBust": [
+          248.7,
+          298.2
+        ],
+        "hpsToWaistBack": [
+          405.8,
+          473.9
+        ],
+        "neck": [
+          346.4,
+          413.4
+        ],
+        "shoulderToShoulder": [
+          373.2,
+          477
+        ],
+        "shoulderSlope": [
+          10.9,
+          16
+        ],
+        "waistToArmpit": [
+          180.1,
+          219.8
+        ],
+        "waistToHips": [
+          181.1,
+          208.7
+        ],
+        "waist": [
+          720.1,
+          945.3
+        ],
+        "shoulderToWrist": [
+          567.7,
+          656.9
+        ],
+        "shoulderToElbow": [
+          317.2,
+          377.6
+        ],
+        "wrist": [
+          150.6,
+          188.5
+        ],
+        "head": [
+          539.9,
+          604.5
+        ],
+        "crossSeam": [
+          724.1,
+          901
+        ],
+        "crossSeamFront": [
+          324.4,
+          418.8
+        ],
+        "knee": [
+          360.1,
+          441.9
+        ],
+        "seat": [
+          951.2,
+          1138.4
+        ],
+        "seatBack": [
+          497.4,
+          597.5
+        ],
+        "waistBack": [
+          367.2,
+          483
+        ],
+        "waistToFloor": [
+          987.8,
+          1151.5
+        ],
+        "waistToKnee": [
+          586.5,
+          688.2
+        ],
+        "waistToSeat": [
+          254.4,
+          295.4
+        ],
+        "waistToUpperLeg": [
+          302.4,
+          362.5
+        ],
+        "heel": [
+          301.4,
+          373.6
+        ],
+        "hand": [
+          185.8,
+          217.1
+        ],
+        "palmLength": [
+          94.1,
+          106.8
+        ],
+        "indexLength": [
+          66.1,
+          81.9
+        ],
+        "middleLength": [
+          75.3,
+          87.6
+        ],
+        "ringLength": [
+          69.3,
+          82.7
+        ],
+        "littleLength": [
+          53.5,
+          65.4
+        ],
+        "thumbLength": [
+          56.5,
+          68.5
+        ],
+        "fingerCirc": [
+          56.3,
+          70.7
+        ],
+        "garmentLength": [
+          1006.6,
+          1182.8
+        ],
+        "seamAllowanceMm": [
+          8.5,
+          11.5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "9abe85ef8427cba85eb51421bd79026954ae78e0257d0fe101717ac818b9eeab",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "033567296e271983ae511ee489a89db32a16f033b019207f413bdeb0e1304eb2",
+        "archive/pattern-engine/studio/shark-fit.mjs": null
+      }
+    },
+    {
+      "construction": "octoplushy",
+      "sweepBundleSha256": "4661a612cd8f0af2eefdeed001199d9b78f08d06118eb0630a44f1fb84fd5a4f",
+      "sourceTreeSha256": "8594ab31c1b5fa7e8ebcca76311471c3c2efd8d2cba0b36a1e8eec29b1acedcb",
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          320,
+          492
+        ],
+        "height": [
+          440,
+          676.5
+        ],
+        "seamAllowanceMm": [
+          8.5,
+          11.5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "29e1824e20d89bd8a8b5995e0b5b57d3bff4a0811c0f986cd119afba80eee84e",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "033567296e271983ae511ee489a89db32a16f033b019207f413bdeb0e1304eb2",
+        "archive/pattern-engine/studio/shark-fit.mjs": null
+      }
+    },
+    {
+      "construction": "octopus",
+      "sweepBundleSha256": "d8bd974d15c317d2072b7cb001d8de14338288113573a89d009ee31733cf30ac",
+      "sourceTreeSha256": "95c471fff382a5b8efcf730fb7ddb2668e167c1ef347ae79881f4051eadc2cfb",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "7d76ea8011175a7e6a692d0c03f2272464887defa3838c745325144e3412a940",
+        "archive/pattern-engine/studio/shark-fit.mjs": "6984f16c58f968a448a3d490037d0ecba8985a9924e6619f485ef020bc268d25"
+      },
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          388,
+          596.6
+        ],
+        "height": [
+          192,
+          295.2
+        ],
+        "seamAllowanceMm": [
+          8.5,
+          11.5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "3b8f9e026c3c6733dbfc5fe7cefd7cadb8222241aff10de9855a8f3445cb7428"
+    },
+    {
+      "construction": "paco",
+      "sweepBundleSha256": "40a1275e745973c2228acdcaf81937da17938e00e4861a16301fba0a0ab1548e",
+      "sourceTreeSha256": "7a8bd8387389655a31e44f02627c70aac3f8680bef000cf1929c0a4e49ec03f8",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "7d76ea8011175a7e6a692d0c03f2272464887defa3838c745325144e3412a940",
+        "archive/pattern-engine/studio/shark-fit.mjs": "6984f16c58f968a448a3d490037d0ecba8985a9924e6619f485ef020bc268d25"
+      },
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          320,
+          492
+        ],
+        "height": [
+          440,
+          676.5
+        ],
+        "biceps": [
+          290,
+          380.1
+        ],
+        "chest": [
+          871,
+          1129.4
+        ],
+        "hips": [
+          908.7,
+          1070.9
+        ],
+        "hip": [
+          908.7,
+          1070.9
+        ],
+        "hpsToBust": [
+          248.7,
+          298.2
+        ],
+        "hpsToWaistBack": [
+          405.8,
+          473.9
+        ],
+        "neck": [
+          346.4,
+          413.4
+        ],
+        "shoulderToShoulder": [
+          373.2,
+          477
+        ],
+        "shoulderSlope": [
+          10.9,
+          16
+        ],
+        "waistToArmpit": [
+          180.1,
+          219.8
+        ],
+        "waistToHips": [
+          181.1,
+          208.7
+        ],
+        "waist": [
+          720.1,
+          945.3
+        ],
+        "shoulderToWrist": [
+          567.7,
+          656.9
+        ],
+        "shoulderToElbow": [
+          317.2,
+          377.6
+        ],
+        "wrist": [
+          150.6,
+          188.5
+        ],
+        "head": [
+          539.9,
+          604.5
+        ],
+        "crossSeam": [
+          724.1,
+          901
+        ],
+        "crossSeamFront": [
+          324.4,
+          418.8
+        ],
+        "knee": [
+          360.1,
+          441.9
+        ],
+        "seat": [
+          951.2,
+          1138.4
+        ],
+        "seatBack": [
+          497.4,
+          597.5
+        ],
+        "waistBack": [
+          367.2,
+          483
+        ],
+        "waistToFloor": [
+          987.8,
+          1151.5
+        ],
+        "waistToKnee": [
+          586.5,
+          688.2
+        ],
+        "waistToSeat": [
+          254.4,
+          295.4
+        ],
+        "waistToUpperLeg": [
+          302.4,
+          362.5
+        ],
+        "heel": [
+          301.4,
+          373.6
+        ],
+        "hand": [
+          185.8,
+          217.1
+        ],
+        "palmLength": [
+          94.1,
+          106.8
+        ],
+        "indexLength": [
+          66.1,
+          81.9
+        ],
+        "middleLength": [
+          75.3,
+          87.6
+        ],
+        "ringLength": [
+          69.3,
+          82.7
+        ],
+        "littleLength": [
+          53.5,
+          65.4
+        ],
+        "thumbLength": [
+          56.5,
+          68.5
+        ],
+        "fingerCirc": [
+          56.3,
+          70.7
+        ],
+        "garmentLength": [
+          1006.6,
+          1182.8
+        ],
+        "seamAllowanceMm": [
+          8.5,
+          11.5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "b3749ae3e088af2027f61c2f466044232d39c3aa8f5e51437d3c9b2d55084e04"
+    },
+    {
+      "construction": "panel",
+      "sweepBundleSha256": "4661a612cd8f0af2eefdeed001199d9b78f08d06118eb0630a44f1fb84fd5a4f",
+      "sourceTreeSha256": "8594ab31c1b5fa7e8ebcca76311471c3c2efd8d2cba0b36a1e8eec29b1acedcb",
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          128,
+          196.8
+        ],
+        "height": [
+          160,
+          246
+        ],
+        "biceps": [
+          290,
+          380.1
+        ],
+        "chest": [
+          871,
+          1129.4
+        ],
+        "hips": [
+          908.7,
+          1070.9
+        ],
+        "hip": [
+          908.7,
+          1070.9
+        ],
+        "hpsToBust": [
+          248.7,
+          298.2
+        ],
+        "hpsToWaistBack": [
+          405.8,
+          473.9
+        ],
+        "neck": [
+          346.4,
+          413.4
+        ],
+        "shoulderToShoulder": [
+          373.2,
+          477
+        ],
+        "shoulderSlope": [
+          10.9,
+          16
+        ],
+        "waistToArmpit": [
+          180.1,
+          219.8
+        ],
+        "waistToHips": [
+          181.1,
+          208.7
+        ],
+        "waist": [
+          720.1,
+          945.3
+        ],
+        "shoulderToWrist": [
+          567.7,
+          656.9
+        ],
+        "shoulderToElbow": [
+          317.2,
+          377.6
+        ],
+        "wrist": [
+          150.6,
+          188.5
+        ],
+        "head": [
+          539.9,
+          604.5
+        ],
+        "crossSeam": [
+          724.1,
+          901
+        ],
+        "crossSeamFront": [
+          324.4,
+          418.8
+        ],
+        "knee": [
+          360.1,
+          441.9
+        ],
+        "seat": [
+          951.2,
+          1138.4
+        ],
+        "seatBack": [
+          497.4,
+          597.5
+        ],
+        "waistBack": [
+          367.2,
+          483
+        ],
+        "waistToFloor": [
+          987.8,
+          1151.5
+        ],
+        "waistToKnee": [
+          586.5,
+          688.2
+        ],
+        "waistToSeat": [
+          254.4,
+          295.4
+        ],
+        "waistToUpperLeg": [
+          302.4,
+          362.5
+        ],
+        "heel": [
+          301.4,
+          373.6
+        ],
+        "hand": [
+          185.8,
+          217.1
+        ],
+        "palmLength": [
+          94.1,
+          106.8
+        ],
+        "indexLength": [
+          66.1,
+          81.9
+        ],
+        "middleLength": [
+          75.3,
+          87.6
+        ],
+        "ringLength": [
+          69.3,
+          82.7
+        ],
+        "littleLength": [
+          53.5,
+          65.4
+        ],
+        "thumbLength": [
+          56.5,
+          68.5
+        ],
+        "fingerCirc": [
+          56.3,
+          70.7
+        ],
+        "garmentLength": [
+          1006.6,
+          1182.8
+        ],
+        "seamAllowanceMm": [
+          8.5,
+          11.5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "76fca70ea588a39235084883f32244e84a6d2abd5be5bb777fba767ec38ada08",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "033567296e271983ae511ee489a89db32a16f033b019207f413bdeb0e1304eb2",
+        "archive/pattern-engine/studio/shark-fit.mjs": null
+      }
+    },
+    {
+      "construction": "placemat",
+      "sweepBundleSha256": "d8bd974d15c317d2072b7cb001d8de14338288113573a89d009ee31733cf30ac",
+      "sourceTreeSha256": "95c471fff382a5b8efcf730fb7ddb2668e167c1ef347ae79881f4051eadc2cfb",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "7d76ea8011175a7e6a692d0c03f2272464887defa3838c745325144e3412a940",
+        "archive/pattern-engine/studio/shark-fit.mjs": "6984f16c58f968a448a3d490037d0ecba8985a9924e6619f485ef020bc268d25"
+      },
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          88,
+          547.4
+        ],
+        "height": [
+          88,
+          393.6
+        ],
+        "seamAllowanceMm": [
+          8.5,
+          11.5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "a4a6a631b45acd2d9cd534b5e160982d6f46918e3a2b4f531d06155dda41989b"
+    },
+    {
+      "construction": "plush",
+      "sweepBundleSha256": "d8bd974d15c317d2072b7cb001d8de14338288113573a89d009ee31733cf30ac",
+      "sourceTreeSha256": "95c471fff382a5b8efcf730fb7ddb2668e167c1ef347ae79881f4051eadc2cfb",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "7d76ea8011175a7e6a692d0c03f2272464887defa3838c745325144e3412a940",
+        "archive/pattern-engine/studio/shark-fit.mjs": "6984f16c58f968a448a3d490037d0ecba8985a9924e6619f485ef020bc268d25"
+      },
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          141.6,
+          239.5
+        ],
+        "height": [
+          185.3,
+          361.2
+        ],
+        "seamAllowanceMm": [
+          8.5,
+          11.5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "833179b3c0bdfa9aba7aafaf265b6d1fe8bb5f53c7bb4faf2bab715504fba017"
+    },
+    {
+      "construction": "pouch",
+      "sweepBundleSha256": "4661a612cd8f0af2eefdeed001199d9b78f08d06118eb0630a44f1fb84fd5a4f",
+      "sourceTreeSha256": "8594ab31c1b5fa7e8ebcca76311471c3c2efd8d2cba0b36a1e8eec29b1acedcb",
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          150,
+          280.4
+        ],
+        "height": [
+          64,
+          183.7
+        ],
+        "depth": [
+          17.8,
+          77.4
+        ],
+        "seamAllowanceMm": [
+          8.5,
+          11.5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "bea15ab1c79b5296182ae2f9d3328a55ad2a6bbeda4eef2526c2fd1a4252dd92",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "033567296e271983ae511ee489a89db32a16f033b019207f413bdeb0e1304eb2",
+        "archive/pattern-engine/studio/shark-fit.mjs": null
+      }
+    },
+    {
+      "construction": "roll",
+      "sweepBundleSha256": "d8bd974d15c317d2072b7cb001d8de14338288113573a89d009ee31733cf30ac",
+      "sourceTreeSha256": "95c471fff382a5b8efcf730fb7ddb2668e167c1ef347ae79881f4051eadc2cfb",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "7d76ea8011175a7e6a692d0c03f2272464887defa3838c745325144e3412a940",
+        "archive/pattern-engine/studio/shark-fit.mjs": "6984f16c58f968a448a3d490037d0ecba8985a9924e6619f485ef020bc268d25"
+      },
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          306.1,
+          581.7
+        ],
+        "height": [
+          193.3,
+          373.5
+        ],
+        "seamAllowanceMm": [
+          8.5,
+          11.5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "688ab18851c900479f5b917dc41c130b248408c413a5a1b0275089dde54ff20e"
+    },
+    {
+      "construction": "sandy",
+      "sweepBundleSha256": "d8bd974d15c317d2072b7cb001d8de14338288113573a89d009ee31733cf30ac",
+      "sourceTreeSha256": "95c471fff382a5b8efcf730fb7ddb2668e167c1ef347ae79881f4051eadc2cfb",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "7d76ea8011175a7e6a692d0c03f2272464887defa3838c745325144e3412a940",
+        "archive/pattern-engine/studio/shark-fit.mjs": "6984f16c58f968a448a3d490037d0ecba8985a9924e6619f485ef020bc268d25"
+      },
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          320,
+          492
+        ],
+        "height": [
+          440,
+          676.5
+        ],
+        "biceps": [
+          290,
+          380.1
+        ],
+        "chest": [
+          871,
+          1129.4
+        ],
+        "hips": [
+          908.7,
+          1070.9
+        ],
+        "hip": [
+          908.7,
+          1070.9
+        ],
+        "hpsToBust": [
+          248.7,
+          298.2
+        ],
+        "hpsToWaistBack": [
+          405.8,
+          473.9
+        ],
+        "neck": [
+          346.4,
+          413.4
+        ],
+        "shoulderToShoulder": [
+          373.2,
+          477
+        ],
+        "shoulderSlope": [
+          10.9,
+          16
+        ],
+        "waistToArmpit": [
+          180.1,
+          219.8
+        ],
+        "waistToHips": [
+          181.1,
+          208.7
+        ],
+        "waist": [
+          720.1,
+          945.3
+        ],
+        "shoulderToWrist": [
+          567.7,
+          656.9
+        ],
+        "shoulderToElbow": [
+          317.2,
+          377.6
+        ],
+        "wrist": [
+          150.6,
+          188.5
+        ],
+        "head": [
+          539.9,
+          604.5
+        ],
+        "crossSeam": [
+          724.1,
+          901
+        ],
+        "crossSeamFront": [
+          324.4,
+          418.8
+        ],
+        "knee": [
+          360.1,
+          441.9
+        ],
+        "seat": [
+          951.2,
+          1138.4
+        ],
+        "seatBack": [
+          497.4,
+          597.5
+        ],
+        "waistBack": [
+          367.2,
+          483
+        ],
+        "waistToFloor": [
+          987.8,
+          1151.5
+        ],
+        "waistToKnee": [
+          586.5,
+          688.2
+        ],
+        "waistToSeat": [
+          254.4,
+          295.4
+        ],
+        "waistToUpperLeg": [
+          302.4,
+          362.5
+        ],
+        "heel": [
+          301.4,
+          373.6
+        ],
+        "hand": [
+          185.8,
+          217.1
+        ],
+        "palmLength": [
+          94.1,
+          106.8
+        ],
+        "indexLength": [
+          66.1,
+          81.9
+        ],
+        "middleLength": [
+          75.3,
+          87.6
+        ],
+        "ringLength": [
+          69.3,
+          82.7
+        ],
+        "littleLength": [
+          53.5,
+          65.4
+        ],
+        "thumbLength": [
+          56.5,
+          68.5
+        ],
+        "fingerCirc": [
+          56.3,
+          70.7
+        ],
+        "garmentLength": [
+          1006.6,
+          1182.8
+        ],
+        "seamAllowanceMm": [
+          8.5,
+          11.5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "7c1af8ef85c60ed4d7a2962e75ba4c5b2f4b09cde6de5ef2561093caa34a15e9"
+    },
+    {
+      "construction": "simon",
+      "sweepBundleSha256": "4661a612cd8f0af2eefdeed001199d9b78f08d06118eb0630a44f1fb84fd5a4f",
+      "sourceTreeSha256": "8594ab31c1b5fa7e8ebcca76311471c3c2efd8d2cba0b36a1e8eec29b1acedcb",
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          320,
+          492
+        ],
+        "height": [
+          440,
+          676.5
+        ],
+        "biceps": [
+          290,
+          380.1
+        ],
+        "chest": [
+          871,
+          1129.4
+        ],
+        "hips": [
+          908.7,
+          1070.9
+        ],
+        "hip": [
+          908.7,
+          1070.9
+        ],
+        "hpsToBust": [
+          248.7,
+          298.2
+        ],
+        "hpsToWaistBack": [
+          405.8,
+          473.9
+        ],
+        "neck": [
+          346.4,
+          413.4
+        ],
+        "shoulderToShoulder": [
+          373.2,
+          477
+        ],
+        "shoulderSlope": [
+          10.9,
+          16
+        ],
+        "waistToArmpit": [
+          180.1,
+          219.8
+        ],
+        "waistToHips": [
+          181.1,
+          208.7
+        ],
+        "waist": [
+          720.1,
+          945.3
+        ],
+        "shoulderToWrist": [
+          567.7,
+          656.9
+        ],
+        "shoulderToElbow": [
+          317.2,
+          377.6
+        ],
+        "wrist": [
+          150.6,
+          188.5
+        ],
+        "head": [
+          539.9,
+          604.5
+        ],
+        "crossSeam": [
+          724.1,
+          901
+        ],
+        "crossSeamFront": [
+          324.4,
+          418.8
+        ],
+        "knee": [
+          360.1,
+          441.9
+        ],
+        "seat": [
+          951.2,
+          1138.4
+        ],
+        "seatBack": [
+          497.4,
+          597.5
+        ],
+        "waistBack": [
+          367.2,
+          483
+        ],
+        "waistToFloor": [
+          987.8,
+          1151.5
+        ],
+        "waistToKnee": [
+          586.5,
+          688.2
+        ],
+        "waistToSeat": [
+          254.4,
+          295.4
+        ],
+        "waistToUpperLeg": [
+          302.4,
+          362.5
+        ],
+        "heel": [
+          301.4,
+          373.6
+        ],
+        "hand": [
+          185.8,
+          217.1
+        ],
+        "palmLength": [
+          94.1,
+          106.8
+        ],
+        "indexLength": [
+          66.1,
+          81.9
+        ],
+        "middleLength": [
+          75.3,
+          87.6
+        ],
+        "ringLength": [
+          69.3,
+          82.7
+        ],
+        "littleLength": [
+          53.5,
+          65.4
+        ],
+        "thumbLength": [
+          56.5,
+          68.5
+        ],
+        "fingerCirc": [
+          56.3,
+          70.7
+        ],
+        "garmentLength": [
+          1006.6,
+          1182.8
+        ],
+        "seamAllowanceMm": [
+          8.5,
+          11.5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "0416ecbe958d72ea3f58503f31c3cd8413a68c52007eb58c02779e37763b12ad",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "033567296e271983ae511ee489a89db32a16f033b019207f413bdeb0e1304eb2",
+        "archive/pattern-engine/studio/shark-fit.mjs": null
+      }
+    },
+    {
+      "construction": "skirt",
+      "sweepBundleSha256": "d8bd974d15c317d2072b7cb001d8de14338288113573a89d009ee31733cf30ac",
+      "sourceTreeSha256": "95c471fff382a5b8efcf730fb7ddb2668e167c1ef347ae79881f4051eadc2cfb",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "7d76ea8011175a7e6a692d0c03f2272464887defa3838c745325144e3412a940",
+        "archive/pattern-engine/studio/shark-fit.mjs": "6984f16c58f968a448a3d490037d0ecba8985a9924e6619f485ef020bc268d25"
+      },
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          372,
+          682.7
+        ],
+        "height": [
+          448,
+          1092.3
+        ],
+        "biceps": [
+          290,
+          380.1
+        ],
+        "chest": [
+          871,
+          1129.4
+        ],
+        "hips": [
+          908.7,
+          1070.9
+        ],
+        "hip": [
+          908.7,
+          1070.9
+        ],
+        "hpsToBust": [
+          248.7,
+          298.2
+        ],
+        "hpsToWaistBack": [
+          405.8,
+          473.9
+        ],
+        "neck": [
+          346.4,
+          413.4
+        ],
+        "shoulderToShoulder": [
+          373.2,
+          477
+        ],
+        "shoulderSlope": [
+          10.9,
+          16
+        ],
+        "waistToArmpit": [
+          180.1,
+          219.8
+        ],
+        "waistToHips": [
+          181.1,
+          208.7
+        ],
+        "waist": [
+          720.1,
+          945.3
+        ],
+        "shoulderToWrist": [
+          567.7,
+          656.9
+        ],
+        "shoulderToElbow": [
+          317.2,
+          377.6
+        ],
+        "wrist": [
+          150.6,
+          188.5
+        ],
+        "head": [
+          539.9,
+          604.5
+        ],
+        "crossSeam": [
+          724.1,
+          901
+        ],
+        "crossSeamFront": [
+          324.4,
+          418.8
+        ],
+        "knee": [
+          360.1,
+          441.9
+        ],
+        "seat": [
+          951.2,
+          1138.4
+        ],
+        "seatBack": [
+          497.4,
+          597.5
+        ],
+        "waistBack": [
+          367.2,
+          483
+        ],
+        "waistToFloor": [
+          987.8,
+          1151.5
+        ],
+        "waistToKnee": [
+          586.5,
+          688.2
+        ],
+        "waistToSeat": [
+          254.4,
+          295.4
+        ],
+        "waistToUpperLeg": [
+          302.4,
+          362.5
+        ],
+        "heel": [
+          301.4,
+          373.6
+        ],
+        "hand": [
+          185.8,
+          217.1
+        ],
+        "palmLength": [
+          94.1,
+          106.8
+        ],
+        "indexLength": [
+          66.1,
+          81.9
+        ],
+        "middleLength": [
+          75.3,
+          87.6
+        ],
+        "ringLength": [
+          69.3,
+          82.7
+        ],
+        "littleLength": [
+          53.5,
+          65.4
+        ],
+        "thumbLength": [
+          56.5,
+          68.5
+        ],
+        "fingerCirc": [
+          56.3,
+          70.7
+        ],
+        "garmentLength": [
+          1006.6,
+          1182.8
+        ],
+        "seamAllowanceMm": [
+          8.5,
+          11.5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "f057b1105f4cbe2e2d1208d7a350f96166971e831a208265bb56aca9552adb17"
+    },
+    {
+      "construction": "snake",
+      "sweepBundleSha256": "d8bd974d15c317d2072b7cb001d8de14338288113573a89d009ee31733cf30ac",
+      "sourceTreeSha256": "95c471fff382a5b8efcf730fb7ddb2668e167c1ef347ae79881f4051eadc2cfb",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "7d76ea8011175a7e6a692d0c03f2272464887defa3838c745325144e3412a940",
+        "archive/pattern-engine/studio/shark-fit.mjs": "6984f16c58f968a448a3d490037d0ecba8985a9924e6619f485ef020bc268d25"
+      },
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          528,
+          811.8
+        ],
+        "height": [
+          72,
+          110.7
+        ],
+        "seamAllowanceMm": [
+          8.5,
+          11.5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "e1806a57715633b4d080c8a742e82fb9e6a6793ee58c13765775fd2577809caa"
+    },
+    {
+      "construction": "sven",
+      "sweepBundleSha256": "d8bd974d15c317d2072b7cb001d8de14338288113573a89d009ee31733cf30ac",
+      "sourceTreeSha256": "95c471fff382a5b8efcf730fb7ddb2668e167c1ef347ae79881f4051eadc2cfb",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "7d76ea8011175a7e6a692d0c03f2272464887defa3838c745325144e3412a940",
+        "archive/pattern-engine/studio/shark-fit.mjs": "6984f16c58f968a448a3d490037d0ecba8985a9924e6619f485ef020bc268d25"
+      },
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          320,
+          492
+        ],
+        "height": [
+          440,
+          676.5
+        ],
+        "biceps": [
+          290,
+          380.1
+        ],
+        "chest": [
+          871,
+          1129.4
+        ],
+        "hips": [
+          908.7,
+          1070.9
+        ],
+        "hip": [
+          908.7,
+          1070.9
+        ],
+        "hpsToBust": [
+          248.7,
+          298.2
+        ],
+        "hpsToWaistBack": [
+          405.8,
+          473.9
+        ],
+        "neck": [
+          346.4,
+          413.4
+        ],
+        "shoulderToShoulder": [
+          373.2,
+          477
+        ],
+        "shoulderSlope": [
+          10.9,
+          16
+        ],
+        "waistToArmpit": [
+          180.1,
+          219.8
+        ],
+        "waistToHips": [
+          181.1,
+          208.7
+        ],
+        "waist": [
+          720.1,
+          945.3
+        ],
+        "shoulderToWrist": [
+          567.7,
+          656.9
+        ],
+        "shoulderToElbow": [
+          317.2,
+          377.6
+        ],
+        "wrist": [
+          150.6,
+          188.5
+        ],
+        "head": [
+          539.9,
+          604.5
+        ],
+        "crossSeam": [
+          724.1,
+          901
+        ],
+        "crossSeamFront": [
+          324.4,
+          418.8
+        ],
+        "knee": [
+          360.1,
+          441.9
+        ],
+        "seat": [
+          951.2,
+          1138.4
+        ],
+        "seatBack": [
+          497.4,
+          597.5
+        ],
+        "waistBack": [
+          367.2,
+          483
+        ],
+        "waistToFloor": [
+          987.8,
+          1151.5
+        ],
+        "waistToKnee": [
+          586.5,
+          688.2
+        ],
+        "waistToSeat": [
+          254.4,
+          295.4
+        ],
+        "waistToUpperLeg": [
+          302.4,
+          362.5
+        ],
+        "heel": [
+          301.4,
+          373.6
+        ],
+        "hand": [
+          185.8,
+          217.1
+        ],
+        "palmLength": [
+          94.1,
+          106.8
+        ],
+        "indexLength": [
+          66.1,
+          81.9
+        ],
+        "middleLength": [
+          75.3,
+          87.6
+        ],
+        "ringLength": [
+          69.3,
+          82.7
+        ],
+        "littleLength": [
+          53.5,
+          65.4
+        ],
+        "thumbLength": [
+          56.5,
+          68.5
+        ],
+        "fingerCirc": [
+          56.3,
+          70.7
+        ],
+        "garmentLength": [
+          1006.6,
+          1182.8
+        ],
+        "seamAllowanceMm": [
+          8.5,
+          11.5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "8bbfaf129cad4855952d264038bf3999543772de5d7b73c8703b4bb909f66b67"
+    },
+    {
+      "construction": "tamiko",
+      "sweepBundleSha256": "d8bd974d15c317d2072b7cb001d8de14338288113573a89d009ee31733cf30ac",
+      "sourceTreeSha256": "95c471fff382a5b8efcf730fb7ddb2668e167c1ef347ae79881f4051eadc2cfb",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "7d76ea8011175a7e6a692d0c03f2272464887defa3838c745325144e3412a940",
+        "archive/pattern-engine/studio/shark-fit.mjs": "6984f16c58f968a448a3d490037d0ecba8985a9924e6619f485ef020bc268d25"
+      },
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          320,
+          492
+        ],
+        "height": [
+          440,
+          676.5
+        ],
+        "biceps": [
+          290,
+          380.1
+        ],
+        "chest": [
+          871,
+          1129.4
+        ],
+        "hips": [
+          908.7,
+          1070.9
+        ],
+        "hip": [
+          908.7,
+          1070.9
+        ],
+        "hpsToBust": [
+          248.7,
+          298.2
+        ],
+        "hpsToWaistBack": [
+          405.8,
+          473.9
+        ],
+        "neck": [
+          346.4,
+          413.4
+        ],
+        "shoulderToShoulder": [
+          373.2,
+          477
+        ],
+        "shoulderSlope": [
+          10.9,
+          16
+        ],
+        "waistToArmpit": [
+          180.1,
+          219.8
+        ],
+        "waistToHips": [
+          181.1,
+          208.7
+        ],
+        "waist": [
+          720.1,
+          945.3
+        ],
+        "shoulderToWrist": [
+          567.7,
+          656.9
+        ],
+        "shoulderToElbow": [
+          317.2,
+          377.6
+        ],
+        "wrist": [
+          150.6,
+          188.5
+        ],
+        "head": [
+          539.9,
+          604.5
+        ],
+        "crossSeam": [
+          724.1,
+          901
+        ],
+        "crossSeamFront": [
+          324.4,
+          418.8
+        ],
+        "knee": [
+          360.1,
+          441.9
+        ],
+        "seat": [
+          951.2,
+          1138.4
+        ],
+        "seatBack": [
+          497.4,
+          597.5
+        ],
+        "waistBack": [
+          367.2,
+          483
+        ],
+        "waistToFloor": [
+          987.8,
+          1151.5
+        ],
+        "waistToKnee": [
+          586.5,
+          688.2
+        ],
+        "waistToSeat": [
+          254.4,
+          295.4
+        ],
+        "waistToUpperLeg": [
+          302.4,
+          362.5
+        ],
+        "heel": [
+          301.4,
+          373.6
+        ],
+        "hand": [
+          185.8,
+          217.1
+        ],
+        "palmLength": [
+          94.1,
+          106.8
+        ],
+        "indexLength": [
+          66.1,
+          81.9
+        ],
+        "middleLength": [
+          75.3,
+          87.6
+        ],
+        "ringLength": [
+          69.3,
+          82.7
+        ],
+        "littleLength": [
+          53.5,
+          65.4
+        ],
+        "thumbLength": [
+          56.5,
+          68.5
+        ],
+        "fingerCirc": [
+          56.3,
+          70.7
+        ],
+        "garmentLength": [
+          1006.6,
+          1182.8
+        ],
+        "seamAllowanceMm": [
+          8.5,
+          11.5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "3b684427b2b8ef08f292bdaaa8a4db370fb8960b87589c711228cded728b2c2c"
+    },
+    {
+      "construction": "teagan",
+      "sweepBundleSha256": "d8bd974d15c317d2072b7cb001d8de14338288113573a89d009ee31733cf30ac",
+      "sourceTreeSha256": "95c471fff382a5b8efcf730fb7ddb2668e167c1ef347ae79881f4051eadc2cfb",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "7d76ea8011175a7e6a692d0c03f2272464887defa3838c745325144e3412a940",
+        "archive/pattern-engine/studio/shark-fit.mjs": "6984f16c58f968a448a3d490037d0ecba8985a9924e6619f485ef020bc268d25"
+      },
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          320,
+          492
+        ],
+        "height": [
+          440,
+          676.5
+        ],
+        "biceps": [
+          290,
+          380.1
+        ],
+        "chest": [
+          871,
+          1129.4
+        ],
+        "hips": [
+          908.7,
+          1070.9
+        ],
+        "hip": [
+          908.7,
+          1070.9
+        ],
+        "hpsToBust": [
+          248.7,
+          298.2
+        ],
+        "hpsToWaistBack": [
+          405.8,
+          473.9
+        ],
+        "neck": [
+          346.4,
+          413.4
+        ],
+        "shoulderToShoulder": [
+          373.2,
+          477
+        ],
+        "shoulderSlope": [
+          10.9,
+          16
+        ],
+        "waistToArmpit": [
+          180.1,
+          219.8
+        ],
+        "waistToHips": [
+          181.1,
+          208.7
+        ],
+        "waist": [
+          720.1,
+          945.3
+        ],
+        "shoulderToWrist": [
+          567.7,
+          656.9
+        ],
+        "shoulderToElbow": [
+          317.2,
+          377.6
+        ],
+        "wrist": [
+          150.6,
+          188.5
+        ],
+        "head": [
+          539.9,
+          604.5
+        ],
+        "crossSeam": [
+          724.1,
+          901
+        ],
+        "crossSeamFront": [
+          324.4,
+          418.8
+        ],
+        "knee": [
+          360.1,
+          441.9
+        ],
+        "seat": [
+          951.2,
+          1138.4
+        ],
+        "seatBack": [
+          497.4,
+          597.5
+        ],
+        "waistBack": [
+          367.2,
+          483
+        ],
+        "waistToFloor": [
+          987.8,
+          1151.5
+        ],
+        "waistToKnee": [
+          586.5,
+          688.2
+        ],
+        "waistToSeat": [
+          254.4,
+          295.4
+        ],
+        "waistToUpperLeg": [
+          302.4,
+          362.5
+        ],
+        "heel": [
+          301.4,
+          373.6
+        ],
+        "hand": [
+          185.8,
+          217.1
+        ],
+        "palmLength": [
+          94.1,
+          106.8
+        ],
+        "indexLength": [
+          66.1,
+          81.9
+        ],
+        "middleLength": [
+          75.3,
+          87.6
+        ],
+        "ringLength": [
+          69.3,
+          82.7
+        ],
+        "littleLength": [
+          53.5,
+          65.4
+        ],
+        "thumbLength": [
+          56.5,
+          68.5
+        ],
+        "fingerCirc": [
+          56.3,
+          70.7
+        ],
+        "garmentLength": [
+          1006.6,
+          1182.8
+        ],
+        "seamAllowanceMm": [
+          8.5,
+          11.5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "67e8be47c30f1de217e10ebf2ea6fc5d058924d343cb16425ef81206abce3b0f"
+    },
+    {
+      "construction": "tote",
+      "sweepBundleSha256": "d8bd974d15c317d2072b7cb001d8de14338288113573a89d009ee31733cf30ac",
+      "sourceTreeSha256": "95c471fff382a5b8efcf730fb7ddb2668e167c1ef347ae79881f4051eadc2cfb",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "7d76ea8011175a7e6a692d0c03f2272464887defa3838c745325144e3412a940",
+        "archive/pattern-engine/studio/shark-fit.mjs": "6984f16c58f968a448a3d490037d0ecba8985a9924e6619f485ef020bc268d25"
+      },
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          272,
+          490.9
+        ],
+        "height": [
+          273.9,
+          492
+        ],
+        "depth": [
+          0,
+          121.6
+        ],
+        "seamAllowanceMm": [
+          8.5,
+          11.5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "e47b0c50e0895174a8abc491f5312b591f63f599a724f33da2f3ba41761edac9"
+    },
+    {
+      "construction": "tracksuit",
+      "sweepBundleSha256": "40a1275e745973c2228acdcaf81937da17938e00e4861a16301fba0a0ab1548e",
+      "sourceTreeSha256": "7a8bd8387389655a31e44f02627c70aac3f8680bef000cf1929c0a4e49ec03f8",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "7d76ea8011175a7e6a692d0c03f2272464887defa3838c745325144e3412a940",
+        "archive/pattern-engine/studio/shark-fit.mjs": "6984f16c58f968a448a3d490037d0ecba8985a9924e6619f485ef020bc268d25"
+      },
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          320,
+          492
+        ],
+        "height": [
+          440,
+          676.5
+        ],
+        "biceps": [
+          290,
+          380.1
+        ],
+        "chest": [
+          871,
+          1129.4
+        ],
+        "hips": [
+          908.7,
+          1070.9
+        ],
+        "hip": [
+          908.7,
+          1070.9
+        ],
+        "hpsToBust": [
+          248.7,
+          298.2
+        ],
+        "hpsToWaistBack": [
+          405.8,
+          473.9
+        ],
+        "neck": [
+          346.4,
+          413.4
+        ],
+        "shoulderToShoulder": [
+          373.2,
+          477
+        ],
+        "shoulderSlope": [
+          10.9,
+          16
+        ],
+        "waistToArmpit": [
+          180.1,
+          219.8
+        ],
+        "waistToHips": [
+          181.1,
+          208.7
+        ],
+        "waist": [
+          720.1,
+          945.3
+        ],
+        "shoulderToWrist": [
+          567.7,
+          656.9
+        ],
+        "shoulderToElbow": [
+          317.2,
+          377.6
+        ],
+        "wrist": [
+          150.6,
+          188.5
+        ],
+        "head": [
+          539.9,
+          604.5
+        ],
+        "crossSeam": [
+          724.1,
+          901
+        ],
+        "crossSeamFront": [
+          324.4,
+          418.8
+        ],
+        "knee": [
+          360.1,
+          441.9
+        ],
+        "seat": [
+          951.2,
+          1138.4
+        ],
+        "seatBack": [
+          497.4,
+          597.5
+        ],
+        "waistBack": [
+          367.2,
+          483
+        ],
+        "waistToFloor": [
+          987.8,
+          1151.5
+        ],
+        "waistToKnee": [
+          586.5,
+          688.2
+        ],
+        "waistToSeat": [
+          254.4,
+          295.4
+        ],
+        "waistToUpperLeg": [
+          302.4,
+          362.5
+        ],
+        "heel": [
+          301.4,
+          373.6
+        ],
+        "hand": [
+          185.8,
+          217.1
+        ],
+        "palmLength": [
+          94.1,
+          106.8
+        ],
+        "indexLength": [
+          66.1,
+          81.9
+        ],
+        "middleLength": [
+          75.3,
+          87.6
+        ],
+        "ringLength": [
+          69.3,
+          82.7
+        ],
+        "littleLength": [
+          53.5,
+          65.4
+        ],
+        "thumbLength": [
+          56.5,
+          68.5
+        ],
+        "fingerCirc": [
+          56.3,
+          70.7
+        ],
+        "garmentLength": [
+          1006.6,
+          1182.8
+        ],
+        "seamAllowanceMm": [
+          8.5,
+          11.5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "6921b42d990f7c9c0b6ac38823c7fe69eb08161ee998b9ca7198511ebc5d22c0"
+    },
+    {
+      "construction": "triangle-ball",
+      "sweepBundleSha256": "d5ad98b8573553f945eaf7725c3b542c012dc1dfabe6e02f3f36754f20ab10e0",
+      "sourceTreeSha256": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          136,
+          209.1
+        ],
+        "height": [
+          111,
+          170.7
+        ],
+        "seamAllowanceMm": [
+          8.5,
+          11.5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "f639a9f50c186fc3c39570c32752759fcf5399c50719cf0e7cce8ed44bc41a68",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "033567296e271983ae511ee489a89db32a16f033b019207f413bdeb0e1304eb2",
+        "archive/pattern-engine/studio/shark-fit.mjs": null
+      }
+    },
+    {
+      "construction": "wrap-belt",
+      "sweepBundleSha256": "d5ad98b8573553f945eaf7725c3b542c012dc1dfabe6e02f3f36754f20ab10e0",
+      "sourceTreeSha256": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "attempts": 80,
+      "generated": 80,
+      "passed": 80,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "deterministicRepeats": 2,
+      "repeatMismatches": 0,
+      "range": {
+        "width": [
+          1400,
+          2152.5
+        ],
+        "height": [
+          76,
+          116.9
+        ],
+        "seamAllowanceMm": [
+          8.5,
+          11.5
+        ]
+      },
+      "failureReasons": {},
+      "firstExamples": [],
+      "sampleResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "inputFingerprint": "eeaf2c717d2ab256ad5cf0267a5d3fff30af25eae779c4af421f951a12ce1cf9",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "033567296e271983ae511ee489a89db32a16f033b019207f413bdeb0e1304eb2",
+        "archive/pattern-engine/studio/shark-fit.mjs": null
+      }
+    }
+  ]
+}

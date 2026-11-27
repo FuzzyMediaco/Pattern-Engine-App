@@ -53,6 +53,41 @@ async def production_page(context, js):
     return page
 
 
+async def update_tech_pack(browser, item, output, js, bundle_hash):
+    # The library can reopen an editable project and export its guide without redrafting.
+    dest = output / item['path']
+    metrics = dest / 'metrics.json'
+    result = json.loads(metrics.read_text())
+    if not result.get('files', {}).get('project'):
+        return
+    context = await browser.new_context(offline=True, accept_downloads=True)
+    name = OUTPUTS['techPack']
+    temporary = dest / 'tech-pack.pending.pdf'
+    try:
+        page = await production_page(context, js)
+        project = json.loads((dest / result['files']['project']).read_text())
+        guide = await page.evaluate('p => campaign.reopen(p)', project)
+        result['metrics']['guideRewrites'] = guide['guideRewrites']
+        result['selectedGuideChangedAtLastExport'] = guide['wordingChanged']
+        if guide['wordingChanged']:
+            (dest / result['files']['project']).write_text(await page.evaluate('campaign.project()'))
+        await save_output(page, 'techPack', temporary)
+        temporary.replace(dest / name)
+        result['files']['techPack'] = name
+        result['errors'].pop('techPack', None)
+    except Exception as error:
+        result['errors']['techPack'] = str(error).splitlines()[0]
+        result['files'].pop('techPack', None)
+        (dest / name).unlink(missing_ok=True)
+    finally:
+        temporary.unlink(missing_ok=True)
+        await context.close()
+    result['techPackSourceTreeSha256'] = item['sourceTreeSha256']
+    result['techPackBundleSha256'] = bundle_hash
+    write_json(metrics, result)
+    print(item['path'], 'guide saved' if 'techPack' in result['files'] else 'guide blocked', flush=True)
+
+
 async def generate(browser, item, output, js, bundle_hash):
     dest = output / item['path']
     dest.mkdir(parents=True, exist_ok=True)
@@ -90,6 +125,7 @@ async def run():
     parser.add_argument('bundle', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('--jobs', type=int, default=3)
+    parser.add_argument('--tech-packs-only', action='store_true')
     args = parser.parse_args()
     js = args.bundle.read_text()
     bundle_hash = hashlib.sha256(js.encode()).hexdigest()
@@ -103,7 +139,8 @@ async def run():
 
         async def worker():
             for item in cases:
-                await generate(browser, item, args.output, js, bundle_hash)
+                operation = update_tech_pack if args.tech_packs_only else generate
+                await operation(browser, item, args.output, js, bundle_hash)
 
         try:
             await asyncio.gather(*(worker() for _ in range(max(1, min(8, args.jobs)))))

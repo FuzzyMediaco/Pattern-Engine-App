@@ -10,7 +10,7 @@ Try “a blue fleece octopus, 16 inches tall” or “a canvas tote 350 mm wide 
 
 ## Constructions and outputs
 
-- Eight configurable local recipes cover an octopus, two-panel plush, tote, daypack, pouch, cushion, gathered skirt and roll-up organizer. Compatible components include gores, limbs, straps, pockets, lining, closures and appliqué. Recipe options determine the available parts.
+- Nineteen configurable recipes cover bags, pouches, skirts, hats, wraps, cushions, kitchen and window textiles, and stuffed toys. The geometry uses operations for panels, gores, gussets, caps, straps, pockets, closures and linings. The selected measurements and components determine which parts to cut and how they connect.
 - Fourteen additional constructions expose the existing local drafting catalog, including fitted garments, gloves, shark and octopus plushes, and custom panel assemblies. These use the actual measurement set entered for the draft. Local FreeSewing dependencies are pinned in the lockfile.
 - Inspect a piece in linked 2D and 3D, rotate the assembly, or use the locally rendered illustration when accelerated 3D is unavailable. Previews show the designed assembly; fit and fabric drape still require a physical sample.
 - Export millimetre-scale SVG, tiled Letter/A4, A0 sheets, an illustrated tech pack or the complete project JSON. Print at actual size and check the calibration square before joining pages.
@@ -43,3 +43,9 @@ The production studio uses the existing Cloudflare Worker named `pattern-engine`
 Workers Builds watches `FuzzyMediaco/Pattern-Engine-App` at the repository root. A push to `main` runs `npm ci && npm run build` and `npx wrangler deploy`. Other branches run the same build followed by `npx wrangler versions upload` for a preview. Both build triggers use Node 24.16.0. GitHub and Cloudflare credentials are needed only for release administration.
 
 To roll back, open **Workers & Pages → pattern-engine → Deployments**, select the last known working version and choose **Rollback**. Check the studio, its service worker and the offline download at the same address. Revert the faulty commit on GitHub before the next production push.
+
+## Quality evidence
+
+The [campaign report](docs/qa/CAMPAIGN-REPORT.md) covers 50 named briefs, two wearer profiles, the measured PDFs and comparisons against published construction conventions. The [reproduction guide](docs/qa/CAMPAIGN-METHOD.md) includes the offline harness. The [sew-test shortlist](docs/qa/SEW-TEST-SHORTLIST.md) identifies five physical samples to make first.
+
+A failed construction check blocks cutting-sheet and tech-pack exports. Project JSON remains available to repair or share the brief. Print at actual size, check both the 100 mm and 4 in calibration marks with a ruler, and sew a test version before cutting final garment fabric.

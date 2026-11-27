@@ -1,0 +1,450 @@
+{
+  "releaseCommit": "91aee97f6104dc908071b6b4962c917c2036feaa",
+  "releaseSrcTreeSha256": "7a8bd8387389655a31e44f02627c70aac3f8680bef000cf1929c0a4e49ec03f8",
+  "method": "SHA-256 of sorted src relative paths and binary SHA-256 digests, with separate archive-module and npm-lock fingerprints. Core, export and guide source fingerprints are attached to the actual artifacts or recorded family measurements. The shared full suite and isolated corrected-family replays use the same ordered input fingerprints.",
+  "snapshots": {
+    "before": {
+      "srcTreeSha256": "30d3f64428a3a4ea5b546784ebb0bd486de17cddd8364f3df94f125f3ba1c38f",
+      "baseRevision": "f0c3b8c71f8a9149797be3db1b2f3c087f34a818",
+      "runtimeSha256": {
+        "package-lock.json": "d48cf3b119c5a213a7293700948fee9f0084e09241c7a099b7960b8071c9f0b9",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "033567296e271983ae511ee489a89db32a16f033b019207f413bdeb0e1304eb2",
+        "archive/pattern-engine/studio/shark-fit.mjs": null
+      },
+      "selectedSourceSha256": {
+        "utils/patternExporter.ts": "33c99441ca79a6d7729a2986545d9e3a248b5d6dd079911fce31bfb1849d9e16",
+        "utils/techPackLayout.ts": null,
+        "local/catalogJaeger.ts": null,
+        "local/catalogJaegerPockets.ts": null,
+        "local/catalogJaegerCollar.ts": null,
+        "local/skillGuide.ts": null
+      }
+    },
+    "earlyGraph": {
+      "srcTreeSha256": "8594ab31c1b5fa7e8ebcca76311471c3c2efd8d2cba0b36a1e8eec29b1acedcb",
+      "baseRevision": "3b0bfc6f384bcf28fb7d1ecd713124f79c876f55",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "033567296e271983ae511ee489a89db32a16f033b019207f413bdeb0e1304eb2",
+        "archive/pattern-engine/studio/shark-fit.mjs": null
+      },
+      "selectedSourceSha256": {
+        "utils/patternExporter.ts": "04ef894f8f512ac96fcd9506d2decfb0318e675f952550a67b4c0db444320fd5",
+        "utils/techPackLayout.ts": null,
+        "local/catalogJaeger.ts": "787984213a3bc077b36dde87470b2674fc540532ccf0af559de938443e087565",
+        "local/catalogJaegerPockets.ts": "481fca21977a2c9ca34696e082c448336af366cc0e93ae3eabc4117f846c5bcc",
+        "local/catalogJaegerCollar.ts": "3b313adcb4dc6f028c848f9ca7e76ffb225435870d9f50cf12ca21c420067e82",
+        "local/skillGuide.ts": "29f7bef336f162c28a51ba994aae249abb5c2d882a39dfd79e73411e7a379829"
+      }
+    },
+    "artwork": {
+      "srcTreeSha256": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "baseRevision": "3b0bfc6f384bcf28fb7d1ecd713124f79c876f55",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "033567296e271983ae511ee489a89db32a16f033b019207f413bdeb0e1304eb2",
+        "archive/pattern-engine/studio/shark-fit.mjs": null
+      },
+      "selectedSourceSha256": {
+        "utils/patternExporter.ts": "b0b40a234c4866267e7b651852ec784bec235accdc8b333dc3044064965bd933",
+        "utils/techPackLayout.ts": null,
+        "local/catalogJaeger.ts": "787984213a3bc077b36dde87470b2674fc540532ccf0af559de938443e087565",
+        "local/catalogJaegerPockets.ts": "481fca21977a2c9ca34696e082c448336af366cc0e93ae3eabc4117f846c5bcc",
+        "local/catalogJaegerCollar.ts": "3b313adcb4dc6f028c848f9ca7e76ffb225435870d9f50cf12ca21c420067e82",
+        "local/skillGuide.ts": "29f7bef336f162c28a51ba994aae249abb5c2d882a39dfd79e73411e7a379829"
+      }
+    },
+    "guides": {
+      "srcTreeSha256": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9",
+      "baseRevision": "71e37011d7eada2a84472d6bf06a949ee043600e",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "7d76ea8011175a7e6a692d0c03f2272464887defa3838c745325144e3412a940",
+        "archive/pattern-engine/studio/shark-fit.mjs": "6984f16c58f968a448a3d490037d0ecba8985a9924e6619f485ef020bc268d25"
+      },
+      "selectedSourceSha256": {
+        "utils/patternExporter.ts": "ff42758157c7b63d943a86357dde5050d3d8b7a6d097acc73daf1f6471c7e30d",
+        "utils/techPackLayout.ts": "957d30365ad1df0597fd3c91bf18048f8053a61dd90e83fed2a4f16da5cd4897",
+        "local/catalogJaeger.ts": "7aa43a4daf58d3bed88ce14e17e206eda2a66779774c613566a00addf9461a98",
+        "local/catalogJaegerPockets.ts": "df93e844f10073ce37edaf6b53370a9dac53c09cc5139af0c7e8d0e02c1d8ee7",
+        "local/catalogJaegerCollar.ts": "3b313adcb4dc6f028c848f9ca7e76ffb225435870d9f50cf12ca21c420067e82",
+        "local/skillGuide.ts": "9a6dd015073c85b457f54c30dee623605cd18b56a87e2ddcc8b7614544a5a64b"
+      }
+    },
+    "jacket": {
+      "srcTreeSha256": "8afec43b69f60185a0a52b053b23fb1d64f0a12c20d0bc4473b461c883402a42",
+      "baseRevision": "71e37011d7eada2a84472d6bf06a949ee043600e",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "7d76ea8011175a7e6a692d0c03f2272464887defa3838c745325144e3412a940",
+        "archive/pattern-engine/studio/shark-fit.mjs": "6984f16c58f968a448a3d490037d0ecba8985a9924e6619f485ef020bc268d25"
+      },
+      "selectedSourceSha256": {
+        "utils/patternExporter.ts": "ff42758157c7b63d943a86357dde5050d3d8b7a6d097acc73daf1f6471c7e30d",
+        "utils/techPackLayout.ts": "957d30365ad1df0597fd3c91bf18048f8053a61dd90e83fed2a4f16da5cd4897",
+        "local/catalogJaeger.ts": "87ca21690a398eaf762db9a23e1d6c1aaaec295427d168b4a297965e83238c8f",
+        "local/catalogJaegerPockets.ts": "df93e844f10073ce37edaf6b53370a9dac53c09cc5139af0c7e8d0e02c1d8ee7",
+        "local/catalogJaegerCollar.ts": "f5562cd64cfc6e21bd79bdea0490f53de4613ffcaa17385d161911ee4538cd48",
+        "local/skillGuide.ts": "9a6dd015073c85b457f54c30dee623605cd18b56a87e2ddcc8b7614544a5a64b"
+      }
+    },
+    "shark": {
+      "srcTreeSha256": "95c471fff382a5b8efcf730fb7ddb2668e167c1ef347ae79881f4051eadc2cfb",
+      "baseRevision": "d9a691ecc6d45ca2dda21137eec4d4000634f26a",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "7d76ea8011175a7e6a692d0c03f2272464887defa3838c745325144e3412a940",
+        "archive/pattern-engine/studio/shark-fit.mjs": "6984f16c58f968a448a3d490037d0ecba8985a9924e6619f485ef020bc268d25"
+      },
+      "selectedSourceSha256": {
+        "utils/patternExporter.ts": "ff42758157c7b63d943a86357dde5050d3d8b7a6d097acc73daf1f6471c7e30d",
+        "utils/techPackLayout.ts": "957d30365ad1df0597fd3c91bf18048f8053a61dd90e83fed2a4f16da5cd4897",
+        "local/catalogJaeger.ts": "87ca21690a398eaf762db9a23e1d6c1aaaec295427d168b4a297965e83238c8f",
+        "local/catalogJaegerPockets.ts": "df93e844f10073ce37edaf6b53370a9dac53c09cc5139af0c7e8d0e02c1d8ee7",
+        "local/catalogJaegerCollar.ts": "f5562cd64cfc6e21bd79bdea0490f53de4613ffcaa17385d161911ee4538cd48",
+        "local/skillGuide.ts": "9a6dd015073c85b457f54c30dee623605cd18b56a87e2ddcc8b7614544a5a64b"
+      }
+    },
+    "paco": {
+      "srcTreeSha256": "7a8bd8387389655a31e44f02627c70aac3f8680bef000cf1929c0a4e49ec03f8",
+      "baseRevision": "7bc17ebb79067dba51c3c27831f259166c50ea25",
+      "runtimeSha256": {
+        "package-lock.json": "e0baa909a48f9f0c73d95ca519b67e365f30c3a1cfed2da68986d6ebf9f3ab7e",
+        "archive/pattern-engine/studio/catalog.mjs": "9225e63c119242c9708fbc79b37663dc2de1874e18373891d55c31c733ce6154",
+        "archive/pattern-engine/studio/draft.mjs": "7d76ea8011175a7e6a692d0c03f2272464887defa3838c745325144e3412a940",
+        "archive/pattern-engine/studio/shark-fit.mjs": "6984f16c58f968a448a3d490037d0ecba8985a9924e6619f485ef020bc268d25"
+      },
+      "selectedSourceSha256": {
+        "utils/patternExporter.ts": "ff42758157c7b63d943a86357dde5050d3d8b7a6d097acc73daf1f6471c7e30d",
+        "utils/techPackLayout.ts": "957d30365ad1df0597fd3c91bf18048f8053a61dd90e83fed2a4f16da5cd4897",
+        "local/catalogJaeger.ts": "87ca21690a398eaf762db9a23e1d6c1aaaec295427d168b4a297965e83238c8f",
+        "local/catalogJaegerPockets.ts": "df93e844f10073ce37edaf6b53370a9dac53c09cc5139af0c7e8d0e02c1d8ee7",
+        "local/catalogJaegerCollar.ts": "f5562cd64cfc6e21bd79bdea0490f53de4613ffcaa17385d161911ee4538cd48",
+        "local/skillGuide.ts": "9a6dd015073c85b457f54c30dee623605cd18b56a87e2ddcc8b7614544a5a64b"
+      }
+    }
+  },
+  "equivalence": [
+    "The archive draft wrapper changed only for the Hi shark; other catalog selections run the same native draft. C45 and all 80 Hi trials use the shark plugin and current archive.",
+    "After correcting the pocket welt fabric/interfacing declarations, C16 and C17 were redrafted as independent body profiles. The Paco and tracksuit trials were repeated with the original 80 inputs each. All 55 baseline and 68 final Letter PDFs were remeasured with the same corrected physical ink classifier.",
+    "A common suite exercised unchanged operations. After corrections, affected native instructions, hood, pants and complete tracksuit were replayed independently. The last jacket and shark replays use their confirmed program sources. Every retained family has 80 recorded results and the original input SHA-256.",
+    "Letter and standalone SVG files use the final transfer-label layout. The later PDF change concerned tech-pack material maps only. The guide pass reopened the saved projects, compared instruction text at the assigned skill level, checked invariant geometry and exported corrected material maps. C05 and C45 were freshly drafted and exported after their final geometry fixes.",
+    "Instruction refinements at levels 6, 8 and 9 do not change campaign levels 1, 4, 7 or 10. Per-project guide records store measurements at each of those four levels."
+  ],
+  "afterCaseSources": {
+    "C01": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C01/alternate-size": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C02": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C02/alternate-size": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C03": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C03/alternate-size": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C04": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C04/alternate-size": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C05": {
+      "draftAndLetter": "8afec43b69f60185a0a52b053b23fb1d64f0a12c20d0bc4473b461c883402a42",
+      "techPack": "8afec43b69f60185a0a52b053b23fb1d64f0a12c20d0bc4473b461c883402a42"
+    },
+    "C05/alternate-size": {
+      "draftAndLetter": "8afec43b69f60185a0a52b053b23fb1d64f0a12c20d0bc4473b461c883402a42",
+      "techPack": "8afec43b69f60185a0a52b053b23fb1d64f0a12c20d0bc4473b461c883402a42"
+    },
+    "C06": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C06/alternate-size": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C07": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C07/alternate-size": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C08": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C08/alternate-size": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C09": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C09/alternate-size": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C10": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C10/alternate-size": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C11": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C11/alternate-size": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C12": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C12/alternate-size": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C13": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C13/alternate-size": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C14": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C14/alternate-size": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C15": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C15/alternate-size": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C16": {
+      "draftAndLetter": "7a8bd8387389655a31e44f02627c70aac3f8680bef000cf1929c0a4e49ec03f8",
+      "techPack": "7a8bd8387389655a31e44f02627c70aac3f8680bef000cf1929c0a4e49ec03f8"
+    },
+    "C16/alternate-size": {
+      "draftAndLetter": "7a8bd8387389655a31e44f02627c70aac3f8680bef000cf1929c0a4e49ec03f8",
+      "techPack": "7a8bd8387389655a31e44f02627c70aac3f8680bef000cf1929c0a4e49ec03f8"
+    },
+    "C17": {
+      "draftAndLetter": "7a8bd8387389655a31e44f02627c70aac3f8680bef000cf1929c0a4e49ec03f8",
+      "techPack": "7a8bd8387389655a31e44f02627c70aac3f8680bef000cf1929c0a4e49ec03f8"
+    },
+    "C17/alternate-size": {
+      "draftAndLetter": "7a8bd8387389655a31e44f02627c70aac3f8680bef000cf1929c0a4e49ec03f8",
+      "techPack": "7a8bd8387389655a31e44f02627c70aac3f8680bef000cf1929c0a4e49ec03f8"
+    },
+    "C18": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C18/alternate-size": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C19": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C20": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C21": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C22": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C23": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C24": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C25": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C26": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C27": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C28": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C29": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C30": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C31": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C32": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C33": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C34": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C35": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C36": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C37": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C38": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C39": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C40": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C41": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C42": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C43": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C44": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C45": {
+      "draftAndLetter": "95c471fff382a5b8efcf730fb7ddb2668e167c1ef347ae79881f4051eadc2cfb",
+      "techPack": "95c471fff382a5b8efcf730fb7ddb2668e167c1ef347ae79881f4051eadc2cfb"
+    },
+    "C46": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C47": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C48": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C49": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    },
+    "C50": {
+      "draftAndLetter": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+      "techPack": "719f40a50f7782bc6726a0fe1d0999f755cf3e7df4c3bfdcd863d67e5ed9dbd9"
+    }
+  },
+  "afterSweepSources": {
+    "backpack": "8594ab31c1b5fa7e8ebcca76311471c3c2efd8d2cba0b36a1e8eec29b1acedcb",
+    "beret": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+    "bolster": "8594ab31c1b5fa7e8ebcca76311471c3c2efd8d2cba0b36a1e8eec29b1acedcb",
+    "boxed-cushion": "8594ab31c1b5fa7e8ebcca76311471c3c2efd8d2cba0b36a1e8eec29b1acedcb",
+    "bucket-hat": "8594ab31c1b5fa7e8ebcca76311471c3c2efd8d2cba0b36a1e8eec29b1acedcb",
+    "cozy": "8594ab31c1b5fa7e8ebcca76311471c3c2efd8d2cba0b36a1e8eec29b1acedcb",
+    "curtain": "8594ab31c1b5fa7e8ebcca76311471c3c2efd8d2cba0b36a1e8eec29b1acedcb",
+    "cushion": "8594ab31c1b5fa7e8ebcca76311471c3c2efd8d2cba0b36a1e8eec29b1acedcb",
+    "glove": "8594ab31c1b5fa7e8ebcca76311471c3c2efd8d2cba0b36a1e8eec29b1acedcb",
+    "headband": "8594ab31c1b5fa7e8ebcca76311471c3c2efd8d2cba0b36a1e8eec29b1acedcb",
+    "hi": "95c471fff382a5b8efcf730fb7ddb2668e167c1ef347ae79881f4051eadc2cfb",
+    "hugo": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+    "jaeger": "8afec43b69f60185a0a52b053b23fb1d64f0a12c20d0bc4473b461c883402a42",
+    "kimono": "8594ab31c1b5fa7e8ebcca76311471c3c2efd8d2cba0b36a1e8eec29b1acedcb",
+    "octoplushy": "8594ab31c1b5fa7e8ebcca76311471c3c2efd8d2cba0b36a1e8eec29b1acedcb",
+    "octopus": "95c471fff382a5b8efcf730fb7ddb2668e167c1ef347ae79881f4051eadc2cfb",
+    "paco": "7a8bd8387389655a31e44f02627c70aac3f8680bef000cf1929c0a4e49ec03f8",
+    "panel": "8594ab31c1b5fa7e8ebcca76311471c3c2efd8d2cba0b36a1e8eec29b1acedcb",
+    "placemat": "95c471fff382a5b8efcf730fb7ddb2668e167c1ef347ae79881f4051eadc2cfb",
+    "plush": "95c471fff382a5b8efcf730fb7ddb2668e167c1ef347ae79881f4051eadc2cfb",
+    "pouch": "8594ab31c1b5fa7e8ebcca76311471c3c2efd8d2cba0b36a1e8eec29b1acedcb",
+    "roll": "95c471fff382a5b8efcf730fb7ddb2668e167c1ef347ae79881f4051eadc2cfb",
+    "sandy": "95c471fff382a5b8efcf730fb7ddb2668e167c1ef347ae79881f4051eadc2cfb",
+    "simon": "8594ab31c1b5fa7e8ebcca76311471c3c2efd8d2cba0b36a1e8eec29b1acedcb",
+    "skirt": "95c471fff382a5b8efcf730fb7ddb2668e167c1ef347ae79881f4051eadc2cfb",
+    "snake": "95c471fff382a5b8efcf730fb7ddb2668e167c1ef347ae79881f4051eadc2cfb",
+    "sven": "95c471fff382a5b8efcf730fb7ddb2668e167c1ef347ae79881f4051eadc2cfb",
+    "tamiko": "95c471fff382a5b8efcf730fb7ddb2668e167c1ef347ae79881f4051eadc2cfb",
+    "teagan": "95c471fff382a5b8efcf730fb7ddb2668e167c1ef347ae79881f4051eadc2cfb",
+    "tote": "95c471fff382a5b8efcf730fb7ddb2668e167c1ef347ae79881f4051eadc2cfb",
+    "tracksuit": "7a8bd8387389655a31e44f02627c70aac3f8680bef000cf1929c0a4e49ec03f8",
+    "triangle-ball": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9",
+    "wrap-belt": "7761ded421e66f1e3c157264000001b4ca22dbef3273e51f65e09edeb90573f9"
+  },
+  "pdfInspectorSha256": "125c080db52fa01949930e90191073aea2148fe9cdbea32bdecadb1e17c29bb1"
+}

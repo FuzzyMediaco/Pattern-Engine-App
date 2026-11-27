@@ -32,10 +32,13 @@ for phase in ((args.phase,) if args.phase else ('before', 'after')):
 for source in args.reports.glob('campaign-*.json'):
     files['qa/' + source.name] = source
 for name in ('CAMPAIGN-METHOD.md', 'CAMPAIGN-REPORT.md', 'SEW-TEST-SHORTLIST.md',
-             'reference-scores.json', 'reference-observations.json'):
+             'reference-scores.json', 'reference-observations.json', 'corpus-verification.json'):
     source = args.reports / name
     if source.exists():
         files['qa/' + name] = source
+for source in (args.reports / 'screenshots').glob('*'):
+    if source.is_file() and source.suffix in ('.webp', '.md'):
+        files['qa/screenshots/' + source.name] = source
 
 args.archive.parent.mkdir(parents=True, exist_ok=True)
 manifest = []

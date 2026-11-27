@@ -87,28 +87,44 @@ function metrics(pattern) {
         ],
   };
 }
+function measureGuideLevels(current) {
+  const levels = [1, 4, 7, 10].map((level) => updateLocalGuide(current, level));
+  return {
+    geometryIdentical: levels.every((p) => canonicalGeometry(p) === canonicalGeometry(current)),
+    instructionWords: levels.map((p) => ({
+      level: p.proficiencyLevel,
+      words: p.techPack.assemblySteps
+        .map((s) => s.instruction.trim().split(/\s+/).length)
+        .reduce((a, b) => a + b, 0),
+    })),
+  };
+}
+
 let current;
 globalThis.campaign = {
   draft(spec) {
     current = draftLocalPattern(spec);
-    current = { ...current, draftSpec: current.draftSpec ?? { ...spec, proficiencyLevel: spec.proficiencyLevel } };
+    current = {
+      ...current,
+      draftSpec: current.draftSpec ?? { ...spec, proficiencyLevel: spec.proficiencyLevel },
+    };
     const preview = renderAssemblyPreview(current);
     if (preview) {
       current.finishedPreviewImageUrl = preview;
       current.finishedPreviewCaption = 'Assembly preview from the drafted pieces.';
     }
-    const levels = [1, 4, 7, 10].map((level) => updateLocalGuide(current, level));
     const report = metrics(current);
-    report.guideRewrites = {
-      geometryIdentical: levels.every((p) => canonicalGeometry(p) === canonicalGeometry(current)),
-      instructionWords: levels.map((p) => ({
-        level: p.proficiencyLevel,
-        words: p.techPack.assemblySteps
-          .map((s) => s.instruction.trim().split(/\s+/).length)
-          .reduce((a, b) => a + b, 0),
-      })),
-    };
+    report.guideRewrites = measureGuideLevels(current);
     return report;
+  },
+  reopen(project) {
+    const revised = updateLocalGuide(project, project.proficiencyLevel);
+    if (canonicalGeometry(revised) !== canonicalGeometry(project))
+      throw new Error('Changing the guide changed the drafted geometry.');
+    const wordingChanged =
+      JSON.stringify(revised.techPack.assemblySteps) !== JSON.stringify(project.techPack.assemblySteps);
+    current = wordingChanged ? revised : project;
+    return { wordingChanged, guideRewrites: measureGuideLevels(current) };
   },
   project() {
     return JSON.stringify(current, null, 2);
