@@ -42,8 +42,8 @@ export function declareJaegerCollar(g: GraphBuilder) {
   }
   // Both symmetric halves are drawn in the native seam. The dashed internal
   // roll line is used to shape the upper collar, never to fold its cut template.
-  g.join('Stand to upper collar, left half', stand.edge(0, 3), upper.edge(0, 0), step);
-  g.join('Stand to upper collar, right half', stand.edge(0, 4), upper.edge(0, 7), step);
+  g.join('Stand to upper collar, right half', stand.edge(0, 3), upper.edge(0, 0), step);
+  g.join('Stand to upper collar, left half', stand.edge(0, 4), upper.edge(0, 7), step);
 
   g.join(
     'Baste and pad-stitch collar canvas to felt',
@@ -65,7 +65,7 @@ export function declareJaegerCollar(g: GraphBuilder) {
   );
 
   for (const copy of [0, 1]) {
-    const place = copy === 0 ? 'right' : 'left';
+    const place = copy === 0 ? 'left' : 'right';
     // Right lower arc starts at its gorge; the left arc starts at centre back.
     // Walk to the shoulder using a separate body interval. Any discrepancy is
     // retained in the length of the remaining join and checked by the graph.
@@ -120,10 +120,10 @@ export function declareJaegerCollar(g: GraphBuilder) {
   }
 
   const fall = [
-    'left collar point',
-    'left outer collar',
-    'right outer collar',
     'right collar point',
+    'right outer collar',
+    'left outer collar',
+    'left collar point',
   ];
   for (const [index, name] of fall.entries()) {
     g.join(

@@ -30,6 +30,11 @@ test('tailored jacket includes its actual shell, lining, bias canvas and collar 
     assert.equal(byName('Chest Pocket Bag').cutQty, 1);
     assert.equal(byName('Inner Pocket Bag').cutQty, 1);
     assert.equal(byName('Inner Pocket Welt').cutQty, 2);
+    for (const name of ['Side', 'Side lining']) {
+      const s = byName(name);
+      assert.equal(s.grainlineStart.x, s.grainlineEnd.x);
+      assert.ok(s.grainlineStart.y - s.grainlineEnd.y > 40);
+    }
     const bk = byName('Back'),
       bottom = (pts) => Math.max(...pts.map((p) => p.y));
     assert.ok(
@@ -60,6 +65,8 @@ test('tailored jacket includes its actual shell, lining, bias canvas and collar 
           j.id.includes('armhole') && j.easeRatio > 1 && j.insertion.includes('above the pitch'),
       ),
     );
+    assert.ok(graph.joins.some((j) => j.id.includes('left front neck') && j.b.copy === 0));
+    assert.ok(graph.joins.some((j) => j.id.includes('right front neck') && j.b.copy === 1));
     // At an off-centre registration point the same-direction ruling must land at the
     // same physical location, even if the two independently cut copies share a name.
     const returns = graph.joins.filter(

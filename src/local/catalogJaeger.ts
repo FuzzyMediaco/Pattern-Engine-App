@@ -243,14 +243,23 @@ function pieceForLayer(
     root.setAttribute('viewBox', `0 0 ${w} ${h}`);
   }
   if (Math.hypot(grainStart.x - grainEnd.x, grainStart.y - grainEnd.y) < 1) {
-    // The undercollar centre-back crosses its two symmetric neckline halves. A welt follows its long straight edge.
     const s = parts(stitch);
-    const index = p.name === 'Inner Pocket Welt' ? 1 : 0;
-    const a = s[index];
-    const mid = { x: (a.start.x + a.end.x) / 2, y: (a.start.y + a.end.y) / 2 };
-    const vertical = p.name === 'Under Collar';
-    grainStart = { x: mid.x - (vertical ? 0 : 12), y: mid.y + (vertical ? 6 : 2) };
-    grainEnd = { x: mid.x + (vertical ? 0 : 12), y: mid.y + (vertical ? 28 : 2) };
+    if (p.name === 'Side') {
+      // Both waist endpoints are original body landmarks. Run the warp up through
+      // their midpoint so the side panel hangs lengthwise with the front and back.
+      const waist = { x: (s[2].start.x + s[6].start.x) / 2, y: (s[2].start.y + s[6].start.y) / 2 };
+      grainStart = { x: waist.x, y: waist.y + 30 };
+      grainEnd = { x: waist.x, y: waist.y - 30 };
+    } else if (p.name === 'Under Collar') {
+      const centre = s[1].start; // The two symmetric back neckline halves meet here.
+      grainStart = { x: centre.x, y: centre.y + 6 };
+      grainEnd = { x: centre.x, y: centre.y + 24 };
+    } else if (p.name === 'Inner Pocket Welt') {
+      const x = (s[1].start.x + s[1].end.x) / 2,
+        y = (s[0].start.y + s[0].end.y) / 2;
+      grainStart = { x: x - 12, y };
+      grainEnd = { x: x + 12, y };
+    } else throw Error('The tailoring piece needs a declared grain direction: ' + p.name);
   }
   if (
     bias ||

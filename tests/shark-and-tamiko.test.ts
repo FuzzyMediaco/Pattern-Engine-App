@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { draftLocalPattern } from '../src/local/construction';
+import { hasCrossingBoundary } from '../src/local/offsetBoundaries';
+import { exportBlockers } from '../src/utils/exportReadiness';
 import type { ConfirmedDraftSpec } from '../src/types/pattern';
 
 const request: ConfirmedDraftSpec = {
@@ -34,6 +36,19 @@ test('shark develops mating fins, cuttable tooth bases and separate four-colour 
   assert.equal(sg.joins.filter((j) => j.id.startsWith('Pectoral fin outline')).length, 2);
   assert.equal(sg.joins.filter((j) => j.id.endsWith('Teeth attachment')).length, 2);
   assert.equal(sg.openings[0].label, 'Under-tail turning opening');
+});
+
+test('an enlarged fin keeps its stitched contour and a single non-crossing cut allowance', () => {
+  const b = draftLocalPattern({
+    ...request,
+    seamAllowanceMm: 10.1,
+    options: { size: 113.8, fabricWidthMm: 1513.3 },
+  });
+  const fin = b.pieces.find((p) => p.name === 'Top Of Fin')!;
+  assert.equal(hasCrossingBoundary(fin.verticesMm), false);
+  assert.equal(hasCrossingBoundary(fin.seamAllowanceVerticesMm!), false);
+  assert.notEqual(fin.seamAllowancePathD, fin.pathD);
+  assert.deepEqual(exportBlockers(b), []);
 });
 
 test('the zero-waste top uses a continuous folded piece, three internal seams and adequate head clearance', () => {

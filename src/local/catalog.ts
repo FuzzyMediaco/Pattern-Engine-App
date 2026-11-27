@@ -243,7 +243,9 @@ export function draftCatalogPattern(spec: ConfirmedDraftSpec): UniversalPatternB
   });
   if (design.id === 'hi')
     for (const p of rawPieces)
-      if (p.name === 'Body' && hasCrossingBoundary(p.seamAllowanceVerticesMm!))
+      // Offsetting two adjoining curves can create a loop in the native
+      // allowance. Resolve its exterior before certifying any shark surface.
+      if (hasCrossingBoundary(p.seamAllowanceVerticesMm!))
         normalizeCatalogCut(p);
   if (design.id === 'hugo') prepareHugo(rawPieces, spec);
   rawPieces = prepareSimonPieces(rawPieces, spec);
