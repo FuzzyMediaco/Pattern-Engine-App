@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { DOMParser } from '@xmldom/xmldom';
 import {
   buildStandaloneSvg,
   exportPatternPdf,
@@ -169,21 +170,77 @@ test('nested sizes export their own cut allowance, sewing outline and transfer m
   }
 });
 
-test('different copy or attachment labels at the same notch retain their exact mark and have separate printed captions', () => {
-  const panel = {
-    ...piece,
-    constructionMarks: ['Left shoulder', 'Right shoulder', 'Canvas shoulder'].map((label, copy) => ({
-      kind: 'notch', label, copy, points: [{x:34, y:26}, {x:34, y:29}],
-    })),
-  };
-  const svg=pieceDrawing(panel,{multiSize:false,showSeamAllowance:true});
-  assert.equal((svg.match(/M 34 26 L 34 29/g)||[]).length,3);
-  const captions=[...svg.matchAll(/<text x="([^"]+)" y="([^"]+)"[^>]*>([^<]*shoulder #[123])<\/text>/g)];
-  assert.equal(captions.length,3);
-  for(let i=0;i<captions.length;i++)for(let j=0;j<i;j++){
-    const dx=Math.abs(Number(captions[i][1])-Number(captions[j][1]));
-    const dy=Math.abs(Number(captions[i][2])-Number(captions[j][2]));
-    assert.ok(dx>24 || dy>3,'printed captions must occupy separate space');
+test('crowded shoulder and pocket marks retain their paper position and link to separated in-bounds captions', () => {
+  const marks = [
+    'Left front armhole',
+    'Right front armhole',
+    'Left canvas basting end',
+    'Right canvas basting end',
+    'Lower breast welt',
+    'Breast welt return',
+    'Breast bag upper edge',
+    'Inside welt start',
+    'Inside welt finish',
+    'Left side panel',
+    'Right side panel',
+    'Chest shield attachment',
+  ].map((label, i) => ({
+    kind: 'notch',
+    label,
+    copy: i % 2,
+    points: [
+      { x: 30 + (i % 3), y: 23 + (i % 2) },
+      { x: 30 + (i % 3), y: 27 + (i % 2) },
+    ],
+  }));
+  const svg = pieceDrawing(
+    { ...piece, constructionMarks: marks },
+    { multiSize: false, showSeamAllowance: true },
+  );
+  const doc = new DOMParser().parseFromString('<svg>' + svg + '</svg>', 'image/svg+xml');
+  const captions = Array.from(doc.getElementsByTagName('text')).filter((el) =>
+    el.textContent?.includes('#'),
+  );
+  assert.equal(captions.length, marks.length);
+  const boxes = captions.map((el) => {
+    const x = Number(el.getAttribute('x')),
+      y = Number(el.getAttribute('y')),
+      font = Number(el.getAttribute('font-size'));
+    const width = el.textContent.length * font * 0.68;
+    assert.ok(x >= 0 && x + width <= piece.widthMm + 0.05 && y - font >= 0 && y <= piece.heightMm);
+    return { x, y, font, width };
+  });
+  for (const [i, a] of boxes.entries())
+    for (const b of boxes.slice(0, i)) {
+      assert.ok(
+        a.x + a.width <= b.x || b.x + b.width <= a.x || a.y <= b.y - b.font || b.y <= a.y - a.font,
+      );
+    }
+  const paths = Array.from(doc.getElementsByTagName('path'));
+  const leaders = paths.filter((el) => el.getAttribute('stroke-width') === '0.16');
+  assert.ok(leaders.length >= marks.length - 3);
+  for (const leader of leaders) {
+    const [x, y, x2, y2] = leader
+      .getAttribute('d')
+      .match(/-?[\d.]+/g)
+      .map(Number);
+    assert.ok(marks.some((m) => m.points[0].x === x && m.points[0].y === y));
+    assert.ok(
+      boxes.some(
+        (b) =>
+          Math.abs(b.y - b.font * 0.45 - y2) < 0.001 &&
+          x2 >= b.x - 0.001 &&
+          x2 <= b.x + b.width + 0.001,
+      ),
+    );
+    assert.ok(Math.hypot(x - x2, y - y2) > 1);
   }
-  assert.ok(svg.includes('stroke-width="0.16"'));
+  for (const m of marks)
+    assert.ok(
+      paths.some((el) =>
+        el
+          .getAttribute('d')
+          ?.startsWith(`M ${m.points[0].x} ${m.points[0].y} L ${m.points[1].x} ${m.points[1].y}`),
+      ),
+    );
 });

@@ -28,3 +28,36 @@ test('the guide keeps measurements, explains terms in place and supports workroo
     false,
   );
 });
+
+test('all ten instruction settings survive export without changing drafted pieces or verified joins', async () => {
+  const { draftLocalPattern, updateLocalGuide } = await import('../src/local/construction');
+  const { processLocalIntake } = await import('../src/local/intake');
+  const turn = await processLocalIntake({
+    userText: 'Boxed tote bag 33 cm high, 30 cm wide and 9 cm deep in cotton canvas',
+    history: [],
+    unitSystem: 'cm',
+    rejectionCount: 0,
+  });
+  assert.ok(turn.confirmedSpec);
+  const original = draftLocalPattern(turn.confirmedSpec);
+  const geometry = JSON.stringify([original.pieces, original.constructionGraph]);
+  let pattern = original;
+  const instructions = new Map<number, string>();
+  for (let level = 1; level <= 10; level++) {
+    pattern = updateLocalGuide(pattern, level);
+    const saved = JSON.parse(JSON.stringify(pattern));
+    assert.equal(saved.proficiencyLevel, level);
+    assert.equal(JSON.stringify([saved.pieces, saved.constructionGraph]), geometry);
+    instructions.set(
+      level,
+      pattern.techPack.assemblySteps.map((step) => step.instruction).join('\n'),
+    );
+  }
+  assert.equal(new Set(instructions.values()).size, 10);
+  assert.equal(
+    updateLocalGuide(pattern, 1)
+      .techPack.assemblySteps.map((step) => step.instruction)
+      .join('\n'),
+    instructions.get(1),
+  );
+});

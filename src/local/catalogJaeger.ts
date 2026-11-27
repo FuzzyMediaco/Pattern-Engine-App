@@ -43,7 +43,7 @@ export function jaegerGuide(pieces: PatternPiece[]) {
   );
   step(
     steps.darts,
-    'Close the front darts from their widest point to each tip. Shape the chest over a tailor’s ham. Match the canvas to each front at the shoulder, armhole and roll line. Baste the chest piece to the front canvas and pad-stitch the lapel over the roll line; keep the shaping instead of pressing it flat.',
+    'Close the front darts from their widest point to each tip. Shape the chest over a tailor’s ham. Match the canvas to each front at the shoulder, armhole and roll line. Baste the chest piece to the front canvas and pad-stitch the lapel over the roll line. Support the shaping on a ham while pressing.',
     'Front',
     ...canvas.slice(0, 2),
   );
@@ -400,11 +400,12 @@ function eased(
   step: string,
   limit: number,
   method: string,
+  orientation: 'same' | 'opposite',
 ) {
   const al = g.length(a),
     bl = g.length(b);
   if (Math.abs(al - bl) <= 1.5) {
-    g.join(label, a, b, step);
+    g.join(label, a, b, step, { orientation });
     return;
   }
   const ratio = al / bl;
@@ -415,6 +416,7 @@ function eased(
     return;
   }
   g.join(label, a, b, step, {
+    orientation,
     easeRatio: ratio,
     insertion: `${method} ${Math.abs(al - bl).toFixed(1)} mm along the longer panel between these matching points.`,
   });
@@ -508,6 +510,8 @@ export function buildJaeger(g: GraphBuilder, spec: ConfirmedDraftSpec) {
     );
     return;
   }
+  // Direction refers to the order of the two stored paths. Mirroring a fabric copy does not reverse its path indices.
+  const sameDirection = { orientation: 'same' as const };
   declareJaegerCollar(g);
   declareJaegerPockets(g);
   for (const copy of [0, 1]) {
@@ -545,6 +549,7 @@ export function buildJaeger(g: GraphBuilder, spec: ConfirmedDraftSpec) {
       steps.darts,
       {
         overlay: 'both',
+        orientation: 'same',
         insertion: 'Baste the canvas shoulder inside the matching shell before joining shoulders.',
       },
     );
@@ -555,6 +560,7 @@ export function buildJaeger(g: GraphBuilder, spec: ConfirmedDraftSpec) {
       steps.darts,
       {
         overlay: 'both',
+        orientation: 'same',
         insertion:
           'Catch the chest shield to the canvas at the shoulder, then pad-stitch over a ham.',
       },
@@ -587,8 +593,15 @@ export function buildJaeger(g: GraphBuilder, spec: ConfirmedDraftSpec) {
         steps.shell,
         0.035,
         'Shrink or ease',
+        'opposite',
       );
-      g.join(prefix + 'lower back side panel', b.edge(copy, 0, 2), s.edge(copy, 0, 2), steps.shell);
+      g.join(
+        prefix + 'lower back side panel',
+        b.edge(copy, 0, 2),
+        s.edge(copy, 0, 2),
+        steps.shell,
+        sameDirection,
+      );
       eased(
         g,
         prefix + 'back side-panel chest curve',
@@ -597,6 +610,7 @@ export function buildJaeger(g: GraphBuilder, spec: ConfirmedDraftSpec) {
         steps.shell,
         0.035,
         'Shrink or ease',
+        'same',
       );
       if (!copy)
         g.join(
@@ -604,9 +618,16 @@ export function buildJaeger(g: GraphBuilder, spec: ConfirmedDraftSpec) {
           b.edge(0, 7, 10),
           b.edge(1, 7, 10),
           steps.shell,
+          sameDirection,
         );
       if (label === 'shell')
-        g.join(prefix + 'shoulder', fore.edge(copy, 6), b.edge(copy, 5), steps.shell);
+        g.join(
+          prefix + 'shoulder',
+          fore.edge(copy, 6),
+          b.edge(copy, 5),
+          steps.shell,
+          sameDirection,
+        );
       else {
         const sh = b.edge(copy, 5),
           ln = lining.edge(copy, 8),
@@ -614,12 +635,19 @@ export function buildJaeger(g: GraphBuilder, spec: ConfirmedDraftSpec) {
         if (split <= 0 || split >= 1)
           g.block('The shoulder facing does not fit the measured back shoulder.');
         else {
-          g.join(prefix + 'shoulder to armhole', ln, part(g, sh, 0, split), steps.shell);
+          g.join(
+            prefix + 'shoulder to armhole',
+            ln,
+            part(g, sh, 0, split),
+            steps.shell,
+            sameDirection,
+          );
           g.join(
             prefix + 'shoulder to facing',
             facing.edge(copy, 0),
             part(g, sh, split, 1),
             steps.shell,
+            sameDirection,
           );
         }
       }
@@ -631,6 +659,7 @@ export function buildJaeger(g: GraphBuilder, spec: ConfirmedDraftSpec) {
         steps.sleeve,
         0.015,
         'Ease the elbow',
+        'same',
       );
       eased(
         g,
@@ -640,6 +669,7 @@ export function buildJaeger(g: GraphBuilder, spec: ConfirmedDraftSpec) {
         steps.sleeve,
         0.015,
         'Ease the longer sleeve side',
+        'same',
       );
       setSleeve(
         g,
@@ -667,32 +697,54 @@ export function buildJaeger(g: GraphBuilder, spec: ConfirmedDraftSpec) {
       front.edge(copy, 9, 13),
       facing.edge(copy, 3, 7),
       steps.facing,
+      sameDirection,
     );
     const rounded = front.edge(copy, 13),
       faced = facing.edge(copy, 7),
       cut = g.length(faced) / g.length(rounded);
     if (cut > 0 && cut < 1) {
-      g.join(side + ' rounded lower front facing', part(g, rounded, 0, cut), faced, steps.facing);
+      g.join(
+        side + ' rounded lower front facing',
+        part(g, rounded, 0, cut),
+        faced,
+        steps.facing,
+        sameDirection,
+      );
       g.join(
         side + ' rounded front lining hem',
         part(g, rounded, cut, 1),
         lining.edge(copy, 0),
         steps.finish,
+        sameDirection,
       );
     } else g.block('The lower facing exceeds the rounded front hem.');
-    g.join(side + ' front hem return', front.edge(copy, 14), lining.edge(copy, 1), steps.finish);
-    g.join(side + ' side hem return', sk.edge(copy, 8), sl.edge(copy, 8), steps.finish);
+    g.join(
+      side + ' front hem return',
+      front.edge(copy, 14),
+      lining.edge(copy, 1),
+      steps.finish,
+      sameDirection,
+    );
+    g.join(
+      side + ' side hem return',
+      sk.edge(copy, 8),
+      sl.edge(copy, 8),
+      steps.finish,
+      sameDirection,
+    );
     g.join(
       side + ' centre-back vent facing',
       bk.edge(copy, 10, bk.n - 1),
       bl.edge(copy, 10, bl.n - 1),
       steps.finish,
+      sameDirection,
     );
     g.join(
       side + ' back hem return',
       bk.edge(copy, bk.n - 1),
       bl.edge(copy, bl.n - 1),
       steps.finish,
+      sameDirection,
     );
     for (const [name, wrist] of [
       ['Topsleeve', 10],
@@ -705,12 +757,14 @@ export function buildJaeger(g: GraphBuilder, spec: ConfirmedDraftSpec) {
         upper.edge(copy, 0, 2),
         lower.edge(copy, 0, 2),
         steps.finish,
+        sameDirection,
       );
       g.join(
         side + ' ' + name + ' cuff return',
         upper.edge(copy, wrist, upper.n),
         lower.edge(copy, wrist, lower.n),
         steps.finish,
+        sameDirection,
       );
     }
   }

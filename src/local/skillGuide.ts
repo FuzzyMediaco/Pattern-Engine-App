@@ -155,20 +155,41 @@ export function instructionAtLevel(canonical: string, title: string, level: numb
     if (rank <= 4) return expanded + '\n\n' + check;
     return expanded;
   }
-  if (rank === 6) return canonical + '\n\n' + check;
+  if (rank === 6) {
+    // Keep an independent maker's checkpoints at preparation and final inspection.
+    return /^(?:check|test|cut|lay out|prepare)\b/i.test(title)
+      ? canonical + '\n\n' + check
+      : canonical;
+  }
   if (rank === 7) return canonical;
 
   const concise = canonical
     .replace(/\bmake sure (?:that )?/gi, 'check ')
     .replace(/\bin order to\b/gi, 'to')
     .replace(/\bthe (?:corresponding|matching)\b/gi, 'matching');
-  if (rank === 8) return concise;
+  if (rank === 8) {
+    // One operation per line, using full terms for orientation and allowances.
+    return concise
+      .replace(/\b(topstitch) along\b/gi, '$1')
+      .replace(/\bMatch both\b/g, 'Align both')
+      .replace(/\. (?=[A-Z])/g, '.\n');
+  }
+  if (rank === 9) {
+    // Keep the orientation verb and shorten the face names. The final level
+    // uses the fully contracted RST/WST and the shorter production phrasing.
+    return concise
+      .replace(/\bright sides together\b/gi, 'RS together')
+      .replace(/\bwrong sides together\b/gi, 'WS together')
+      .replace(/\bseam allowances?\b/gi, 'SA')
+      .replace(/\bcentre back\b/gi, 'CB')
+      .replace(/\bcentre front\b/gi, 'CF')
+      .replace(/\. (?=[A-Z])/g, '.\n');
+  }
 
   const workshop = concise
     .replace(/\bright sides together\b/gi, 'RST')
     .replace(/\bwrong sides together\b/gi, 'WST')
     .replace(/\bseam allowances?\b/gi, 'SA');
-  if (rank === 9) return workshop;
   return workshop
     .replace(/\b(?:then |carefully |gently )(?=sew|press|turn|trim|fold|place|stitch)/gi, '')
     .replace(/\bmillimet(?:er|re)s?\b/gi, 'mm')

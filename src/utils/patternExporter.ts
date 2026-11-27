@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf';
 import { requireExportable } from './exportReadiness';
+import { techPackLayoutPanels } from './techPackLayout';
 import { stitchMarksPath } from './stitchMarks';
 import { safePreviewUrl, sanitizeDiagramSvg } from '../local/librarySvg';
 import type { ConstructionMark, PaperFormat, PatternPiece, Point2D, UniversalPatternBundle } from '../types/pattern';
@@ -567,9 +568,14 @@ export async function exportTechPackPdf(pattern: UniversalPatternBundle) {
     if (piece.sewingNotes) write(piece.sewingNotes, 9);
   }
   for (const note of pattern.techPack.cuttingInstructions) write(note);
-  if (pattern.techPack.cuttingLayoutSvg) {
-    space(140); heading('Fabric cutting layout');
-    await drawDiagram(pattern.techPack.cuttingLayoutSvg, 120);
+  const maps=techPackLayoutPanels(pattern,width);
+  for(const [i,panel] of maps.entries()){
+    pdf.addPage(); y=22;
+    write(`Fabric cutting layout · ${panel.material}`,14,true);
+    write(`Panel ${i+1} of ${maps.length} · ${panel.span}`,9);
+    write('Use the numbered pieces to arrange the fabric. Cut from the full-size pattern sheets.',9);
+    await drawDiagram(panel.diagram,125);
+    for(const item of panel.key)write(item,9);
   }
   for (const step of pattern.techPack.assemblySteps) {
     space(step.diagramSvg ? 111 : 27);
