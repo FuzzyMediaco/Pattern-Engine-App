@@ -1,11 +1,9 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   Camera,
   Check,
   ClipboardList,
-  ExternalLink,
-  Globe,
   ImagePlus,
   Loader2,
   Mic,
@@ -17,6 +15,8 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { SkillControl } from './SkillControl';
+import ConstructionMeasurements from './ConstructionMeasurements';
 import { useLiveTranscription } from '../hooks/useLiveTranscription';
 import type {
   ConfirmedDraftSpec,
@@ -36,6 +36,7 @@ interface Props {
   rejectionCount: number;
   showQuizFailsafe: boolean;
   pendingSpec: ConfirmedDraftSpec | null;
+  onSpecChange: (spec: ConfirmedDraftSpec) => void;
   draftError?: string | null;
   isSending: boolean;
   isDrafting: boolean;
@@ -49,19 +50,11 @@ interface Props {
     imageBase64?: string;
     imageMimeType?: string;
     imagePreviewUrl?: string;
-    enableSearch: boolean;
+    sourceType?: 'voice' | 'image' | 'prompt';
   }) => Promise<void>;
   onRetryLastTurn: () => Promise<void>;
   onDraftFromSpec: (spec: ConfirmedDraftSpec) => Promise<void>;
   onNewSession: () => void;
-}
-
-function getProficiencyTierLabel(level: number): string {
-  if (level <= 2) return 'Brand-New';
-  if (level <= 4) return 'Beginner';
-  if (level <= 6) return 'Intermediate';
-  if (level <= 8) return 'Advanced';
-  return 'Master';
 }
 
 export const IntakeRail: React.FC<Props> = ({
@@ -75,6 +68,7 @@ export const IntakeRail: React.FC<Props> = ({
   rejectionCount,
   showQuizFailsafe,
   pendingSpec,
+  onSpecChange,
   draftError,
   isSending,
   isDrafting,
@@ -89,13 +83,25 @@ export const IntakeRail: React.FC<Props> = ({
   onNewSession,
 }) => {
   const [inputText, setInputText] = useState('');
-  const [enableSearch, setEnableSearch] = useState(true);
+  const [hasVoiceInput, setHasVoiceInput] = useState(false);
   const [attachedImage, setAttachedImage] = useState<{
     base64: string;
     mimeType: string;
     previewUrl: string;
   } | null>(null);
   const [showVoiceBar, setShowVoiceBar] = useState(false);
+
+  const streamRef = useRef<HTMLDivElement>(null);
+  const latestTurnRef = useRef<HTMLDivElement>(null);
+  const specCardRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const stream = streamRef.current;
+    const target = specCardRef.current || latestTurnRef.current;
+    if (!stream || !target || !stream.clientHeight) return;
+    const top = stream.scrollTop + target.getBoundingClientRect().top - stream.getBoundingClientRect().top - 12;
+    stream.scrollTo({ top, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  }, [messages.length, pendingSpec?.constructionId]);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
@@ -139,13 +145,14 @@ export const IntakeRail: React.FC<Props> = ({
     const img = attachedImage;
     setInputText('');
     setAttachedImage(null);
+    setHasVoiceInput(false);
 
     await onSendTurn({
       text: textToSend,
       imageBase64: img?.base64,
       imageMimeType: img?.mimeType,
       imagePreviewUrl: img?.previewUrl,
-      enableSearch,
+      sourceType: img ? 'image' : hasVoiceInput && !overrideText ? 'voice' : 'prompt',
     });
   };
 
@@ -162,27 +169,23 @@ export const IntakeRail: React.FC<Props> = ({
     const combined = [finalTranscript, interimTranscript].filter(Boolean).join(' ').trim();
     if (!combined) return;
     setInputText((prev) => (prev ? `${prev} ${combined}` : combined));
+    setHasVoiceInput(true);
     stopListening();
     clearTranscript();
     setShowVoiceBar(false);
   };
 
-  const skillNeedsRedraft =
-    Boolean(activePattern) &&
-    typeof activePattern?.proficiencyLevel === 'number' &&
-    activePattern.proficiencyLevel !== proficiencyLevel;
-
   return (
-    <div className="flex flex-col h-full bg-white/95 border border-[#EADFE6] rounded-2xl overflow-hidden shadow-xs">
+    <div className="flex flex-col h-full bg-paper/95 border border-line rounded-2xl overflow-hidden shadow-xs">
       {/* Top-Left Compact Tool Icon Bar */}
-      <div className="px-3 py-2 border-b border-[#EADFE6] bg-[#FDFBFC] flex items-center justify-between gap-2">
+      <div className="intake-toolbar px-3 py-2 border-b border-line bg-canvas flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={onOpenQuiz}
             title="Adaptive 10-Question Quiz"
             aria-label="Open 10-Question Adaptive Quiz"
-            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl border border-[#EADFE6] bg-white text-[#271C24] hover:border-[#9D5C7A] hover:text-[#9D5C7A] transition-colors"
+            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl border border-line bg-paper text-ink hover:border-accent hover:text-berry transition-colors"
           >
             <ClipboardList className="w-4 h-4" />
           </button>
@@ -190,12 +193,12 @@ export const IntakeRail: React.FC<Props> = ({
           <button
             type="button"
             onClick={toggleVoice}
-            title="Live Voice Transcription"
-            aria-label="Toggle Live Voice Transcription"
+            title="On-device dictation"
+            aria-label="Toggle On-device dictation"
             className={`min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl border transition-colors ${
               isListening
-                ? 'border-rose-500 bg-rose-50 text-rose-600'
-                : 'border-[#EADFE6] bg-white text-[#271C24] hover:border-[#9D5C7A] hover:text-[#9D5C7A]'
+                ? 'border-rose-500 bg-soft text-urgent'
+                : 'border-line bg-paper text-ink hover:border-accent hover:text-berry'
             }`}
           >
             {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
@@ -206,7 +209,7 @@ export const IntakeRail: React.FC<Props> = ({
             onClick={() => cameraInputRef.current?.click()}
             title="Take Photo with Camera"
             aria-label="Take Photo with Camera"
-            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl border border-[#EADFE6] bg-white text-[#271C24] hover:border-[#9D5C7A] hover:text-[#9D5C7A] transition-colors"
+            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl border border-line bg-paper text-ink hover:border-accent hover:text-berry transition-colors"
           >
             <Camera className="w-4 h-4" />
           </button>
@@ -216,42 +219,54 @@ export const IntakeRail: React.FC<Props> = ({
             onClick={() => fileInputRef.current?.click()}
             title="Upload Reference Image"
             aria-label="Upload Reference Image"
-            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl border border-[#EADFE6] bg-white text-[#271C24] hover:border-[#9D5C7A] hover:text-[#9D5C7A] transition-colors"
+            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl border border-line bg-paper text-ink hover:border-accent hover:text-berry transition-colors"
           >
             <ImagePlus className="w-4 h-4" />
           </button>
         </div>
 
         <div className="flex items-center gap-1.5">
-          <div className="flex items-center p-0.5 bg-[#F2E9EE] rounded-lg">
+          <div className="flex items-center p-0.5 bg-soft rounded-lg">
             <button
               type="button"
               onClick={() => onUnitSystemChange('in')}
+              aria-pressed={unitSystem==='in'}
+              aria-label="Inches"
               className={`min-h-[30px] px-2 text-xs font-mono rounded-md transition-colors ${
                 unitSystem === 'in'
-                  ? 'bg-white text-[#271C24] shadow-xs font-medium'
-                  : 'text-[#6E5A67]'
+                  ? 'bg-paper text-ink shadow-xs font-medium'
+                  : 'text-muted'
               }`}
             >
               in
             </button>
             <button
               type="button"
-              onClick={() => onUnitSystemChange('mm')}
+              onClick={() => onUnitSystemChange('cm')}
+              aria-pressed={unitSystem==='cm'}
+              aria-label="Centimetres"
               className={`min-h-[30px] px-2 text-xs font-mono rounded-md transition-colors ${
-                unitSystem === 'mm'
-                  ? 'bg-white text-[#271C24] shadow-xs font-medium'
-                  : 'text-[#6E5A67]'
+                unitSystem === 'cm'
+                  ? 'bg-paper text-ink shadow-xs font-medium'
+                  : 'text-muted'
               }`}
             >
-              mm
+              cm
             </button>
           </div>
 
           <button
             type="button"
-            onClick={onNewSession}
-            className="min-h-[34px] px-2.5 text-xs font-medium text-[#6E5A67] hover:text-[#271C24] border border-[#EADFE6] bg-white rounded-xl transition-colors"
+            onClick={() => {
+              setInputText('');
+              setAttachedImage(null);
+              setHasVoiceInput(false);
+              stopListening();
+              clearTranscript();
+              setShowVoiceBar(false);
+              onNewSession();
+            }}
+            className="min-h-[34px] px-2.5 text-xs font-medium text-muted hover:text-ink border border-line bg-paper rounded-xl transition-colors"
           >
             New
           </button>
@@ -262,7 +277,7 @@ export const IntakeRail: React.FC<Props> = ({
               onClick={onToggleStudio}
               title={isStudioOpen ? 'Switch to Chat-Only Focus' : 'Show Drafting Studio Grid'}
               aria-label={isStudioOpen ? 'Hide Drafting Studio Grid' : 'Show Drafting Studio Grid'}
-              className="hidden md:flex min-h-[34px] px-2.5 items-center gap-1.5 text-xs font-medium border border-[#EADFE6] bg-white text-[#6E5A67] hover:text-[#7C3F5B] hover:border-[#9D5C7A] rounded-xl transition-colors"
+              className="hidden md:flex min-h-[34px] px-2.5 items-center gap-1.5 text-xs font-medium border border-line bg-paper text-muted hover:text-berry hover:border-accent rounded-xl transition-colors"
             >
               {isStudioOpen ? (
                 <>
@@ -271,51 +286,13 @@ export const IntakeRail: React.FC<Props> = ({
                 </>
               ) : (
                 <>
-                  <PanelRightOpen className="w-3.5 h-3.5 text-[#9D5C7A]" />
+                  <PanelRightOpen className="w-3.5 h-3.5 text-berry" />
                   <span>Open Studio</span>
                 </>
               )}
             </button>
           )}
         </div>
-      </div>
-
-      {/* Sewing Proficiency Level Bar (1–10) */}
-      <div className="px-3.5 py-2 border-b border-[#EADFE6] bg-[#F9F4F7] flex items-center gap-3">
-        <div className="flex items-center gap-1.5 shrink-0">
-          <span className="text-[11px] font-medium text-[#6E5A67]">Skill</span>
-          <span className="text-[11px] font-mono tabular-nums font-semibold text-[#7C3F5B]">
-            {proficiencyLevel}/10
-          </span>
-          <span className="text-[11px] text-[#6E5A67]">
-            · {getProficiencyTierLabel(proficiencyLevel)}
-          </span>
-        </div>
-
-        <input
-          type="range"
-          min={1}
-          max={10}
-          step={1}
-          value={proficiencyLevel}
-          onChange={(e) => onProficiencyLevelChange(Number(e.target.value))}
-          aria-label="Sewing proficiency level from 1 (brand new) to 10 (master)"
-          title={`Sewing proficiency level ${proficiencyLevel}/10 (${getProficiencyTierLabel(
-            proficiencyLevel
-          )}). Level 1 simplifies all terms for brand-new beginners; Level 10 uses industrial CAD & atelier specs.`}
-          className="mauve-slider flex-1 h-1.5 cursor-pointer"
-        />
-
-        {skillNeedsRedraft && onRedraftAtLevel && (
-          <button
-            type="button"
-            onClick={onRedraftAtLevel}
-            disabled={isDrafting || isSending}
-            className="shrink-0 px-2.5 py-1 text-[11px] font-medium bg-[#9D5C7A] text-white rounded-lg hover:bg-[#7C3F5B] disabled:opacity-50 transition-colors"
-          >
-            Update Guide
-          </button>
-        )}
       </div>
 
       {/* Hidden File & Camera Inputs */}
@@ -337,11 +314,11 @@ export const IntakeRail: React.FC<Props> = ({
 
       {/* Live Audio Transcription Panel */}
       {(showVoiceBar || isListening || isConnecting || voiceError) && (
-        <div className="px-4 py-3 border-b border-[#EADFE6] bg-[#F6ECF1]/75 space-y-2">
+        <div className="px-4 py-3 border-b border-line bg-soft/75 space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[#271C24]">
+            <span className="text-xs font-semibold text-ink">
               {isConnecting
-                ? 'Connecting live transcription...'
+                ? 'Checking on-device dictation…'
                 : isListening
                 ? 'Listening — speak naturally'
                 : 'Voice Transcript'}
@@ -351,7 +328,7 @@ export const IntakeRail: React.FC<Props> = ({
                 <button
                   type="button"
                   onClick={applyVoiceTranscript}
-                  className="px-2.5 py-1 text-xs font-medium bg-[#9D5C7A] text-white rounded-lg hover:bg-[#7C3F5B] transition-colors"
+                  className="px-2.5 py-1 text-xs font-medium bg-action text-white rounded-lg hover:bg-action-hover transition-colors"
                 >
                   Insert Prompt
                 </button>
@@ -364,7 +341,7 @@ export const IntakeRail: React.FC<Props> = ({
                   setShowVoiceBar(false);
                 }}
                 aria-label="Close voice panel"
-                className="p-1 text-[#6E5A67] hover:text-[#271C24]"
+                className="p-1 text-muted hover:text-ink"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -372,16 +349,16 @@ export const IntakeRail: React.FC<Props> = ({
           </div>
 
           {voiceError ? (
-            <div className="text-xs text-rose-600">{voiceError}</div>
+            <div className="text-xs text-urgent">{voiceError}</div>
           ) : (
-            <div className="text-xs text-[#271C24] min-h-[28px] bg-white border border-[#EADFE6] rounded-xl px-3 py-2">
+            <div className="text-xs text-ink min-h-[28px] bg-paper border border-line rounded-xl px-3 py-2">
               {finalTranscript || interimTranscript ? (
                 <>
                   <span>{finalTranscript} </span>
-                  <span className="text-[#6E5A67] italic">{interimTranscript}</span>
+                  <span className="text-muted italic">{interimTranscript}</span>
                 </>
               ) : (
-                <span className="text-[#6E5A67]">
+                <span className="text-muted">
                   Describe what you want to sew, dimensions, or fabric notes...
                 </span>
               )}
@@ -390,31 +367,30 @@ export const IntakeRail: React.FC<Props> = ({
         </div>
       )}
 
+      {!pendingSpec && <SkillControl level={proficiencyLevel} onChange={onProficiencyLevelChange} applied={activePattern?.proficiencyLevel} onApply={activePattern ? onRedraftAtLevel : undefined} busy={isDrafting || isSending} />}
       {/* Conversation Stream */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+      <div ref={streamRef} className="flex-1 overflow-y-auto p-4 space-y-4">
         {messages.length === 0 && (
-          <div className="p-4 rounded-2xl border border-[#EADFE6] bg-[#F9F4F7] space-y-2.5">
-            <h3 className="text-sm font-display font-semibold text-[#271C24]">
-              Describe or Photograph Any Sewable Object
+          <div className="intake-welcome">
+            <h3 className="text-sm font-display font-semibold text-ink">
+              What would you like to sew?
             </h3>
-            <p className="text-xs text-[#6E5A67] leading-relaxed">
-              Send a photo, type any custom request, dictate hands-free with the mic, or tap the
-              top-left quiz icon for a guided 10-question adaptive spec. Instructions automatically
-              adapt to your Level {proficiencyLevel} ({getProficiencyTierLabel(proficiencyLevel)})
-              setting.
+            <p className="text-xs text-muted leading-relaxed">
+              Describe your idea or choose a project. You can add a photo and check each measurement before cutting.
             </p>
+            <button type="button" className="studio-primary" onClick={onOpenQuiz}><ClipboardList size={17}/> Choose a project</button>
             {showQuickOptions && (
               <div className="flex flex-wrap gap-1.5 pt-1">
                 {[
-                  'Structured pleated skirt in medium',
+                  'Gathered skirt, 28 in long',
                   'Stuffed octopus plushie (14 in)',
-                  'Waxed canvas roll-top backpack',
+                  'Canvas backpack with a pocket',
                 ].map((sample) => (
                   <button
                     type="button"
                     key={sample}
                     onClick={() => void handleSubmit(undefined, sample)}
-                    className="text-left px-3 py-1.5 text-xs border border-[#EADFE6] bg-white rounded-xl text-[#271C24] hover:border-[#9D5C7A] hover:text-[#7C3F5B] transition-colors"
+                    className="text-left px-3 py-1.5 text-xs border border-line bg-paper rounded-xl text-ink hover:border-accent hover:text-berry transition-colors"
                   >
                     {sample}
                   </button>
@@ -424,18 +400,19 @@ export const IntakeRail: React.FC<Props> = ({
           </div>
         )}
 
-        {messages.map((msg) => (
+        {messages.map((msg, index) => (
           <div
             key={msg.id}
+            ref={index === messages.length - 1 ? latestTurnRef : undefined}
             className={`space-y-2 ${msg.role === 'user' ? 'ml-6' : 'mr-2'}`}
           >
             <div
               className={`rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
                 msg.role === 'user'
-                  ? 'bg-[#3A2431] text-white shadow-xs'
+                  ? 'bg-fixed-plum text-white shadow-xs'
                   : msg.isError
-                  ? 'bg-amber-50/85 border border-amber-200 text-[#271C24]'
-                  : 'bg-[#F9F4F7] border border-[#EADFE6] text-[#271C24]'
+                  ? 'bg-soft/85 border border-edge text-ink'
+                  : 'bg-tinted border border-line text-ink'
               }`}
             >
               {msg.imagePreviewUrl && (
@@ -447,8 +424,8 @@ export const IntakeRail: React.FC<Props> = ({
               )}
               {msg.isError ? (
                 <div className="space-y-2">
-                  <div className="flex items-start gap-2 text-xs text-amber-900">
-                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div className="flex items-start gap-2 text-xs text-urgent">
+                    <AlertCircle className="w-4 h-4 text-urgent shrink-0 mt-0.5" />
                     <span>{msg.text}</span>
                   </div>
                   {msg.retryable !== false && (
@@ -456,7 +433,7 @@ export const IntakeRail: React.FC<Props> = ({
                       type="button"
                       onClick={() => void onRetryLastTurn()}
                       disabled={isSending || isDrafting}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white border border-amber-300 text-[#271C24] rounded-xl hover:border-[#9D5C7A] hover:text-[#7C3F5B] transition-colors disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-paper border border-edge text-ink rounded-xl hover:border-accent hover:text-berry transition-colors disabled:opacity-50"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                       <span>Retry Request</span>
@@ -468,39 +445,20 @@ export const IntakeRail: React.FC<Props> = ({
               )}
 
               {msg.identifiedObject && (
-                <div className="mt-2.5 pt-2.5 border-t border-[#EADFE6] space-y-1 text-xs">
-                  <div className="font-semibold text-[#271C24]">
+                <div className="mt-2.5 pt-2.5 border-t border-line space-y-1 text-xs">
+                  <div className="font-semibold text-ink">
                     Identified: {msg.identifiedObject.objectName}
                   </div>
-                  <div className="text-[#6E5A67]">
+                  <div className="text-muted">
                     {msg.identifiedObject.category} · {msg.identifiedObject.subSilhouette} ·
                     Color: {msg.identifiedObject.primaryColor}
                   </div>
-                  <div className="text-[#6E5A67]">
+                  <div className="text-muted">
                     Panels: {msg.identifiedObject.constructionPanels.join(', ')}
                   </div>
                 </div>
               )}
 
-              {msg.searchCitations && msg.searchCitations.length > 0 && (
-                <div className="mt-2.5 pt-2 border-t border-[#EADFE6] space-y-1">
-                  <div className="text-[11px] font-medium text-[#6E5A67]">Sources</div>
-                  <div className="flex flex-wrap gap-2">
-                    {msg.searchCitations.map((c, ci) => (
-                      <a
-                        key={ci}
-                        href={c.uri}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-[11px] text-[#7C3F5B] hover:underline"
-                      >
-                        <span className="truncate max-w-[180px]">{c.title}</span>
-                        <ExternalLink className="w-3 h-3 shrink-0" />
-                      </a>
-                    ))}
-                  </div>
-                </div>
-              )}
             </div>
 
             {showQuickOptions &&
@@ -514,7 +472,7 @@ export const IntakeRail: React.FC<Props> = ({
                       key={oi}
                       onClick={() => void handleSubmit(undefined, opt)}
                       disabled={isSending || isDrafting}
-                      className="min-h-[34px] px-3 py-1.5 text-xs font-medium bg-white border border-[#EADFE6] rounded-xl text-[#271C24] hover:border-[#9D5C7A] hover:text-[#7C3F5B] transition-colors disabled:opacity-50"
+                      className="min-h-[34px] px-3 py-1.5 text-xs font-medium bg-paper border border-line rounded-xl text-ink hover:border-accent hover:text-berry transition-colors disabled:opacity-50"
                     >
                       {opt}
                     </button>
@@ -526,18 +484,18 @@ export const IntakeRail: React.FC<Props> = ({
 
         {/* 2-Strike Adaptive Quiz Fail-Safe Card */}
         {(showQuizFailsafe || rejectionCount >= 2) && (
-          <div className="p-3.5 rounded-2xl border border-[#DFC6D3] bg-[#F6ECF1]/75 space-y-2">
-            <div className="text-xs font-semibold text-[#271C24]">
+          <div className="p-3.5 rounded-2xl border border-edge bg-soft/75 space-y-2">
+            <div className="text-xs font-semibold text-ink">
               Let&apos;s pinpoint this quickly with the 10-question adaptive quiz
             </div>
-            <p className="text-xs text-[#6E5A67]">
+            <p className="text-xs text-muted">
               Each question adapts to your previous answer so we lock down the exact sewable object
               and construction details before drafting.
             </p>
             <button
               type="button"
               onClick={onOpenQuiz}
-              className="min-h-[40px] px-3.5 py-2 text-xs font-medium bg-[#9D5C7A] text-white rounded-xl hover:bg-[#7C3F5B] transition-colors flex items-center gap-1.5"
+              className="min-h-[40px] px-3.5 py-2 text-xs font-medium bg-action text-white rounded-xl hover:bg-action-hover transition-colors flex items-center gap-1.5"
             >
               <ClipboardList className="w-3.5 h-3.5" />
               <span>Launch Adaptive Quiz</span>
@@ -545,32 +503,65 @@ export const IntakeRail: React.FC<Props> = ({
           </div>
         )}
 
+        {!pendingSpec && activePattern?.draftSpec && (
+          <button type="button" disabled={isDrafting || isSending}
+            className="w-full rounded-xl border border-edge bg-paper px-3 py-2.5 text-xs font-medium text-berry"
+            onClick={() => onSpecChange({ ...activePattern.draftSpec!, unitSystem })}>
+            Edit dimensions and components
+          </button>
+        )}
+
         {/* Ready-to-Draft Confirmation Card */}
         {pendingSpec && (
-          <div className="p-3.5 rounded-2xl border border-[#DFC6D3] bg-[#F9F4F7] space-y-2">
+          <div ref={specCardRef} className="p-3.5 rounded-2xl border border-edge bg-tinted space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-[#271C24]">
-                Ready to Draft: {pendingSpec.objectName}
+              <span className="text-xs font-semibold text-ink">
+                Measurements for {pendingSpec.objectName}
               </span>
-              <span className="text-xs font-mono tabular-nums text-[#6E5A67]">
-                {pendingSpec.seamAllowanceMm}mm SA
+              <span className="text-xs font-mono tabular-nums text-muted">
+                {pendingSpec.seamAllowanceMm} mm seam
               </span>
             </div>
-            <div className="text-xs text-[#6E5A67]">
+            <div className="text-xs text-muted">
               {pendingSpec.subSilhouette} · {pendingSpec.targetDimensionsSummary} ·{' '}
               {pendingSpec.fabricType}
             </div>
+            <label className="block text-xs font-medium text-ink">Project name
+              <input value={pendingSpec.objectName} maxLength={100}
+                onChange={e => onSpecChange({ ...pendingSpec, objectName: e.target.value })}
+                className="mt-1 block w-full rounded-lg border border-edge bg-paper px-2.5 py-2 text-sm" />
+            </label>
+            {pendingSpec.sourceType === 'image' && (
+              <label className="block space-y-1 text-xs text-muted">
+                <span>Preview fabric color</span>
+                <input
+                  type="text" value={pendingSpec.primaryColor} maxLength={60}
+                  onChange={e => onSpecChange({...pendingSpec,primaryColor:e.target.value})}
+                  className="block min-h-9 w-full rounded-lg border border-edge bg-paper px-2 text-ink"
+                />
+              </label>
+            )}
+            <ConstructionMeasurements spec={pendingSpec} onChange={onSpecChange} />
+            <label className="studio-field-label">Fabric
+              <input className="studio-input" value={pendingSpec.fabricType} maxLength={250}
+                onChange={e=>onSpecChange({...pendingSpec,fabricType:e.target.value})} />
+            </label>
+            <SkillControl level={proficiencyLevel} onChange={onProficiencyLevelChange} />
             {draftError && (
-              <div className="p-2.5 rounded-xl border border-amber-200 bg-amber-50 text-xs text-amber-900 flex items-start gap-2">
-                <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+              <div className="p-2.5 rounded-xl border border-edge bg-soft text-xs text-urgent flex items-start gap-2">
+                <AlertCircle className="w-3.5 h-3.5 text-urgent shrink-0 mt-0.5" />
                 <span>{draftError}</span>
               </div>
             )}
             <button
               type="button"
-              onClick={() => void onDraftFromSpec(pendingSpec)}
+              onClick={() => {
+                const invalid = specCardRef.current?.querySelector<HTMLInputElement>('input:invalid, select:invalid');
+                if (invalid) {invalid.focus();invalid.reportValidity();return;}
+                void onDraftFromSpec(pendingSpec);
+              }}
               disabled={isDrafting}
-              className="w-full min-h-[42px] px-4 py-2 text-xs font-medium bg-[#9D5C7A] text-white rounded-xl hover:bg-[#7C3F5B] transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+              className="w-full min-h-[42px] px-4 py-2 text-xs font-medium bg-action text-white rounded-xl hover:bg-action-hover transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
             >
               {isDrafting ? (
                 <>
@@ -585,7 +576,7 @@ export const IntakeRail: React.FC<Props> = ({
                     <Check className="w-3.5 h-3.5" />
                   )}
                   <span>
-                    {draftError ? 'Retry Pattern Generation' : 'Generate Full Pattern & Tech Pack'}
+                    {draftError ? 'Retry Pattern Generation' : 'Preview pattern'}
                   </span>
                 </>
               )}
@@ -594,8 +585,8 @@ export const IntakeRail: React.FC<Props> = ({
         )}
 
         {isSending && (
-          <div className="flex items-center gap-2 text-xs text-[#6E5A67] px-1">
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#9D5C7A]" />
+          <div className="flex items-center gap-2 text-xs text-muted px-1">
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-berry" />
             <span>Analyzing input...</span>
           </div>
         )}
@@ -604,23 +595,23 @@ export const IntakeRail: React.FC<Props> = ({
       {/* Bottom Multimodal Composer */}
       <form
         onSubmit={(e) => void handleSubmit(e)}
-        className="p-3 border-t border-[#EADFE6] bg-[#FDFBFC] space-y-2"
+        className="p-3 border-t border-line bg-canvas space-y-2"
       >
         {attachedImage && (
-          <div className="flex items-center gap-2.5 p-2 bg-white border border-[#EADFE6] rounded-xl">
+          <div className="flex items-center gap-2.5 p-2 bg-paper border border-line rounded-xl">
             <img
               src={attachedImage.previewUrl}
               alt="Attached preview"
-              className="w-11 h-11 object-cover rounded-lg border border-[#EADFE6]"
+              className="w-11 h-11 object-cover rounded-lg border border-line"
             />
-            <div className="flex-1 text-xs text-[#6E5A67] truncate">
-              Photo ready for object identification
+            <div className="flex-1 text-xs text-muted truncate">
+              Reference photo ready for outline and color sampling
             </div>
             <button
               type="button"
               onClick={() => setAttachedImage(null)}
               aria-label="Remove attached photo"
-              className="p-1.5 text-[#6E5A67] hover:text-[#271C24]"
+              className="p-1.5 text-muted hover:text-ink"
             >
               <X className="w-4 h-4" />
             </button>
@@ -632,37 +623,26 @@ export const IntakeRail: React.FC<Props> = ({
             type="text"
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
-            placeholder="Describe any sewable object or ask about sizing..."
-            className="flex-1 min-h-[44px] px-3.5 py-2 text-sm bg-white border border-[#EADFE6] rounded-xl text-[#271C24] placeholder:text-[#9A8592] focus:outline-none focus:border-[#9D5C7A]"
+            aria-label="Project description" placeholder="Describe your project and its dimensions…"
+            className="flex-1 min-h-[44px] px-3.5 py-2 text-sm bg-paper border border-line rounded-xl text-ink placeholder:text-muted focus:outline-none focus:border-accent"
           />
           <button
             type="submit"
             disabled={isSending || isDrafting || (!inputText.trim() && !attachedImage)}
             aria-label="Send"
-            className="min-h-[44px] min-w-[44px] px-3.5 flex items-center justify-center bg-[#9D5C7A] text-white rounded-xl hover:bg-[#7C3F5B] disabled:opacity-40 transition-colors"
+            className="min-h-[44px] min-w-[44px] px-3.5 flex items-center justify-center bg-action text-white rounded-xl hover:bg-action-hover disabled:opacity-40 transition-colors"
           >
             <Send className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#6E5A67] px-0.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted px-0.5">
           <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setEnableSearch((v) => !v)}
-              className={`inline-flex items-center gap-1 transition-colors ${
-                enableSearch ? 'text-[#7C3F5B] font-medium' : 'text-[#6E5A67]'
-              }`}
-            >
-              <Globe className="w-3 h-3" />
-              <span>Search: {enableSearch ? 'On' : 'Off'}</span>
-            </button>
-
             <button
               type="button"
               onClick={onToggleQuickOptions}
               className={`inline-flex items-center gap-1 transition-colors ${
-                showQuickOptions ? 'text-[#7C3F5B] font-medium' : 'text-[#6E5A67]'
+                showQuickOptions ? 'text-berry font-medium' : 'text-muted'
               }`}
               title="Show or hide suggested quick-reply buttons on assistant responses"
             >

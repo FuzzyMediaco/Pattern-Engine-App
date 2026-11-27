@@ -10,15 +10,17 @@ import {
   RotateCcw,
   RotateCw,
   Scissors,
-  Sparkles,
 } from 'lucide-react';
-import type { PatternPiece, Piece3DMaterialFinish, UniversalPatternBundle } from '../types/pattern';
+import { buildAssemblyPiece, scaleForPattern, pieceColor } from '../utils/assemblyPreview';
+import { sewnDetails } from '../utils/sewnForms';
+import type { Piece3DMaterialFinish, UniversalPatternBundle } from '../types/pattern';
 
 interface Object3DViewerProps {
   pattern: UniversalPatternBundle;
   selectedPieceKey: string | null;
   onSelectPiece: (pieceKey: string | null) => void;
   focusTriggerNonce?: number;
+  previewUrl?: string;
 }
 
 interface PieceInstanceEntry {
@@ -79,7 +81,7 @@ function createTextileTexture(
       } else if (isKnit) {
         delta = (Math.sin(x * 0.45) * grainAmp * 0.85);
       } else if (isPlush) {
-        delta = (Math.sin(x * 0.31) * Math.cos(y * 0.29) * grainAmp + (Math.random() - 0.5) * 10);
+        delta = (Math.sin(x * 0.31) * Math.cos(y * 0.29) * grainAmp + Math.sin(x * 12.07 + y * 19.31) * 5);
       } else {
         delta = (((x % 4 === 0) !== (y % 4 === 0) ? 1 : -1) * grainAmp * 0.65);
       }
@@ -138,152 +140,18 @@ function createPedestalShadowTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/**
- * Converts a 2D pattern piece outline (verticesMm) into a sculpted 3D mesh geometry
- * with cloth thickness, stuffed puffing (for plush/cushions/limbs), and cylindrical/spherical curvature.
- */
-function buildSculptedPieceGeometry(piece: PatternPiece, globalScaleFactor: number): {
-  geometry: THREE.BufferGeometry;
-  seamLineGeometry: THREE.BufferGeometry;
-} {
-  const spec3D = piece.assembly3D;
-  const pts = piece.verticesMm && piece.verticesMm.length >= 3
-    ? piece.verticesMm
-    : [
-        { x: 0, y: 0 },
-        { x: piece.widthMm, y: 0 },
-        { x: piece.widthMm, y: piece.heightMm },
-        { x: 0, y: piece.heightMm },
-      ];
-
-  const cx = piece.widthMm / 2;
-  const cy = piece.heightMm / 2;
-  const halfW = Math.max(10, piece.widthMm / 2) * globalScaleFactor;
-  const halfH = Math.max(10, piece.heightMm / 2) * globalScaleFactor;
-
-  const shape = new THREE.Shape();
-  const seamPts: THREE.Vector3[] = [];
-
-  pts.forEach((pt, i) => {
-    // Flip Y so top of pattern is +Y in 3D
-    const sx = (pt.x - cx) * globalScaleFactor;
-    const sy = -(pt.y - cy) * globalScaleFactor;
-    if (i === 0) shape.moveTo(sx, sy);
-    else shape.lineTo(sx, sy);
-    seamPts.push(new THREE.Vector3(sx, sy, 0));
-  });
-  shape.closePath();
-  if (seamPts.length > 0) seamPts.push(seamPts[0].clone());
-
-  const thicknessMm = spec3D?.thicknessMm ?? 4;
-  const depthWorld = Math.max(0.008, Math.min(0.24, thicknessMm * 0.0022));
-  const isStuffed =
-    thicknessMm >= 14 ||
-    spec3D?.formType === 'stuffed-cushion' ||
-    spec3D?.formType === 'tapered-limb' ||
-    spec3D?.formType === 'dome-gore';
-
-  const geometry = new THREE.ExtrudeGeometry(shape, {
-    depth: depthWorld,
-    bevelEnabled: isStuffed,
-    bevelThickness: isStuffed ? depthWorld * 0.55 : 0.002,
-    bevelSize: isStuffed ? Math.min(halfW, halfH) * 0.14 : 0.002,
-    bevelSegments: isStuffed ? 3 : 1,
-    curveSegments: 14,
-  });
-
-  // Center depth around z = 0
-  geometry.translate(0, 0, -depthWorld / 2);
-
-  const bendRad = THREE.MathUtils.degToRad(spec3D?.bendAngleDeg ?? 35);
-  const posAttr = geometry.attributes.position;
-  const formType = spec3D?.formType ?? 'curved-panel';
-
-  const deformPoint = (x: number, y: number, z: number): [number, number, number] => {
-    const nx = halfW > 0.001 ? Math.max(-1, Math.min(1, x / halfW)) : 0;
-    const ny = halfH > 0.001 ? Math.max(-1, Math.min(1, y / halfH)) : 0;
-
-    // Stuffed organic puffing from center toward edges
-    let outZ = z;
-    if (isStuffed) {
-      const radial = Math.min(1, Math.hypot(nx, ny));
-      const domePuff = Math.cos(radial * Math.PI * 0.5) * depthWorld * 0.85;
-      outZ += Math.sign(z || 1) * domePuff;
-    }
-
-    // Apply form-specific curvature
-    if (formType === 'dome-gore') {
-      // Curve both horizontally & vertically into a spherical segment
-      const theta = nx * (bendRad * 0.5);
-      const phi = ny * (Math.abs(bendRad) * 0.42);
-      const rX = Math.abs(bendRad) > 0.1 ? halfW / Math.max(0.25, Math.abs(bendRad * 0.5)) : 1.0;
-      const curX = Math.sin(theta) * (rX + outZ);
-      const curZ = (Math.cos(theta) - 1) * rX + Math.cos(phi) * 0.04 + outZ;
-      const curY = y + (Math.cos(ny * 1.1) - 0.5) * 0.02;
-      return [curX, curY, curZ];
-    }
-
-    if (formType === 'pleated-skirt-panel') {
-      const theta = nx * (bendRad * 0.5);
-      const r = Math.abs(bendRad) > 0.08 ? halfW / Math.abs(bendRad * 0.5) : 1.0;
-      const flare = (1 - ny) * 0.09;
-      const pleatRipple = Math.sin(nx * Math.PI * 5) * 0.014 * (1 - ny * 0.5);
-      const curX = Math.sin(theta) * (r + flare + outZ + pleatRipple);
-      const curZ = (Math.cos(theta) - 1) * r + outZ + flare * 0.6 + pleatRipple;
-      return [curX, y, curZ];
-    }
-
-    if (formType === 'tapered-limb') {
-      // Slightly curl limb gracefully along its Y length while curving cross-section around X
-      const lengthCurl = (1 - ny) * 0.35;
-      const crossR = halfW / Math.max(0.4, Math.abs(bendRad * 0.5));
-      const theta = nx * (bendRad * 0.48);
-      const curX = Math.sin(theta) * (crossR + outZ);
-      const curZ = (Math.cos(theta) - 1) * crossR + outZ + Math.sin(lengthCurl) * 0.16;
-      return [curX, y, curZ];
-    }
-
-    if (Math.abs(bendRad) > 0.05) {
-      // Standard cylindrical wrap (tubes, curved front/back panels, straps, gussets)
-      const halfArc = bendRad * 0.5;
-      const r = halfW / Math.max(0.2, Math.abs(halfArc));
-      const theta = nx * halfArc;
-      const curX = Math.sin(theta) * (r + outZ);
-      const curZ = Math.sign(bendRad) * (Math.cos(theta) - 1) * r + outZ;
-      return [curX, y, curZ];
-    }
-
-    return [x, y, outZ];
-  };
-
-  for (let i = 0; i < posAttr.count; i++) {
-    const [dx, dy, dz] = deformPoint(posAttr.getX(i), posAttr.getY(i), posAttr.getZ(i));
-    posAttr.setXYZ(i, dx, dy, dz);
-  }
-  posAttr.needsUpdate = true;
-  geometry.computeVertexNormals();
-
-  // Build matching deformed seam overlay loop lifted 2mm above outer face
-  const deformedSeam = seamPts.map((p) => {
-    const [dx, dy, dz] = deformPoint(p.x, p.y, depthWorld * 0.55 + 0.003);
-    return new THREE.Vector3(dx, dy, dz);
-  });
-  const seamLineGeometry = new THREE.BufferGeometry().setFromPoints(deformedSeam);
-
-  return { geometry, seamLineGeometry };
-}
-
 export const Object3DViewer: React.FC<Object3DViewerProps> = ({
   pattern,
   selectedPieceKey,
   onSelectPiece,
   focusTriggerNonce = 0,
+  previewUrl,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [explodeFactor, setExplodeFactor] = useState(0);
   const [autoRotate, setAutoRotate] = useState(false);
   const [showSeamLines, setShowSeamLines] = useState(true);
-  const [controlsCollapsed, setControlsCollapsed] = useState(false);
+  const [controlsCollapsed, setControlsCollapsed] = useState(() => window.matchMedia('(max-width: 767px)').matches);
   const [hoveredPieceName, setHoveredPieceName] = useState<string | null>(null);
   const [webglError, setWebglError] = useState<string | null>(null);
 
@@ -412,11 +280,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
       scene.add(pedestalGroup);
 
       // Compute uniform scale so largest pattern piece sits nicely in the ~1.4m showcase space
-      const maxPieceDimMm = Math.max(
-        180,
-        ...pattern.pieces.map((p) => Math.max(p.widthMm || 120, p.heightMm || 120))
-      );
-      const globalScaleFactor = 0.78 / maxPieceDimMm;
+      const globalScaleFactor = scaleForPattern(pattern.pieces);
 
       const modelGroup = new THREE.Group();
       const pieceInstances: PieceInstanceEntry[] = [];
@@ -429,11 +293,11 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
 
       pattern.pieces.forEach((piece) => {
         const spec3D = piece.assembly3D;
-        const { geometry, seamLineGeometry } = buildSculptedPieceGeometry(piece, globalScaleFactor);
+        const { geometry, seamLineGeometry, instances, scale } = buildAssemblyPiece(pattern, piece, globalScaleFactor);
         disposableGeos.push(geometry, seamLineGeometry);
 
         const texInfo = createTextileTexture(
-          spec3D?.colorHex || '#B8849C',
+          pieceColor(piece, pattern.primaryColor),
           spec3D?.materialFinish,
           maxAniso
         );
@@ -458,32 +322,29 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         });
         disposableMats.push(seamMat);
 
-        const radCount = Math.max(1, spec3D?.radialInstances || 1);
-        const radRadius = spec3D?.radialRadius || 0;
-        const radTilt = THREE.MathUtils.degToRad(spec3D?.radialTiltDeg || 0);
-        const mirrorDup = Boolean(spec3D?.mirrorDuplicate && radCount === 1);
-
-        const spawnVariant = (
-          posOffset: THREE.Vector3,
-          rotEuler: THREE.Euler,
-          explodeVec: THREE.Vector3
-        ) => {
+        const details = sewnDetails(pattern, piece, globalScaleFactor);
+        disposableGeos.push(...details);
+        for (const [index, { position: posOffset, rotation: rotEuler, explode: explodeVec }] of instances.entries()) {
           const mesh = new THREE.Mesh(geometry, mat);
           mesh.castShadow = !software;
           mesh.receiveShadow = !software;
           mesh.position.copy(posOffset);
           mesh.rotation.copy(rotEuler);
-          const sc = spec3D?.scale || { x: 1, y: 1, z: 1 };
-          mesh.scale.set(sc.x, sc.y, sc.z);
+          mesh.scale.copy(scale);
           mesh.userData = {
             pieceKey: piece.pieceKey,
             pieceName: piece.name,
-            baseColorHex: spec3D?.colorHex || '#B8849C',
+            baseColorHex: pieceColor(piece, pattern.primaryColor),
           };
 
           const seamLine = new THREE.Line(seamLineGeometry, seamMat);
           seamLine.visible = showSeamRef.current;
           mesh.add(seamLine);
+          if (index === 0 && details.length) {
+            const thread = new THREE.LineBasicMaterial({ color: '#442E3A' });
+            disposableMats.push(thread);
+            for (const line of details) mesh.add(new THREE.Line(line, thread));
+          }
 
           modelGroup.add(mesh);
           interactiveMeshes.push(mesh);
@@ -495,52 +356,6 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
             baseScale: mesh.scale.clone(),
             pieceKey: piece.pieceKey,
           });
-        };
-
-        const basePos = new THREE.Vector3(
-          spec3D?.position.x ?? 0,
-          spec3D?.position.y ?? 0.72,
-          spec3D?.position.z ?? 0
-        );
-        const baseRot = new THREE.Euler(
-          THREE.MathUtils.degToRad(spec3D?.rotationDeg.x ?? 0),
-          THREE.MathUtils.degToRad(spec3D?.rotationDeg.y ?? 0),
-          THREE.MathUtils.degToRad(spec3D?.rotationDeg.z ?? 0)
-        );
-        const baseExplode = new THREE.Vector3(
-          spec3D?.explodeOffset?.x ?? 0,
-          spec3D?.explodeOffset?.y ?? 0.15,
-          spec3D?.explodeOffset?.z ?? 0.35
-        );
-
-        if (radCount > 1) {
-          for (let r = 0; r < radCount; r++) {
-            const angle = (r / radCount) * Math.PI * 2;
-            const pos = new THREE.Vector3(
-              basePos.x + Math.sin(angle) * radRadius,
-              basePos.y,
-              basePos.z + Math.cos(angle) * radRadius
-            );
-            const rot = new THREE.Euler(
-              radTilt || baseRot.x,
-              angle,
-              baseRot.z
-            );
-            const exp = new THREE.Vector3(
-              Math.sin(angle) * 0.42 + baseExplode.x * 0.3,
-              baseExplode.y,
-              Math.cos(angle) * 0.42 + baseExplode.z * 0.3
-            );
-            spawnVariant(pos, rot, exp);
-          }
-        } else {
-          spawnVariant(basePos, baseRot, baseExplode);
-          if (mirrorDup) {
-            const mPos = new THREE.Vector3(-basePos.x || -0.22, basePos.y, basePos.z);
-            const mRot = new THREE.Euler(baseRot.x, -baseRot.y, -baseRot.z);
-            const mExp = new THREE.Vector3(-baseExplode.x || -0.45, baseExplode.y, baseExplode.z);
-            spawnVariant(mPos, mRot, mExp);
-          }
         }
       });
 
@@ -566,27 +381,28 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
       _box.setFromObject(modelGroup);
       const modelCenter = _box.isEmpty() ? new THREE.Vector3(0, 0.55, 0) : _box.getCenter(new THREE.Vector3());
       const modelSphere = _box.isEmpty() ? new THREE.Sphere(modelCenter, 0.7) : _box.getBoundingSphere(new THREE.Sphere());
-      const defaultCamDist = Math.max(1.55, modelSphere.radius * 2.5);
-      const defaultCamPos = new THREE.Vector3(
-        modelCenter.x + defaultCamDist * 0.55,
-        modelCenter.y + defaultCamDist * 0.36,
-        modelCenter.z + defaultCamDist * 0.85
-      );
-
       const camera = new THREE.PerspectiveCamera(
         38,
         (container.clientWidth || 640) / Math.max(1, container.clientHeight || 480),
         0.05,
-        30
+        60
       );
+      const fitDistance = (radius: number) => {
+        const vertical = THREE.MathUtils.degToRad(camera.fov / 2);
+        const horizontal = Math.atan(Math.tan(vertical) * camera.aspect);
+        return Math.max(0.6, radius * 1.1 / Math.sin(Math.min(vertical, horizontal)));
+      };
+      const homeDirection = new THREE.Vector3(0.55, 0.36, 0.85).normalize();
+      const defaultCamPos = modelCenter.clone().addScaledVector(homeDirection, fitDistance(modelSphere.radius));
       camera.position.copy(defaultCamPos);
 
       const controls = new OrbitControls(camera, renderer.domElement);
       controls.target.copy(modelCenter);
-      controls.enableDamping = !software;
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      controls.enableDamping = !software && !reducedMotion.matches;
       controls.dampingFactor = 0.08;
       controls.minDistance = 0.65;
-      controls.maxDistance = 5.5;
+      controls.maxDistance = Math.max(5.5, fitDistance(modelSphere.radius) * 3);
       controls.maxPolarAngle = Math.PI * 0.52;
       controls.update();
 
@@ -626,7 +442,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         _vecB.normalize();
 
         _box.getBoundingSphere(_sphere);
-        const focusDist = Math.max(1.05, Math.min(2.2, _sphere.radius * 3.4));
+        const focusDist = fitDistance(_sphere.radius);
         desiredCamPos.copy(_vecA).addScaledVector(_vecB, focusDist);
         desiredCamPos.y = Math.max(0.28, desiredCamPos.y);
         isFocusing = true;
@@ -761,8 +577,13 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
           if (!container) return;
           const w = Math.max(100, container.clientWidth);
           const h = Math.max(100, container.clientHeight);
+          const oldDistance = fitDistance(modelSphere.radius);
           camera.aspect = w / h;
           camera.updateProjectionMatrix();
+          const homeDistance = fitDistance(modelSphere.radius);
+          controls.maxDistance = Math.max(5.5, homeDistance * 3);
+          defaultCamPos.copy(modelCenter).addScaledVector(homeDirection, homeDistance);
+          camera.position.sub(controls.target).multiplyScalar(homeDistance / oldDistance).add(controls.target);
           renderer.setSize(w, h);
           scheduleRender();
         });
@@ -812,7 +633,11 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
 
         let keepAnimating = false;
 
-        if (isFocusing) {
+        if (isFocusing && reducedMotion.matches) {
+          controls.target.copy(desiredTarget);
+          camera.position.copy(desiredCamPos);
+          isFocusing = false;
+        } else if (isFocusing) {
           controls.target.x = THREE.MathUtils.damp(controls.target.x, desiredTarget.x, 7, dt);
           controls.target.y = THREE.MathUtils.damp(controls.target.y, desiredTarget.y, 7, dt);
           controls.target.z = THREE.MathUtils.damp(controls.target.z, desiredTarget.z, 7, dt);
@@ -900,28 +725,27 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
 
   if (webglError) {
     return (
-      <div className="h-full w-full flex items-center justify-center p-6 text-center bg-[#FAF6F8]">
-        <div className="max-w-sm rounded-2xl border border-[#EADFE6] bg-white p-6 shadow-sm">
-          <Sparkles className="w-6 h-6 text-[#9D5C7A] mx-auto mb-2" />
-          <p className="text-sm font-medium text-[#271C24]">3D Viewport Unavailable</p>
-          <p className="text-xs text-[#6E5A67] mt-1">{webglError}</p>
-        </div>
-      </div>
+      <figure className="relative flex h-full min-h-56 w-full items-center justify-center bg-tinted">
+        {previewUrl && <img src={previewUrl} alt={`Assembly of ${pattern.title}`} className="absolute inset-0 h-full w-full object-contain" />}
+        <figcaption className="absolute bottom-3 rounded-lg bg-paper/95 px-3 py-1.5 text-xs text-muted">
+          Approximate assembly · Static view
+        </figcaption>
+      </figure>
     );
   }
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[#FAF6F8] select-none">
+    <div className="relative h-full w-full overflow-hidden bg-tinted select-none">
       {/* Three.js Canvas Mount */}
       <div ref={mountRef} className="h-full w-full" />
 
       {/* Lightweight Top Corner Part Readout (no blur over WebGL canvas) */}
       <div className="pointer-events-none absolute top-3.5 left-3.5 right-3.5 flex items-start justify-between gap-2">
-        <div className="rounded-lg border border-[#EADFE6] bg-white/95 px-3 py-1.5 shadow-sm">
-          <div className="text-[11px] font-medium text-[#7C3F5B]">
-            360° Interactive Model · Drag to orbit, scroll to zoom
+        <div className="rounded-lg border border-line bg-paper/95 px-3 py-1.5 shadow-sm">
+          <div className="text-xs font-medium text-berry">
+            Approximate assembly · Drag to turn, scroll to zoom
           </div>
-          <div className="text-xs font-semibold text-[#271C24] mt-0.5">
+          <div className="text-xs font-semibold text-ink mt-0.5">
             {hoveredPieceName
               ? `Click to inspect: ${hoveredPieceName}`
               : selectedPieceKey
@@ -936,15 +760,15 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         {controlsCollapsed ? (
           <button
             onClick={() => setControlsCollapsed(false)}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-[#EADFE6] text-xs font-medium text-[#271C24] hover:border-[#9D5C7A] shadow-sm transition-colors"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-paper border border-line text-xs font-medium text-ink hover:border-accent shadow-sm transition-colors"
           >
-            <ChevronUp className="w-3.5 h-3.5 text-[#9D5C7A]" />
+            <ChevronUp className="w-3.5 h-3.5 text-berry" />
             Show 3D Controls
           </button>
         ) : (
-          <div className="flex flex-wrap items-center justify-center gap-2.5 px-3.5 py-2 rounded-2xl bg-white border border-[#EADFE6] shadow-md">
-            <label className="flex items-center gap-2 text-[11px] font-medium text-[#271C24]">
-              <Layers className="w-3.5 h-3.5 text-[#9D5C7A]" />
+          <div className="flex flex-wrap items-center justify-center gap-2.5 px-3.5 py-2 rounded-2xl bg-paper border border-line shadow-md">
+            <label className="flex items-center gap-2 text-xs font-medium text-ink">
+              <Layers className="w-3.5 h-3.5 text-berry" />
               <span>Explode</span>
               <input
                 type="range"
@@ -958,14 +782,14 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
               />
             </label>
 
-            <span className="text-[#DFD1DA]">|</span>
+            <span className="text-muted">|</span>
 
             <button
               onClick={() => setAutoRotate((v) => !v)}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
                 autoRotate
-                  ? 'bg-[#9D5C7A] text-white'
-                  : 'bg-[#FAF4F7] text-[#5C4955] hover:bg-[#F3E5EC]'
+                  ? 'bg-action text-white'
+                  : 'bg-tinted text-muted hover:bg-soft'
               }`}
             >
               <RotateCw className="w-3 h-3" />
@@ -974,10 +798,10 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
 
             <button
               onClick={() => setShowSeamLines((v) => !v)}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
                 showSeamLines
-                  ? 'bg-[#FAF4F7] border border-[#DFD1DA] text-[#7C3F5B]'
-                  : 'bg-[#FAF4F7] text-[#8B7280]'
+                  ? 'bg-tinted border border-edge text-berry'
+                  : 'bg-tinted text-muted'
               }`}
             >
               <Scissors className="w-3 h-3" />
@@ -990,7 +814,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
                 setExplodeFactor(0);
                 resetViewRef.current();
               }}
-              className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-[#FAF4F7] text-[#5C4955] hover:bg-[#F3E5EC] transition-colors"
+              className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-tinted text-muted hover:bg-soft transition-colors"
               title="Reset 3D camera & selection"
             >
               <RotateCcw className="w-3 h-3" />
@@ -999,7 +823,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
 
             <button
               onClick={() => setControlsCollapsed(true)}
-              className="p-1 rounded-md text-[#8B7280] hover:text-[#271C24] hover:bg-[#FAF4F7]"
+              className="p-1 rounded-md text-muted hover:text-ink hover:bg-tinted"
               title="Hide controls"
               aria-label="Hide 3D controls"
             >
@@ -1011,9 +835,9 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
 
       {/* Subtle Empty Pieces Guard */}
       {pattern.pieces.length === 0 && (
-        <div className="absolute inset-0 flex items-center justify-center bg-[#FAF6F8]/80">
-          <div className="flex items-center gap-2 text-xs text-[#6E5A67]">
-            <Eye className="w-4 h-4 text-[#9D5C7A]" />
+        <div className="absolute inset-0 flex items-center justify-center bg-tinted/80">
+          <div className="flex items-center gap-2 text-xs text-muted">
+            <Eye className="w-4 h-4 text-berry" />
             Draft a pattern to preview its interactive 3D structure.
           </div>
         </div>

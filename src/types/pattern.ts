@@ -1,4 +1,4 @@
-export type UnitSystem = 'in' | 'mm';
+export type UnitSystem = 'in' | 'cm' | 'mm';
 export type PaperFormat = 'letter' | 'a4' | 'a0';
 export type SourceType = 'image' | 'prompt' | 'quiz' | 'voice';
 
@@ -64,6 +64,7 @@ export interface IntakeMessage {
   role: 'user' | 'assistant';
   text: string;
   imagePreviewUrl?: string;
+  photoHint?: {color?: string; suggestions: string[]};
   identifiedObject?: IdentifiedObjectSpec;
   quickOptions?: string[];
   searchCitations?: SearchCitation[];
@@ -73,6 +74,22 @@ export interface IntakeMessage {
 }
 
 export interface ConfirmedDraftSpec {
+  constructionId?: string;
+  measurements?: Record<string, number>;
+  options?: Record<string, number | boolean | string>;
+  features?: string[];
+  panelJoins?: Array<{ a: number; edgeA: number; b: number; edgeB: number }>;
+  customPieces?: Array<{
+    name: string;
+    shape: 'rectangle' | 'ellipse' | 'polygon';
+    width: number;
+    height: number;
+    count: number;
+    fold?: boolean;
+    edgeTreatments?: Record<string, 'hem' | 'finish' | 'opening'>;
+    note?: string;
+    points?: [number, number][];
+  }>;
   objectName: string;
   category: string;
   subSilhouette: string;
@@ -137,14 +154,26 @@ export interface DartDef {
 }
 
 export interface GradedContour {
+  grainlineStart?: Point2D;
+  grainlineEnd?: Point2D;
+  foldEdgeStart?: Point2D;
+  foldEdgeEnd?: Point2D;
+  constructionMarks?: ConstructionMark[];
   sizeLabel: string;
   dashArray: string;
   strokeColor: string;
   points: Point2D[];
   pathD: string;
+  cutPoints?: Point2D[];
+  cutPathD?: string;
+  marksPathD?: string;
 }
 
 export interface PatternPiece {
+  materialGroup?: string;
+  materialSpec?: string;
+  constructionMarks?: ConstructionMark[];
+  catalogDrawing?: { svg: string; cutInstructions: string };
   pieceKey: string;
   name: string;
   cutQty: number;
@@ -177,6 +206,8 @@ export interface AssemblyStepPieceLayout {
 }
 
 export interface AssemblyStep {
+  sourceInstruction?: string;
+  joinIds?: string[];
   stepNumber: number;
   title: string;
   instruction: string;
@@ -209,6 +240,7 @@ export interface SeamParityCheck {
 }
 
 export interface ValidationReport {
+  blockers?: string[];
   passed: boolean;
   maxDeltaMm: number;
   symbolCompletenessScore: number;
@@ -217,6 +249,8 @@ export interface ValidationReport {
 }
 
 export interface UniversalPatternBundle {
+  constructionGraph?: ConstructionGraph;
+  draftSpec?: ConfirmedDraftSpec;
   id: string;
   title: string;
   category: string;
@@ -275,3 +309,50 @@ export interface QaComparisonResult {
   driveTestFileId?: string;
   createdAt: string;
 }
+
+
+export type ConstructionRef =
+  | { kind: 'rim'; piece: string; copy: number; start: number; end: number }
+  | { kind: 'line'; piece: string; copy: number; points: Point2D[] };
+export interface ConstructionJoin {
+  id: string;
+  a: ConstructionRef;
+  b: ConstructionRef;
+  step: string;
+  orientation: 'same' | 'opposite';
+  easeRatio: number;
+  insertion?: string;
+  overlay?: 'b' | 'both';
+  lane?: string;
+}
+export interface ConstructionFinish {
+  ref: ConstructionRef;
+  kind: 'finish' | 'hem' | 'fold' | 'opening';
+  label: string;
+  step: string;
+  allowanceMm?: number;
+}
+export interface ConstructionMeasure {
+  label: string;
+  targetMm: number;
+  comparison: 'exact' | 'minimum';
+  terms: {ref: ConstructionRef; factor?:number}[];
+  span?: {piece:string; axis:'width'|'height'};
+}
+export interface ConstructionMark {
+  kind: 'notch' | 'opening' | 'nap' | 'stretch' | 'placement';
+  label: string;
+  points: Point2D[];
+  copy?: number;
+}
+export interface ConstructionSize {
+  size: string;
+  brief: {constructionId?:string;options?:ConfirmedDraftSpec['options'];features?:string[];closures?:string[];dimensions:ConfirmedDraftSpec['scaleMm']; measurements:Record<string,number>; fabric:string; fabricWidthMm:number; seamAllowanceMm:number};
+  joins: ConstructionJoin[];
+  finishes: ConstructionFinish[];
+  measures: ConstructionMeasure[];
+  separateItems?: {piece:string;copy:number}[];
+  openings: {label:string; refs:ConstructionRef[]; minimumMm:number; step:string}[];
+  blockers: string[];
+}
+export interface ConstructionGraph { version: 1; sizes: ConstructionSize[] }

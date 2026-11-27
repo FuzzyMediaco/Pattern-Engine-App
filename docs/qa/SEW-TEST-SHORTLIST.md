@@ -1,0 +1,15 @@
+# Five samples to sew first
+
+No physical samples have been sewn as part of this campaign. Record the project JSON, fabric, needle, thread, print size, actual measurements and photos of the result with each sample. Only cut a case when its current digital report passes and the studio enables print. Begin with inexpensive fabric similar in weight and stretch to the intended fabric.
+
+| Case | What to do and record |
+| --- | --- |
+| **C20 — boxed grocery tote** | Use the 380 × 350 × 110 mm canvas brief. Measure all three finished dimensions and the installed handle length, comparing the exposed portion with the printed insertion marks. Check that the base sits flat and both handles meet at the same height. Add the intended groceries gradually and inspect the attachments for slippage. Record the actual load and fabric. |
+| **C33 — envelope cushion** | Use a measured 450 × 450 mm insert. Check the two overlapping hems, corner fill and whether the opening gapes when the cushion is compressed. Measure the flat cover and the overlap before inserting the cushion. Photograph both sides after washing as the fabric will normally be washed. |
+| **C43 — eight-arm octopus** | Use the 485 × 240 mm, six-gore, eight-arm brief in short-pile fabric. Mark pile before cutting. Count **eight completed arms** and verify each opposite pair sits level. Record whether the arms can be turned, the head can be stuffed through its opening, and each root is caught securely. Measure span and height both empty and filled. Check the preview against the finished toy. |
+| **C11 — gathered skirt** | Start with a toile and the wearer's own waist, hip and chosen skirt length. Before inserting the elastic, measure the sewn waistband loop and confirm it passes over the hips. Record elastic length before and after joining, ease at the fullest hip and hem level while standing and sitting. Walk and climb stairs. |
+| **C01 — crew-neck jersey T-shirt** | Measure the fabric's crosswise stretch and recovery before cutting. Compare the toile against the chosen chest ease, shoulder position and sleeve length. Check that the neckband passes over the head, lies flat after recovery and returns to shape after laundering. Lift both arms and record any drag lines around the sleeve and underarm. |
+
+For every sample, print at **100% / actual size**. Measure both axes of the 100 mm and 4 in calibration squares with a physical ruler before taping the sheets. Record the printer, paper and viewer. Check the first joined tile crosses against its neighbor, then measure a labelled piece on paper. A digital PDF check cannot determine the scaling or feed error of that particular printer.
+
+The remaining briefs still need material-specific fit, handling and durability trials. Particularly sensitive examples include tailored jacket sleeve pitch, collared shirt plackets and cuffs, jogger rises, glove finger mobility, headwear retention, bag strap reinforcement, closure access, and the shape and strength of stuffed seams. A successful sample in one fabric or size establishes evidence for that sample only.

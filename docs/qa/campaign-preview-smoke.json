@@ -1,0 +1,117 @@
+{
+  "target": "https://codex-quality-campaign-pattern-engine.fuzzymedia.workers.dev/",
+  "http": {
+    "indexStatus": 200,
+    "indexHeaders": {
+      "cache-control": "no-cache",
+      "content-type": "text/html"
+    },
+    "standaloneUrl": "https://codex-quality-campaign-pattern-engine.fuzzymedia.workers.dev/Pattern-Engine.html",
+    "fileStatus": 200,
+    "fileHeaders": {
+      "content-type": "text/html",
+      "cache-control": "no-cache",
+      "content-disposition": "attachment; filename=\"Pattern-Engine.html\""
+    },
+    "serviceWorker": "https://codex-quality-campaign-pattern-engine.fuzzymedia.workers.dev/sw.js",
+    "offlineNavigationFromServiceWorker": true
+  },
+  "offlinePWA": {
+    "pdfPages": 14,
+    "pdfBytes": 21434,
+    "calibration": "100 mm and 4 in",
+    "guidePages": 7,
+    "pieces": 3,
+    "title": "Boxed tote",
+    "validationPassed": true
+  },
+  "skillLevels": {
+    "project": "Boxed tote",
+    "instructionSteps": 6,
+    "geometrySHA256": {
+      "pieces": "5fa27a3740627366553c7d90e5bb0a4eac7a31a6a97ce36d8fc085a01e48035b",
+      "constructionGraph": "d8fe8804af67742951967d7d3feb0d9a1cefd5e1605b88ef6f08b965c07689de"
+    },
+    "levels": [
+      {
+        "level": 1,
+        "words": 362,
+        "instructionSHA256": "d0324c3548728bcd7fc5bb97697572e5094ac81c50764d7e10d8d059a40c3f9e",
+        "firstInstruction": "Fold each 600 mm strap lengthwise with right sides together (place the two outer faces against each other). Sew along the long edge. Turn and press (lift and lower the iron without sliding it) flat with the seam centred underneath. Topstitch (stitch visibly near the finished edge) along both edges for a finished width of 25 mm.\n\nBefore moving on, check that the opening still works before closing the seam."
+      },
+      {
+        "level": 2,
+        "words": 344,
+        "instructionSHA256": "2fbcc5eb8573a192bb5ffb38380ece8f930b0b832626c3a88e90590cf7302a73",
+        "firstInstruction": "Fold each 600 mm strap lengthwise with right sides together (place the two outer faces against each other). Sew along the long edge. Turn and press (lift and lower the iron without sliding it) flat with the seam centred underneath. Topstitch (stitch visibly near the finished edge) along both edges for a finished width of 25 mm.\n\nCheck that the opening still works before closing the seam."
+      },
+      {
+        "level": 3,
+        "words": 329,
+        "instructionSHA256": "ea860c324a6be0fd470f81b00feb0ec9579ad8e033a7f49d44ee90da723f110a",
+        "firstInstruction": "Fold each 600 mm strap lengthwise with right sides together (place the two outer faces against each other). Sew along the long edge. Turn and press (lift and lower the iron without sliding it) flat with the seam centred underneath. Topstitch (stitch visibly near the finished edge) along both edges for a finished width of 25 mm.\n\nCheck that the opening still works before closing the seam."
+      },
+      {
+        "level": 4,
+        "words": 321,
+        "instructionSHA256": "752770e4b05b391e7584b9e4964edf529fa5cd84edcbf3fe7637af962783ceb0",
+        "firstInstruction": "Fold each 600 mm strap lengthwise with right sides together (place the two outer faces against each other). Sew along the long edge. Turn and press (lift and lower the iron without sliding it) flat with the seam centred underneath. Topstitch (stitch visibly near the finished edge) along both edges for a finished width of 25 mm.\n\nCheck that the opening still works before closing the seam."
+      },
+      {
+        "level": 5,
+        "words": 242,
+        "instructionSHA256": "eae8663dd97a219a0f6b1edded476138947c355e85948d828b9e027514555218",
+        "firstInstruction": "Fold each 600 mm strap lengthwise with right sides together (place the two outer faces against each other). Sew along the long edge. Turn and press flat with the seam centred underneath. Topstitch (stitch visibly near the finished edge) along both edges for a finished width of 25 mm."
+      },
+      {
+        "level": 6,
+        "words": 222,
+        "instructionSHA256": "ca3d3fd8ab35d9f7821e3717f2bb429558fcbe574c4ada12a830dbfeb9b1bf98",
+        "firstInstruction": "Fold each 600 mm strap lengthwise with right sides together. Sew along the long edge. Turn and press flat with the seam centred underneath. Topstitch along both edges for a finished width of 25 mm."
+      },
+      {
+        "level": 7,
+        "words": 214,
+        "instructionSHA256": "756ecd0165b301ce02ccadb37b8fa5364c27086e4bcbae6fdd3152c9fe940005",
+        "firstInstruction": "Fold each 600 mm strap lengthwise with right sides together. Sew along the long edge. Turn and press flat with the seam centred underneath. Topstitch along both edges for a finished width of 25 mm."
+      },
+      {
+        "level": 8,
+        "words": 213,
+        "instructionSHA256": "fd585d84cdacae3d30e5536ed8b4907941221c160adc59aec1f4e2f03d6d3c59",
+        "firstInstruction": "Fold each 600 mm strap lengthwise with right sides together.\nSew along the long edge.\nTurn and press flat with the seam centred underneath.\nTopstitch both edges for a finished width of 25 mm."
+      },
+      {
+        "level": 9,
+        "words": 212,
+        "instructionSHA256": "255dfa4e4e53583d81d286b25cb15735e6bdefff5332680039faa7751cbae552",
+        "firstInstruction": "Fold each 600 mm strap lengthwise with RS together.\nSew along the long edge.\nTurn and press flat with the seam centred underneath.\nTopstitch along both edges for a finished width of 25 mm."
+      },
+      {
+        "level": 10,
+        "words": 210,
+        "instructionSHA256": "0763dc818285561df87b51185e7510361ca3b30054fd7b154fb2a564f9526bb9",
+        "firstInstruction": "Fold each 600 mm strap lengthwise with RST. Sew along the long edge. Turn and press flat with the seam centred underneath. Topstitch along both edges for a finished width of 25 mm."
+      }
+    ]
+  },
+  "offlineFile": {
+    "browser": "Firefox",
+    "sha256": "1f23deeb9bc531812ec05c4888cb1eb712eeaca8758b8353686b4c2ca6e50860",
+    "htmlBytes": 3537481,
+    "embeddedBrand": "approved light/dark wordmarks, favicon and iOS icon",
+    "pdfPages": 14,
+    "pdfBytes": 21436,
+    "calibration": "100 mm and 4 in",
+    "guidePages": 7,
+    "pieces": 3,
+    "title": "Boxed tote",
+    "validationPassed": true,
+    "httpRequests": 0
+  },
+  "passed": true,
+  "sourceCommit": "91aee97f6104dc908071b6b4962c917c2036feaa",
+  "workerBuild": "403756fd-f423-400c-bd72-4aed07455df6",
+  "workerVersion": "f9b72d10-3850-4028-8504-1553bf392bfe",
+  "versionUrl": "https://f9b72d10-pattern-engine.fuzzymedia.workers.dev/"
+}

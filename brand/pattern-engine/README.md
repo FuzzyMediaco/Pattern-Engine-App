@@ -29,17 +29,9 @@ This folder contains the approved **abstract, looping octopus** symbol for Patte
 
 ## PWA usage
 
-When ready to adopt these assets in the application manifest, copy/rename them to the web app's desired `public/` paths and update the manifest and `index.html`. These are **brand assets only** and do not replace existing production icons or modify app behavior as part of this commit.
+The installed web app uses the approved 192 px, 512 px and maskable PNGs. The generated manifest in `vite.config.ts` points to `public/pwa-192x192.png`, `public/pwa-512x512.png` and `public/pwa-maskable-512x512.png`. The browser favicon and iOS home-screen icon are `public/icon.svg` and `public/apple-touch-icon.png`.
 
-```json
-{
-  "icons": [
-    { "src": "/pwa-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/pwa-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/pwa-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
-  ]
-}
-```
+The studio header loads the outlined horizontal wordmarks directly from this folder. The reversed wordmark follows the device’s dark appearance setting.
 
 ## Notes
 

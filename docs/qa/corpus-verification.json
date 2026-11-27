@@ -1,0 +1,742 @@
+{
+  "source": "Pattern-reference-index.csv",
+  "verifiedPdfCount": 105,
+  "pageCount": 1171,
+  "files": [
+    {
+      "id": "PE001",
+      "sha256Verified": true,
+      "pages": 5,
+      "vectorPages": 5,
+      "layerCount": 0
+    },
+    {
+      "id": "PE002",
+      "sha256Verified": true,
+      "pages": 8,
+      "vectorPages": 8,
+      "layerCount": 0
+    },
+    {
+      "id": "PE003",
+      "sha256Verified": true,
+      "pages": 9,
+      "vectorPages": 9,
+      "layerCount": 0
+    },
+    {
+      "id": "PE004",
+      "sha256Verified": true,
+      "pages": 8,
+      "vectorPages": 8,
+      "layerCount": 0
+    },
+    {
+      "id": "PE005",
+      "sha256Verified": true,
+      "pages": 9,
+      "vectorPages": 9,
+      "layerCount": 0
+    },
+    {
+      "id": "PE006",
+      "sha256Verified": true,
+      "pages": 16,
+      "vectorPages": 16,
+      "layerCount": 0
+    },
+    {
+      "id": "PE007",
+      "sha256Verified": true,
+      "pages": 4,
+      "vectorPages": 4,
+      "layerCount": 4
+    },
+    {
+      "id": "PE008",
+      "sha256Verified": true,
+      "pages": 3,
+      "vectorPages": 3,
+      "layerCount": 3
+    },
+    {
+      "id": "PE009",
+      "sha256Verified": true,
+      "pages": 4,
+      "vectorPages": 4,
+      "layerCount": 4
+    },
+    {
+      "id": "PE010",
+      "sha256Verified": true,
+      "pages": 29,
+      "vectorPages": 29,
+      "layerCount": 11
+    },
+    {
+      "id": "PE011",
+      "sha256Verified": true,
+      "pages": 27,
+      "vectorPages": 27,
+      "layerCount": 11
+    },
+    {
+      "id": "PE012",
+      "sha256Verified": true,
+      "pages": 2,
+      "vectorPages": 2,
+      "layerCount": 11
+    },
+    {
+      "id": "PE013",
+      "sha256Verified": true,
+      "pages": 22,
+      "vectorPages": 22,
+      "layerCount": 11
+    },
+    {
+      "id": "PE014",
+      "sha256Verified": true,
+      "pages": 5,
+      "vectorPages": 5,
+      "layerCount": 1
+    },
+    {
+      "id": "PE015",
+      "sha256Verified": true,
+      "pages": 12,
+      "vectorPages": 12,
+      "layerCount": 12
+    },
+    {
+      "id": "PE016",
+      "sha256Verified": true,
+      "pages": 20,
+      "vectorPages": 20,
+      "layerCount": 0
+    },
+    {
+      "id": "PE017",
+      "sha256Verified": true,
+      "pages": 6,
+      "vectorPages": 6,
+      "layerCount": 0
+    },
+    {
+      "id": "PE018",
+      "sha256Verified": true,
+      "pages": 7,
+      "vectorPages": 7,
+      "layerCount": 0
+    },
+    {
+      "id": "PE019",
+      "sha256Verified": true,
+      "pages": 10,
+      "vectorPages": 10,
+      "layerCount": 0
+    },
+    {
+      "id": "PE020",
+      "sha256Verified": true,
+      "pages": 14,
+      "vectorPages": 14,
+      "layerCount": 0
+    },
+    {
+      "id": "PE021",
+      "sha256Verified": true,
+      "pages": 6,
+      "vectorPages": 6,
+      "layerCount": 0
+    },
+    {
+      "id": "PE022",
+      "sha256Verified": true,
+      "pages": 6,
+      "vectorPages": 6,
+      "layerCount": 0
+    },
+    {
+      "id": "PE023",
+      "sha256Verified": true,
+      "pages": 7,
+      "vectorPages": 7,
+      "layerCount": 0
+    },
+    {
+      "id": "PE024",
+      "sha256Verified": true,
+      "pages": 8,
+      "vectorPages": 8,
+      "layerCount": 0
+    },
+    {
+      "id": "PE025",
+      "sha256Verified": true,
+      "pages": 14,
+      "vectorPages": 14,
+      "layerCount": 0
+    },
+    {
+      "id": "PE026",
+      "sha256Verified": true,
+      "pages": 13,
+      "vectorPages": 13,
+      "layerCount": 0
+    },
+    {
+      "id": "PE027",
+      "sha256Verified": true,
+      "pages": 10,
+      "vectorPages": 10,
+      "layerCount": 0
+    },
+    {
+      "id": "PE028",
+      "sha256Verified": true,
+      "pages": 5,
+      "vectorPages": 5,
+      "layerCount": 5
+    },
+    {
+      "id": "PE029",
+      "sha256Verified": true,
+      "pages": 7,
+      "vectorPages": 7,
+      "layerCount": 7
+    },
+    {
+      "id": "PE030",
+      "sha256Verified": true,
+      "pages": 14,
+      "vectorPages": 0,
+      "layerCount": 0
+    },
+    {
+      "id": "PE031",
+      "sha256Verified": true,
+      "pages": 2,
+      "vectorPages": 2,
+      "layerCount": 2
+    },
+    {
+      "id": "PE032",
+      "sha256Verified": true,
+      "pages": 7,
+      "vectorPages": 7,
+      "layerCount": 7
+    },
+    {
+      "id": "PE033",
+      "sha256Verified": true,
+      "pages": 3,
+      "vectorPages": 3,
+      "layerCount": 3
+    },
+    {
+      "id": "PE034",
+      "sha256Verified": true,
+      "pages": 16,
+      "vectorPages": 16,
+      "layerCount": 17
+    },
+    {
+      "id": "PE035",
+      "sha256Verified": true,
+      "pages": 4,
+      "vectorPages": 0,
+      "layerCount": 0
+    },
+    {
+      "id": "PE036",
+      "sha256Verified": true,
+      "pages": 2,
+      "vectorPages": 2,
+      "layerCount": 0
+    },
+    {
+      "id": "PE037",
+      "sha256Verified": true,
+      "pages": 5,
+      "vectorPages": 5,
+      "layerCount": 5
+    },
+    {
+      "id": "PE038",
+      "sha256Verified": true,
+      "pages": 4,
+      "vectorPages": 4,
+      "layerCount": 4
+    },
+    {
+      "id": "PE039",
+      "sha256Verified": true,
+      "pages": 2,
+      "vectorPages": 2,
+      "layerCount": 2
+    },
+    {
+      "id": "PE040",
+      "sha256Verified": true,
+      "pages": 3,
+      "vectorPages": 3,
+      "layerCount": 3
+    },
+    {
+      "id": "PE041",
+      "sha256Verified": true,
+      "pages": 2,
+      "vectorPages": 2,
+      "layerCount": 0
+    },
+    {
+      "id": "PE042",
+      "sha256Verified": true,
+      "pages": 4,
+      "vectorPages": 4,
+      "layerCount": 0
+    },
+    {
+      "id": "PE043",
+      "sha256Verified": true,
+      "pages": 1,
+      "vectorPages": 1,
+      "layerCount": 0
+    },
+    {
+      "id": "PE044",
+      "sha256Verified": true,
+      "pages": 6,
+      "vectorPages": 6,
+      "layerCount": 0
+    },
+    {
+      "id": "PE045",
+      "sha256Verified": true,
+      "pages": 1,
+      "vectorPages": 1,
+      "layerCount": 0
+    },
+    {
+      "id": "PE046",
+      "sha256Verified": true,
+      "pages": 9,
+      "vectorPages": 9,
+      "layerCount": 9
+    },
+    {
+      "id": "PE047",
+      "sha256Verified": true,
+      "pages": 4,
+      "vectorPages": 4,
+      "layerCount": 4
+    },
+    {
+      "id": "PE048",
+      "sha256Verified": true,
+      "pages": 3,
+      "vectorPages": 3,
+      "layerCount": 3
+    },
+    {
+      "id": "PE049",
+      "sha256Verified": true,
+      "pages": 8,
+      "vectorPages": 8,
+      "layerCount": 8
+    },
+    {
+      "id": "PE050",
+      "sha256Verified": true,
+      "pages": 22,
+      "vectorPages": 7,
+      "layerCount": 0
+    },
+    {
+      "id": "PE051",
+      "sha256Verified": true,
+      "pages": 4,
+      "vectorPages": 0,
+      "layerCount": 0
+    },
+    {
+      "id": "PE052",
+      "sha256Verified": true,
+      "pages": 5,
+      "vectorPages": 3,
+      "layerCount": 5
+    },
+    {
+      "id": "PE053",
+      "sha256Verified": true,
+      "pages": 9,
+      "vectorPages": 9,
+      "layerCount": 10
+    },
+    {
+      "id": "PE054",
+      "sha256Verified": true,
+      "pages": 7,
+      "vectorPages": 7,
+      "layerCount": 7
+    },
+    {
+      "id": "PE055",
+      "sha256Verified": true,
+      "pages": 3,
+      "vectorPages": 3,
+      "layerCount": 3
+    },
+    {
+      "id": "PE056",
+      "sha256Verified": true,
+      "pages": 2,
+      "vectorPages": 0,
+      "layerCount": 0
+    },
+    {
+      "id": "PE057",
+      "sha256Verified": true,
+      "pages": 9,
+      "vectorPages": 9,
+      "layerCount": 13
+    },
+    {
+      "id": "PE058",
+      "sha256Verified": true,
+      "pages": 5,
+      "vectorPages": 5,
+      "layerCount": 5
+    },
+    {
+      "id": "PE059",
+      "sha256Verified": true,
+      "pages": 5,
+      "vectorPages": 5,
+      "layerCount": 5
+    },
+    {
+      "id": "PE060",
+      "sha256Verified": true,
+      "pages": 3,
+      "vectorPages": 3,
+      "layerCount": 4
+    },
+    {
+      "id": "PE061",
+      "sha256Verified": true,
+      "pages": 2,
+      "vectorPages": 2,
+      "layerCount": 0
+    },
+    {
+      "id": "PE062",
+      "sha256Verified": true,
+      "pages": 6,
+      "vectorPages": 1,
+      "layerCount": 6
+    },
+    {
+      "id": "PE063",
+      "sha256Verified": true,
+      "pages": 12,
+      "vectorPages": 12,
+      "layerCount": 14
+    },
+    {
+      "id": "PE064",
+      "sha256Verified": true,
+      "pages": 2,
+      "vectorPages": 2,
+      "layerCount": 2
+    },
+    {
+      "id": "PE065",
+      "sha256Verified": true,
+      "pages": 6,
+      "vectorPages": 6,
+      "layerCount": 7
+    },
+    {
+      "id": "PE066",
+      "sha256Verified": true,
+      "pages": 4,
+      "vectorPages": 4,
+      "layerCount": 4
+    },
+    {
+      "id": "PE067",
+      "sha256Verified": true,
+      "pages": 4,
+      "vectorPages": 4,
+      "layerCount": 4
+    },
+    {
+      "id": "PE068",
+      "sha256Verified": true,
+      "pages": 5,
+      "vectorPages": 1,
+      "layerCount": 5
+    },
+    {
+      "id": "PE069",
+      "sha256Verified": true,
+      "pages": 3,
+      "vectorPages": 3,
+      "layerCount": 3
+    },
+    {
+      "id": "PE070",
+      "sha256Verified": true,
+      "pages": 4,
+      "vectorPages": 4,
+      "layerCount": 4
+    },
+    {
+      "id": "PE071",
+      "sha256Verified": true,
+      "pages": 3,
+      "vectorPages": 0,
+      "layerCount": 0
+    },
+    {
+      "id": "PE072",
+      "sha256Verified": true,
+      "pages": 3,
+      "vectorPages": 3,
+      "layerCount": 3
+    },
+    {
+      "id": "PE073",
+      "sha256Verified": true,
+      "pages": 5,
+      "vectorPages": 5,
+      "layerCount": 5
+    },
+    {
+      "id": "PE074",
+      "sha256Verified": true,
+      "pages": 7,
+      "vectorPages": 7,
+      "layerCount": 7
+    },
+    {
+      "id": "PE075",
+      "sha256Verified": true,
+      "pages": 3,
+      "vectorPages": 0,
+      "layerCount": 0
+    },
+    {
+      "id": "PE076",
+      "sha256Verified": true,
+      "pages": 33,
+      "vectorPages": 33,
+      "layerCount": 0
+    },
+    {
+      "id": "PE077",
+      "sha256Verified": true,
+      "pages": 27,
+      "vectorPages": 27,
+      "layerCount": 0
+    },
+    {
+      "id": "PE078",
+      "sha256Verified": true,
+      "pages": 15,
+      "vectorPages": 15,
+      "layerCount": 0
+    },
+    {
+      "id": "PE079",
+      "sha256Verified": true,
+      "pages": 13,
+      "vectorPages": 13,
+      "layerCount": 0
+    },
+    {
+      "id": "PE080",
+      "sha256Verified": true,
+      "pages": 18,
+      "vectorPages": 18,
+      "layerCount": 0
+    },
+    {
+      "id": "PE081",
+      "sha256Verified": true,
+      "pages": 28,
+      "vectorPages": 28,
+      "layerCount": 0
+    },
+    {
+      "id": "PE082",
+      "sha256Verified": true,
+      "pages": 24,
+      "vectorPages": 24,
+      "layerCount": 0
+    },
+    {
+      "id": "PE083",
+      "sha256Verified": true,
+      "pages": 26,
+      "vectorPages": 26,
+      "layerCount": 0
+    },
+    {
+      "id": "PE084",
+      "sha256Verified": true,
+      "pages": 17,
+      "vectorPages": 17,
+      "layerCount": 0
+    },
+    {
+      "id": "PE085",
+      "sha256Verified": true,
+      "pages": 15,
+      "vectorPages": 15,
+      "layerCount": 0
+    },
+    {
+      "id": "PE086",
+      "sha256Verified": true,
+      "pages": 35,
+      "vectorPages": 35,
+      "layerCount": 0
+    },
+    {
+      "id": "PE087",
+      "sha256Verified": true,
+      "pages": 32,
+      "vectorPages": 32,
+      "layerCount": 0
+    },
+    {
+      "id": "PE088",
+      "sha256Verified": true,
+      "pages": 13,
+      "vectorPages": 13,
+      "layerCount": 0
+    },
+    {
+      "id": "PE089",
+      "sha256Verified": true,
+      "pages": 16,
+      "vectorPages": 16,
+      "layerCount": 0
+    },
+    {
+      "id": "PE090",
+      "sha256Verified": true,
+      "pages": 19,
+      "vectorPages": 19,
+      "layerCount": 0
+    },
+    {
+      "id": "PE091",
+      "sha256Verified": true,
+      "pages": 26,
+      "vectorPages": 26,
+      "layerCount": 0
+    },
+    {
+      "id": "PE092",
+      "sha256Verified": true,
+      "pages": 31,
+      "vectorPages": 31,
+      "layerCount": 0
+    },
+    {
+      "id": "PE093",
+      "sha256Verified": true,
+      "pages": 28,
+      "vectorPages": 28,
+      "layerCount": 0
+    },
+    {
+      "id": "PE094",
+      "sha256Verified": true,
+      "pages": 39,
+      "vectorPages": 39,
+      "layerCount": 0
+    },
+    {
+      "id": "PE095",
+      "sha256Verified": true,
+      "pages": 30,
+      "vectorPages": 30,
+      "layerCount": 0
+    },
+    {
+      "id": "PE096",
+      "sha256Verified": true,
+      "pages": 18,
+      "vectorPages": 18,
+      "layerCount": 0
+    },
+    {
+      "id": "PE097",
+      "sha256Verified": true,
+      "pages": 25,
+      "vectorPages": 25,
+      "layerCount": 0
+    },
+    {
+      "id": "PE098",
+      "sha256Verified": true,
+      "pages": 19,
+      "vectorPages": 19,
+      "layerCount": 0
+    },
+    {
+      "id": "PE099",
+      "sha256Verified": true,
+      "pages": 16,
+      "vectorPages": 16,
+      "layerCount": 0
+    },
+    {
+      "id": "PE100",
+      "sha256Verified": true,
+      "pages": 19,
+      "vectorPages": 19,
+      "layerCount": 0
+    },
+    {
+      "id": "PE101",
+      "sha256Verified": true,
+      "pages": 17,
+      "vectorPages": 17,
+      "layerCount": 11
+    },
+    {
+      "id": "PE102",
+      "sha256Verified": true,
+      "pages": 24,
+      "vectorPages": 24,
+      "layerCount": 22
+    },
+    {
+      "id": "PE103",
+      "sha256Verified": true,
+      "pages": 2,
+      "vectorPages": 2,
+      "layerCount": 3
+    },
+    {
+      "id": "PE104",
+      "sha256Verified": true,
+      "pages": 2,
+      "vectorPages": 2,
+      "layerCount": 0
+    },
+    {
+      "id": "PE105",
+      "sha256Verified": true,
+      "pages": 5,
+      "vectorPages": 5,
+      "layerCount": 5
+    }
+  ]
+}

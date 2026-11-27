@@ -1,0 +1,49 @@
+import type { UniversalPatternBundle } from '../types/pattern';
+
+export function PrintStatus({
+  pattern,
+  blockers,
+}: {
+  pattern: UniversalPatternBundle;
+  blockers: string[];
+}) {
+  const garment =
+    /cloth|garment|apparel/i.test(pattern.category) ||
+    /skirt|coat|shirt|trousers|crewneck|hoodie|kimono/i.test(pattern.subSilhouette);
+  return (
+    <details className="print-status" open={blockers.length > 0}>
+      <summary>
+        {blockers.length ? 'Printing needs a correction' : 'Construction checked · Before you cut'}
+      </summary>
+      {blockers.length > 0 ? (
+        <>
+          <ul>
+            {blockers.map((reason) => (
+              <li key={reason}>{reason}</li>
+            ))}
+          </ul>
+          <p>Edit the measurements or save a project file in your library to revise later.</p>
+        </>
+      ) : (
+        <>
+          <p>
+            The software checked the drafted edges and their specified joins. Your fabric and
+            printer can change the result.
+          </p>
+          <p>
+            Print the first page at 100%. Measure both sides of the 100 mm and 4 in squares with a
+            ruler.
+          </p>
+          {garment ? (
+            <p>Sew a test version first to check the fit and the ease of movement.</p>
+          ) : (
+            <p>
+              Try unfamiliar fabrics, openings and closures on scrap before cutting your final
+              fabric.
+            </p>
+          )}
+        </>
+      )}
+    </details>
+  );
+}

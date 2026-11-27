@@ -1,20 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-function float32ToPcm16Base64(input: Float32Array): string {
-  const buffer = new ArrayBuffer(input.length * 2);
-  const view = new DataView(buffer);
-  for (let i = 0; i < input.length; i++) {
-    const s = Math.max(-1, Math.min(1, input[i]));
-    view.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
-  }
-  const bytes = new Uint8Array(buffer);
-  let binary = '';
-  const chunkSize = 8192;
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
-  }
-  return btoa(binary);
+interface LocalSpeechResult {
+  isFinal: boolean;
+  0: { transcript: string };
 }
+interface LocalRecognition {
+  processLocally: boolean;
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((event: { results: ArrayLike<LocalSpeechResult> }) => void) | null;
+  onstart: (() => void) | null;
+  onend: (() => void) | null;
+  onerror: ((event: { error: string }) => void) | null;
+  start(): void;
+  abort(): void;
+}
+interface SpeechConstructor {
+  new (): LocalRecognition;
+  available?(config: { langs: string[]; processLocally: boolean }): Promise<string>;
+}
+const unavailable =
+  'On-device dictation is unavailable for this language in this browser. Type your description below.';
 
 export function useLiveTranscription() {
   const [isListening, setIsListening] = useState(false);
@@ -22,130 +29,98 @@ export function useLiveTranscription() {
   const [finalTranscript, setFinalTranscript] = useState('');
   const [interimTranscript, setInterimTranscript] = useState('');
   const [error, setError] = useState<string | null>(null);
-
-  const wsRef = useRef<WebSocket | null>(null);
-  const audioCtxRef = useRef<AudioContext | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const processorRef = useRef<ScriptProcessorNode | null>(null);
+  const current = useRef<LocalRecognition | null>(null);
+  const attempt = useRef(0);
 
   const stop = useCallback(() => {
-    setIsListening(false);
+    attempt.current++;
+    if (current.current) {
+      current.current.onend = null;
+      current.current.onerror = null;
+      current.current.onresult = null;
+      current.current.onstart = null;
+      current.current.abort();
+      current.current = null;
+    }
     setIsConnecting(false);
-    try {
-      processorRef.current?.disconnect();
-    } catch {
-      // ignore
-    }
-    processorRef.current = null;
-
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
-    }
-
-    if (audioCtxRef.current) {
-      void audioCtxRef.current.close();
-      audioCtxRef.current = null;
-    }
-
-    if (wsRef.current) {
-      try {
-        wsRef.current.close();
-      } catch {
-        // ignore
-      }
-      wsRef.current = null;
-    }
+    setIsListening(false);
   }, []);
 
   const start = useCallback(async () => {
     stop();
+    const request = attempt.current;
+    setFinalTranscript('');
+    setInterimTranscript('');
     setError(null);
     setIsConnecting(true);
-
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      streamRef.current = stream;
-
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const ws = new WebSocket(`${protocol}//${window.location.host}/ws/transcribe`);
-      wsRef.current = ws;
-
-      ws.onmessage = (event) => {
-        try {
-          const msg = JSON.parse(event.data) as {
-            ready?: boolean;
-            interimTranscript?: string;
-            transcript?: string;
-            error?: string;
-          };
-
-          if (msg.error) {
-            setError(msg.error);
-            stop();
-            return;
-          }
-          if (msg.ready) {
-            setIsConnecting(false);
-            setIsListening(true);
-          }
-          if (msg.interimTranscript !== undefined) {
-            setInterimTranscript(msg.interimTranscript);
-          }
-          if (msg.transcript) {
-            setFinalTranscript((prev) => (prev ? `${prev} ${msg.transcript}` : msg.transcript || ''));
-            setInterimTranscript('');
-          }
-        } catch {
-          // ignore
-        }
+      const browser = window as Window & {
+        SpeechRecognition?: SpeechConstructor;
+        webkitSpeechRecognition?: SpeechConstructor;
       };
-
-      ws.onerror = () => {
-        setError('Live transcription connection failed.');
+      const Recognition = browser.SpeechRecognition || browser.webkitSpeechRecognition;
+      if (!Recognition?.available) throw new Error(unavailable);
+      const lang = navigator.language || 'en-US';
+      const installed = await Recognition.available({ langs: [lang], processLocally: true });
+      if (request !== attempt.current) return;
+      if (installed !== 'available') throw new Error(unavailable);
+      const recognition = new Recognition();
+      if (!('processLocally' in recognition)) throw new Error(unavailable);
+      recognition.processLocally = true;
+      if (recognition.processLocally !== true) throw new Error(unavailable);
+      recognition.lang = lang;
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.onstart = () => {
+        setIsConnecting(false);
+        setIsListening(true);
+      };
+      recognition.onend = () => {
+        setIsConnecting(false);
+        setIsListening(false);
+        current.current = null;
+      };
+      recognition.onerror = (event) => {
+        setError(
+          event.error === 'not-allowed'
+            ? 'Microphone access was declined. Type your description below.'
+            : unavailable,
+        );
         stop();
       };
-
-      ws.onclose = () => {
-        setIsListening(false);
-        setIsConnecting(false);
+      recognition.onresult = (event) => {
+        const entries = Array.from(event.results);
+        setFinalTranscript(
+          entries
+            .filter((r) => r.isFinal)
+            .map((r) => r[0].transcript.trim())
+            .join(' '),
+        );
+        setInterimTranscript(
+          entries
+            .filter((r) => !r.isFinal)
+            .map((r) => r[0].transcript.trim())
+            .join(' '),
+        );
       };
-
-      const audioCtx = new AudioContext({ sampleRate: 16000 });
-      audioCtxRef.current = audioCtx;
-      const source = audioCtx.createMediaStreamSource(stream);
-      const processor = audioCtx.createScriptProcessor(4096, 1, 1);
-      processorRef.current = processor;
-
-      source.connect(processor);
-      processor.connect(audioCtx.destination);
-
-      processor.onaudioprocess = (e) => {
-        if (wsRef.current?.readyState === WebSocket.OPEN) {
-          const base64 = float32ToPcm16Base64(e.inputBuffer.getChannelData(0));
-          wsRef.current.send(JSON.stringify({ audio: base64 }));
-        }
-      };
+      current.current = recognition;
+      recognition.start();
     } catch (err) {
+      if (request !== attempt.current) return;
       setError(
-        err instanceof Error ? err.message : 'Microphone permission or audio capture failed.'
+        err instanceof Error && err.message === unavailable
+          ? err.message
+          : 'On-device dictation could not start. Type your description below.',
       );
       stop();
     }
   }, [stop]);
-
   const clearTranscript = useCallback(() => {
     setFinalTranscript('');
     setInterimTranscript('');
     setError(null);
   }, []);
-
-  useEffect(() => {
-    return () => {
-      stop();
-    };
-  }, [stop]);
-
+  useEffect(() => stop, [stop]);
   return {
     isListening,
     isConnecting,

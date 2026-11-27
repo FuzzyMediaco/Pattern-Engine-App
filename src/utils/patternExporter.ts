@@ -1,442 +1,598 @@
 import { jsPDF } from 'jspdf';
-import type { PaperFormat, PatternPiece, UniversalPatternBundle } from '../types/pattern';
+import { requireExportable } from './exportReadiness';
+import { techPackLayoutPanels } from './techPackLayout';
+import { stitchMarksPath } from './stitchMarks';
+import { safePreviewUrl, sanitizeDiagramSvg } from '../local/librarySvg';
+import type { ConstructionMark, PaperFormat, PatternPiece, Point2D, UniversalPatternBundle } from '../types/pattern';
 
-function escapeXml(str: string): string {
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;');
-}
-
+type PrintOptions = { multiSize: boolean; showSeamAllowance: boolean };
+type Bounds = { left: number; top: number; right: number; bottom: number };
 interface LayoutSlot {
   piece: PatternPiece;
   x: number;
   y: number;
+  bounds: Bounds;
 }
 
-export function packPatternPieces(pieces: PatternPiece[], maxSheetWidthMm = 900): {
-  slots: LayoutSlot[];
-  totalWidthMm: number;
-  totalHeightMm: number;
-} {
-  const padding = 28;
-  let x = padding;
-  let y = padding + 70; // space for header & calibration block
+const paperMargin = 12;
+const overlap = 5;
+const svgNamespace = 'http://www.w3.org/2000/svg';
+const ink = '#271C24';
+const accent = '#7C3F5B';
+const cutPen = '#59324E';
+
+function xml(value: string | number): string {
+  return String(value).replace(/[&<>"']/g, (char) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[char]!
+  ));
+}
+
+export function paperTileLayout(format: PaperFormat) {
+  const [width, height] = format === 'a0' ? [841, 1189] : format === 'a4' ? [210, 297] : [215.9, 279.4];
+  return { width, height, margin: paperMargin, tileWidth: width - 2 * paperMargin, tileHeight: height - 2 * paperMargin };
+}
+
+export function tileCounts(width: number, height: number, format: PaperFormat) {
+  const { tileWidth, tileHeight } = paperTileLayout(format);
+  const count = (size: number, span: number) => Math.max(1, Math.ceil((size - overlap) / (span - overlap)));
+  return { cols: count(width, tileWidth), rows: count(height, tileHeight) };
+}
+
+export function sheetRowLabel(row: number): string {
+  let result = '';
+  for (let i = row + 1; i > 0; i = Math.floor((i - 1) / 26)) {
+    result = String.fromCharCode(65 + (i - 1) % 26) + result;
+  }
+  return result;
+}
+
+function pieceBounds(piece: PatternPiece): Bounds {
+  const bounds = { left: 0, top: 0, right: piece.widthMm, bottom: piece.heightMm };
+  function enclose(p: Point2D) {
+    bounds.left = Math.min(bounds.left, p.x);
+    bounds.right = Math.max(bounds.right, p.x);
+    bounds.top = Math.min(bounds.top, p.y);
+    bounds.bottom = Math.max(bounds.bottom, p.y);
+  }
+  for (const pts of [piece.verticesMm, piece.seamAllowanceVerticesMm || [], ...piece.gradedContours.flatMap(g => [g.points, g.cutPoints || []])]) {
+    pts.forEach(enclose);
+  }
+  for (const marks of [piece.constructionMarks, ...piece.gradedContours.map(g => g.constructionMarks)])
+    marks?.forEach(mark => mark.points.forEach(enclose));
+  piece.notches.forEach(enclose);
+  [piece.grainlineStart, piece.grainlineEnd, piece.foldEdgeStart, piece.foldEdgeEnd].forEach(p => p && enclose(p));
+  piece.darts.forEach(dart => [dart.leg1, dart.leg2, dart.tip].forEach(enclose));
+  // Clearance for projecting notch strokes, grain arrows and line width.
+  return { left: bounds.left - 6, top: bounds.top - 6, right: bounds.right + 6, bottom: bounds.bottom + 6 };
+}
+
+export function packPatternPieces(pieces: PatternPiece[], maxSheetWidthMm = 806) {
+  const gap = 10;
+  let x = gap;
+  let y = 133;
   let rowHeight = 0;
-  let maxUsedW = 320;
+  let right = 220;
   const slots: LayoutSlot[] = [];
 
   for (const piece of pieces) {
-    const pw = piece.widthMm + 36;
-    const ph = piece.heightMm + 36;
-    if (x + pw > maxSheetWidthMm && x > padding) {
-      x = padding;
-      y += rowHeight + padding;
+    const box = pieceBounds(piece);
+    const width = box.right - box.left;
+    const height = box.bottom - box.top;
+    if (x > gap && x + width + gap > maxSheetWidthMm) {
+      x = gap;
+      y += rowHeight + gap;
       rowHeight = 0;
     }
-    slots.push({ piece, x, y });
-    x += pw + padding;
-    if (x > maxUsedW) maxUsedW = x;
-    if (ph > rowHeight) rowHeight = ph;
+    slots.push({ piece, x: x - box.left, y: y - box.top, bounds: { left: x, top: y, right: x + width, bottom: y + height } });
+    right = Math.max(right, x + width);
+    rowHeight = Math.max(rowHeight, height);
+    x += width + gap;
   }
-
-  return {
-    slots,
-    totalWidthMm: Math.ceil(maxUsedW + padding),
-    totalHeightMm: Math.ceil(y + rowHeight + padding),
-  };
+  return { slots, totalWidthMm: Math.ceil(right + gap), totalHeightMm: Math.ceil(y + rowHeight + gap) };
 }
 
-export function buildStandaloneSvg(
-  pattern: UniversalPatternBundle,
-  options: { multiSize: boolean; showSeamAllowance: boolean }
-): string {
-  const { slots, totalWidthMm, totalHeightMm } = packPatternPieces(pattern.pieces, 960);
+function constructionMarks(
+  marks: ConstructionMark[] | undefined,
+  piece: PatternPiece,
+  color: string,
+  labels = true,
+) {
+  if (!marks?.length) return '';
+  const strokes: string[] = [],
+    leaders: string[] = [],
+    captions: string[] = [];
+  const placed: Bounds[] = [];
+  const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
+  // Keep the centre piece name and cutting quantity readable on studio-drafted pieces.
+  if (!piece.catalogDrawing)
+    placed.push({
+      left: piece.widthMm * 0.2,
+      right: piece.widthMm * 0.8,
+      top: piece.heightMm / 2 - 4,
+      bottom: piece.heightMm / 2 + 8,
+    });
+  for (const mark of marks) {
+    const [a, b] = mark.points;
+    if (!a || !b) continue;
+    const line = mark.points.map((p, i) => (i ? 'L ' : 'M ') + p.x + ' ' + p.y).join(' ');
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    const dx = length ? (b.x - a.x) / length : 0,
+      dy = length ? (b.y - a.y) / length : 1;
+    const arrow = (point: Point2D, sign: number) => {
+      const x = point.x + sign * dx * 3,
+        y = point.y + sign * dy * 3;
+      return `M ${x + dy} ${y - dx} L ${point.x} ${point.y} L ${x - dy} ${y + dx}`;
+    };
+    let extra = '';
+    if (mark.kind === 'nap' || mark.kind === 'stretch') extra += arrow(b, -1);
+    if (mark.kind === 'stretch') extra += ' ' + arrow(a, 1);
+    if (mark.kind === 'opening')
+      extra = `M ${a.x - dy * 2} ${a.y + dx * 2} L ${a.x + dy * 2} ${a.y - dx * 2}`;
+    strokes.push(
+      `<g><title>${xml(mark.label)}</title><path d="${line} ${extra}" fill="none" stroke="${xml(color)}" stroke-width="0.48"${mark.kind === 'placement' ? ' stroke-dasharray="2 1"' : ''}/></g>`,
+    );
+    if (!labels) continue;
+    const label =
+      mark.label + (piece.cutQty > 1 && mark.copy !== undefined ? ' #' + (mark.copy + 1) : '');
+    // A deliberately generous Helvetica text estimate also works in an offline browser
+    // without loaded fonts. Leaders preserve the exact dart/notch position as keys move.
+    const font = Math.max(
+      1.65,
+      Math.min(3, (piece.widthMm - 3) / Math.max(1, label.length * 0.68)),
+    );
+    const width = Math.min(piece.widthMm - 1, Math.max(font, label.length * font * 0.68)),
+      gap = 1.5;
+    const right = a.x > piece.widthMm / 2;
+    const x = clamp(right ? a.x - width - 2 : a.x + 2, 0, piece.widthMm - width);
+    const y = clamp(a.y + (a.y < piece.heightMm / 2 ? font + 1 : -2), font + 1, piece.heightMm - 1);
+    let best = { x, y, overlap: Infinity, cost: Infinity };
+    const step = font + gap;
+    for (let row = 0; row <= Math.ceil(piece.heightMm / step); row++) {
+      const displacements = row ? [row * step, -row * step] : [0];
+      for (const move of displacements) {
+        const cy = y + move;
+        if (cy < font || cy > piece.heightMm) continue;
+        for (const cx of [
+          x,
+          clamp(a.x - width / 2, 0, piece.widthMm - width),
+          clamp(right ? a.x + 2 : a.x - width - 2, 0, piece.widthMm - width),
+          0,
+          piece.widthMm - width,
+        ]) {
+          const box = {
+            left: cx - 0.5,
+            top: cy - font - 0.7,
+            right: cx + width + 0.5,
+            bottom: cy + 0.8,
+          };
+          const overlap = placed.reduce(
+            (sum, r) =>
+              sum +
+              Math.max(0, Math.min(box.right, r.right) - Math.max(box.left, r.left)) *
+                Math.max(0, Math.min(box.bottom, r.bottom) - Math.max(box.top, r.top)),
+            0,
+          );
+          const cost = Math.abs(cx - x) + Math.abs(cy - y);
+          if (overlap < best.overlap || (overlap === best.overlap && cost < best.cost))
+            best = { x: cx, y: cy, overlap, cost };
+        }
+      }
+      if (best.overlap === 0 && row * step >= best.cost) break;
+    }
+    placed.push({
+      left: best.x,
+      top: best.y - font - 0.4,
+      right: best.x + width,
+      bottom: best.y + 0.4,
+    });
+    if (Math.abs(best.x - x) + Math.abs(best.y - y) > 1) {
+      const endX = clamp(a.x, best.x, best.x + width),
+        endY = best.y - font * 0.45;
+      leaders.push(
+        `<path d="M ${a.x} ${a.y} L ${endX} ${endY}" fill="none" stroke="#857980" stroke-width="0.16"/>`,
+      );
+    }
+    captions.push(
+      `<text x="${best.x}" y="${best.y}" font-family="sans-serif" font-size="${font}" fill="${xml(color)}">${xml(label)}</text>`,
+    );
+  }
+  return [...strokes, ...leaders, ...captions].join('');
+}
 
-  const pieceGroups = slots
-    .map(({ piece, x, y }) => {
-      const gradedMarkup = options.multiSize
-        ? piece.gradedContours
-            .map(
-              (g) =>
-                `<path d="${g.pathD}" fill="none" stroke="${g.strokeColor}" stroke-width="0.7" ${
-                  g.dashArray !== 'none' ? `stroke-dasharray="${g.dashArray}"` : ''
-                } />`
-            )
-            .join('\n')
-        : `<path d="${piece.pathD}" fill="none" stroke="#18181B" stroke-width="1.2" />`;
-
-      const saMarkup = options.showSeamAllowance
-        ? `<path d="${piece.seamAllowancePathD}" fill="none" stroke="#9D5C7A" stroke-width="0.8" stroke-dasharray="4 3" />`
+export function pieceDrawing(piece: PatternPiece, options: PrintOptions): string {
+  if (piece.catalogDrawing?.svg) {
+    const drawing = sanitizeDiagramSvg(piece.catalogDrawing.svg);
+    if (drawing) {
+      const element = parseSvg(drawing);
+      element.setAttribute('width', String(piece.widthMm));
+      element.setAttribute('height', String(piece.heightMm));
+      // Some catalog outlines omit a fold edge or have multiple decorative cut strokes.
+      // Print the complete verified cutting contour in the piece's own millimetre frame.
+      element.querySelectorAll('.sa').forEach(p => p.remove());
+      const cut = options.showSeamAllowance && piece.seamAllowancePathD
+        ? `<path d="${xml(piece.seamAllowancePathD)}" fill="none" stroke="${cutPen}" stroke-width="0.5" stroke-linejoin="round"/>`
         : '';
+      return new XMLSerializer().serializeToString(element) + cut + constructionMarks(piece.constructionMarks, piece, accent);
+    }
+  }
 
-      const foldMarkup =
-        piece.cutOnFold && piece.foldEdgeStart && piece.foldEdgeEnd
-          ? `<line x1="${piece.foldEdgeStart.x}" y1="${piece.foldEdgeStart.y}" x2="${piece.foldEdgeEnd.x}" y2="${piece.foldEdgeEnd.y}" stroke="#B83A4B" stroke-width="1.4" />
-             <text x="${((piece.foldEdgeStart.x + piece.foldEdgeEnd.x) / 2).toFixed(1)}" y="${(
-              (piece.foldEdgeStart.y + piece.foldEdgeEnd.y) /
-              2
-            ).toFixed(1)}" font-family="sans-serif" font-size="7" fill="#B83A4B" text-anchor="middle">CUT ON FOLD</text>`
-          : '';
+  const line = (a: Point2D, b: Point2D, color: string, width: number) =>
+    `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${color}" stroke-width="${width}"/>`;
+  const path = (d: string, color: string, width: number, dash = 'none') =>
+    `<path d="${xml(d)}" stroke="${xml(color)}" stroke-width="${width}" stroke-linejoin="round"${dash !== 'none' ? ` stroke-dasharray="${xml(dash)}"` : ''} fill="none"/>`;
+  const result: string[] = [];
 
-      const notchMarkup = piece.notches
-        .map((n) => {
-          const rad = (n.angleDeg * Math.PI) / 180;
-          const dx = Math.cos(rad) * 5;
-          const dy = Math.sin(rad) * 5;
-          return `<line x1="${(n.x - dx).toFixed(1)}" y1="${(n.y - dy).toFixed(1)}" x2="${(
-            n.x + dx
-          ).toFixed(1)}" y2="${(n.y + dy).toFixed(1)}" stroke="#271C24" stroke-width="1" />`;
-        })
-        .join('\n');
+  const graded = options.multiSize && piece.gradedContours.length > 1;
+  const exactGrades = graded && piece.gradedContours.every(g => Boolean(g.cutPathD));
+  if (!exactGrades && options.showSeamAllowance && piece.seamAllowancePathD) result.push(path(piece.seamAllowancePathD, cutPen, 0.5));
+  if (graded) {
+    for (const grade of piece.gradedContours) {
+      const outline = exactGrades && options.showSeamAllowance ? grade.cutPathD! : grade.pathD;
+      result.push(path(outline, grade.strokeColor, 0.45, grade.dashArray));
+      if (exactGrades && grade.marksPathD) result.push(path(grade.marksPathD, grade.strokeColor, 0.45));
+      if (exactGrades && grade.pathD !== piece.pathD) result.push(constructionMarks(grade.constructionMarks, piece, grade.strokeColor, false));
+    }
+  } else {
+    result.push(path(piece.pathD, ink, 0.45, options.showSeamAllowance ? '3 2' : 'none'));
+  }
+  if (piece.cutOnFold && piece.foldEdgeStart && piece.foldEdgeEnd) {
+    const a = piece.foldEdgeStart, b = piece.foldEdgeEnd;
+    result.push(line(a, b, '#B83A4B', 0.7));
+    const length = Math.hypot(b.x-a.x,b.y-a.y);
+    if (length > 0) {
+      let nx = (a.y-b.y)/length, ny = (b.x-a.x)/length;
+      if (nx*(piece.widthMm/2-a.x) + ny*(piece.heightMm/2-a.y) < 0) { nx = -nx; ny = -ny; }
+      for (const tip of [a,b]) result.push(line(tip,{x:tip.x+nx*4,y:tip.y+ny*4},'#B83A4B',0.7));
+    }
+    const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+    let angle = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+    if (angle > 90) angle -= 180;
+    if (angle < -90) angle += 180;
+    result.push(`<text transform="translate(${x} ${y}) rotate(${angle})" y="-1" fill="#B83A4B" text-anchor="middle" font-size="3">FOLD</text>`);
+  }
+  if (!exactGrades || !piece.gradedContours.every(g => g.marksPathD !== undefined)) {
+    const marks = stitchMarksPath(piece.notches, piece.darts);
+    if (marks) result.push(path(marks, ink, 0.4));
+  }
+  result.push(constructionMarks(piece.constructionMarks, piece, accent));
+  const a = piece.grainlineStart, b = piece.grainlineEnd;
+  result.push(line(a, b, accent, 0.35));
+  const length = Math.hypot(b.x - a.x, b.y - a.y);
+  if (length > 6) {
+    const dx = (b.x - a.x) / length, dy = (b.y - a.y) / length;
+    for (const [tip, sign] of [[a, 1], [b, -1]] as const) {
+      for (const side of [-1, 1]) {
+        result.push(line(tip, { x: tip.x + sign * 3 * dx - side * dy, y: tip.y + sign * 3 * dy + side * dx }, accent, 0.35));
+      }
+    }
+  }
+  const label = `Cut ${piece.cutQty}${piece.mirror ? ' mirrored' : ''}${piece.cutOnFold ? ' on fold' : ''} · ${piece.fabricZone}`;
+  const size = Math.max(1.5, Math.min(4, piece.widthMm * 1.6 / Math.max(piece.name.length, label.length)));
+  result.push(`<g text-anchor="middle" fill="${ink}" font-family="sans-serif" font-size="${size}">
+    <text x="${piece.widthMm / 2}" y="${piece.heightMm / 2}" font-weight="bold">${xml(piece.name)}</text>
+    <text x="${piece.widthMm / 2}" y="${piece.heightMm / 2 + size * 1.4}">${xml(label)}</text></g>`);
+  return result.join('');
+}
 
-      const dartMarkup = piece.darts
-        .map(
-          (d) =>
-            `<polyline points="${d.leg1.x},${d.leg1.y} ${d.tip.x},${d.tip.y} ${d.leg2.x},${d.leg2.y}" fill="none" stroke="#271C24" stroke-width="0.9" stroke-dasharray="3 2" />`
-        )
-        .join('\n');
+export function sheetHeader(pattern: UniversalPatternBundle, options: PrintOptions, totalWidthMm: number) {
+  const headerWidth = Math.min(totalWidthMm, 310);
+  const titleWidth = headerWidth - 146;
+  const titleSize = Math.min(9, titleWidth * 1.6 / Math.max(pattern.title.length, 1));
+  const grades = options.multiSize && pattern.availableSizes.length > 1 ? pattern.availableSizes.join(' / ') : pattern.baseSize;
+  const nested = options.multiSize && pattern.pieces.find(p => p.gradedContours.length > 1)?.gradedContours;
+  const gradedAllowances = pattern.pieces.filter(p => p.gradedContours.length > 1)
+    .every(p => p.gradedContours.every(g => Boolean(g.cutPathD)));
+  const lineKey = !options.showSeamAllowance ? 'Stitching lines by size · Allowance hidden'
+    : gradedAllowances ? 'Cutting lines by size · Allowance included'
+    : `Stitch lines by size · Cut allowance for ${pattern.baseSize}`;
+  const legend = nested ? nested.slice(0, 6).map((g, index) => {
+    const x = 9 + (index % 3) * 27, y = 51 + Math.floor(index / 3) * 7;
+    return `<g transform="translate(${x} ${y})"><path d="M 0 0 L 8 0" stroke="${xml(g.strokeColor)}" stroke-width="0.5" stroke-dasharray="${xml(g.dashArray)}"/><text x="10" y="1" font-size="3.5">${xml(g.sizeLabel)}</text></g>`;
+  }).join('') : '';
+  const header = `<g font-family="sans-serif" fill="${ink}">
+    <text x="9" y="19" font-size="${titleSize}" font-weight="bold">${xml(pattern.title)}</text>
+    <text x="9" y="29" font-size="3.8">Scale 1:1 · Size ${xml(grades)}</text>
+    <text x="9" y="36" font-size="3.5">${options.showSeamAllowance ? 'Allowance shown' : 'Allowance hidden'} · Standard seam ${pattern.seamAllowanceMm} mm</text>
+    ${nested ? `<text x="9" y="43" font-size="3.3">${xml(lineKey)}</text>` : ''}
+    ${!nested && !pattern.pieces.some(p => p.catalogDrawing) && options.showSeamAllowance ? '<text x="9" y="43" font-size="3.3">Solid cutting line · Dashed stitching line</text>' : ''}
+    ${legend}
+    <text x="9" y="76" font-size="3.4" font-weight="bold">Marking key</text>
+    <text x="9" y="83" font-size="3.1">Align the grain arrow with the fabric length.</text>
+    <text x="9" y="90" font-size="3.1">Place the bracketed fold edge on folded fabric.</text>
+    <text x="9" y="97" font-size="3.1">Match named notches. Leave opening marks unsewn.</text>
+    <text x="9" y="104" font-size="3.1">Follow nap and stretch arrows when laying out fabric.</text>
+    <g transform="translate(${headerWidth - 123} 8)" fill="none" stroke-width="0.35">
+      <rect width="100" height="100" stroke="${ink}"/>
+      <rect x="8" y="8" width="101.6" height="101.6" stroke="${accent}"/>
+    </g>
+    <text x="${headerWidth - 121}" y="122" font-size="3.5">100 mm square · 4 in (101.6 mm) square</text></g>`;
+  return { header, headerWidth, gradedAllowances };
+}
 
-      return `<g transform="translate(${x.toFixed(1)}, ${y.toFixed(1)})">
-        ${saMarkup}
-        ${gradedMarkup}
-        ${foldMarkup}
-        ${notchMarkup}
-        ${dartMarkup}
-        <line x1="${piece.grainlineStart.x}" y1="${piece.grainlineStart.y}" x2="${piece.grainlineEnd.x}" y2="${piece.grainlineEnd.y}" stroke="#7C3F5B" stroke-width="0.9" />
-        <text x="${(piece.widthMm / 2).toFixed(1)}" y="${(piece.heightMm / 2).toFixed(1)}" font-family="sans-serif" font-size="9" font-weight="600" fill="#271C24" text-anchor="middle">${escapeXml(piece.name)}</text>
-        <text x="${(piece.widthMm / 2).toFixed(1)}" y="${(piece.heightMm / 2 + 11).toFixed(1)}" font-family="monospace" font-size="6.5" fill="#6E5A67" text-anchor="middle">Cut ${piece.cutQty}${piece.cutOnFold ? ' on fold' : ''} · ${piece.fabricZone}</text>
-      </g>`;
-    })
-    .join('\n');
+function prepareSheet(pattern: UniversalPatternBundle, options: PrintOptions) {
+  const layout = packPatternPieces(pattern.pieces);
+  const { totalWidthMm, totalHeightMm } = layout;
+  const slots = layout.slots.map(slot => ({
+    ...slot,
+    drawing: `<g transform="translate(${slot.x} ${slot.y})">${pieceDrawing(slot.piece, options)}</g>`,
+  }));
+  const { header, headerWidth, gradedAllowances } = sheetHeader(pattern, options, totalWidthMm);
+  return { slots, totalWidthMm, totalHeightMm, header, headerWidth, gradedAllowances };
+}
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${totalWidthMm}mm" height="${totalHeightMm}mm" viewBox="0 0 ${totalWidthMm} ${totalHeightMm}">
-  <rect width="100%" height="100%" fill="#FFFFFF" />
-  <text x="28" y="26" font-family="sans-serif" font-size="14" font-weight="700" fill="#271C24">${escapeXml(pattern.title)} — ${options.multiSize ? 'Multi-Size Graded' : `Single Size (${pattern.baseSize})`}</text>
-  <text x="28" y="42" font-family="monospace" font-size="8" fill="#6E5A67">Seam Allowance: ${pattern.seamAllowanceMm}mm · Units: mm · Scale 1:1</text>
-  <g transform="translate(${totalWidthMm - 95}, 14)">
-    <rect x="0" y="0" width="50" height="50" fill="none" stroke="#271C24" stroke-width="1" />
-    <rect x="0" y="0" width="25.4" height="25.4" fill="none" stroke="#9D5C7A" stroke-width="0.8" />
-    <text x="25" y="60" font-family="monospace" font-size="6" fill="#271C24" text-anchor="middle">50mm / 1" TEST</text>
-  </g>
-  ${pieceGroups}
-</svg>`;
+function svg(view: number[], width: string | number, height: string | number, content: string): string {
+  return `<svg xmlns="${svgNamespace}" width="${width}" height="${height}" viewBox="${view.join(' ')}" overflow="hidden">${content}</svg>`;
+}
+
+export function buildStandaloneSvg(pattern: UniversalPatternBundle, options: PrintOptions): string {
+  requireExportable(pattern);
+  const { slots, totalWidthMm: w, totalHeightMm: h, header } = prepareSheet(pattern, options);
+  const drawings = slots.map(({ piece, drawing }) => {
+    const metadata = `data-pattern-piece="true" data-piece-key="${xml(piece.pieceKey)}" data-piece-name="${xml(piece.name)}" data-seam-path="${xml(piece.pathD)}" data-cut-qty="${xml(piece.cutQty)}" data-on-fold="${piece.cutOnFold ? 'true' : 'false'}"`;
+    return drawing.replace('<g ', () => `<g ${metadata} `);
+  });
+  return svg([0, 0, w, h], `${w}mm`, `${h}mm`, header + drawings.join(''))
+    .replace('<svg ', `<svg data-seam-allowance-mm="${xml(pattern.seamAllowanceMm)}" `);
 }
 
 export function downloadTextFile(filename: string, content: string, mimeType: string) {
-  const blob = new Blob([content], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
+  const url = URL.createObjectURL(new Blob([content], { type: mimeType }));
+  const link = Object.assign(document.createElement('a'), { href: url, download: filename });
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function exportPatternPdf(
-  pattern: UniversalPatternBundle,
-  paperFormat: PaperFormat,
-  options: { multiSize: boolean; showSeamAllowance: boolean }
-) {
-  const { slots, totalWidthMm, totalHeightMm } = packPatternPieces(pattern.pieces, 880);
-
-  if (paperFormat === 'a0') {
-    const pdf = new jsPDF({
-      orientation: totalWidthMm > totalHeightMm ? 'landscape' : 'portrait',
-      unit: 'mm',
-      format: [Math.max(841, totalWidthMm + 20), Math.max(1189, totalHeightMm + 20)],
-    });
-    drawPatternSheetIntoPdf(pdf, pattern, slots, 0, 0, options);
-    drawCalibrationSquare(pdf, 20, 22);
-    pdf.save(`${slugify(pattern.title)}-A0-plotter.pdf`);
-    return;
-  }
-
-  const pageDims =
-    paperFormat === 'a4' ? { w: 210, h: 297, label: 'A4' } : { w: 215.9, h: 279.4, label: 'US Letter' };
-  const margin = 12;
-  const tileW = pageDims.w - margin * 2;
-  const tileH = pageDims.h - margin * 2;
-  const cols = Math.max(1, Math.ceil(totalWidthMm / tileW));
-  const rows = Math.max(1, Math.ceil(totalHeightMm / tileH));
-
-  const pdf = new jsPDF({
-    orientation: 'portrait',
-    unit: 'mm',
-    format: paperFormat === 'a4' ? 'a4' : 'letter',
-  });
-
-  // Cover & Calibration Test Page
-  pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(18);
-  pdf.text(pattern.title, 18, 24);
-  pdf.setFont('helvetica', 'normal');
-  pdf.setFontSize(10);
-  pdf.text(
-    `Category: ${pattern.category} · Silhouette: ${pattern.subSilhouette} · Mode: ${
-      options.multiSize ? 'Multi-Size Graded' : `Single Size (${pattern.baseSize})`
-    }`,
-    18,
-    33
-  );
-  pdf.text(
-    `Seam Allowance: ${pattern.seamAllowanceMm}mm · Print at 100% Actual Size (Do NOT Scale to Fit)`,
-    18,
-    40
-  );
-
-  drawCalibrationSquare(pdf, 18, 52);
-
-  pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(11);
-  pdf.text(`Tile Assembly Grid (${cols} columns x ${rows} rows = ${cols * rows} sheets)`, 18, 122);
-  const previewCell = Math.min(22, 160 / Math.max(cols, rows));
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const px = 18 + c * previewCell;
-      const py = 128 + r * previewCell;
-      pdf.setDrawColor(161, 161, 170);
-      pdf.rect(px, py, previewCell, previewCell);
-      pdf.setFontSize(8);
-      pdf.text(`${String.fromCharCode(65 + r)}${c + 1}`, px + previewCell / 2, py + previewCell / 2 + 2, {
-        align: 'center',
-      });
-    }
-  }
-
-  // Render Tiled Sheets
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      pdf.addPage();
-      const offsetX = c * tileW;
-      const offsetY = r * tileH;
-      const tileCode = `${String.fromCharCode(65 + r)}${c + 1}`;
-
-      // Registration border & corner crosses
-      pdf.setDrawColor(212, 212, 216);
-      pdf.setLineDashPattern([3, 3], 0);
-      pdf.rect(margin, margin, tileW, tileH);
-      pdf.setLineDashPattern([], 0);
-
-      drawCrosshair(pdf, margin, margin);
-      drawCrosshair(pdf, margin + tileW, margin);
-      drawCrosshair(pdf, margin, margin + tileH);
-      drawCrosshair(pdf, margin + tileW, margin + tileH);
-
-      pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(9);
-      pdf.setTextColor(157, 92, 122);
-      pdf.text(
-        `TILE ${tileCode} (${pageDims.label}) — ${pattern.title}`,
-        margin + 4,
-        margin - 3
-      );
-      pdf.setTextColor(39, 28, 36);
-
-      drawPatternSheetIntoPdf(pdf, pattern, slots, margin - offsetX, margin - offsetY, options, {
-        clipX: margin,
-        clipY: margin,
-        clipW: tileW,
-        clipH: tileH,
-      });
-    }
-  }
-
-  pdf.save(`${slugify(pattern.title)}-tiled-${paperFormat}.pdf`);
+function parseSvg(markup: string): SVGSVGElement {
+  const doc = new DOMParser().parseFromString(markup, 'image/svg+xml');
+  if (doc.documentElement.localName !== 'svg' || doc.querySelector('parsererror')) throw new Error('The pattern drawing could not be read.');
+  return doc.documentElement as unknown as SVGSVGElement;
 }
 
-function drawCalibrationSquare(pdf: jsPDF, x: number, y: number) {
+function calibration(pdf: jsPDF, x: number, y: number) {
   pdf.setDrawColor(39, 28, 36);
-  pdf.setLineWidth(0.4);
-  pdf.rect(x, y, 50, 50);
-  pdf.setDrawColor(157, 92, 122);
-  pdf.rect(x, y, 25.4, 25.4);
-  pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(8);
-  pdf.text('50mm x 50mm', x + 25, y + 46, { align: 'center' });
-  pdf.setTextColor(157, 92, 122);
-  pdf.text('1" x 1"', x + 12.7, y + 14, { align: 'center' });
-  pdf.setTextColor(39, 28, 36);
+  pdf.setLineWidth(0.35);
+  pdf.rect(x, y, 100, 100);
+  pdf.setDrawColor(124, 63, 91);
+  pdf.rect(x + 8, y + 8, 101.6, 101.6);
+  pdf.setFontSize(9);
+  pdf.text('100 mm × 100 mm', x + 2, y + 5.5);
+  pdf.text('4 in × 4 in (101.6 mm)', x + 106, y + 107, { align: 'right' });
 }
 
-function drawCrosshair(pdf: jsPDF, x: number, y: number) {
-  pdf.setDrawColor(24, 24, 27);
-  pdf.setLineWidth(0.3);
-  pdf.line(x - 3, y, x + 3, y);
-  pdf.line(x, y - 3, x, y + 3);
-  pdf.circle(x, y, 1.5);
-}
-
-function drawPatternSheetIntoPdf(
-  pdf: jsPDF,
-  pattern: UniversalPatternBundle,
-  slots: LayoutSlot[],
-  shiftX: number,
-  shiftY: number,
-  options: { multiSize: boolean; showSeamAllowance: boolean },
-  clip?: { clipX: number; clipY: number; clipW: number; clipH: number }
-) {
-  for (const { piece, x, y } of slots) {
-    const px = x + shiftX;
-    const py = y + shiftY;
-    if (
-      clip &&
-      (px + piece.widthMm + 20 < clip.clipX ||
-        px - 20 > clip.clipX + clip.clipW ||
-        py + piece.heightMm + 20 < clip.clipY ||
-        py - 20 > clip.clipY + clip.clipH)
-    ) {
-      continue;
+function registration(pdf: jsPDF, x: number, y: number, w: number, h: number) {
+  pdf.setLineWidth(0.15);
+  pdf.setDrawColor(125);
+  pdf.setLineDashPattern([1.5, 1], 0);
+  pdf.rect(x, y, w, h);
+  pdf.setLineDashPattern([], 0);
+  for (const cx of [x, x + overlap, x + w - overlap, x + w]) {
+    for (const cy of [y, y + h]) {
+      pdf.line(cx - 2, cy, cx + 2, cy);
+      pdf.line(cx, cy - 2, cx, cy + 2);
     }
+  }
+  for (const cy of [y + overlap, y + h - overlap]) {
+    for (const cx of [x, x + w]) {
+      pdf.line(cx - 2, cy, cx + 2, cy);
+      pdf.line(cx, cy - 2, cx, cy + 2);
+    }
+  }
+}
 
-    const drawPoly = (pts: Array<{ x: number; y: number }>, dash: number[] = []) => {
-      if (pts.length < 2) return;
-      pdf.setLineDashPattern(dash, 0);
-      for (let i = 0; i < pts.length; i++) {
-        const a = pts[i];
-        const b = pts[(i + 1) % pts.length];
-        const x1 = px + a.x;
-        const y1 = py + a.y;
-        const x2 = px + b.x;
-        const y2 = py + b.y;
-        if (
-          !clip ||
-          (Math.max(x1, x2) >= clip.clipX - 2 &&
-            Math.min(x1, x2) <= clip.clipX + clip.clipW + 2 &&
-            Math.max(y1, y2) >= clip.clipY - 2 &&
-            Math.min(y1, y2) <= clip.clipY + clip.clipH + 2)
-        ) {
-          pdf.line(x1, y1, x2, y2);
-        }
+export async function exportPatternPdf(pattern: UniversalPatternBundle, format: PaperFormat, options: PrintOptions) {
+  requireExportable(pattern);
+  const { svg2pdf } = await import('svg2pdf.js');
+  const { slots, totalWidthMm, totalHeightMm, header, headerWidth, gradedAllowances } = prepareSheet(pattern, options);
+  const { width, height, margin, tileWidth, tileHeight } = paperTileLayout(format);
+  const { rows, cols } = tileCounts(totalWidthMm, totalHeightMm, format);
+  const tiles = [];
+  const occupied = new Set<string>();
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const left = c * (tileWidth - overlap), top = r * (tileHeight - overlap);
+    const visible = slots.filter(({ bounds: b }) =>
+      b.left < left + tileWidth && b.right > left && b.top < top + tileHeight && b.bottom > top);
+    const hasHeader = top < 126 && left < headerWidth;
+    if (!hasHeader && !visible.length) continue;
+    const code = `${sheetRowLabel(r)}${c + 1}`;
+    occupied.add(code);
+    tiles.push({ code, left, top, hasHeader, visible });
+  }
+  const pdf = new jsPDF({ unit: 'mm', format: [width, height], precision: 5, compress: true });
+  pdf.setProperties({ title: pattern.title, subject: 'Actual-size sewing pattern', creator: 'Pattern Engine' });
+  const paper = format === 'letter' ? 'US Letter' : format.toUpperCase();
+
+  function drawMap(
+    x: number,
+    y: number,
+    cell: number,
+    rowStart = 0,
+    rowEnd = rows,
+    colStart = 0,
+    colEnd = cols,
+  ) {
+    pdf.setLineWidth(0.2);
+    pdf.setDrawColor(98);
+    pdf.setTextColor(47);
+    pdf.setFontSize(Math.min(8, cell * 1.1));
+    for (let r = rowStart; r < rowEnd; r++)
+      for (let c = colStart; c < colEnd; c++) {
+        const left = x + (c - colStart) * cell,
+          top = y + (r - rowStart) * cell,
+          code = sheetRowLabel(r) + (c + 1);
+        pdf.rect(left, top, cell, cell);
+        if (occupied.has(code))
+          pdf.text(code, left + cell / 2, top + cell * 0.57, { align: 'center' });
       }
-      pdf.setLineDashPattern([], 0);
-    };
-
-    if (options.showSeamAllowance) {
-      pdf.setDrawColor(157, 92, 122);
-      pdf.setLineWidth(0.25);
-      drawPoly(piece.seamAllowanceVerticesMm || piece.verticesMm, [3, 2]);
-    }
-
-    if (options.multiSize && piece.gradedContours.length > 0) {
-      for (const grade of piece.gradedContours) {
-        pdf.setDrawColor(82, 82, 91);
-        pdf.setLineWidth(grade.sizeLabel === pattern.baseSize ? 0.55 : 0.3);
-        const dash =
-          grade.dashArray === 'none'
-            ? []
-            : grade.dashArray.split(' ').map((n) => Number(n) * 0.4);
-        drawPoly(grade.points, dash);
-      }
-    } else {
-      pdf.setDrawColor(24, 24, 27);
-      pdf.setLineWidth(0.5);
-      drawPoly(piece.verticesMm);
-    }
-
-    // Grainline & Piece Label
-    const labelX = px + piece.widthMm / 2;
-    const labelY = py + piece.heightMm / 2;
-    if (
-      !clip ||
-      (labelX >= clip.clipX &&
-        labelX <= clip.clipX + clip.clipW &&
-        labelY >= clip.clipY &&
-        labelY <= clip.clipY + clip.clipH)
-    ) {
-      pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(8);
-      pdf.text(piece.name, labelX, labelY, { align: 'center' });
-      pdf.setFont('helvetica', 'normal');
-      pdf.setFontSize(6.5);
-      pdf.text(`Cut ${piece.cutQty}${piece.cutOnFold ? ' on fold' : ''}`, labelX, labelY + 4, {
-        align: 'center',
-      });
-    }
-  }
-}
-
-export function exportTechPackPdf(pattern: UniversalPatternBundle) {
-  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
-  let y = 20;
-
-  pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(18);
-  pdf.text(`${pattern.title} — Technical Pack`, 16, y);
-  y += 8;
-
-  pdf.setFont('helvetica', 'normal');
-  pdf.setFontSize(10);
-  pdf.text(
-    `${pattern.category} · ${pattern.subSilhouette} · Base Size ${pattern.baseSize} · Seam Allowance ${pattern.seamAllowanceMm}mm · Skill ${pattern.proficiencyLevel ?? 4}/10`,
-    16,
-    y
-  );
-  y += 8;
-
-  if (pattern.finishedPreviewImageUrl && pattern.finishedPreviewImageUrl.startsWith('data:image/')) {
-    try {
-      const fmt = pattern.finishedPreviewImageUrl.includes('image/jpeg') ? 'JPEG' : 'PNG';
-      pdf.addImage(pattern.finishedPreviewImageUrl, fmt, 16, y, 64, 48);
-      y += 54;
-    } catch {
-      // Ignore if image embedding unsupported
-    }
   }
 
-  pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(12);
-  pdf.text('Bill of Materials & Yardage', 16, y);
-  y += 6;
-  pdf.setFont('helvetica', 'normal');
-  pdf.setFontSize(9.5);
-  pdf.text(`Fabric: ${pattern.techPack.fabricSummary}`, 16, y);
-  y += 5;
-  pdf.text(`Estimated Yardage: ${pattern.techPack.estimatedYardage}`, 16, y);
-  y += 7;
-
-  for (const m of pattern.techPack.materials) {
-    pdf.text(`• ${m.item}: ${m.spec} (${m.quantity})`, 18, y);
-    y += 5;
-  }
-  for (const n of pattern.techPack.notions) {
-    pdf.text(`• ${n.item}: ${n.spec} (${n.quantity})`, 18, y);
-    y += 5;
-  }
-
-  y += 6;
-  pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(12);
-  pdf.text('Assembly Instructions', 16, y);
-  y += 7;
-
-  pdf.setFont('helvetica', 'normal');
-  pdf.setFontSize(9.5);
-  for (const step of pattern.techPack.assemblySteps) {
-    if (y > 255) {
-      pdf.addPage();
-      y = 20;
-    }
+  if (format !== 'a0') {
+    let y = 22;
     pdf.setFont('helvetica', 'bold');
-    pdf.text(`Step ${step.stepNumber}: ${step.title}`, 16, y);
-    y += 5;
+    pdf.setFontSize(16);
+    const title = pdf.splitTextToSize(pattern.title, width - 32);
+    pdf.text(title, 16, y);
+    y += title.length * 6 + 8;
     pdf.setFont('helvetica', 'normal');
-    const lines = pdf.splitTextToSize(step.instruction, 178) as string[];
-    pdf.text(lines, 18, y);
-    y += lines.length * 4.5 + 4;
+    pdf.setFontSize(10);
+    for (const message of [
+      `${paper} · ${cols} × ${rows} tile grid · ${tiles.length} ${tiles.length === 1 ? 'sheet' : 'sheets'}`,
+      ...(tiles.length < rows * cols ? ['Blank grid cells have no pattern pieces and do not require a sheet.'] : []),
+      'Print at 100% (actual size). Measure both calibration squares before cutting.',
+      'Trim to the dashed page borders, overlap the printed area by 5 mm and align the crosses.',
+      `Base size ${pattern.baseSize}. Seam allowance ${pattern.seamAllowanceMm} mm (${options.showSeamAllowance ? 'shown' : 'hidden'}).`,
+      ...(options.multiSize && pattern.availableSizes.length > 1 ? [
+        options.showSeamAllowance && gradedAllowances ? 'Each size line is a cutting outline. Construction-specific seam and hem allowances are included.'
+          : 'These lines show stitching positions. For cutting, print again with the construction-specific seam and hem allowances shown.',
+      ] : []),
+    ]) {
+      const lines = pdf.splitTextToSize(message, width - 32);
+      pdf.text(lines, 16, y);
+      y += 4.5 * lines.length + 3;
+    }
+    calibration(pdf, 16, y + 1);
+    y += 120;
+    const cell = Math.min(18, (width - 32) / cols, (height - y - 12) / rows);
+    if(cell>=5)drawMap(16,y,cell);
+    else {
+      // Large jackets may need more map rows than fit below the cover calibration.
+      // Keep tile IDs readable and paginate the map rather than silently omitting it.
+      pdf.setFontSize(9);
+      pdf.text('The tile map follows this calibration page.',16,y);
+      const mapCell=7,maxRows=Math.floor((height-50)/mapCell),maxCols=Math.floor((width-32)/mapCell);
+      for(let r=0;r<rows;r+=maxRows)for(let c=0;c<cols;c+=maxCols){
+        const endRow=Math.min(rows,r+maxRows),endCol=Math.min(cols,c+maxCols);
+        pdf.addPage([width,height],'portrait');pdf.setFontSize(14);
+        pdf.text('Pattern tile map',16,20);
+        pdf.setFontSize(9);
+        pdf.text(`Rows ${sheetRowLabel(r)}–${sheetRowLabel(endRow-1)} · columns ${c+1}–${endCol}. Blank cells need no sheet.`,16,28);
+        drawMap(16,35,mapCell,r,endRow,c,endCol);
+      }
+    }
   }
 
+  for (const [index, { code, left, top, hasHeader, visible }] of tiles.entries()) {
+    if (format !== 'a0' || index) pdf.addPage([width, height], 'portrait');
+    const content = (hasHeader ? header : '') + visible.map(slot => slot.drawing).join('');
+    const tile = parseSvg(svg([left, top, tileWidth, tileHeight], tileWidth, tileHeight, content));
+    pdf.saveGraphicsState();
+    pdf.rect(margin, margin, tileWidth, tileHeight, null);
+    pdf.clip();
+    pdf.discardPath();
+    await svg2pdf(tile, pdf, { x: margin, y: margin, width: tileWidth, height: tileHeight, loadExternalStyleSheets: false });
+    pdf.restoreGraphicsState();
+    if(format==='a0' && index===0 && tiles.length>1){
+      // A plotter map fits in the unoccupied header band of the first sheet.
+      const cell=Math.min(12,94/rows,(width-365)/cols);
+      pdf.setFontSize(10);pdf.text('Plotter sheet map',margin+325,margin+14);
+      drawMap(margin+325,margin+20,cell);
+    }
+    registration(pdf, margin, margin, tileWidth, tileHeight);
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(8);
+    pdf.text(`${paper}  ${code}  |  ${pattern.title}`, margin, margin - 4, { maxWidth: width - 2 * margin });
+    pdf.text('100% actual size · 5 mm overlap', margin, height - 5);
+  }
+  pdf.save(`${slugify(pattern.title)}-${format === 'a0' ? 'A0-plotter' : `tiled-${format}`}.pdf`);
+}
+
+function imageSvgData(url: string) {
+  const comma = url.indexOf(',');
+  return /;base64/i.test(url.slice(0, comma)) ? atob(url.slice(comma + 1)) : decodeURIComponent(url.slice(comma + 1));
+}
+
+export async function exportTechPackPdf(pattern: UniversalPatternBundle) {
+  requireExportable(pattern);
+  const { svg2pdf } = await import('svg2pdf.js');
+  const pdf = new jsPDF({ unit: 'mm', format: 'letter', compress: true, precision: 5 });
+  pdf.setProperties({ title: `${pattern.title} — Tech Pack`, creator: 'Pattern Engine' });
+  const margin = 16, bottom = 256, width = pdf.internal.pageSize.getWidth() - margin * 2;
+  let y = 22;
+  function space(height: number) {
+    if (y + height > bottom) { pdf.addPage(); y = 20; }
+  }
+  function write(text: string, size = 10, bold = false) {
+    pdf.setFont('helvetica', bold ? 'bold' : 'normal');
+    pdf.setFontSize(size);
+    const lineHeight = size * 0.44;
+    for (const line of pdf.splitTextToSize(text, width)) {
+      space(lineHeight);
+      pdf.text(line, margin, y);
+      y += lineHeight;
+    }
+    y += 2;
+  }
+  async function drawDiagram(rawSvg: string, maxHeight: number) {
+    const drawing = sanitizeDiagramSvg(rawSvg);
+    if (!drawing) return;
+    const root = parseSvg(drawing);
+    const view = root.getAttribute('viewBox')?.trim().split(/[\s,]+/).map(Number);
+    if (!view || view.length !== 4 || !(view[2] > 0 && view[3] > 0)) return;
+    const scale = Math.min(width / view[2], maxHeight / view[3]);
+    const w = view[2] * scale, h = view[3] * scale;
+    root.setAttribute('width', String(w));
+    root.setAttribute('height', String(h));
+    space(h + 5);
+    await svg2pdf(root, pdf, { x: margin, y, width: w, height: h, loadExternalStyleSheets: false });
+    y += h + 5;
+  }
+  function heading(text: string) { space(18); y += 2; write(text, 13, true); }
+
+  write(pattern.title, 18, true);
+  write(`Technical pack · ${pattern.baseSize} · Seam allowance ${pattern.seamAllowanceMm} mm · Skill ${pattern.proficiencyLevel}/10`);
+  const picture = safePreviewUrl(pattern.finishedPreviewImageUrl);
+  if (picture?.startsWith('data:image/svg+xml')) {
+    await drawDiagram(imageSvgData(picture), 62);
+  } else if (picture) {
+    try {
+      const image = pdf.getImageProperties(picture);
+      const scale = Math.min(width / image.width, 62 / image.height);
+      const h = image.height * scale;
+      space(h + 5);
+      pdf.addImage(picture, image.fileType, margin, y, image.width * scale, h);
+      y += h + 5;
+    } catch {
+      write('The saved preview image could not be read.', 9);
+    }
+  }
+  if (picture && pattern.finishedPreviewCaption) write(pattern.finishedPreviewCaption, 9);
+
+  heading('Materials and notions');
+  write(pattern.techPack.fabricSummary);
+  write(`Estimated fabric: ${pattern.techPack.estimatedYardage}`);
+  for (const m of [...pattern.techPack.materials, ...pattern.techPack.notions]) write(`${m.item} · ${m.quantity} · ${m.spec}`);
+  heading('Cutting list');
+  for (const piece of pattern.pieces) {
+    write(`${piece.name} — ${piece.catalogDrawing?.cutInstructions || `Cut ${piece.cutQty}${piece.mirror ? ' mirrored' : ''}${piece.cutOnFold ? ' on fold' : ''} · ${piece.fabricZone}`}`);
+    if (piece.sewingNotes) write(piece.sewingNotes, 9);
+  }
+  for (const note of pattern.techPack.cuttingInstructions) write(note);
+  const maps=techPackLayoutPanels(pattern,width);
+  for(const [i,panel] of maps.entries()){
+    pdf.addPage(); y=22;
+    write(`Fabric cutting layout · ${panel.material}`,14,true);
+    write(`Panel ${i+1} of ${maps.length} · ${panel.span}`,9);
+    write('Use the numbered pieces to arrange the fabric. Cut from the full-size pattern sheets.',9);
+    await drawDiagram(panel.diagram,125);
+    for(const item of panel.key)write(item,9);
+  }
+  for (const step of pattern.techPack.assemblySteps) {
+    space(step.diagramSvg ? 111 : 27);
+    heading(`Step ${step.stepNumber}. ${step.title}`);
+    if (step.piecesUsed.length) write(step.piecesUsed.join(', '), 9);
+    if (step.joinIds?.length) write('Seams: ' + [...new Set(step.joinIds)].join(', '), 9);
+    if (step.diagramSvg) await drawDiagram(step.diagramSvg, 78);
+    write(step.instruction);
+  }
+  const pages = pdf.getNumberOfPages();
+  for (let n = 1; n <= pages; n++) {
+    pdf.setPage(n); pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8);
+    pdf.text(`Pattern Engine · ${n} / ${pages}`, margin, 269);
+  }
   pdf.save(`${slugify(pattern.title)}-tech-pack.pdf`);
 }
 
 function slugify(input: string): string {
-  return input
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 60) || 'pattern';
+  return input.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'pattern';
 }
