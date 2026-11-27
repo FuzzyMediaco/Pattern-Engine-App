@@ -1,111 +1,62 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import type { User } from 'firebase/auth';
-import {
-  FolderOpen,
-  Layers,
-  MessageSquare,
-  PanelRightOpen,
-  Scissors,
-} from 'lucide-react';
+import { FolderOpen, Layers, MessageSquare, PanelRightOpen, Scissors } from 'lucide-react';
+import brandSymbol from '../public/brand-symbol.svg?inline';
 import { AdaptiveQuizModal } from './components/AdaptiveQuizModal';
 import { DraftingCanvas } from './components/DraftingCanvas';
-import { DriveConfirmModal } from './components/DriveConfirmModal';
-import { DriveQaLabView } from './components/DriveQaLabView';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { GoogleSignInButton } from './components/GoogleSignInButton';
 import { IntakeRail } from './components/IntakeRail';
+import { LocalLibrary } from './components/LocalLibrary';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
+import { useOnlineStatus } from './hooks/usePWAInstall';
 import { TechPackView } from './components/TechPackView';
-import {
-  getDriveAccessToken,
-  saveDriveResearchBatch,
-  savePatternToFirestore,
-  saveQaComparisonToFirestore,
-  saveSessionToFirestore,
-  signInWithGoogleDrive,
-  signOutUser,
-  subscribeAuthState,
-  subscribeUserPatterns,
-} from './lib/firebase';
+import { processLocalIntake } from './local/intake';
+import { listPatterns, savePattern } from './local/library';
+import { runDraftJob } from './local/draftClient';
+import { renderAssemblyPreview } from './utils/assemblyPreview';
 import type {
   ConfirmedDraftSpec,
-  DriveFileNode,
-  DriveWorkspaceSummary,
-  IdentifiedObjectSpec,
   IntakeMessage,
   PaperFormat,
-  QaComparisonResult,
-  SearchCitation,
+  SourceType,
   UnitSystem,
   UniversalPatternBundle,
 } from './types/pattern';
-import { buildStandaloneSvg } from './utils/patternExporter';
 
-type DesktopTab = 'studio' | 'techpack' | 'drive';
-type MobilePane = 'intake' | 'canvas' | 'techpack' | 'drive';
+type DesktopTab = 'studio' | 'techpack' | 'library';
+type MobilePane = 'intake' | 'canvas' | 'techpack' | 'library';
+type IntakeTurn = {
+  text: string;
+  imageBase64?: string;
+  imageMimeType?: string;
+  imagePreviewUrl?: string;
+  sourceType?: SourceType;
+};
 
 function PatternEngineStudio() {
-  const [user, setUser] = useState<User | null>(null);
-  const [driveToken, setDriveToken] = useState<string | null>(null);
-  const [isSigningIn, setIsSigningIn] = useState(false);
-
+  const isOnline = useOnlineStatus();
   const [activeTab, setActiveTab] = useState<DesktopTab>('studio');
   const [mobilePane, setMobilePane] = useState<MobilePane>('intake');
-  const [isStudioOpen, setIsStudioOpen] = useState<boolean>(true);
-
+  const [isStudioOpen, setIsStudioOpen] = useState(true);
   const [unitSystem, setUnitSystem] = useState<UnitSystem>('in');
   const [paperFormat, setPaperFormat] = useState<PaperFormat>('letter');
-  const [proficiencyLevel, setProficiencyLevel] = useState<number>(4);
-  const [showQuickOptions, setShowQuickOptions] = useState<boolean>(true);
+  const [proficiencyLevel, setProficiencyLevel] = useState(4);
+  const [showQuickOptions, setShowQuickOptions] = useState(true);
   const [selectedPieceKey, setSelectedPieceKey] = useState<string | null>(null);
-
-  const [sessionId, setSessionId] = useState<string>(() => `sess_${Date.now()}`);
   const [messages, setMessages] = useState<IntakeMessage[]>([]);
   const [rejectionCount, setRejectionCount] = useState(0);
   const [showQuizFailsafe, setShowQuizFailsafe] = useState(false);
   const [pendingSpec, setPendingSpec] = useState<ConfirmedDraftSpec | null>(null);
-  const [lastConfirmedSpec, setLastConfirmedSpec] = useState<ConfirmedDraftSpec | null>(null);
-
   const [isQuizOpen, setIsQuizOpen] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [isDrafting, setIsDrafting] = useState(false);
-  const [isGeneratingPreview, setIsGeneratingPreview] = useState(false);
   const [draftError, setDraftError] = useState<string | null>(null);
-  const [lastTurnPayload, setLastTurnPayload] = useState<{
-    text: string;
-    imageBase64?: string;
-    imageMimeType?: string;
-    imagePreviewUrl?: string;
-    enableSearch: boolean;
-  } | null>(null);
-  const [draftStageText, setDraftStageText] = useState(
-    'Analyzing construction geometry and seam parity...'
-  );
-
   const [activePattern, setActivePattern] = useState<UniversalPatternBundle | null>(null);
-  const [savedPatterns, setSavedPatterns] = useState<
-    Array<UniversalPatternBundle & { driveBuildFileId?: string }>
-  >([]);
-
-  const [driveWorkspace, setDriveWorkspace] = useState<DriveWorkspaceSummary | null>(null);
-  const [isSyncingDrive, setIsSyncingDrive] = useState(false);
-  const [driveError, setDriveError] = useState<string | null>(null);
-  const [qaResults, setQaResults] = useState<QaComparisonResult[]>([]);
-
-  // Drive upload confirmation modal state
-  const [confirmSaveState, setConfirmSaveState] = useState<{
-    isOpen: boolean;
-    targetFolder: 'Build' | 'Tests';
-    files: Array<{ name: string; mimeType: string; content: string }>;
-    patternId?: string;
-    qaId?: string;
-  }>({
-    isOpen: false,
-    targetFolder: 'Build',
-    files: [],
-  });
-  const [isSavingDrive, setIsSavingDrive] = useState(false);
+  const [savedPatterns, setSavedPatterns] = useState<UniversalPatternBundle[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [lastTurnPayload, setLastTurnPayload] = useState<IntakeTurn | null>(null);
+  const job = useRef<AbortController | null>(null);
+  const session = useRef(0);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   // Compositor-only cursor-following mauve orb ref (no React re-renders per mousemove)
   const cursorOrbRef = useRef<HTMLDivElement | null>(null);
@@ -115,7 +66,7 @@ function PatternEngineStudio() {
     if (!orb || typeof window === 'undefined') return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       orb.style.transform = `translate3d(${Math.round(window.innerWidth * 0.45)}px, ${Math.round(
-        window.innerHeight * 0.35
+        window.innerHeight * 0.35,
       )}px, 0)`;
       return;
     }
@@ -181,500 +132,44 @@ function PatternEngineStudio() {
     };
   }, [messages.length, isSending, isDrafting]);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 4000);
-  };
+  function showToast(message: string) {
+    clearTimeout(toastTimer.current);
+    setToastMessage(message);
+    toastTimer.current = setTimeout(() => setToastMessage(null), 5000);
+  }
+
+  async function refreshLibrary() {
+    setSavedPatterns(await listPatterns());
+  }
 
   useEffect(() => {
-    const unsubAuth = subscribeAuthState((u, tok) => {
-      setUser(u);
-      setDriveToken(tok);
-    });
-    return () => unsubAuth();
+    void refreshLibrary().catch(() =>
+      showToast('Device storage is unavailable. Export a project JSON to keep your work.'),
+    );
+    return () => {
+      job.current?.abort();
+      clearTimeout(toastTimer.current);
+    };
   }, []);
 
-  useEffect(() => {
-    if (!user) {
-      setSavedPatterns([]);
-      return;
-    }
-    const unsubPatterns = subscribeUserPatterns(user.uid, (patterns) => {
-      setSavedPatterns(patterns);
-    });
-    return () => unsubPatterns();
-  }, [user]);
-
-  const syncDriveWorkspace = async (tokenOverride?: string | null) => {
-    const token = tokenOverride || driveToken || getDriveAccessToken();
-    if (!token) return;
-    setIsSyncingDrive(true);
-    setDriveError(null);
+  async function persist(pattern: UniversalPatternBundle, announce: boolean) {
     try {
-      const res = await fetch('/api/drive/discover', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Drive-Token': token,
-        },
-      });
-      if (!res.ok) {
-        const errBody = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(errBody.error || 'Failed to inspect Google Drive.');
-      }
-      const summary = (await res.json()) as DriveWorkspaceSummary;
-      setDriveWorkspace(summary);
-      if (user && summary.dataFiles.length > 0) {
-        void saveDriveResearchBatch(
-          user.uid,
-          summary.dataFiles,
-          summary.researchContextSummary
-        ).catch(() => {});
-      }
-    } catch (err) {
-      setDriveError(err instanceof Error ? err.message : 'Unable to sync Google Drive.');
-    } finally {
-      setIsSyncingDrive(false);
-    }
-  };
-
-  const handleSignIn = async () => {
-    setIsSigningIn(true);
-    try {
-      const { user: signedInUser, driveAccessToken } = await signInWithGoogleDrive();
-      setUser(signedInUser);
-      setDriveToken(driveAccessToken);
-      if (driveAccessToken) {
-        void syncDriveWorkspace(driveAccessToken);
-      }
-      showToast('Signed in with Google Drive & Firestore sync');
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Google Sign-In failed.');
-    } finally {
-      setIsSigningIn(false);
-    }
-  };
-
-  const handleSignOut = async () => {
-    await signOutUser();
-    setUser(null);
-    setDriveToken(null);
-    setDriveWorkspace(null);
-  };
-
-  const buildSpecFromPattern = (
-    pattern: UniversalPatternBundle,
-    levelOverride = proficiencyLevel
-  ): ConfirmedDraftSpec => {
-    const firstPiece = pattern.pieces[0];
-    return {
-      objectName: pattern.title,
-      category: pattern.category,
-      subSilhouette: pattern.subSilhouette,
-      primaryColor: pattern.primaryColor,
-      targetDimensionsSummary: `Base ${pattern.baseSize} (${pattern.unitSystem})`,
-      scaleMm: {
-        height: firstPiece?.heightMm || 280,
-        width: firstPiece?.widthMm || 240,
-      },
-      unitSystem: pattern.unitSystem,
-      baseSize: pattern.baseSize,
-      seamAllowanceMm: pattern.seamAllowanceMm,
-      fabricType: pattern.techPack.fabricSummary,
-      closures: pattern.techPack.notions.slice(0, 4).map((n) => n.item),
-      gradingStyle: pattern.availableSizes.length > 1 ? 'multi-size' : 'single-size',
-      sourceType: pattern.sourceType,
-      proficiencyLevel: levelOverride,
-      additionalNotes: '',
-    };
-  };
-
-  const handleDraftFromSpec = async (spec: ConfirmedDraftSpec, levelOverride?: number) => {
-    const effectiveLevel = levelOverride ?? proficiencyLevel;
-    const resolvedSpec: ConfirmedDraftSpec = {
-      ...spec,
-      proficiencyLevel: effectiveLevel,
-    };
-
-    setLastConfirmedSpec(resolvedSpec);
-    setIsDrafting(true);
-    setDraftError(null);
-    setIsStudioOpen(true);
-    setDraftStageText(
-      `Tailoring Skill Level ${effectiveLevel}/10 instructions, 3D forms & preview photography...`
-    );
-    if (window.innerWidth < 768) {
-      setMobilePane('canvas');
-    }
-
-    const stageTimer = setTimeout(() => {
-      setDraftStageText(
-        'Computing closed piece geometry, 3D assembly coordinates & mating edge parity...'
-      );
-    }, 1800);
-
-    try {
-      const token = driveToken || getDriveAccessToken();
-      const res = await fetch('/api/agents/draft', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { 'X-Drive-Token': token } : {}),
-        },
-        body: JSON.stringify({
-          spec: resolvedSpec,
-          proficiencyLevel: effectiveLevel,
-          driveResearchSummary: driveWorkspace?.researchContextSummary,
-          driveReferencesUsed: driveWorkspace?.dataFiles.slice(0, 8).map((f) => f.name) || [],
-          includeWebGrounding: true,
-        }),
-      });
-
-      if (!res.ok) {
-        const errBody = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(errBody.error || 'Pattern generation failed.');
-      }
-
-      const bundle = (await res.json()) as UniversalPatternBundle;
-      setActivePattern(bundle);
-      setSelectedPieceKey(null);
-      setPendingSpec(null);
-      setDraftError(null);
-
-      if (user) {
-        void savePatternToFirestore(user.uid, bundle).catch((e) => console.error(e));
-      }
-      showToast(`Drafted "${bundle.title}" (${bundle.pieces.length} pieces)`);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to draft pattern.';
-      setDraftError(msg);
-      showToast(msg);
-    } finally {
-      clearTimeout(stageTimer);
-      setIsDrafting(false);
-    }
-  };
-
-  const handleRedraftAtSkillLevel = async () => {
-    if (!activePattern || isDrafting || isSending) return;
-    const baseSpec = lastConfirmedSpec || buildSpecFromPattern(activePattern, proficiencyLevel);
-    await handleDraftFromSpec(baseSpec, proficiencyLevel);
-  };
-
-  const handleRegeneratePreview = async (pattern: UniversalPatternBundle) => {
-    if (isGeneratingPreview) return;
-    setIsGeneratingPreview(true);
-    try {
-      const specForPreview =
-        lastConfirmedSpec && lastConfirmedSpec.objectName === pattern.title
-          ? lastConfirmedSpec
-          : buildSpecFromPattern(pattern, pattern.proficiencyLevel ?? proficiencyLevel);
-
-      const res = await fetch('/api/agents/preview-image', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          spec: specForPreview,
-          pieces: pattern.pieces.map((p) => ({
-            name: p.name,
-            fabricZone: p.fabricZone,
-          })),
-        }),
-      });
-
-      if (!res.ok) {
-        const errBody = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(errBody.error || 'Preview generation failed.');
-      }
-
-      const data = (await res.json()) as { imageUrl?: string; caption?: string };
-      if (!data.imageUrl) {
-        throw new Error('No preview image returned.');
-      }
-
-      const updated: UniversalPatternBundle = {
-        ...pattern,
-        finishedPreviewImageUrl: data.imageUrl,
-        finishedPreviewCaption: data.caption || pattern.finishedPreviewCaption,
-      };
-      setActivePattern(updated);
-      if (user) {
-        void savePatternToFirestore(user.uid, updated).catch((e) => console.error(e));
-      }
-      showToast('Finished-object studio photo updated');
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Unable to generate finished photo.');
-    } finally {
-      setIsGeneratingPreview(false);
-    }
-  };
-
-  const handleSendTurn = async (
-    params: {
-      text: string;
-      imageBase64?: string;
-      imageMimeType?: string;
-      imagePreviewUrl?: string;
-      enableSearch: boolean;
-    },
-    isRetry = false
-  ) => {
-    setLastTurnPayload(params);
-
-    const baseMessages = isRetry ? messages.filter((m) => !m.isError) : messages;
-
-    const nextHistory = isRetry
-      ? baseMessages
-      : [
-          ...baseMessages,
-          {
-            id: `u_${Date.now()}`,
-            role: 'user' as const,
-            text: params.text || 'Identify this photo and draft a pattern for it.',
-            imagePreviewUrl: params.imagePreviewUrl,
-            timestamp: new Date().toISOString(),
-          },
-        ];
-
-    setMessages(nextHistory);
-    setIsSending(true);
-
-    try {
-      const res = await fetch('/api/agents/intake', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userText: params.text,
-          history: nextHistory.filter((m) => !m.isError),
-          rejectionCount,
-          imageBase64: params.imageBase64,
-          imageMimeType: params.imageMimeType,
-          enableSearch: params.enableSearch,
-          unitSystem,
-          proficiencyLevel,
-          includeQuickOptions: showQuickOptions,
-        }),
-      });
-
-      if (!res.ok) {
-        const errBody = (await res.json().catch(() => ({}))) as {
-          error?: string;
-          retryable?: boolean;
-        };
-        const err = new Error(errBody.error || 'Intake request failed.') as Error & {
-          retryable?: boolean;
-        };
-        err.retryable = errBody.retryable ?? res.status >= 500;
-        throw err;
-      }
-
-      const data = (await res.json()) as {
-        assistantReply: string;
-        identifiedObject?: IdentifiedObjectSpec;
-        confirmedSpec?: ConfirmedDraftSpec;
-        quickOptions: string[];
-        readyToDraft: boolean;
-        isRejection: boolean;
-        triggerQuizFailsafe: boolean;
-        searchCitations: SearchCitation[];
-      };
-
-      const assistantMsg: IntakeMessage = {
-        id: `a_${Date.now()}`,
-        role: 'assistant',
-        text: data.assistantReply,
-        identifiedObject: data.identifiedObject,
-        quickOptions: showQuickOptions ? data.quickOptions : [],
-        searchCitations: data.searchCitations,
-        timestamp: new Date().toISOString(),
-      };
-
-      const updatedMessages = [...nextHistory, assistantMsg];
-      setMessages(updatedMessages);
-
-      const nextRej = rejectionCount + (data.isRejection ? 1 : 0);
-      setRejectionCount(nextRej);
-      if (data.triggerQuizFailsafe) {
-        setShowQuizFailsafe(true);
-      }
-
-      if (data.confirmedSpec) {
-        setPendingSpec(data.confirmedSpec);
-      }
-
-      if (user) {
-        void saveSessionToFirestore(user.uid, sessionId, {
-          title:
-            data.confirmedSpec?.objectName ||
-            data.identifiedObject?.objectName ||
-            'Pattern Draft',
-          mode: 'chat',
-          rejectionCount: nextRej,
-          activeObjectName:
-            data.confirmedSpec?.objectName || data.identifiedObject?.objectName,
-          quizStep: 0,
-          status: data.readyToDraft ? 'drafted' : 'active',
-          messages: updatedMessages,
-        }).catch((e) => console.error(e));
-      }
-
-      if (data.readyToDraft && data.confirmedSpec) {
-        await handleDraftFromSpec(data.confirmedSpec);
-      }
-    } catch (err) {
-      const rawText = err instanceof Error ? err.message : 'Unable to process request right now.';
-      const retryable =
-        typeof (err as { retryable?: boolean })?.retryable === 'boolean'
-          ? (err as { retryable?: boolean }).retryable
-          : true;
-      const errMsg: IntakeMessage = {
-        id: `err_${Date.now()}`,
-        role: 'assistant',
-        text: rawText,
-        isError: true,
-        retryable,
-        timestamp: new Date().toISOString(),
-      };
-      setMessages((prev) => [...prev, errMsg]);
-    } finally {
-      setIsSending(false);
-    }
-  };
-
-  const handleRetryLastTurn = async () => {
-    if (!lastTurnPayload || isSending || isDrafting) return;
-    await handleSendTurn(lastTurnPayload, true);
-  };
-
-  const handleRequestSavePatternToDrive = (
-    pattern: UniversalPatternBundle,
-    svgContent: string
-  ) => {
-    const slug =
-      pattern.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 50) || 'pattern';
-    setConfirmSaveState({
-      isOpen: true,
-      targetFolder: 'Build',
-      patternId: pattern.id,
-      files: [
-        {
-          name: `${slug}.svg`,
-          mimeType: 'image/svg+xml',
-          content: svgContent,
-        },
-        {
-          name: `${slug}-spec.json`,
-          mimeType: 'application/json',
-          content: JSON.stringify(pattern, null, 2),
-        },
-      ],
-    });
-  };
-
-  const handleRunQaComparison = async (
-    pattern: UniversalPatternBundle,
-    referenceFile: DriveFileNode
-  ) => {
-    const token = driveToken || getDriveAccessToken();
-    const res = await fetch('/api/agents/qa-compare', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { 'X-Drive-Token': token } : {}),
-      },
-      body: JSON.stringify({
-        pattern,
-        referenceFileId: referenceFile.id,
-        referenceFileName: referenceFile.name,
-        referenceMimeType: referenceFile.mimeType,
-      }),
-    });
-
-    if (!res.ok) {
-      const errBody = (await res.json().catch(() => ({}))) as { error?: string };
-      throw new Error(errBody.error || 'QA comparison failed.');
-    }
-
-    const qa = (await res.json()) as QaComparisonResult;
-    setQaResults((prev) => [qa, ...prev]);
-
-    if (user) {
-      void saveQaComparisonToFirestore(user.uid, qa).catch((e) => console.error(e));
-    }
-  };
-
-  const handleRequestSaveQaToDrive = (qa: QaComparisonResult) => {
-    const slug =
-      qa.patternTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40) || 'qa';
-    setConfirmSaveState({
-      isOpen: true,
-      targetFolder: 'Tests',
-      qaId: qa.id,
-      files: [
-        {
-          name: `qa-${slug}-${Date.now()}.json`,
-          mimeType: 'application/json',
-          content: JSON.stringify(qa, null, 2),
-        },
-      ],
-    });
-  };
-
-  const handleConfirmDriveUpload = async () => {
-    const token = driveToken || getDriveAccessToken();
-    if (!token) {
-      showToast('Please reconnect Google Drive first.');
-      setConfirmSaveState((s) => ({ ...s, isOpen: false }));
-      return;
-    }
-
-    setIsSavingDrive(true);
-    try {
-      let lastFileId = '';
-      for (const file of confirmSaveState.files) {
-        const res = await fetch('/api/drive/save', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Drive-Token': token,
-          },
-          body: JSON.stringify({
-            targetRole: confirmSaveState.targetFolder,
-            fileName: file.name,
-            mimeType: file.mimeType,
-            content: file.content,
-          }),
-        });
-        if (!res.ok) {
-          const errBody = (await res.json().catch(() => ({}))) as { error?: string };
-          throw new Error(errBody.error || 'Drive upload failed.');
-        }
-        const saved = (await res.json()) as { fileId: string };
-        lastFileId = saved.fileId;
-      }
-
-      if (
-        user &&
-        confirmSaveState.patternId &&
-        activePattern?.id === confirmSaveState.patternId
-      ) {
-        void savePatternToFirestore(user.uid, activePattern, lastFileId).catch(() => {});
-      }
-
+      await savePattern(pattern);
+      await refreshLibrary();
+      if (announce) showToast('Pattern saved to your device library.');
+    } catch {
       showToast(
-        `Saved ${confirmSaveState.files.length} file(s) to Pattern Engine/${confirmSaveState.targetFolder}`
+        'Unable to save on this device. Export the project JSON from the library to keep a copy.',
       );
-      setConfirmSaveState({ isOpen: false, targetFolder: 'Build', files: [] });
-      void syncDriveWorkspace(token);
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Drive upload failed.');
-    } finally {
-      setIsSavingDrive(false);
     }
-  };
+  }
 
-  const handleNewSession = () => {
-    setSessionId(`sess_${Date.now()}`);
+  function clearSession() {
+    session.current++;
+    job.current?.abort();
+    job.current = null;
+    setIsSending(false);
+    setIsDrafting(false);
     setMessages([]);
     setRejectionCount(0);
     setShowQuizFailsafe(false);
@@ -682,15 +177,167 @@ function PatternEngineStudio() {
     setDraftError(null);
     setLastTurnPayload(null);
     setSelectedPieceKey(null);
+  }
+
+  function loadPattern(pattern: UniversalPatternBundle) {
+    clearSession();
+    setActivePattern(pattern);
+    setUnitSystem(pattern.unitSystem);
+    setProficiencyLevel(pattern.proficiencyLevel);
+    setActiveTab('studio');
+    setMobilePane('canvas');
+    setIsStudioOpen(true);
+  }
+
+  async function generate(spec?: ConfirmedDraftSpec) {
+    if (job.current || (!spec && !activePattern)) return;
+    const controller = new AbortController();
+    job.current = controller;
+    setIsDrafting(true);
+    setDraftError(null);
+    try {
+      let pattern = await runDraftJob(
+        spec
+          ? { type: 'draft', spec: { ...spec, proficiencyLevel } }
+          : { type: 'guide', pattern: activePattern!, level: proficiencyLevel },
+        controller.signal,
+      );
+      if (spec) {
+        pattern = { ...pattern, draftSpec: pattern.draftSpec ?? { ...spec, proficiencyLevel } };
+        const preview = renderAssemblyPreview(pattern);
+        if (preview) {
+          pattern.finishedPreviewImageUrl = preview;
+          pattern.finishedPreviewCaption = 'Assembly preview from the drafted pieces.';
+        }
+      }
+      controller.signal.throwIfAborted();
+      setActivePattern(pattern);
+      setSelectedPieceKey(null);
+      setPendingSpec(null);
+      setIsStudioOpen(true);
+      setMobilePane('canvas');
+      showToast(spec ? 'Drafted ' + pattern.title : 'Updated sewing instructions.');
+      await persist(pattern, false);
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        const message =
+          error instanceof Error ? error.message : 'Unable to draft these measurements.';
+        setDraftError(message);
+        showToast(message);
+        setMobilePane('intake');
+      }
+    } finally {
+      if (job.current === controller) {
+        job.current = null;
+        setIsDrafting(false);
+      }
+    }
+  }
+
+  async function handleSendTurn(params: IntakeTurn, retry = false) {
+    if (isSending || isDrafting) return;
+    const turnSession = session.current;
+    setLastTurnPayload(params);
+    setDraftError(null);
+    const history = retry
+      ? messages.filter((m) => !m.isError)
+      : [
+          ...messages,
+          {
+            id: crypto.randomUUID(),
+            role: 'user' as const,
+            text: params.text || 'Use this reference photo.',
+            imagePreviewUrl: params.imagePreviewUrl,
+            timestamp: new Date().toISOString(),
+          },
+        ];
+    setMessages(history);
+    setIsSending(true);
+    try {
+      const result = await processLocalIntake({
+        userText: params.text,
+        history,
+        rejectionCount,
+        unitSystem,
+        proficiencyLevel,
+        includeQuickOptions: showQuickOptions,
+        previousSpec: pendingSpec ?? activePattern?.draftSpec,
+        imageBase64: params.imageBase64,
+        imageMimeType: params.imageMimeType,
+        sourceType: params.sourceType,
+      });
+      if (session.current !== turnSession) return;
+      setMessages([
+        ...history,
+        {
+          id: crypto.randomUUID(),
+          role: 'assistant',
+          text: result.assistantReply,
+          identifiedObject: result.identifiedObject,
+          quickOptions: result.quickOptions,
+          photoHint: result.photoHint,
+          timestamp: new Date().toISOString(),
+        },
+      ]);
+      setRejectionCount((n) => n + (result.isRejection ? 1 : 0));
+      setShowQuizFailsafe(result.triggerQuizFailsafe);
+      setPendingSpec(result.confirmedSpec ?? null);
+    } catch (error) {
+      if (session.current !== turnSession) return;
+      setMessages([
+        ...history,
+        {
+          id: crypto.randomUUID(),
+          role: 'assistant',
+          isError: true,
+          retryable: true,
+          text: error instanceof Error ? error.message : 'Unable to read this request.',
+          timestamp: new Date().toISOString(),
+        },
+      ]);
+    } finally {
+      if (session.current === turnSession) setIsSending(false);
+    }
+  }
+
+  const intakeProps = {
+    messages,
+    unitSystem,
+    onUnitSystemChange: (unit: UnitSystem) => {
+      setUnitSystem(unit);
+      setPendingSpec((spec) => (spec ? { ...spec, unitSystem: unit } : null));
+    },
+    proficiencyLevel,
+    onProficiencyLevelChange: setProficiencyLevel,
+    showQuickOptions,
+    onToggleQuickOptions: () => setShowQuickOptions((v) => !v),
+    rejectionCount,
+    showQuizFailsafe,
+    pendingSpec,
+    onSpecChange: setPendingSpec,
+    draftError,
+    isSending,
+    isDrafting,
+    activePattern,
+    onRedraftAtLevel: () => void generate(),
+    isStudioOpen,
+    onToggleStudio: () => setIsStudioOpen((v) => !v),
+    onOpenQuiz: () => setIsQuizOpen(true),
+    onSendTurn: handleSendTurn,
+    onRetryLastTurn: async () => {
+      if (lastTurnPayload) await handleSendTurn(lastTurnPayload, true);
+    },
+    onDraftFromSpec: generate,
+    onNewSession: () => {
+      clearSession();
+      setActivePattern(null);
+    },
   };
 
   return (
     <div className="relative min-h-screen flex flex-col bg-[#FDFBFC] text-[#271C24] overflow-x-clip">
       {/* Global Soft Flowing Mauve Cursor-Following & Chat-Reactive Gradient Layer */}
-      <div
-        aria-hidden="true"
-        className="fixed inset-0 pointer-events-none z-0 overflow-hidden"
-      >
+      <div aria-hidden="true" className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
         {/* Top-right warm atelier rose-mauve wash */}
         <div
           className="absolute -top-36 right-[-10%] w-[640px] h-[640px] rounded-full"
@@ -736,12 +383,16 @@ function PatternEngineStudio() {
 
       {/* Strict 3-Zone Top Bar */}
       <header className="sticky top-0 z-30 bg-white/95 border-b border-[#EADFE6] px-4 md:px-6 h-14 flex items-center justify-between gap-4 md:gap-8">
-        <a
-          href="/"
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab('studio');
+            setMobilePane('intake');
+          }}
           className="inline-flex items-center gap-2 text-base md:text-lg font-display font-bold tracking-tight text-[#271C24] whitespace-nowrap shrink-0"
         >
           <img
-            src="/brand-symbol.svg"
+            src={brandSymbol}
             alt=""
             aria-hidden="true"
             width="28"
@@ -749,7 +400,7 @@ function PatternEngineStudio() {
             className="h-7 w-7 shrink-0 object-contain"
           />
           <span>Pattern Engine</span>
-        </a>
+        </button>
 
         <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[#6E5A67]">
           <button
@@ -776,14 +427,14 @@ function PatternEngineStudio() {
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab('drive')}
+            onClick={() => setActiveTab('library')}
             className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors ${
-              activeTab === 'drive'
+              activeTab === 'library'
                 ? 'border-[#9D5C7A] text-[#271C24]'
                 : 'border-transparent hover:text-[#271C24]'
             }`}
           >
-            Drive &amp; QA
+            Library &amp; QA
           </button>
         </nav>
 
@@ -798,14 +449,16 @@ function PatternEngineStudio() {
               <span>Show Studio Grid</span>
             </button>
           )}
+          {import.meta.env.PROD && import.meta.env.MODE !== 'portable' && isOnline && (
+            <a
+              href="./Pattern-Engine.html"
+              download="Pattern-Engine.html"
+              className="rounded-lg border border-[#EADFE6] bg-white px-3 py-2 text-xs font-medium text-[#7C3F5B]"
+            >
+              Offline app
+            </a>
+          )}
           <PWAInstallButton />
-          <GoogleSignInButton
-            user={user}
-            hasDriveToken={Boolean(driveToken)}
-            isSigningIn={isSigningIn}
-            onSignIn={() => void handleSignIn()}
-            onSignOut={() => void handleSignOut()}
-          />
         </div>
       </header>
 
@@ -820,30 +473,7 @@ function PatternEngineStudio() {
                   mobilePane === 'intake' ? 'block' : 'hidden md:block'
                 }`}
               >
-                <IntakeRail
-                  messages={messages}
-                  unitSystem={unitSystem}
-                  onUnitSystemChange={setUnitSystem}
-                  proficiencyLevel={proficiencyLevel}
-                  onProficiencyLevelChange={setProficiencyLevel}
-                  showQuickOptions={showQuickOptions}
-                  onToggleQuickOptions={() => setShowQuickOptions((v) => !v)}
-                  rejectionCount={rejectionCount}
-                  showQuizFailsafe={showQuizFailsafe}
-                  pendingSpec={pendingSpec}
-                  draftError={draftError}
-                  isSending={isSending}
-                  isDrafting={isDrafting}
-                  activePattern={activePattern}
-                  onRedraftAtLevel={() => void handleRedraftAtSkillLevel()}
-                  isStudioOpen={isStudioOpen}
-                  onToggleStudio={() => setIsStudioOpen((v) => !v)}
-                  onOpenQuiz={() => setIsQuizOpen(true)}
-                  onSendTurn={(p) => handleSendTurn(p)}
-                  onRetryLastTurn={handleRetryLastTurn}
-                  onDraftFromSpec={(spec) => handleDraftFromSpec(spec)}
-                  onNewSession={handleNewSession}
-                />
+                <IntakeRail {...intakeProps} />
               </div>
 
               <div
@@ -854,51 +484,24 @@ function PatternEngineStudio() {
                 <DraftingCanvas
                   pattern={activePattern}
                   isDrafting={isDrafting}
-                  draftStageText={draftStageText}
+                  draftStageText="Calculating pieces, seam lengths and assembly diagrams on this device…"
                   paperFormat={paperFormat}
                   selectedPieceKey={selectedPieceKey}
                   onSelectPieceKey={setSelectedPieceKey}
                   onPaperFormatChange={setPaperFormat}
-                  onRequestSaveToDrive={handleRequestSavePatternToDrive}
-                  canSaveToDrive={Boolean(driveToken)}
+                  onSavePattern={(pattern) => void persist(pattern, true)}
                   savedPatterns={savedPatterns}
-                  onSelectSavedPattern={(p) => {
-                    setActivePattern(p);
-                    setSelectedPieceKey(null);
-                    if (window.innerWidth < 768) setMobilePane('canvas');
+                  onSelectSavedPattern={loadPattern}
+                  onCollapseStudio={() => {
+                    setIsStudioOpen(false);
+                    setMobilePane('intake');
                   }}
-                  onCollapseStudio={() => setIsStudioOpen(false)}
-                  onRegeneratePreview={handleRegeneratePreview}
-                  isGeneratingPreview={isGeneratingPreview}
                 />
               </div>
             </div>
           ) : (
             <div className="max-w-3xl mx-auto w-full h-[calc(100vh-9.5rem)] md:h-[calc(100vh-7.5rem)]">
-              <IntakeRail
-                messages={messages}
-                unitSystem={unitSystem}
-                onUnitSystemChange={setUnitSystem}
-                proficiencyLevel={proficiencyLevel}
-                onProficiencyLevelChange={setProficiencyLevel}
-                showQuickOptions={showQuickOptions}
-                onToggleQuickOptions={() => setShowQuickOptions((v) => !v)}
-                rejectionCount={rejectionCount}
-                showQuizFailsafe={showQuizFailsafe}
-                pendingSpec={pendingSpec}
-                draftError={draftError}
-                isSending={isSending}
-                isDrafting={isDrafting}
-                activePattern={activePattern}
-                onRedraftAtLevel={() => void handleRedraftAtSkillLevel()}
-                isStudioOpen={isStudioOpen}
-                onToggleStudio={() => setIsStudioOpen(true)}
-                onOpenQuiz={() => setIsQuizOpen(true)}
-                onSendTurn={(p) => handleSendTurn(p)}
-                onRetryLastTurn={handleRetryLastTurn}
-                onDraftFromSpec={(spec) => handleDraftFromSpec(spec)}
-                onNewSession={handleNewSession}
-              />
+              <IntakeRail {...intakeProps} />
             </div>
           )}
         </div>
@@ -914,27 +517,20 @@ function PatternEngineStudio() {
           <TechPackView pattern={activePattern} />
         </div>
 
-        {/* Drive & QA View */}
+        {/* Local projects and comparisons */}
         <div
           className={
-            activeTab === 'drive' || (mobilePane === 'drive' && activeTab === 'studio')
+            activeTab === 'library' || (mobilePane === 'library' && activeTab === 'studio')
               ? 'block'
               : 'hidden'
           }
         >
-          <DriveQaLabView
-            isSignedIn={Boolean(user)}
-            hasDriveToken={Boolean(driveToken)}
-            driveWorkspace={driveWorkspace}
-            isSyncingDrive={isSyncingDrive}
-            driveError={driveError}
+          <LocalLibrary
             activePattern={activePattern}
-            savedPatterns={savedPatterns}
-            qaResults={qaResults}
-            onSignIn={() => void handleSignIn()}
-            onSyncDrive={() => void syncDriveWorkspace()}
-            onRunQaComparison={handleRunQaComparison}
-            onRequestSaveQaToDrive={handleRequestSaveQaToDrive}
+            patterns={savedPatterns}
+            onLoad={loadPattern}
+            onRefresh={refreshLibrary}
+            onNotice={showToast}
           />
         </div>
       </main>
@@ -948,9 +544,7 @@ function PatternEngineStudio() {
             setMobilePane('intake');
           }}
           className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
-            activeTab === 'studio' && mobilePane === 'intake'
-              ? 'text-[#7C3F5B]'
-              : 'text-[#6E5A67]'
+            activeTab === 'studio' && mobilePane === 'intake' ? 'text-[#7C3F5B]' : 'text-[#6E5A67]'
           }`}
         >
           <MessageSquare className="w-4 h-4" />
@@ -965,9 +559,7 @@ function PatternEngineStudio() {
             setMobilePane('canvas');
           }}
           className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
-            activeTab === 'studio' && mobilePane === 'canvas'
-              ? 'text-[#7C3F5B]'
-              : 'text-[#6E5A67]'
+            activeTab === 'studio' && mobilePane === 'canvas' ? 'text-[#7C3F5B]' : 'text-[#6E5A67]'
           }`}
         >
           <Scissors className="w-4 h-4" />
@@ -991,15 +583,15 @@ function PatternEngineStudio() {
         <button
           type="button"
           onClick={() => {
-            setActiveTab('drive');
-            setMobilePane('drive');
+            setActiveTab('library');
+            setMobilePane('library');
           }}
           className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
-            activeTab === 'drive' ? 'text-[#7C3F5B]' : 'text-[#6E5A67]'
+            activeTab === 'library' ? 'text-[#7C3F5B]' : 'text-[#6E5A67]'
           }`}
         >
           <FolderOpen className="w-4 h-4" />
-          <span>Drive &amp; QA</span>
+          <span>Library &amp; QA</span>
         </button>
       </nav>
 
@@ -1011,21 +603,13 @@ function PatternEngineStudio() {
         onClose={() => setIsQuizOpen(false)}
         onComplete={(spec) => {
           setPendingSpec(spec);
+          setDraftError(null);
           setShowQuizFailsafe(false);
           setRejectionCount(0);
-          void handleDraftFromSpec(spec);
+          setActiveTab('studio');
+          setMobilePane('intake');
+          setIsQuizOpen(false);
         }}
-      />
-
-      <DriveConfirmModal
-        isOpen={confirmSaveState.isOpen}
-        targetFolder={confirmSaveState.targetFolder}
-        filesToSave={confirmSaveState.files.map((f) => f.name)}
-        isSaving={isSavingDrive}
-        onConfirm={() => void handleConfirmDriveUpload()}
-        onCancel={() =>
-          setConfirmSaveState({ isOpen: false, targetFolder: 'Build', files: [] })
-        }
       />
 
       <OfflineIndicator />
@@ -1046,5 +630,3 @@ export default function App() {
     </ErrorBoundary>
   );
 }
-
-export { buildStandaloneSvg };

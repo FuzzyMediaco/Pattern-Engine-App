@@ -1,11 +1,12 @@
-import React, { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, Loader2, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { ArrowLeft, ArrowRight, Check, X } from 'lucide-react';
 import type {
   ConfirmedDraftSpec,
   QuizHistoryEntry,
-  QuizQuestionPayload,
   UnitSystem,
 } from '../types/pattern';
+
+import { nextLocalQuizStep, validateQuizAnswer } from '../local/intakeQuiz';
 
 interface Props {
   isOpen: boolean;
@@ -23,44 +24,17 @@ export const AdaptiveQuizModal: React.FC<Props> = ({
   onComplete,
 }) => {
   const [history, setHistory] = useState<QuizHistoryEntry[]>([]);
-  const [currentPayload, setCurrentPayload] = useState<QuizQuestionPayload | null>(null);
   const [customInput, setCustomInput] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchStep = async (nextHistory: QuizHistoryEntry[]) => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const res = await fetch('/api/agents/quiz', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ history: nextHistory, unitSystem, proficiencyLevel }),
-      });
-      if (!res.ok) {
-        const errBody = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(errBody.error || 'Failed to load next question.');
-      }
-      const data = (await res.json()) as QuizQuestionPayload;
-      setCurrentPayload(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to advance quiz.');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (isOpen && !currentPayload && history.length === 0) {
-      void fetchStep([]);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen]);
-
   if (!isOpen) return null;
+  const params = {history, unitSystem, proficiencyLevel};
+  const currentPayload = nextLocalQuizStep(params);
 
   const handleSelectOption = (answerText: string) => {
-    if (!currentPayload || isLoading) return;
+    const answerError = validateQuizAnswer(params, answerText);
+    setError(answerError || null);
+    if (answerError) return;
     const updatedHistory: QuizHistoryEntry[] = [
       ...history,
       {
@@ -71,21 +45,20 @@ export const AdaptiveQuizModal: React.FC<Props> = ({
     ];
     setHistory(updatedHistory);
     setCustomInput('');
-    void fetchStep(updatedHistory);
   };
 
   const handleBack = () => {
-    if (history.length === 0 || isLoading) return;
+    if (history.length === 0) return;
     const prevHistory = history.slice(0, -1);
     setHistory(prevHistory);
-    void fetchStep(prevHistory);
+    setError(null);
+    setCustomInput('');
   };
 
   const handleReset = () => {
     setHistory([]);
-    setCurrentPayload(null);
+    setError(null);
     setCustomInput('');
-    void fetchStep([]);
   };
 
   const stepDisplay = currentPayload?.step ?? Math.min(10, history.length + 1);
@@ -93,7 +66,7 @@ export const AdaptiveQuizModal: React.FC<Props> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#271C24]/35 p-4">
-      <div className="w-full max-w-xl bg-white border border-[#EADFE6] rounded-2xl overflow-hidden flex flex-col max-h-[90vh] shadow-xl">
+      <div role="dialog" aria-modal="true" aria-label="Adaptive pattern specification" className="w-full max-w-xl bg-white border border-[#EADFE6] rounded-2xl overflow-hidden flex flex-col max-h-[90vh] shadow-xl">
         <div className="px-6 py-4 border-b border-[#EADFE6] flex items-center justify-between gap-4">
           <div className="space-y-0.5">
             <h2 className="text-base font-display font-semibold text-[#271C24]">
@@ -121,23 +94,12 @@ export const AdaptiveQuizModal: React.FC<Props> = ({
 
         <div className="p-6 overflow-y-auto space-y-5 flex-1">
           {error && (
-            <div className="p-3.5 rounded-xl border border-rose-200 bg-rose-50 text-xs text-rose-700 flex items-center justify-between gap-3">
+            <div role="alert" className="p-3.5 rounded-xl border border-rose-200 bg-rose-50 text-xs text-rose-700 flex items-center justify-between gap-3">
               <span>{error}</span>
-              <button
-                onClick={() => void fetchStep(history)}
-                className="font-medium underline shrink-0"
-              >
-                Retry
-              </button>
             </div>
           )}
 
-          {isLoading ? (
-            <div className="py-12 flex flex-col items-center justify-center gap-3 text-sm text-[#6E5A67]">
-              <Loader2 className="w-5 h-5 animate-spin text-[#9D5C7A]" />
-              <span>Adapting next question to your answers...</span>
-            </div>
-          ) : currentPayload?.isComplete && currentPayload.synthesizedSpec ? (
+          {currentPayload?.isComplete && currentPayload.synthesizedSpec ? (
             <div className="space-y-4">
               <div className="p-4 rounded-xl bg-[#FDFBFC] border border-[#EADFE6] space-y-2">
                 <div className="text-xs font-medium text-[#7C3F5B]">
@@ -192,12 +154,13 @@ export const AdaptiveQuizModal: React.FC<Props> = ({
                       { ...currentPayload.synthesizedSpec!, sourceType: 'quiz', proficiencyLevel },
                       history
                     );
+                    handleReset();
                     onClose();
                   }}
                   className="min-h-[44px] px-5 py-2 text-sm font-medium text-white bg-[#9D5C7A] rounded-xl hover:bg-[#7C3F5B] transition-colors flex items-center gap-2"
                 >
                   <Check className="w-4 h-4" />
-                  <span>Confirm &amp; Draft Pattern</span>
+                  <span>Review Measurements</span>
                 </button>
               </div>
             </div>
@@ -241,7 +204,7 @@ export const AdaptiveQuizModal: React.FC<Props> = ({
                   type="text"
                   value={customInput}
                   onChange={(e) => setCustomInput(e.target.value)}
-                  placeholder="Or type a custom answer..."
+                  aria-label="Custom quiz answer" placeholder="Or type a custom answer..."
                   className="flex-1 min-h-[44px] px-3.5 py-2 text-sm border border-[#EADFE6] rounded-xl focus:outline-none focus:border-[#9D5C7A]"
                 />
                 <button
@@ -259,7 +222,7 @@ export const AdaptiveQuizModal: React.FC<Props> = ({
         <div className="px-6 py-3 border-t border-[#EADFE6] bg-[#FDFBFC] flex items-center justify-between text-xs text-[#6E5A67]">
           <button
             onClick={handleBack}
-            disabled={history.length === 0 || isLoading}
+            disabled={history.length === 0}
             className="min-h-[40px] px-2 flex items-center gap-1.5 disabled:opacity-40 hover:text-[#271C24]"
           >
             <ArrowLeft className="w-3.5 h-3.5" />

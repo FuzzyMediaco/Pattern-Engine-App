@@ -64,6 +64,7 @@ export interface IntakeMessage {
   role: 'user' | 'assistant';
   text: string;
   imagePreviewUrl?: string;
+  photoHint?: {color?: string; suggestions: string[]};
   identifiedObject?: IdentifiedObjectSpec;
   quickOptions?: string[];
   searchCitations?: SearchCitation[];
@@ -73,6 +74,21 @@ export interface IntakeMessage {
 }
 
 export interface ConfirmedDraftSpec {
+  constructionId?: string;
+  measurements?: Record<string, number>;
+  options?: Record<string, number | boolean | string>;
+  features?: string[];
+  panelJoins?: Array<{ a: number; edgeA: number; b: number; edgeB: number }>;
+  customPieces?: Array<{
+    name: string;
+    shape: 'rectangle' | 'ellipse' | 'polygon';
+    width: number;
+    height: number;
+    count: number;
+    fold?: boolean;
+    note?: string;
+    points?: [number, number][];
+  }>;
   objectName: string;
   category: string;
   subSilhouette: string;
@@ -142,9 +158,13 @@ export interface GradedContour {
   strokeColor: string;
   points: Point2D[];
   pathD: string;
+  cutPoints?: Point2D[];
+  cutPathD?: string;
+  marksPathD?: string;
 }
 
 export interface PatternPiece {
+  catalogDrawing?: { svg: string; cutInstructions: string };
   pieceKey: string;
   name: string;
   cutQty: number;
@@ -217,6 +237,7 @@ export interface ValidationReport {
 }
 
 export interface UniversalPatternBundle {
+  draftSpec?: ConfirmedDraftSpec;
   id: string;
   title: string;
   category: string;

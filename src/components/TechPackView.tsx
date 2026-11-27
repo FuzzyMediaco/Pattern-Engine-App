@@ -1,21 +1,35 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { Printer } from 'lucide-react';
 import type { UniversalPatternBundle } from '../types/pattern';
 import { exportTechPackPdf } from '../utils/patternExporter';
+import { safePreviewUrl, sanitizeDiagramSvg } from '../local/librarySvg';
 
 interface Props {
   pattern: UniversalPatternBundle | null;
 }
 
-function sanitizeInlineSvg(rawSvg: string): string {
-  if (!rawSvg) return '';
-  return rawSvg
-    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
-    .replace(/\son\w+="[^"]*"/gi, '')
-    .replace(/\son\w+='[^']*'/gi, '');
-}
-
 export const TechPackView: React.FC<Props> = ({ pattern }) => {
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
+  const preview = useMemo(() => safePreviewUrl(pattern?.finishedPreviewImageUrl), [pattern?.finishedPreviewImageUrl]);
+  const diagrams = useMemo(() => pattern ? {
+    layout: sanitizeDiagramSvg(pattern.techPack.cuttingLayoutSvg),
+    steps: pattern.techPack.assemblySteps.map(step => sanitizeDiagramSvg(step.diagramSvg)),
+  } : { layout: '', steps: [] }, [pattern]);
+
+  async function downloadPack() {
+    if (!pattern || exporting) return;
+    setExporting(true);
+    setExportError('');
+    try {
+      await exportTechPackPdf(pattern);
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : 'Unable to export the tech pack.');
+    } finally {
+      setExporting(false);
+    }
+  }
+
   if (!pattern) {
     return (
       <div className="bg-white border border-[#EADFE6] rounded-2xl p-10 text-center space-y-2 shadow-xs">
@@ -32,9 +46,9 @@ export const TechPackView: React.FC<Props> = ({ pattern }) => {
     <div className="space-y-6">
       <div className="bg-white border border-[#EADFE6] rounded-2xl p-6 flex flex-wrap items-center justify-between gap-5 shadow-xs">
         <div className="flex items-center gap-4">
-          {pattern.finishedPreviewImageUrl && (
+          {preview && (
             <img
-              src={pattern.finishedPreviewImageUrl}
+              src={preview}
               alt={pattern.finishedPreviewCaption || pattern.title}
               referrerPolicy="no-referrer"
               className="w-20 h-16 rounded-xl object-cover border border-[#EADFE6] shrink-0"
@@ -52,13 +66,17 @@ export const TechPackView: React.FC<Props> = ({ pattern }) => {
           </div>
         </div>
         <button
-          onClick={() => exportTechPackPdf(pattern)}
+          disabled={exporting}
+          aria-busy={exporting}
+          onClick={() => void downloadPack()}
           className="min-h-[44px] px-4 py-2 text-sm font-medium bg-[#9D5C7A] text-white rounded-xl hover:bg-[#7C3F5B] transition-colors flex items-center gap-2 whitespace-nowrap"
         >
           <Printer className="w-4 h-4" />
-          <span>Download Tech Pack PDF</span>
+          <span>{exporting ? 'Preparing PDF…' : 'Download Tech Pack PDF'}</span>
         </button>
       </div>
+
+      {exportError && <p role="alert" className="text-sm text-rose-700">{exportError}</p>}
 
       {/* Bill of Materials & Notions */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -122,7 +140,7 @@ export const TechPackView: React.FC<Props> = ({ pattern }) => {
         <div
           className="w-full overflow-auto rounded-xl border border-[#EADFE6] bg-[#FDFBFC] p-4"
           dangerouslySetInnerHTML={{
-            __html: sanitizeInlineSvg(pattern.techPack.cuttingLayoutSvg),
+            __html: diagrams.layout,
           }}
         />
       </div>
@@ -138,7 +156,7 @@ export const TechPackView: React.FC<Props> = ({ pattern }) => {
           </span>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {pattern.techPack.assemblySteps.map((step) => (
+          {pattern.techPack.assemblySteps.map((step, index) => (
             <div
               key={step.stepNumber}
               className="border border-[#EADFE6] rounded-2xl overflow-hidden flex flex-col bg-[#FDFBFC]"
@@ -146,7 +164,7 @@ export const TechPackView: React.FC<Props> = ({ pattern }) => {
               <div
                 className="bg-white border-b border-[#EADFE6] p-3 flex items-center justify-center min-h-[185px]"
                 dangerouslySetInnerHTML={{
-                  __html: sanitizeInlineSvg(step.diagramSvg),
+                  __html: diagrams.steps[index],
                 }}
               />
               <div className="p-4 space-y-1.5 flex-1">

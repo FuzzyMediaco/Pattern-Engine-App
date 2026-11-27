@@ -1,0 +1,707 @@
+{
+  "designs": [
+    {
+      "id": "kimono",
+      "name": "Kimono robe",
+      "group": "Clothing",
+      "info": "Straight-panel wrap robe with rectangular sleeves, front band and tie belt.",
+      "fabric": "Woven cotton, linen or rayon. Prewash before cutting.",
+      "measurements": [
+        "chest",
+        "hips",
+        "biceps",
+        "shoulderToShoulder",
+        "shoulderToWrist",
+        "garmentLength"
+      ],
+      "defaultSa": 10,
+      "options": [
+        {
+          "key": "ease",
+          "label": "Body ease",
+          "value": 180,
+          "min": 80,
+          "max": 360,
+          "unit": "mm"
+        },
+        {
+          "key": "sleeveDepth",
+          "label": "Sleeve depth",
+          "value": 300,
+          "min": 180,
+          "max": 600,
+          "unit": "mm"
+        },
+        {
+          "key": "overlap",
+          "label": "Front overlap",
+          "value": 100,
+          "min": 50,
+          "max": 220,
+          "unit": "mm"
+        }
+      ]
+    },
+    {
+      "id": "hugo",
+      "name": "Hoodie",
+      "group": "Clothing",
+      "info": "Raglan sleeves, shaped hood, kangaroo pocket and ribbed cuffs.",
+      "fabric": "Sweatshirt knit with crosswise stretch. Ribbing for cuffs and hem.",
+      "measurements": [
+        "biceps",
+        "chest",
+        "hpsToBust",
+        "hpsToWaistBack",
+        "neck",
+        "shoulderToShoulder",
+        "shoulderSlope",
+        "waistToArmpit",
+        "waistToHips",
+        "hips",
+        "shoulderToWrist",
+        "wrist",
+        "head"
+      ],
+      "defaultSa": 10,
+      "source": "https://freesewing.eu/docs/designs/hugo/",
+      "options": [
+        {
+          "key": "chestEase",
+          "label": "Chest Ease",
+          "value": 8,
+          "min": 4,
+          "max": 20,
+          "unit": "%"
+        },
+        {
+          "key": "lengthBonus",
+          "label": "Length Bonus",
+          "value": 0,
+          "min": -4,
+          "max": 60,
+          "unit": "%"
+        },
+        {
+          "key": "ribbingStretch",
+          "label": "Ribbing Stretch",
+          "value": 5,
+          "min": 0,
+          "max": 10,
+          "unit": "%"
+        }
+      ]
+    },
+    {
+      "id": "sven",
+      "name": "Sweatshirt",
+      "group": "Clothing",
+      "info": "Long sleeves with separate neckband, cuffs and waistband.",
+      "fabric": "Sweatshirt knit; ribbing for cuffs, neckline and hem.",
+      "measurements": [
+        "biceps",
+        "chest",
+        "hpsToBust",
+        "hpsToWaistBack",
+        "neck",
+        "shoulderToShoulder",
+        "shoulderSlope",
+        "waistToArmpit",
+        "waistToHips",
+        "hips",
+        "waist",
+        "shoulderToWrist",
+        "wrist"
+      ],
+      "defaultSa": 10,
+      "source": "https://freesewing.eu/docs/designs/sven/",
+      "options": [
+        {
+          "key": "chestEase",
+          "label": "Chest Ease",
+          "value": 15,
+          "min": -4,
+          "max": 35,
+          "unit": "%"
+        },
+        {
+          "key": "lengthBonus",
+          "label": "Length Bonus",
+          "value": 15,
+          "min": 0,
+          "max": 30,
+          "unit": "%"
+        }
+      ]
+    },
+    {
+      "id": "paco",
+      "name": "Trousers / joggers",
+      "group": "Clothing",
+      "info": "Elastic waist, shaped crotch, pockets and optional elastic cuffs.",
+      "fabric": "Bottom-weight woven or stable sweatshirt fabric. Elastic for the waist.",
+      "measurements": [
+        "crossSeam",
+        "crossSeamFront",
+        "knee",
+        "seat",
+        "seatBack",
+        "waist",
+        "waistBack",
+        "waistToFloor",
+        "waistToKnee",
+        "waistToHips",
+        "waistToSeat",
+        "waistToUpperLeg",
+        "heel"
+      ],
+      "defaultSa": 10,
+      "source": "https://freesewing.eu/docs/designs/paco/",
+      "options": [
+        {
+          "key": "frontPockets",
+          "label": "Front Pockets",
+          "value": true,
+          "min": 0,
+          "max": 100,
+          "unit": "boolean"
+        },
+        {
+          "key": "backPockets",
+          "label": "Back Pockets",
+          "value": false,
+          "min": 0,
+          "max": 100,
+          "unit": "boolean"
+        },
+        {
+          "key": "elasticatedCuff",
+          "label": "Elasticated Cuff",
+          "value": true,
+          "min": 0,
+          "max": 100,
+          "unit": "boolean"
+        },
+        {
+          "key": "seatEase",
+          "label": "Seat Ease",
+          "value": 5,
+          "min": 0,
+          "max": 15,
+          "unit": "%"
+        },
+        {
+          "key": "lengthBonus",
+          "label": "Length Bonus",
+          "value": 0,
+          "min": -15,
+          "max": 10,
+          "unit": "%"
+        }
+      ]
+    },
+    {
+      "id": "tracksuit",
+      "name": "Sweatsuit",
+      "group": "Clothing",
+      "info": "Complete hoodie and jogger patterns in one document.",
+      "fabric": "Sweatshirt knit, ribbing and waist elastic.",
+      "measurements": [
+        "biceps",
+        "chest",
+        "hpsToBust",
+        "hpsToWaistBack",
+        "neck",
+        "shoulderToShoulder",
+        "shoulderSlope",
+        "waistToArmpit",
+        "waistToHips",
+        "hips",
+        "shoulderToWrist",
+        "wrist",
+        "head",
+        "crossSeam",
+        "crossSeamFront",
+        "knee",
+        "seat",
+        "seatBack",
+        "waist",
+        "waistBack",
+        "waistToFloor",
+        "waistToKnee",
+        "waistToSeat",
+        "waistToUpperLeg",
+        "heel"
+      ],
+      "defaultSa": 10,
+      "options": []
+    },
+    {
+      "id": "jaeger",
+      "name": "Tailored jacket",
+      "group": "Clothing",
+      "info": "Sport-coat construction with lapels, two-part sleeves, pockets, facings and lining.",
+      "fabric": "Suiting or coat-weight woven, lining, canvas and interfacing.",
+      "measurements": [
+        "biceps",
+        "chest",
+        "hpsToBust",
+        "hpsToWaistBack",
+        "neck",
+        "shoulderToShoulder",
+        "shoulderSlope",
+        "waistToArmpit",
+        "waistToHips",
+        "hips",
+        "waist",
+        "shoulderToElbow",
+        "shoulderToWrist",
+        "wrist"
+      ],
+      "defaultSa": 10,
+      "source": "https://freesewing.eu/docs/designs/jaeger/",
+      "options": [
+        {
+          "key": "buttons",
+          "label": "Buttons",
+          "value": "2",
+          "min": 0,
+          "max": 100,
+          "unit": "select",
+          "choices": [
+            "1",
+            "2",
+            "3"
+          ]
+        },
+        {
+          "key": "chestEase",
+          "label": "Chest Ease",
+          "value": 8,
+          "min": -4,
+          "max": 20,
+          "unit": "%"
+        },
+        {
+          "key": "waistEase",
+          "label": "Waist Ease",
+          "value": 14,
+          "min": 8,
+          "max": 25,
+          "unit": "%"
+        },
+        {
+          "key": "hipsEase",
+          "label": "Hips Ease",
+          "value": 12,
+          "min": 8,
+          "max": 20,
+          "unit": "%"
+        },
+        {
+          "key": "lengthBonus",
+          "label": "Length Bonus",
+          "value": 19,
+          "min": 10,
+          "max": 25,
+          "unit": "%"
+        }
+      ]
+    },
+    {
+      "id": "simon",
+      "name": "Button-down shirt",
+      "group": "Clothing",
+      "info": "Collar, collar stand, cuffs, sleeve plackets and shaped body.",
+      "fabric": "Shirting-weight woven fabric, interfacing and buttons.",
+      "measurements": [
+        "biceps",
+        "chest",
+        "hpsToBust",
+        "hpsToWaistBack",
+        "neck",
+        "shoulderToShoulder",
+        "shoulderSlope",
+        "waistToArmpit",
+        "waistToHips",
+        "waist",
+        "hips",
+        "shoulderToWrist",
+        "wrist"
+      ],
+      "defaultSa": 10,
+      "source": "https://freesewing.eu/docs/designs/simon/",
+      "options": [
+        {
+          "key": "chestEase",
+          "label": "Chest Ease",
+          "value": 15,
+          "min": -4,
+          "max": 35,
+          "unit": "%"
+        },
+        {
+          "key": "waistEase",
+          "label": "Waist Ease",
+          "value": 15,
+          "min": 10,
+          "max": 35,
+          "unit": "%"
+        },
+        {
+          "key": "lengthBonus",
+          "label": "Length Bonus",
+          "value": 25,
+          "min": -4,
+          "max": 60,
+          "unit": "%"
+        }
+      ]
+    },
+    {
+      "id": "teagan",
+      "name": "T-shirt",
+      "group": "Clothing",
+      "info": "Made-to-measure jersey top with set-in sleeves.",
+      "fabric": "Jersey knit with crosswise stretch and neckband fabric.",
+      "measurements": [
+        "biceps",
+        "chest",
+        "hpsToBust",
+        "hpsToWaistBack",
+        "neck",
+        "shoulderToShoulder",
+        "shoulderSlope",
+        "waistToArmpit",
+        "waistToHips",
+        "hips",
+        "waist",
+        "shoulderToWrist",
+        "wrist"
+      ],
+      "defaultSa": 10,
+      "source": "https://freesewing.eu/docs/designs/teagan/",
+      "options": [
+        {
+          "key": "chestEase",
+          "label": "Chest Ease",
+          "value": 12,
+          "min": 5,
+          "max": 25,
+          "unit": "%"
+        },
+        {
+          "key": "lengthBonus",
+          "label": "Length Bonus",
+          "value": 15,
+          "min": -20,
+          "max": 60,
+          "unit": "%"
+        }
+      ]
+    },
+    {
+      "id": "sandy",
+      "name": "Circle skirt",
+      "group": "Clothing",
+      "info": "Parametric circle skirt with separate waistband.",
+      "fabric": "Woven fabric, waistband interfacing and a suitable closure.",
+      "measurements": [
+        "waist",
+        "waistToFloor",
+        "waistToHips",
+        "hips"
+      ],
+      "defaultSa": 10,
+      "source": "https://freesewing.eu/docs/designs/sandy/",
+      "options": [
+        {
+          "key": "circleRatio",
+          "label": "Circle Ratio",
+          "value": 50,
+          "min": 20,
+          "max": 100,
+          "unit": "%"
+        },
+        {
+          "key": "lengthBonus",
+          "label": "Length Bonus",
+          "value": 50,
+          "min": 10,
+          "max": 100,
+          "unit": "%"
+        },
+        {
+          "key": "panels",
+          "label": "Panels",
+          "value": 1,
+          "min": 1,
+          "max": 8,
+          "unit": "count"
+        }
+      ]
+    },
+    {
+      "id": "tamiko",
+      "name": "Zero-waste top",
+      "group": "Clothing",
+      "info": "Geometric top with a fabric-efficient cutting layout.",
+      "fabric": "Lightweight woven cotton, linen or rayon.",
+      "measurements": [
+        "shoulderToShoulder",
+        "chest",
+        "hpsToWaistBack",
+        "shoulderSlope",
+        "waistToHips"
+      ],
+      "defaultSa": 10,
+      "source": "https://freesewing.eu/docs/designs/tamiko/",
+      "options": []
+    },
+    {
+      "id": "glove",
+      "name": "Stretch gloves",
+      "group": "Accessories",
+      "info": "Two-panel, five-finger stretch glove with an integrated side thumb. Use 3–5 mm seams and cut mirrored pairs.",
+      "fabric": "Soft four-way stretch knit or thin stretch fleece. Not intended for leather or protective use.",
+      "measurements": [
+        "hand",
+        "palmLength",
+        "indexLength",
+        "middleLength",
+        "ringLength",
+        "littleLength",
+        "thumbLength",
+        "fingerCirc",
+        "wrist"
+      ],
+      "defaultSa": 3,
+      "options": [
+        {
+          "key": "cuffLength",
+          "label": "Cuff length",
+          "value": 55,
+          "min": 25,
+          "max": 180,
+          "unit": "mm"
+        },
+        {
+          "key": "ease",
+          "label": "Hand ease",
+          "value": 6,
+          "min": 0,
+          "max": 30,
+          "unit": "mm"
+        }
+      ]
+    },
+    {
+      "id": "octoplushy",
+      "name": "Octopus plush",
+      "group": "Soft toys",
+      "info": "Sculpted octopus with head sections, eight arms and fabric eyes.",
+      "fabric": "Soft fleece or plush fabric and toy stuffing.",
+      "measurements": [],
+      "defaultSa": 10,
+      "source": "https://freesewing.eu/docs/designs/octoplushy/",
+      "options": [
+        {
+          "key": "size",
+          "label": "Size",
+          "value": 100,
+          "min": 5,
+          "max": 500,
+          "unit": "%"
+        },
+        {
+          "key": "armLength",
+          "label": "Arm Length",
+          "value": 200,
+          "min": 100,
+          "max": 500,
+          "unit": "%"
+        },
+        {
+          "key": "armWidth",
+          "label": "Arm Width",
+          "value": 15,
+          "min": 10,
+          "max": 30,
+          "unit": "%"
+        }
+      ]
+    },
+    {
+      "id": "hi",
+      "name": "Shark plush",
+      "group": "Soft toys",
+      "info": "Three-dimensional shark with body panels, fins and mouth.",
+      "fabric": "Soft fleece or plush fabric and toy stuffing.",
+      "measurements": [],
+      "defaultSa": 10,
+      "source": "https://freesewing.eu/docs/designs/hi/",
+      "options": [
+        {
+          "key": "size",
+          "label": "Size",
+          "value": 100,
+          "min": 5,
+          "max": 500,
+          "unit": "%"
+        }
+      ]
+    },
+    {
+      "id": "panel",
+      "name": "Custom pieces",
+      "group": "Custom",
+      "info": "Draft rectangular, elliptical and polygon pieces in real dimensions. Custom assemblies need your own seam and construction plan.",
+      "fabric": "Choose fabric appropriate to your own construction.",
+      "measurements": [],
+      "defaultSa": 10,
+      "options": []
+    }
+  ],
+  "measurements": {
+    "chest": [
+      "Chest / bust circumference",
+      "Around the fullest part, tape level, arms relaxed."
+    ],
+    "hips": [
+      "Hip circumference",
+      "Around the fullest part of your hips."
+    ],
+    "biceps": [
+      "Upper arm circumference",
+      "Around the fullest part of the relaxed upper arm."
+    ],
+    "shoulderToShoulder": [
+      "Shoulder width",
+      "Across the back from shoulder tip to shoulder tip."
+    ],
+    "shoulderToWrist": [
+      "Shoulder to wrist",
+      "Shoulder tip to wrist with your arm slightly bent."
+    ],
+    "garmentLength": [
+      "Finished garment length",
+      "From the high shoulder to the finished hem."
+    ],
+    "hpsToBust": [
+      "High shoulder to chest line",
+      "From the neck/shoulder junction vertically to the fullest chest line."
+    ],
+    "hpsToWaistBack": [
+      "High shoulder to back waist",
+      "From the neck/shoulder junction over the back to the waist."
+    ],
+    "neck": [
+      "Neck circumference",
+      "Around the base of the neck where a collar sits."
+    ],
+    "shoulderSlope": [
+      "Shoulder slope",
+      "Downward shoulder angle in degrees. Use a level and angle tool."
+    ],
+    "waistToArmpit": [
+      "Waist to armpit",
+      "Vertical distance from natural waist to armpit level."
+    ],
+    "waistToHips": [
+      "Waist to hip line",
+      "Vertical distance from natural waist to fullest hip line."
+    ],
+    "wrist": [
+      "Wrist circumference",
+      "Around the wrist at the hand joint."
+    ],
+    "head": [
+      "Head circumference",
+      "Around the widest part of the head."
+    ],
+    "waist": [
+      "Natural waist circumference",
+      "Around your natural waist. Do not add wearing ease."
+    ],
+    "crossSeam": [
+      "Full crotch length",
+      "From front waist through the legs to back waist along the body."
+    ],
+    "crossSeamFront": [
+      "Front crotch length",
+      "From front waist to the centre of the crotch."
+    ],
+    "knee": [
+      "Knee circumference",
+      "Around the centre of a slightly bent knee."
+    ],
+    "seat": [
+      "Seat circumference",
+      "Around the fullest part of the seat, tape level."
+    ],
+    "seatBack": [
+      "Back seat arc",
+      "Along the back half of the seat from side seam to side seam."
+    ],
+    "waistBack": [
+      "Back waist arc",
+      "Along the back half of your waist from side to side."
+    ],
+    "waistToFloor": [
+      "Waist to floor",
+      "Vertical distance from natural waist to the floor, barefoot."
+    ],
+    "waistToKnee": [
+      "Waist to knee",
+      "Vertical distance from waist to the centre of the knee."
+    ],
+    "waistToSeat": [
+      "Seated rise",
+      "Sit upright on a flat chair. Measure vertically from waist to chair."
+    ],
+    "waistToUpperLeg": [
+      "Waist to upper thigh",
+      "Vertical distance from waist to the fullest upper-thigh level."
+    ],
+    "heel": [
+      "Heel diagonal circumference",
+      "Around the heel and top of the foot. The cuff must pass over this."
+    ],
+    "shoulderToElbow": [
+      "Shoulder to elbow",
+      "Shoulder tip to the elbow along a slightly bent arm."
+    ],
+    "hand": [
+      "Hand circumference",
+      "Around the knuckles without the thumb."
+    ],
+    "palmLength": [
+      "Palm length",
+      "From wrist crease to the base of the middle finger."
+    ],
+    "indexLength": [
+      "Index finger length",
+      "From the web to the fingertip."
+    ],
+    "middleLength": [
+      "Middle finger length",
+      "From the web to the fingertip."
+    ],
+    "ringLength": [
+      "Ring finger length",
+      "From the web to the fingertip."
+    ],
+    "littleLength": [
+      "Little finger length",
+      "From the web to the fingertip."
+    ],
+    "thumbLength": [
+      "Thumb length",
+      "From the thumb web to the thumb tip."
+    ],
+    "fingerCirc": [
+      "Middle finger circumference",
+      "Around the widest part of the middle finger."
+    ]
+  }
+}

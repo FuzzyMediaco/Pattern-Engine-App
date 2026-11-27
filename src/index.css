@@ -1,4 +1,30 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
+@source "./**/*.{ts,tsx}";
+@source "../index.html";
+
+@font-face {
+  font-family: Outfit;
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2') format('woff2');
+}
 
 @theme {
   --font-display: "Outfit", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
@@ -47,46 +73,6 @@
 /* Custom mauve range slider */
 input[type="range"].mauve-slider {
   accent-color: #9D5C7A;
-}
-
-/* Official Google Sign-In button baseline tinted cleanly to match white & mauve atelier */
-.gsi-material-button {
-  -moz-user-select: none;
-  -webkit-user-select: none;
-  -ms-user-select: none;
-  user-select: none;
-  background-color: #FFFFFF;
-  border: 1px solid #DFCFD8;
-  border-radius: 10px;
-  color: #271C24;
-  cursor: pointer;
-  font-family: var(--font-sans);
-  font-size: 13px;
-  font-weight: 500;
-  height: 40px;
-  padding: 0 14px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition: background-color 150ms ease, border-color 150ms ease;
-  white-space: nowrap;
-}
-
-.gsi-material-button:hover {
-  background-color: #F9F4F7;
-  border-color: #C7AAB9;
-}
-
-.gsi-material-button-content-wrapper {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.gsi-material-button-icon {
-  height: 18px;
-  width: 18px;
-  flex-shrink: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

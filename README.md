@@ -1,20 +1,37 @@
 # Pattern Engine
 
-AI-powered sewing pattern drafting studio built with React, Vite, Express, Gemini 4 Hydrogen, Gemini Live Audio Transcription, Google Search Grounding, Google Drive API, Firebase Auth & Firestore, and Progressive Web App support.
+Pattern Engine is a sewing-pattern studio that runs on the maker’s device. Describe a project or choose a construction in the guided quiz, review its dimensions and options, then generate the pattern. The same piece data drives the 2D drawing, assembly preview, sewing guide and print exports. All runtime code, fonts and drafting libraries ship with the app.
 
-## Features
+## Use the offline app
 
-- **Multimodal Intake & Object Identification**: Snap a photo, upload an image, dictate hands-free via live audio transcription, or describe any sewable object in chat.
-- **10-Question Adaptive Branching Quiz**: Accessible from the top-left studio icon or automatically offered after two rejected chat interpretations.
-- **Parametric Pattern Drafting & Seam Verification**: Generates true-scale closed vector pieces with seam allowances, grainlines, notches, darts, and automated mating-seam arc-length parity checks.
-- **Multi-Size & Single-Size Outputs**: Toggle between multi-size nested grading lines and single-size cut lines, then export true-scale SVGs, tiled US Letter / A4 PDFs (with calibration square and registration marks), A0 plotter PDFs, and full illustrated Tech Packs.
-- **Google Drive & Firestore Integration**: Indexes existing research and reference patterns from your `Pattern Engine` Drive folder, saves patterns and QA comparison reports back to Drive with explicit confirmation, and syncs user patterns in Firestore.
+Open **Pattern-Engine.html** in a desktop browser. It includes the studio and its drafting worker in one file and can start without a network connection. From the hosted production build, **Offline app** downloads this file. The hosted studio is also an installable PWA after its first load. Project storage belongs to the current browser and origin. Use **Library & QA → Export JSON** for a portable backup or to move between the hosted and standalone editions.
 
-## Local Development
+Try “a blue fleece octopus, 16 inches tall” or “a canvas tote 350 mm wide with a pocket and lining.” Review the dimensions, change the compatible components, and generate. To create a design from individual panels, choose **Custom pieces**. Define rectangles, ellipses or polygons, label their matching stitch edges, and add joins. A join contributes a length check, a matching label on each printed piece and an assembly step. Supply the required body measurements when choosing a fitted garment.
 
-```bash
-npm install
+## Constructions and outputs
+
+- Eight configurable local recipes cover an octopus, two-panel plush, tote, daypack, pouch, cushion, gathered skirt and roll-up organizer. Compatible components include gores, limbs, straps, pockets, lining, closures and appliqué. Recipe options determine the available parts.
+- Fourteen additional constructions expose the existing local drafting catalog, including fitted garments, gloves, shark and octopus plushes, and custom panel assemblies. These use the actual measurement set entered for the draft. Local FreeSewing dependencies are pinned in the lockfile.
+- Inspect a piece in linked 2D and 3D, rotate the assembly, or use the locally rendered illustration when accelerated 3D is unavailable. Previews show the designed assembly; fit and fabric drape still require a physical sample.
+- Export millimetre-scale SVG, tiled Letter/A4, A0 sheets, an illustrated tech pack or the complete project JSON. Print at actual size and check the calibration square before joining pages.
+- Library comparison measures saved or imported piece geometry and declared seams. PDF and raster references can be reviewed visually. Reference photographs provide local colour and silhouette cues; the maker confirms construction and dimensions. Dictation requires installed on-device speech recognition in a compatible browser. Typed intake and the quiz run everywhere the studio runs.
+
+## Development
+
+Use Node.js 22.12 or newer and npm. Installing source dependencies requires access to the package registry or a populated cache.
+
+```sh
+npm ci
 npm run dev
 ```
 
-Set `GEMINI_API_KEY` in your environment before starting the server.
+```sh
+npm test
+npm run lint
+npm run build
+npm start
+```
+
+The production build creates a static PWA under `dist/` and the self-contained `dist/Pattern-Engine.html`. The preview server listens on port 3000 by default. No API keys, accounts or backend services are required.
+
+The local rule-based intake and quiz live in `src/local/intake*.ts`. `src/local/construction.ts` composes recipes from shared geometry and construction operations. `src/local/catalog.ts` adapts the existing FreeSewing and custom drafting libraries. `src/local/panelJoins.ts` checks maker-defined seam pairs. `src/utils/assemblyPreview.ts` and the Three.js viewer share assembly geometry. `src/utils/patternExporter.ts` lays out SVG and PDF sheets. Original sources and notices remain under `archive/pattern-engine/`. Both distributions include notices for locally bundled libraries and fonts.

@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Box,
-  CheckCircle2,
+  CircleCheck,
+  CircleAlert,
   Download,
   Expand,
   FileText,
-  FolderUp,
+  Save,
   Grid,
   Image as ImageIcon,
   Layers,
@@ -13,7 +14,7 @@ import {
   Maximize2,
   PanelRightClose,
   Printer,
-  RefreshCw,
+  RotateCw,
   Scissors,
   Sparkles,
   X,
@@ -26,7 +27,12 @@ import {
   downloadTextFile,
   exportPatternPdf,
   packPatternPieces,
+  paperTileLayout,
+  pieceDrawing,
+  tileCounts,
+  sheetRowLabel,
 } from '../utils/patternExporter';
+import { renderAssemblyPreview } from '../utils/assemblyPreview';
 import { Object3DViewer } from './Object3DViewer';
 
 type StudioViewMode = 'split' | '2d' | '3d';
@@ -39,13 +45,10 @@ interface Props {
   selectedPieceKey: string | null;
   onSelectPieceKey: (pieceKey: string | null) => void;
   onPaperFormatChange: (fmt: PaperFormat) => void;
-  onRequestSaveToDrive: (pattern: UniversalPatternBundle, svgContent: string) => void;
-  canSaveToDrive: boolean;
-  savedPatterns: Array<UniversalPatternBundle & { driveBuildFileId?: string }>;
+  onSavePattern: (pattern: UniversalPatternBundle) => void;
+  savedPatterns: UniversalPatternBundle[];
   onSelectSavedPattern: (pattern: UniversalPatternBundle) => void;
   onCollapseStudio?: () => void;
-  onRegeneratePreview?: (pattern: UniversalPatternBundle) => Promise<void>;
-  isGeneratingPreview?: boolean;
 }
 
 export const DraftingCanvas: React.FC<Props> = ({
@@ -56,20 +59,32 @@ export const DraftingCanvas: React.FC<Props> = ({
   selectedPieceKey,
   onSelectPieceKey,
   onPaperFormatChange,
-  onRequestSaveToDrive,
-  canSaveToDrive,
+  onSavePattern,
   savedPatterns,
   onSelectSavedPattern,
   onCollapseStudio,
-  onRegeneratePreview,
-  isGeneratingPreview = false,
 }) => {
   const [viewMode, setViewMode] = useState<StudioViewMode>('split');
-  const [multiSize, setMultiSize] = useState(true);
+  const [preferMultiSize, setMultiSize] = useState(true);
   const [showSeamAllowance, setShowSeamAllowance] = useState(true);
   const [showTileGrid, setShowTileGrid] = useState(false);
   const [zoom, setZoom] = useState(1);
-  const [isPreviewLightboxOpen, setIsPreviewLightboxOpen] = useState(false);
+  const previewDialog = useRef<HTMLDialogElement | null>(null);
+  const [previewAngle, setPreviewAngle] = useState({ id: '', index: 0 });
+  const [isPrinting, setIsPrinting] = useState(false);
+  const [printError, setPrintError] = useState('');
+  const angle = pattern?.id === previewAngle.id ? previewAngle.index : 0;
+  const previewUrl = useMemo(() => {
+    if (!pattern) return undefined;
+    if (!angle && /^data:image\/(?:png|jpeg|webp);base64,/i.test(pattern.finishedPreviewImageUrl || '')) {
+      return pattern.finishedPreviewImageUrl;
+    }
+    return renderAssemblyPreview(pattern, angle);
+  }, [pattern, angle]);
+  const hasGrades = Boolean(pattern?.pieces.some((piece) =>
+    piece.gradedContours.some((contour) => contour.sizeLabel !== pattern.baseSize)
+  ));
+  const multiSize = preferMultiSize && hasGrades;
   const [focusNonce, setFocusNonce] = useState(0);
   const svgContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -82,8 +97,7 @@ export const DraftingCanvas: React.FC<Props> = ({
 
   useEffect(() => {
     if (!selectedPieceKey || !svgContainerRef.current) return;
-    const escaped = selectedPieceKey.replace(/"/g, '\\"');
-    const targetEl = svgContainerRef.current.querySelector(`[data-piece-key="${escaped}"]`);
+    const targetEl = svgContainerRef.current.querySelector(`[data-piece-key="${CSS.escape(selectedPieceKey)}"]`);
     if (targetEl && typeof (targetEl as Element).scrollIntoView === 'function') {
       (targetEl as Element).scrollIntoView({
         behavior: 'smooth',
@@ -95,7 +109,7 @@ export const DraftingCanvas: React.FC<Props> = ({
 
   const packed = useMemo(() => {
     if (!pattern) return null;
-    return packPatternPieces(pattern.pieces, 920);
+    return packPatternPieces(pattern.pieces);
   }, [pattern]);
 
   const selectedPiece: PatternPiece | null = useMemo(() => {
@@ -106,20 +120,18 @@ export const DraftingCanvas: React.FC<Props> = ({
   }, [pattern, selectedPieceKey]);
 
   const tileGridRects = useMemo(() => {
-    if (!packed || !showTileGrid || paperFormat === 'a0') return [];
-    const tileW = (paperFormat === 'a4' ? 210 : 215.9) - 24;
-    const tileH = (paperFormat === 'a4' ? 297 : 279.4) - 24;
-    const cols = Math.ceil(packed.totalWidthMm / tileW);
-    const rows = Math.ceil(packed.totalHeightMm / tileH);
+    if (!packed || !showTileGrid) return [];
+    const { tileWidth, tileHeight } = paperTileLayout(paperFormat);
+    const { cols, rows } = tileCounts(packed.totalWidthMm, packed.totalHeightMm, paperFormat);
     const rects: Array<{ x: number; y: number; w: number; h: number; code: string }> = [];
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         rects.push({
-          x: c * tileW,
-          y: r * tileH,
-          w: tileW,
-          h: tileH,
-          code: `${String.fromCharCode(65 + r)}${c + 1}`,
+          x: c * (tileWidth - 5),
+          y: r * (tileHeight - 5),
+          w: tileWidth,
+          h: tileHeight,
+          code: `${sheetRowLabel(r)}${c + 1}`,
         });
       }
     }
@@ -159,8 +171,7 @@ export const DraftingCanvas: React.FC<Props> = ({
             Drafting &amp; 3D Atelier Ready
           </h3>
           <p className="text-sm text-[#6E5A67] leading-relaxed">
-            Describe any sewable object, upload a photo, dictate hands-free, or launch the guided
-            10-question specification quiz from the left workspace.
+            Describe your project in Intake or open the guided quiz to choose a shape, measurements and fabric.
           </p>
           <div className="pt-2 border-t border-[#EADFE6] text-xs text-[#6E5A67]">
             Includes multi-size &amp; single-size lines · interactive 3D model · finished preview · tiled PDF
@@ -196,6 +207,19 @@ export const DraftingCanvas: React.FC<Props> = ({
     downloadTextFile(`${slug || 'pattern'}.svg`, svg, 'image/svg+xml');
   };
 
+  const handlePrint = async () => {
+    if (isPrinting) return;
+    setIsPrinting(true);
+    setPrintError('');
+    try {
+      await exportPatternPdf(pattern, paperFormat, { multiSize, showSeamAllowance });
+    } catch (error) {
+      setPrintError(error instanceof Error ? error.message : 'Unable to create the PDF.');
+    } finally {
+      setIsPrinting(false);
+    }
+  };
+
   return (
     <div className="flex flex-col h-full bg-white border border-[#EADFE6] rounded-2xl overflow-hidden shadow-xs">
       {/* Canvas Control Bar */}
@@ -204,6 +228,7 @@ export const DraftingCanvas: React.FC<Props> = ({
           {/* 2D / 3D / Split View Mode Switcher */}
           <div className="flex items-center p-0.5 bg-[#F4EBF0] rounded-xl border border-[#EADFE6]">
             <button
+              aria-pressed={viewMode === 'split'}
               onClick={() => setViewMode('split')}
               className={`min-h-[32px] px-2.5 py-1 text-xs font-medium rounded-lg transition-colors whitespace-nowrap flex items-center gap-1 ${
                 viewMode === 'split'
@@ -216,6 +241,7 @@ export const DraftingCanvas: React.FC<Props> = ({
               <span>2D + 3D</span>
             </button>
             <button
+              aria-pressed={viewMode === '2d'}
               onClick={() => setViewMode('2d')}
               className={`min-h-[32px] px-2.5 py-1 text-xs font-medium rounded-lg transition-colors whitespace-nowrap flex items-center gap-1 ${
                 viewMode === '2d'
@@ -227,6 +253,7 @@ export const DraftingCanvas: React.FC<Props> = ({
               <span>2D Pattern</span>
             </button>
             <button
+              aria-pressed={viewMode === '3d'}
               onClick={() => setViewMode('3d')}
               className={`min-h-[32px] px-2.5 py-1 text-xs font-medium rounded-lg transition-colors whitespace-nowrap flex items-center gap-1 ${
                 viewMode === '3d'
@@ -239,31 +266,38 @@ export const DraftingCanvas: React.FC<Props> = ({
             </button>
           </div>
 
-          {/* Grading Mode Segmented Toggle */}
-          <div className="flex items-center p-0.5 bg-[#F4EBF0] rounded-xl">
-            <button
-              onClick={() => setMultiSize(true)}
-              className={`min-h-[32px] px-2.5 py-1 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
-                multiSize
-                  ? 'bg-white text-[#271C24] shadow-xs'
-                  : 'text-[#6E5A67] hover:text-[#271C24]'
-              }`}
-            >
-              Multi-Size
-            </button>
-            <button
-              onClick={() => setMultiSize(false)}
-              className={`min-h-[32px] px-2.5 py-1 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
-                !multiSize
-                  ? 'bg-white text-[#271C24] shadow-xs'
-                  : 'text-[#6E5A67] hover:text-[#271C24]'
-              }`}
-            >
-              Single ({pattern.baseSize})
-            </button>
-          </div>
-
+          {hasGrades ? (
+            <div className="flex items-center p-0.5 bg-[#F4EBF0] rounded-xl">
+              <button
+                aria-pressed={multiSize}
+                onClick={() => setMultiSize(true)}
+                className={`min-h-[32px] px-2.5 py-1 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+                  multiSize
+                    ? 'bg-white text-[#271C24] shadow-xs'
+                    : 'text-[#6E5A67] hover:text-[#271C24]'
+                }`}
+              >
+                Multi-Size
+              </button>
+              <button
+                aria-pressed={!multiSize}
+                onClick={() => setMultiSize(false)}
+                className={`min-h-[32px] px-2.5 py-1 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+                  !multiSize
+                    ? 'bg-white text-[#271C24] shadow-xs'
+                    : 'text-[#6E5A67] hover:text-[#271C24]'
+                }`}
+              >
+                Single ({pattern.baseSize})
+              </button>
+            </div>
+          ) : (
+            <span className="rounded-xl border border-[#EADFE6] bg-white px-2.5 py-2 text-xs text-[#6E5A67]">
+              Size {pattern.baseSize}
+            </span>
+          )}
           <button
+            aria-pressed={showSeamAllowance}
             onClick={() => setShowSeamAllowance((v) => !v)}
             className={`min-h-[34px] px-2.5 py-1 text-xs font-medium rounded-xl border transition-colors flex items-center gap-1.5 whitespace-nowrap ${
               showSeamAllowance
@@ -276,6 +310,7 @@ export const DraftingCanvas: React.FC<Props> = ({
           </button>
 
           <button
+            aria-pressed={showTileGrid}
             onClick={() => setShowTileGrid((v) => !v)}
             className={`min-h-[34px] px-2.5 py-1 text-xs font-medium rounded-xl border transition-colors flex items-center gap-1.5 whitespace-nowrap ${
               showTileGrid
@@ -310,29 +345,23 @@ export const DraftingCanvas: React.FC<Props> = ({
           </button>
 
           <button
-            onClick={() =>
-              exportPatternPdf(pattern, paperFormat, { multiSize, showSeamAllowance })
-            }
+            onClick={() => void handlePrint()}
+            disabled={isPrinting}
+            aria-busy={isPrinting}
             className="min-h-[34px] px-3 py-1 text-xs font-medium bg-[#9D5C7A] text-white rounded-xl hover:bg-[#7C3F5B] transition-colors flex items-center gap-1.5 whitespace-nowrap"
           >
-            <Printer className="w-3.5 h-3.5" />
-            <span>Print PDF</span>
+            {isPrinting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Printer className="w-3.5 h-3.5" />}
+            <span>{isPrinting ? 'Preparing PDF…' : 'Print PDF'}</span>
           </button>
 
-          {canSaveToDrive && (
-            <button
-              onClick={() =>
-                onRequestSaveToDrive(
-                  pattern,
-                  buildStandaloneSvg(pattern, { multiSize, showSeamAllowance })
-                )
-              }
-              className="min-h-[34px] px-2.5 py-1 text-xs font-medium bg-white border border-[#EADFE6] rounded-xl text-[#271C24] hover:border-[#9D5C7A] transition-colors flex items-center gap-1 whitespace-nowrap"
-            >
-              <FolderUp className="w-3.5 h-3.5 text-[#9D5C7A]" />
-              <span>Save</span>
-            </button>
-          )}
+          <button
+            onClick={() => onSavePattern(pattern)}
+            title="Save to the library on this device"
+            className="min-h-[34px] px-2.5 py-1 text-xs font-medium bg-white border border-[#EADFE6] rounded-xl text-[#271C24] hover:bg-[#FAF4F7] transition-colors flex items-center gap-1"
+          >
+            <Save className="w-3.5 h-3.5 text-[#9D5C7A]" />
+            <span>Save</span>
+          </button>
 
           {onCollapseStudio && (
             <button
@@ -346,6 +375,7 @@ export const DraftingCanvas: React.FC<Props> = ({
         </div>
       </div>
 
+      {printError && <p role="alert" className="px-4 py-2 text-xs text-[#9D2445]">{printError}</p>}
       {/* Main Viewport Area: Interactive 2D Pattern + Interactive 3D Object + Piece Inspector */}
       <div className="flex-1 grid grid-cols-1 xl:grid-cols-12 min-h-[440px] overflow-hidden">
         <div className="xl:col-span-8 flex flex-col border-b xl:border-b-0 xl:border-r border-[#EADFE6] min-h-[420px] overflow-hidden">
@@ -355,6 +385,7 @@ export const DraftingCanvas: React.FC<Props> = ({
               <div className="min-h-[260px] lg:min-h-full relative overflow-hidden">
                 <Object3DViewer
                   pattern={pattern}
+                  previewUrl={previewUrl}
                   selectedPieceKey={selectedPieceKey}
                   onSelectPiece={onSelectPieceKey}
                   focusTriggerNonce={focusNonce}
@@ -380,6 +411,7 @@ export const DraftingCanvas: React.FC<Props> = ({
             <div className="flex-1 relative min-h-[420px] overflow-hidden">
               <Object3DViewer
                 pattern={pattern}
+                previewUrl={previewUrl}
                 selectedPieceKey={selectedPieceKey}
                 onSelectPiece={onSelectPieceKey}
                 focusTriggerNonce={focusNonce}
@@ -404,58 +436,34 @@ export const DraftingCanvas: React.FC<Props> = ({
 
         {/* Right Finished Preview + Piece & Seam Parity Inspector */}
         <div className="xl:col-span-4 p-4 bg-[#FDFBFC] overflow-y-auto space-y-4">
-          {/* Finished-Object Studio Preview Photo (generated when idea did not come from a photo) */}
-          {pattern.sourceType !== 'image' && (
-            <div className="space-y-2 pb-3 border-b border-[#EADFE6]">
+          {previewUrl && (
+            <section className="space-y-2 pb-3 border-b border-[#EADFE6]">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-[#271C24] flex items-center gap-1.5">
+                <h4 className="text-xs font-semibold text-[#271C24] flex items-center gap-1.5">
                   <ImageIcon className="w-3.5 h-3.5 text-[#9D5C7A]" />
-                  <span>Estimated Finished Look</span>
-                </span>
-                {onRegeneratePreview && (
-                  <button
-                    onClick={() => void onRegeneratePreview(pattern)}
-                    disabled={isGeneratingPreview}
-                    className="text-[11px] font-medium text-[#7C3F5B] hover:underline flex items-center gap-1 disabled:opacity-50"
-                  >
-                    {isGeneratingPreview ? (
-                      <Loader2 className="w-3 h-3 animate-spin" />
-                    ) : (
-                      <RefreshCw className="w-3 h-3" />
-                    )}
-                    <span>{pattern.finishedPreviewImageUrl ? 'Regenerate' : 'Generate Photo'}</span>
-                  </button>
-                )}
+                  Assembly preview
+                </h4>
+                <button
+                  type="button"
+                  onClick={() => setPreviewAngle({ id: pattern.id, index: (angle + 1) % 4 })}
+                  className="inline-flex items-center gap-1 rounded-md p-1.5 text-xs text-[#7C3F5B] hover:bg-[#FAF1F5]"
+                >
+                  <RotateCw className="w-3.5 h-3.5" /> Turn
+                </button>
               </div>
-
-              {pattern.finishedPreviewImageUrl ? (
-                <div className="relative group rounded-xl overflow-hidden border border-[#EADFE6] bg-white">
-                  <img
-                    src={pattern.finishedPreviewImageUrl}
-                    alt={pattern.finishedPreviewCaption || `Finished ${pattern.title}`}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-36 object-cover"
-                  />
-                  <button
-                    onClick={() => setIsPreviewLightboxOpen(true)}
-                    className="absolute bottom-2 right-2 p-1.5 rounded-lg bg-white/95 border border-[#EADFE6] text-[#271C24] hover:border-[#9D5C7A] shadow-xs transition-colors"
-                    title="Expand preview image"
-                    aria-label="Expand preview image"
-                  >
-                    <Expand className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ) : (
-                <div className="p-3 rounded-xl border border-dashed border-[#DFD1DA] bg-white text-[11px] text-[#6E5A67]">
-                  {isGeneratingPreview
-                    ? 'Rendering studio preview photo...'
-                    : 'Studio finished look preview unavailable right now — tap Generate Photo to render.'}
-                </div>
-              )}
-            </div>
+              <button
+                type="button"
+                onClick={() => previewDialog.current?.showModal()}
+                className="relative block w-full overflow-hidden rounded-xl border border-[#EADFE6] bg-[#F9F4F6]"
+                aria-label="Expand assembly preview"
+              >
+                <img src={previewUrl} alt={`Assembly illustration of ${pattern.title}`} className="w-full h-40 object-contain" />
+                <Expand className="absolute bottom-2 right-2 rounded bg-white/95 p-1 w-6 h-6 text-[#7C3F5B]" />
+              </button>
+            </section>
           )}
 
-          {multiSize && (
+          {multiSize && Boolean(selectedPiece?.gradedContours.length) && (
             <div className="space-y-1.5 pb-3 border-b border-[#EADFE6]">
               <div className="text-xs font-semibold text-[#271C24]">Nested Size Key</div>
               <div className="grid grid-cols-3 gap-1.5 text-xs font-mono tabular-nums">
@@ -537,11 +545,13 @@ export const DraftingCanvas: React.FC<Props> = ({
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#271C24]">Seam Parity Audit</span>
-              <span className="flex items-center gap-1 text-xs font-medium text-[#16A34A]">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>{pattern.validation.symbolCompletenessScore}% symbols</span>
-              </span>
+              <span className="text-xs font-semibold text-[#271C24]">Seam length checks</span>
+              {pattern.validation.seamParityChecks.length > 0 ? (
+                <span className={`flex items-center gap-1 text-xs font-medium ${pattern.validation.passed ? 'text-[#267040]' : 'text-[#914624]'}`}>
+                  {pattern.validation.passed ? <CircleCheck className="w-3.5 h-3.5" /> : <CircleAlert className="w-3.5 h-3.5" />}
+                  {pattern.validation.seamParityChecks.length} measured
+                </span>
+              ) : <span className="text-xs text-[#6E5A67]">No pairs measured</span>}
             </div>
             {pattern.validation.seamParityChecks.length > 0 ? (
               <div className="space-y-1.5">
@@ -583,7 +593,7 @@ export const DraftingCanvas: React.FC<Props> = ({
             <div className="pt-2 border-t border-[#EADFE6] space-y-1">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-[#271C24]">
                 <FileText className="w-3.5 h-3.5 text-[#9D5C7A]" />
-                <span>Drive Research Referenced</span>
+                <span>Pattern references</span>
               </div>
               <p className="text-xs text-[#6E5A67] leading-relaxed">
                 {pattern.driveReferencesUsed.slice(0, 4).join(' · ')}
@@ -593,41 +603,26 @@ export const DraftingCanvas: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Expanded Finished Preview Modal */}
-      {isPreviewLightboxOpen && pattern.finishedPreviewImageUrl && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#271C24]/50 p-4"
-          onClick={() => setIsPreviewLightboxOpen(false)}
+      {previewUrl && (
+        <dialog
+          ref={previewDialog}
+          aria-labelledby="assembly-preview-title"
+          onClick={(event) => {
+            if (event.target === previewDialog.current) previewDialog.current.close();
+          }}
+          className="fixed inset-0 m-auto w-[min(92vw,44rem)] max-h-[90dvh] overflow-auto rounded-2xl border border-[#EADFE6] bg-white shadow-2xl backdrop:bg-[#271C24]/50"
         >
-          <div
-            className="max-w-2xl w-full bg-white border border-[#EADFE6] rounded-2xl overflow-hidden shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="px-5 py-3.5 border-b border-[#EADFE6] flex items-center justify-between">
-              <div>
-                <h4 className="text-sm font-display font-semibold text-[#271C24]">
-                  {pattern.title} — Estimated Finished Look
-                </h4>
-                <p className="text-xs text-[#6E5A67]">
-                  {pattern.finishedPreviewCaption || `${pattern.primaryColor} · ${pattern.subSilhouette}`}
-                </p>
-              </div>
-              <button
-                onClick={() => setIsPreviewLightboxOpen(false)}
-                aria-label="Close preview"
-                className="p-2 rounded-lg text-[#6E5A67] hover:bg-[#FAF4F7]"
-              >
-                <X className="w-4 h-4" />
-              </button>
+          <div className="px-5 py-3 border-b border-[#EADFE6] flex items-center justify-between gap-3">
+            <div>
+              <h3 id="assembly-preview-title" className="text-base font-display font-semibold text-[#271C24]">{pattern.title}</h3>
+              <p className="text-xs text-[#6E5A67]">Assembly preview</p>
             </div>
-            <img
-              src={pattern.finishedPreviewImageUrl}
-              alt={pattern.title}
-              referrerPolicy="no-referrer"
-              className="w-full max-h-[75vh] object-contain bg-[#FAF6F8]"
-            />
+            <button type="button" autoFocus onClick={() => previewDialog.current?.close()} aria-label="Close preview" className="p-3 rounded-lg hover:bg-[#FAF4F7]">
+              <X className="w-4 h-4" />
+            </button>
           </div>
-        </div>
+          <img src={previewUrl} alt={`Assembly illustration of ${pattern.title}`} className="w-full max-h-[70dvh] object-contain bg-[#FAF6F8]" />
+        </dialog>
       )}
     </div>
   );
@@ -644,6 +639,37 @@ interface SvgViewportProps {
   multiSize: boolean;
   showSeamAllowance: boolean;
 }
+
+const SelectablePatternPiece = React.memo(function SelectablePatternPiece({
+  piece, x, y, selected, multiSize, showSeamAllowance, onSelect,
+}: {
+  piece: PatternPiece; x: number; y: number; selected: boolean; multiSize: boolean;
+  showSeamAllowance: boolean; onSelect: (key: string) => void;
+}) {
+  const drawing = useMemo(() => pieceDrawing(piece, { multiSize, showSeamAllowance }), [piece, multiSize, showSeamAllowance]);
+  return (
+    <g
+      data-piece-key={piece.pieceKey}
+      transform={`translate(${x}, ${y})`}
+      aria-label={`Inspect ${piece.name}`}
+      aria-pressed={selected}
+      role="button"
+      tabIndex={0}
+      className="cursor-pointer"
+      onClick={() => onSelect(piece.pieceKey)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onSelect(piece.pieceKey);
+        }
+      }}
+    >
+      <title>{piece.name}</title>
+      <path d={piece.pathD} fill={selected ? '#F4E6ED' : 'white'} fillOpacity={0.85} />
+      <g dangerouslySetInnerHTML={{ __html: drawing }} />
+    </g>
+  );
+});
 
 const PatternSvgViewport: React.FC<SvgViewportProps> = ({
   pattern,
@@ -762,141 +788,14 @@ const PatternSvgViewport: React.FC<SvgViewportProps> = ({
         ))}
 
         {/* Pattern Pieces */}
-        {packed.slots.map(({ piece, x, y }) => {
-          const isSelected = selectedPieceKey === piece.pieceKey;
-          return (
-            <g
-              key={piece.pieceKey}
-              data-piece-key={piece.pieceKey}
-              transform={`translate(${x}, ${y})`}
-              onClick={() => onSelectPieceKey(piece.pieceKey)}
-              className="cursor-pointer"
-            >
-              {showSeamAllowance && (
-                <path
-                  d={piece.seamAllowancePathD}
-                  fill={isSelected ? 'rgba(157, 92, 122, 0.14)' : 'rgba(255,255,255,0.82)'}
-                  stroke="#9D5C7A"
-                  strokeWidth={isSelected ? '1.6' : '0.85'}
-                  strokeDasharray="4 3"
-                />
-              )}
-
-              {multiSize && piece.gradedContours.length > 0 ? (
-                piece.gradedContours.map((g) => (
-                  <path
-                    key={g.sizeLabel}
-                    d={g.pathD}
-                    fill={isSelected ? 'rgba(157, 92, 122, 0.08)' : 'none'}
-                    stroke={g.strokeColor}
-                    strokeWidth={
-                      isSelected
-                        ? '1.6'
-                        : g.sizeLabel === pattern.baseSize
-                          ? '1.4'
-                          : '0.85'
-                    }
-                    strokeDasharray={g.dashArray === 'none' ? undefined : g.dashArray}
-                  />
-                ))
-              ) : (
-                <path
-                  d={piece.pathD}
-                  fill={isSelected ? 'rgba(157, 92, 122, 0.1)' : 'none'}
-                  stroke="#271C24"
-                  strokeWidth={isSelected ? '1.9' : '1.2'}
-                />
-              )}
-
-              {/* Cut on Fold line */}
-              {piece.cutOnFold && piece.foldEdgeStart && piece.foldEdgeEnd && (
-                <g>
-                  <line
-                    x1={piece.foldEdgeStart.x}
-                    y1={piece.foldEdgeStart.y}
-                    x2={piece.foldEdgeEnd.x}
-                    y2={piece.foldEdgeEnd.y}
-                    stroke="#B83A4B"
-                    strokeWidth="1.6"
-                  />
-                  <text
-                    x={(piece.foldEdgeStart.x + piece.foldEdgeEnd.x) / 2}
-                    y={(piece.foldEdgeStart.y + piece.foldEdgeEnd.y) / 2 - 4}
-                    fontSize="6.5"
-                    fontWeight="600"
-                    fill="#B83A4B"
-                    textAnchor="middle"
-                  >
-                    FOLD
-                  </text>
-                </g>
-              )}
-
-              {/* Grainline */}
-              <line
-                x1={piece.grainlineStart.x}
-                y1={piece.grainlineStart.y}
-                x2={piece.grainlineEnd.x}
-                y2={piece.grainlineEnd.y}
-                stroke="#7C3F5B"
-                strokeWidth="1"
-              />
-
-              {/* Notches */}
-              {piece.notches.map((n, ni) => {
-                const rad = (n.angleDeg * Math.PI) / 180;
-                const dx = Math.cos(rad) * 4.5;
-                const dy = Math.sin(rad) * 4.5;
-                return (
-                  <line
-                    key={ni}
-                    x1={n.x - dx}
-                    y1={n.y - dy}
-                    x2={n.x + dx}
-                    y2={n.y + dy}
-                    stroke="#271C24"
-                    strokeWidth="1.1"
-                  />
-                );
-              })}
-
-              {/* Darts */}
-              {piece.darts.map((d, di) => (
-                <polyline
-                  key={di}
-                  points={`${d.leg1.x},${d.leg1.y} ${d.tip.x},${d.tip.y} ${d.leg2.x},${d.leg2.y}`}
-                  fill="none"
-                  stroke="#271C24"
-                  strokeWidth="1"
-                  strokeDasharray="3 2"
-                />
-              ))}
-
-              <text
-                x={piece.widthMm / 2}
-                y={piece.heightMm / 2}
-                fontSize="9"
-                fontWeight="600"
-                fill={isSelected ? '#7C3F5B' : '#271C24'}
-                textAnchor="middle"
-              >
-                {piece.name}
-              </text>
-              <text
-                x={piece.widthMm / 2}
-                y={piece.heightMm / 2 + 11}
-                fontSize="6.5"
-                fontFamily="monospace"
-                fill="#6E5A67"
-                textAnchor="middle"
-              >
-                Cut {piece.cutQty}
-                {piece.cutOnFold ? ' on fold' : ''} · {Math.round(piece.widthMm)}×
-                {Math.round(piece.heightMm)}mm
-              </text>
-            </g>
-          );
-        })}
+        {packed.slots.map(({ piece, x, y }) => (
+          <SelectablePatternPiece
+            key={piece.pieceKey} piece={piece} x={x} y={y}
+            selected={selectedPieceKey === piece.pieceKey}
+            multiSize={multiSize} showSeamAllowance={showSeamAllowance}
+            onSelect={onSelectPieceKey}
+          />
+        ))}
       </svg>
     </div>
   </>
