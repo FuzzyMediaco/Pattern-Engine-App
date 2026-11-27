@@ -1,0 +1,3102 @@
+[
+  {
+    "caseId": "C01",
+    "corpus": {
+      "id": "PE002",
+      "pages": 8,
+      "vectorPages": 8,
+      "layerCount": 0,
+      "sha256Verified": true,
+      "instructionVerbsDetected": false,
+      "observedMarkTypes": [
+        "grainline",
+        "seam allowance"
+      ],
+      "observedSeamAllowanceMm": 12.7,
+      "publisherChart": {
+        "chartSize": "Ladies'-M",
+        "dimensionsMm": {
+          "shoulder_width": 400.0,
+          "bust": 920.0
+        },
+        "matchedOn": "bust",
+        "bodyInputMm": 900,
+        "absoluteDifferenceMm": 20.0
+      },
+      "alternatePublisherChart": {
+        "chartSize": "Ladies'-M",
+        "dimensionsMm": {
+          "shoulder_width": 400.0,
+          "bust": 920.0
+        },
+        "matchedOn": "bust",
+        "bodyInputMm": 1100,
+        "absoluteDifferenceMm": 180.0
+      },
+      "detectedConventions": [
+        "grain",
+        "registration",
+        "seamAllowance"
+      ]
+    },
+    "online": {
+      "url": "https://dr-cos.info/fp-tshirt2.html",
+      "pages": 9,
+      "sourceFormat": "PDF",
+      "publisherChart": {
+        "chartSize": "Men's-S",
+        "dimensionsMm": {
+          "shoulder_width": 430.0,
+          "bust": 890.0
+        },
+        "matchedOn": "bust",
+        "bodyInputMm": 900,
+        "absoluteDifferenceMm": 10.0
+      },
+      "alternatePublisherChart": {
+        "chartSize": "Men's-L",
+        "dimensionsMm": {
+          "shoulder_width": 450.0,
+          "bust": 1090.0
+        },
+        "matchedOn": "bust",
+        "bodyInputMm": 1100,
+        "absoluteDifferenceMm": 10.0
+      },
+      "detectedConventions": [
+        "grain",
+        "registration",
+        "seamAllowance"
+      ]
+    },
+    "expectedRoles": [
+      "front",
+      "back",
+      "sleeve",
+      "neck"
+    ],
+    "inventoryComparison": "The two references use a knit body and sleeves. The public V-neck changes the neck join from the crew band in the brief.",
+    "assemblyComparison": "Close shoulders before applying the neck finish, then set sleeves and close sides.",
+    "proportionComparison": "Compare chest and shoulder; V-neck depth is style-specific."
+  },
+  {
+    "caseId": "C02",
+    "corpus": {
+      "id": "PE003",
+      "pages": 9,
+      "vectorPages": 9,
+      "layerCount": 0,
+      "sha256Verified": true,
+      "instructionVerbsDetected": false,
+      "observedMarkTypes": [
+        "grainline",
+        "seam allowance"
+      ],
+      "publisherChart": {
+        "chartSize": "Ladies'-M",
+        "dimensionsMm": {
+          "bust": 880.0,
+          "length": 650.0
+        },
+        "matchedOn": "bust",
+        "bodyInputMm": 1100,
+        "absoluteDifferenceMm": 220.0
+      },
+      "alternatePublisherChart": {
+        "chartSize": "Ladies'-M",
+        "dimensionsMm": {
+          "bust": 880.0,
+          "length": 650.0
+        },
+        "matchedOn": "bust",
+        "bodyInputMm": 900,
+        "absoluteDifferenceMm": 20.0
+      },
+      "detectedConventions": [
+        "grain",
+        "registration",
+        "seamAllowance"
+      ]
+    },
+    "online": {
+      "url": "https://dr-cos.info/fp-tshirt3.html",
+      "pages": 9,
+      "sourceFormat": "PDF",
+      "publisherChart": {
+        "chartSize": "Men's-L",
+        "dimensionsMm": {
+          "shoulder_width": 450.0,
+          "bust": 1090.0
+        },
+        "matchedOn": "bust",
+        "bodyInputMm": 1100,
+        "absoluteDifferenceMm": 10.0
+      },
+      "alternatePublisherChart": {
+        "chartSize": "Men's-S",
+        "dimensionsMm": {
+          "shoulder_width": 430.0,
+          "bust": 890.0
+        },
+        "matchedOn": "bust",
+        "bodyInputMm": 900,
+        "absoluteDifferenceMm": 10.0
+      },
+      "detectedConventions": [
+        "grain",
+        "registration",
+        "seamAllowance"
+      ]
+    },
+    "expectedRoles": [
+      "front",
+      "back",
+      "sleeve",
+      "cuff",
+      "waistband",
+      "neck"
+    ],
+    "inventoryComparison": "The corpus high neck uses an upright neck finish. The public round-neck tee provides the closer neckline, but has plain hems where the sweatshirt needs bands.",
+    "assemblyComparison": "Close shoulders and sides before closing the cuff and waist rings.",
+    "proportionComparison": "Compare chest around the body. Ribbed cuff recovery needs a sample."
+  },
+  {
+    "caseId": "C03",
+    "corpus": {
+      "id": "PE004",
+      "pages": 8,
+      "vectorPages": 8,
+      "layerCount": 0,
+      "sha256Verified": true,
+      "instructionVerbsDetected": false,
+      "observedMarkTypes": [
+        "grainline",
+        "seam allowance"
+      ],
+      "publisherChart": {
+        "chartSize": "Ladies'-M",
+        "dimensionsMm": {
+          "bust": 990.0,
+          "length": 660.0
+        },
+        "matchedOn": "bust",
+        "bodyInputMm": 900,
+        "absoluteDifferenceMm": 90.0
+      },
+      "alternatePublisherChart": {
+        "chartSize": "Ladies'-M",
+        "dimensionsMm": {
+          "bust": 990.0,
+          "length": 660.0
+        },
+        "matchedOn": "bust",
+        "bodyInputMm": 1100,
+        "absoluteDifferenceMm": 110.0
+      },
+      "detectedConventions": [
+        "grain",
+        "registration"
+      ]
+    },
+    "online": {
+      "url": "https://dr-cos.info/fp-pulloverhoodie.html",
+      "pages": 19,
+      "sourceFormat": "PDF",
+      "publisherChart": {
+        "chartSize": "Ladies'-S",
+        "dimensionsMm": {
+          "bust": 920.0
+        },
+        "matchedOn": "bust",
+        "bodyInputMm": 900,
+        "absoluteDifferenceMm": 20.0
+      },
+      "alternatePublisherChart": {
+        "chartSize": "Ladies'-L",
+        "dimensionsMm": {
+          "bust": 1070.0
+        },
+        "matchedOn": "bust",
+        "bodyInputMm": 1100,
+        "absoluteDifferenceMm": 30.0
+      },
+      "detectedConventions": [
+        "grain",
+        "registration",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "expectedRoles": [
+      "front",
+      "back",
+      "sleeve",
+      "hood",
+      "pocket",
+      "cuff"
+    ],
+    "inventoryComparison": "The corpus smock gives a loose pullover comparison. The online hoodie adds the relevant hood and front pocket. Its hood and pocket attachments matter more than the number of decorative seams.",
+    "assemblyComparison": "Prepare the pocket and hood before attaching either to the shell.",
+    "proportionComparison": "Compare the online chest and opening. The smock alone cannot establish hood fit."
+  },
+  {
+    "caseId": "C04",
+    "corpus": {
+      "id": "PE025",
+      "pages": 14,
+      "vectorPages": 14,
+      "layerCount": 0,
+      "sha256Verified": true,
+      "instructionVerbsDetected": false,
+      "observedMarkTypes": [
+        "grainline",
+        "seam allowance",
+        "dart"
+      ],
+      "observedSeamAllowanceMm": 12.7,
+      "publisherChart": {
+        "chartSize": "Ladies'-M",
+        "dimensionsMm": {
+          "bust": 940.0,
+          "waist": 770.0,
+          "length": 685.0
+        },
+        "matchedOn": "bust",
+        "bodyInputMm": 1100,
+        "absoluteDifferenceMm": 160.0
+      },
+      "alternatePublisherChart": {
+        "chartSize": "Ladies'-M",
+        "dimensionsMm": {
+          "bust": 940.0,
+          "waist": 770.0,
+          "length": 685.0
+        },
+        "matchedOn": "bust",
+        "bodyInputMm": 900,
+        "absoluteDifferenceMm": 40.0
+      },
+      "detectedConventions": [
+        "dart",
+        "grain",
+        "interfacing",
+        "registration",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "online": {
+      "url": "https://dr-cos.info/fp-dressshirts.html",
+      "pages": null,
+      "sourceFormat": "web pattern",
+      "publisherChart": {
+        "chartSize": "Ladies'-L",
+        "dimensionsMm": {
+          "shoulder_width": 460.0,
+          "bust": 1100.0,
+          "waist": 1030.0,
+          "length": 705.0
+        },
+        "matchedOn": "bust",
+        "bodyInputMm": 1100,
+        "absoluteDifferenceMm": 0.0
+      },
+      "alternatePublisherChart": {
+        "chartSize": "Ladies'-S",
+        "dimensionsMm": {
+          "shoulder_width": 435.0,
+          "bust": 960.0,
+          "waist": 890.0,
+          "length": 670.0
+        },
+        "matchedOn": "bust",
+        "bodyInputMm": 900,
+        "absoluteDifferenceMm": 60.0
+      },
+      "detectedConventions": [
+        "fold",
+        "hemming",
+        "interfacing",
+        "numberedInstructions",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "expectedRoles": [
+      "front",
+      "back",
+      "sleeve",
+      "collar",
+      "stand",
+      "cuff",
+      "placket",
+      "yoke"
+    ],
+    "inventoryComparison": "Both external shirts have structured neck finishes. The split front, two sleeve plackets, yoke and collar stand distinguish the button-down being tested.",
+    "assemblyComparison": "Set the sleeve opening before closing the cuff. Assemble collar and stand before finishing the front neckline.",
+    "proportionComparison": "Compare chest, shoulder and length. The public cuff is eased by 5 mm."
+  },
+  {
+    "caseId": "C05",
+    "corpus": {
+      "id": "PE016",
+      "pages": 20,
+      "vectorPages": 20,
+      "layerCount": 0,
+      "sha256Verified": true,
+      "instructionVerbsDetected": false,
+      "observedMarkTypes": [],
+      "publisherChart": {
+        "chartSize": "Ladies'-M",
+        "dimensionsMm": {
+          "shoulder_width": 410.0,
+          "bust": 1110.0,
+          "length": 710.0,
+          "hem": 1300.0
+        },
+        "matchedOn": "bust",
+        "bodyInputMm": 900,
+        "absoluteDifferenceMm": 210.0
+      },
+      "alternatePublisherChart": {
+        "chartSize": "Ladies'-M",
+        "dimensionsMm": {
+          "shoulder_width": 410.0,
+          "bust": 1110.0,
+          "length": 710.0,
+          "hem": 1300.0
+        },
+        "matchedOn": "bust",
+        "bodyInputMm": 1100,
+        "absoluteDifferenceMm": 10.0
+      },
+      "detectedConventions": []
+    },
+    "online": {
+      "url": "https://dr-cos.info/fp-tailorcollarjacket.html",
+      "pages": 23,
+      "sourceFormat": "PDF",
+      "publisherChart": {
+        "chartSize": "Ladies'-S",
+        "dimensionsMm": {
+          "bust": 890.0,
+          "waist": 845.0,
+          "length": 555.0
+        },
+        "matchedOn": "bust",
+        "bodyInputMm": 900,
+        "absoluteDifferenceMm": 10.0
+      },
+      "alternatePublisherChart": {
+        "chartSize": "Ladies'-LL",
+        "dimensionsMm": {
+          "bust": 1100.0,
+          "waist": 1055.0,
+          "length": 625.0
+        },
+        "matchedOn": "bust",
+        "bodyInputMm": 1100,
+        "absoluteDifferenceMm": 0.0
+      },
+      "detectedConventions": [
+        "dart",
+        "grain",
+        "lining",
+        "registration",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "expectedRoles": [
+      "front",
+      "back",
+      "side",
+      "collar",
+      "lining",
+      "facing",
+      "pocket",
+      "sleeve"
+    ],
+    "inventoryComparison": "The corpus coat is a loose outer layer. The public tailored jacket supplies a closer collar and lapel comparison. The requested jacket also requires an undercollar, pockets and lining construction.",
+    "assemblyComparison": "Prepare pockets and front reinforcement before assembling lapels, sleeve and lining.",
+    "proportionComparison": "Compare outer chest and back length. Sleeve pitch and lapel roll are physical checks."
+  },
+  {
+    "caseId": "C06",
+    "corpus": {
+      "id": "PE001",
+      "pages": 5,
+      "vectorPages": 5,
+      "layerCount": 0,
+      "sha256Verified": true,
+      "instructionVerbsDetected": false,
+      "observedMarkTypes": [
+        "grainline",
+        "seam allowance",
+        "bias"
+      ],
+      "publisherChart": {
+        "chartSize": "Ladies'-M",
+        "dimensionsMm": {
+          "length": 540.0
+        }
+      },
+      "alternatePublisherChart": {
+        "chartSize": "Ladies'-M",
+        "dimensionsMm": {
+          "length": 540.0
+        }
+      },
+      "detectedConventions": [
+        "grain",
+        "registration",
+        "seamAllowance"
+      ]
+    },
+    "online": {
+      "url": "https://dr-cos.info/fp-dolmanshirt.html",
+      "pages": 16,
+      "sourceFormat": "PDF",
+      "publisherChart": {
+        "chartSize": "Ladies'-S",
+        "dimensionsMm": {
+          "length": 640.0
+        }
+      },
+      "alternatePublisherChart": {
+        "chartSize": "Ladies'-S",
+        "dimensionsMm": {
+          "length": 640.0
+        }
+      },
+      "detectedConventions": [
+        "grain",
+        "interfacing",
+        "registration",
+        "seamAllowance"
+      ]
+    },
+    "expectedRoles": [
+      "top"
+    ],
+    "inventoryComparison": "The corpus tank splits the front and back. The public dolman top integrates the sleeve into the body. A single folded, zero-waste top uses a different cut plan again.",
+    "assemblyComparison": "Identify neck and arm openings before closing the body or finishing the edges.",
+    "proportionComparison": "Compare finished back length. A dolman sleeve does not define the box top's armhole depth."
+  },
+  {
+    "caseId": "C07",
+    "corpus": {
+      "id": "PE016",
+      "pages": 20,
+      "vectorPages": 20,
+      "layerCount": 0,
+      "sha256Verified": true,
+      "instructionVerbsDetected": false,
+      "observedMarkTypes": [],
+      "publisherChart": {
+        "chartSize": "Ladies'-M",
+        "dimensionsMm": {
+          "shoulder_width": 410.0,
+          "bust": 1110.0,
+          "length": 710.0,
+          "hem": 1300.0
+        },
+        "matchedOn": "bust",
+        "bodyInputMm": 900,
+        "absoluteDifferenceMm": 210.0
+      },
+      "alternatePublisherChart": {
+        "chartSize": "Ladies'-M",
+        "dimensionsMm": {
+          "shoulder_width": 410.0,
+          "bust": 1110.0,
+          "length": 710.0,
+          "hem": 1300.0
+        },
+        "matchedOn": "bust",
+        "bodyInputMm": 1100,
+        "absoluteDifferenceMm": 10.0
+      },
+      "detectedConventions": []
+    },
+    "online": {
+      "url": "https://dr-cos.info/fp-kimonorobe.html",
+      "pages": null,
+      "sourceFormat": "web pattern",
+      "publisherChart": {
+        "chartSize": "Ladies' M size",
+        "dimensionsMm": {
+          "hip": 930.0,
+          "length": 1100.0
+        },
+        "matchedOn": "hip",
+        "bodyInputMm": 930,
+        "absoluteDifferenceMm": 0.0
+      },
+      "alternatePublisherChart": {
+        "chartSize": "Ladies' LL size",
+        "dimensionsMm": {
+          "hip": 1030.0,
+          "length": 1195.0
+        },
+        "matchedOn": "hip",
+        "bodyInputMm": 1050,
+        "absoluteDifferenceMm": 20.0
+      },
+      "detectedConventions": [
+        "fold",
+        "hemming",
+        "interfacing",
+        "lining",
+        "nap",
+        "numberedInstructions",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "expectedRoles": [
+      "front",
+      "back",
+      "sleeve",
+      "band",
+      "belt"
+    ],
+    "inventoryComparison": "The open-front corpus coat uses shaped outer panels. The public robe has wrap fronts. The game-changing dimensions here are overlap, front band and belt.",
+    "assemblyComparison": "Join the shoulders and sleeves, then walk the band along the assembled neck and fronts.",
+    "proportionComparison": "Compare back length and hip accommodation. An open robe has no closed bust circumference."
+  },
+  {
+    "caseId": "C08",
+    "corpus": {
+      "id": "PE016",
+      "pages": 20,
+      "vectorPages": 20,
+      "layerCount": 0,
+      "sha256Verified": true,
+      "instructionVerbsDetected": false,
+      "observedMarkTypes": [],
+      "publisherChart": {
+        "chartSize": "Ladies'-M",
+        "dimensionsMm": {
+          "shoulder_width": 410.0,
+          "bust": 1110.0,
+          "length": 710.0,
+          "hem": 1300.0
+        },
+        "matchedOn": "bust",
+        "bodyInputMm": 1100,
+        "absoluteDifferenceMm": 10.0
+      },
+      "alternatePublisherChart": {
+        "chartSize": "Ladies'-M",
+        "dimensionsMm": {
+          "shoulder_width": 410.0,
+          "bust": 1110.0,
+          "length": 710.0,
+          "hem": 1300.0
+        },
+        "matchedOn": "bust",
+        "bodyInputMm": 900,
+        "absoluteDifferenceMm": 210.0
+      },
+      "detectedConventions": []
+    },
+    "online": {
+      "url": "https://dr-cos.info/fp-yukata.html",
+      "pages": 41,
+      "sourceFormat": "PDF",
+      "publisherChart": {
+        "chartSize": "Ladies'-LL",
+        "dimensionsMm": {
+          "hip": 1010.0
+        },
+        "matchedOn": "hip",
+        "bodyInputMm": 1050,
+        "absoluteDifferenceMm": 40.0
+      },
+      "alternatePublisherChart": {
+        "chartSize": "Ladies'-M",
+        "dimensionsMm": {
+          "hip": 920.0
+        },
+        "matchedOn": "hip",
+        "bodyInputMm": 930,
+        "absoluteDifferenceMm": 10.0
+      },
+      "detectedConventions": [
+        "grain",
+        "notch",
+        "registration",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "expectedRoles": [
+      "front",
+      "back",
+      "sleeve",
+      "band",
+      "belt"
+    ],
+    "inventoryComparison": "The public yukata is a closer comparison for a deep sleeve. Its collar, sleeve drop and customary overlap differ from the corpus coat and the studio robe.",
+    "assemblyComparison": "Attach the sleeves leaving the wrist openings clear, then apply the long edge band.",
+    "proportionComparison": "Compare sleeve depth and overlap relative to body size; do not equate a traditional yukata with the simplified robe."
+  },
+  {
+    "caseId": "C09",
+    "corpus": {
+      "id": "PE002",
+      "pages": 8,
+      "vectorPages": 8,
+      "layerCount": 0,
+      "sha256Verified": true,
+      "instructionVerbsDetected": false,
+      "observedMarkTypes": [
+        "grainline",
+        "seam allowance"
+      ],
+      "observedSeamAllowanceMm": 12.7,
+      "publisherChart": {
+        "chartSize": "Ladies'-M",
+        "dimensionsMm": {
+          "shoulder_width": 400.0,
+          "bust": 920.0
+        },
+        "matchedOn": "bust",
+        "bodyInputMm": 1100,
+        "absoluteDifferenceMm": 180.0
+      },
+      "alternatePublisherChart": {
+        "chartSize": "Ladies'-M",
+        "dimensionsMm": {
+          "shoulder_width": 400.0,
+          "bust": 920.0
+        },
+        "matchedOn": "bust",
+        "bodyInputMm": 900,
+        "absoluteDifferenceMm": 20.0
+      },
+      "detectedConventions": [
+        "grain",
+        "registration",
+        "seamAllowance"
+      ]
+    },
+    "online": {
+      "url": "https://dr-cos.info/fp-tshirt4.html",
+      "pages": 8,
+      "sourceFormat": "PDF",
+      "publisherChart": {
+        "chartSize": "Men's-L",
+        "dimensionsMm": {
+          "bust": 1110.0
+        },
+        "matchedOn": "bust",
+        "bodyInputMm": 1100,
+        "absoluteDifferenceMm": 10.0
+      },
+      "alternatePublisherChart": {
+        "chartSize": "Ladies'-L",
+        "dimensionsMm": {
+          "bust": 890.0
+        },
+        "matchedOn": "bust",
+        "bodyInputMm": 900,
+        "absoluteDifferenceMm": 10.0
+      },
+      "detectedConventions": [
+        "grain",
+        "registration",
+        "seamAllowance"
+      ]
+    },
+    "expectedRoles": [
+      "front",
+      "back",
+      "sleeve",
+      "neck"
+    ],
+    "inventoryComparison": "Both external references are tees. The public raglan joins sleeve to neck, while the studio uses a set-in shoulder; the extension in this brief belongs at the body hem.",
+    "assemblyComparison": "Attach the neck finish and sleeves before completing the long hem.",
+    "proportionComparison": "Compare chest and the change in body length independently of sleeve style."
+  },
+  {
+    "caseId": "C10",
+    "corpus": {
+      "id": "PE025",
+      "pages": 14,
+      "vectorPages": 14,
+      "layerCount": 0,
+      "sha256Verified": true,
+      "instructionVerbsDetected": false,
+      "observedMarkTypes": [
+        "grainline",
+        "seam allowance",
+        "dart"
+      ],
+      "observedSeamAllowanceMm": 12.7,
+      "publisherChart": {
+        "chartSize": "Ladies'-M",
+        "dimensionsMm": {
+          "bust": 940.0,
+          "waist": 770.0,
+          "length": 685.0
+        },
+        "matchedOn": "bust",
+        "bodyInputMm": 900,
+        "absoluteDifferenceMm": 40.0
+      },
+      "alternatePublisherChart": {
+        "chartSize": "Ladies'-M",
+        "dimensionsMm": {
+          "bust": 940.0,
+          "waist": 770.0,
+          "length": 685.0
+        },
+        "matchedOn": "bust",
+        "bodyInputMm": 1100,
+        "absoluteDifferenceMm": 160.0
+      },
+      "detectedConventions": [
+        "dart",
+        "grain",
+        "interfacing",
+        "registration",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "online": {
+      "url": "https://dr-cos.info/fp-largercollarshirt.html",
+      "pages": 14,
+      "sourceFormat": "PDF",
+      "publisherChart": {
+        "chartSize": "Men's-S",
+        "dimensionsMm": {
+          "shoulder_width": 425.0,
+          "bust": 900.0,
+          "length": 685.0
+        },
+        "matchedOn": "bust",
+        "bodyInputMm": 900,
+        "absoluteDifferenceMm": 0.0
+      },
+      "alternatePublisherChart": {
+        "chartSize": "Ladies'-LL",
+        "dimensionsMm": {
+          "shoulder_width": 415.0,
+          "bust": 1080.0,
+          "length": 695.0
+        },
+        "matchedOn": "bust",
+        "bodyInputMm": 1100,
+        "absoluteDifferenceMm": 20.0
+      },
+      "detectedConventions": [
+        "grain",
+        "interfacing",
+        "registration",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "expectedRoles": [
+      "front",
+      "back",
+      "sleeve",
+      "collar",
+      "cuff",
+      "placket",
+      "yoke"
+    ],
+    "inventoryComparison": "The public shirt has a large collar and separate cuffs. The corpus neckline is different. The studio brief calls for the regular button stand and a longer body.",
+    "assemblyComparison": "Sew the plackets before closing cuffs; confirm the two fronts finish to the same length.",
+    "proportionComparison": "Compare chest ease and back length rather than collar point shape."
+  },
+  {
+    "caseId": "C11",
+    "corpus": {
+      "id": "PE009",
+      "pages": 4,
+      "vectorPages": 4,
+      "layerCount": 4,
+      "sha256Verified": true,
+      "instructionVerbsDetected": true,
+      "observedMarkTypes": [
+        "fold",
+        "seam allowance"
+      ],
+      "measurements": {
+        "sashCutLengthMm": 914.4,
+        "sashCutWidthMm": 203.2,
+        "bandReductionPerHalfMm": 12.7
+      },
+      "detectedConventions": [
+        "hemming",
+        "interfacing",
+        "seamAllowance",
+        "sewingAction",
+        "stretch"
+      ]
+    },
+    "online": {
+      "url": "https://dr-cos.info/fp-gatheredskirt.html",
+      "pages": 10,
+      "sourceFormat": "PDF",
+      "publisherChart": {
+        "chartSize": "Ladies'-L",
+        "dimensionsMm": {
+          "waist": 740.0
+        },
+        "matchedOn": "waist",
+        "bodyInputMm": 745,
+        "absoluteDifferenceMm": 5.0
+      },
+      "alternatePublisherChart": {
+        "chartSize": "Men's-L",
+        "dimensionsMm": {
+          "waist": 880.0
+        },
+        "matchedOn": "waist",
+        "bodyInputMm": 920,
+        "absoluteDifferenceMm": 40.0
+      },
+      "detectedConventions": [
+        "grain",
+        "interfacing",
+        "registration",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "expectedRoles": [
+      "front",
+      "back",
+      "waistband"
+    ],
+    "inventoryComparison": "The corpus skirt uses a stretch band and optional sash. The public gathered skirt sets fullness into its waist. The elastic loop replaces both fastening methods in the brief.",
+    "assemblyComparison": "Sew side seams before applying the casing; fit the elastic before closing its access opening.",
+    "proportionComparison": "Compare waist and hip passage separately. The contrast sash is optional."
+  },
+  {
+    "caseId": "C12",
+    "corpus": {
+      "id": "PE009",
+      "pages": 4,
+      "vectorPages": 4,
+      "layerCount": 4,
+      "sha256Verified": true,
+      "instructionVerbsDetected": true,
+      "observedMarkTypes": [
+        "fold",
+        "seam allowance"
+      ],
+      "measurements": {
+        "sashCutLengthMm": 914.4,
+        "sashCutWidthMm": 203.2,
+        "bandReductionPerHalfMm": 12.7
+      },
+      "detectedConventions": [
+        "hemming",
+        "interfacing",
+        "seamAllowance",
+        "sewingAction",
+        "stretch"
+      ]
+    },
+    "online": {
+      "url": "https://dr-cos.info/fp-gatheredskirt2.html",
+      "pages": 12,
+      "sourceFormat": "PDF",
+      "publisherChart": {
+        "chartSize": "Ladies'-F",
+        "dimensionsMm": {
+          "length": 450.0
+        }
+      },
+      "alternatePublisherChart": {
+        "chartSize": "Ladies'-F",
+        "dimensionsMm": {
+          "length": 450.0
+        }
+      },
+      "detectedConventions": [
+        "grain",
+        "registration"
+      ]
+    },
+    "expectedRoles": [
+      "front",
+      "back",
+      "waistband",
+      "pocket",
+      "lining"
+    ],
+    "inventoryComparison": "The lined brief adds a patch pocket and inner skirt beyond the two exterior panels. The two references use differing waist treatments with gathering.",
+    "assemblyComparison": "Apply the pocket while the panel is flat. Attach the lining before closing the waist casing.",
+    "proportionComparison": "Compare fullness and layer lengths. The lining must clear the hem."
+  },
+  {
+    "caseId": "C13",
+    "corpus": {
+      "id": "PE010",
+      "pages": 29,
+      "vectorPages": 29,
+      "layerCount": 11,
+      "sha256Verified": true,
+      "instructionVerbsDetected": false,
+      "observedMarkTypes": [
+        "grainline",
+        "fold",
+        "seam allowance",
+        "calibration"
+      ],
+      "measurements": {
+        "waistRangeMm": [
+          600,
+          1020
+        ],
+        "hipRangeMm": [
+          880,
+          1300
+        ]
+      },
+      "detectedConventions": [
+        "actualSize",
+        "calibration",
+        "fold",
+        "grain",
+        "interfacing",
+        "seamAllowance"
+      ]
+    },
+    "online": {
+      "url": "https://dr-cos.info/fp-circularskirt.html",
+      "pages": 8,
+      "sourceFormat": "PDF",
+      "publisherChart": {
+        "chartSize": "Ladies'-L",
+        "dimensionsMm": {
+          "waist": 740.0,
+          "length": 435.0
+        },
+        "matchedOn": "waist",
+        "bodyInputMm": 745,
+        "absoluteDifferenceMm": 5.0
+      },
+      "alternatePublisherChart": {
+        "chartSize": "Men's-LL",
+        "dimensionsMm": {
+          "waist": 940.0,
+          "length": 480.0
+        },
+        "matchedOn": "waist",
+        "bodyInputMm": 920,
+        "absoluteDifferenceMm": 20.0
+      },
+      "detectedConventions": [
+        "grain",
+        "interfacing",
+        "registration",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "expectedRoles": [
+      "skirt",
+      "waistband"
+    ],
+    "inventoryComparison": "The corpus multi-size skirt is shaped differently. The online circle skirt is the direct reference for the curved waist seam. Four studio sectors complete the intended circle.",
+    "assemblyComparison": "Join sectors before walking the waist seam and applying the waistband.",
+    "proportionComparison": "The defining angular total is 360 degrees. Compare waist size independently of skirt length."
+  },
+  {
+    "caseId": "C14",
+    "corpus": {
+      "id": "PE102",
+      "pages": 24,
+      "vectorPages": 24,
+      "layerCount": 22,
+      "sha256Verified": true,
+      "instructionVerbsDetected": false,
+      "observedMarkTypes": [
+        "grainline",
+        "fold",
+        "seam allowance",
+        "calibration"
+      ],
+      "measurements": {
+        "waistRangeMm": [
+          600,
+          1020
+        ],
+        "hipRangeMm": [
+          880,
+          1300
+        ]
+      },
+      "detectedConventions": [
+        "actualSize",
+        "calibration",
+        "fold",
+        "grain",
+        "interfacing",
+        "seamAllowance"
+      ]
+    },
+    "online": {
+      "url": "https://dr-cos.info/fp-180circularskirt.html",
+      "pages": null,
+      "sourceFormat": "web pattern",
+      "publisherChart": {
+        "chartSize": "Men's-LL",
+        "dimensionsMm": {
+          "waist": 940.0
+        },
+        "matchedOn": "waist",
+        "bodyInputMm": 920,
+        "absoluteDifferenceMm": 20.0
+      },
+      "alternatePublisherChart": {
+        "chartSize": "Ladies'-L",
+        "dimensionsMm": {
+          "waist": 740.0
+        },
+        "matchedOn": "waist",
+        "bodyInputMm": 745,
+        "absoluteDifferenceMm": 5.0
+      },
+      "detectedConventions": [
+        "fold",
+        "hemming",
+        "interfacing",
+        "numberedInstructions",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "expectedRoles": [
+      "skirt",
+      "waistband"
+    ],
+    "inventoryComparison": "The corpus high-low hem has unequal front and back lengths. The public half-circle draft provides the constant-radius silhouette in this brief.",
+    "assemblyComparison": "Close panel joins while preserving the opening for the waistband fastening.",
+    "proportionComparison": "Compare the 180-degree sweep and waistband fit; ignore the unrelated high-low hem difference."
+  },
+  {
+    "caseId": "C15",
+    "corpus": {
+      "id": "PE101",
+      "pages": 17,
+      "vectorPages": 17,
+      "layerCount": 11,
+      "sha256Verified": true,
+      "instructionVerbsDetected": false,
+      "observedMarkTypes": [
+        "grainline",
+        "fold",
+        "seam allowance",
+        "calibration"
+      ],
+      "measurements": {
+        "waistRangeMm": [
+          600,
+          1020
+        ],
+        "hipRangeMm": [
+          880,
+          1300
+        ]
+      },
+      "detectedConventions": [
+        "actualSize",
+        "calibration",
+        "fold",
+        "grain",
+        "interfacing",
+        "seamAllowance"
+      ]
+    },
+    "online": {
+      "url": "https://dr-cos.info/fp-shortflaredskirt.html",
+      "pages": 7,
+      "sourceFormat": "PDF",
+      "publisherChart": {
+        "chartSize": "Ladies'-L",
+        "dimensionsMm": {
+          "waist": 740.0,
+          "length": 300.0
+        },
+        "matchedOn": "waist",
+        "bodyInputMm": 745,
+        "absoluteDifferenceMm": 5.0
+      },
+      "alternatePublisherChart": {
+        "chartSize": "Men's-L",
+        "dimensionsMm": {
+          "waist": 880.0,
+          "length": 300.0
+        },
+        "matchedOn": "waist",
+        "bodyInputMm": 920,
+        "absoluteDifferenceMm": 40.0
+      },
+      "detectedConventions": [
+        "grain",
+        "interfacing",
+        "registration",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "expectedRoles": [
+      "skirt",
+      "waistband"
+    ],
+    "inventoryComparison": "The corpus pencil skirt gains shape from darts; the public short flare gains sweep at the hem. The studio quarter-circle uses radial panels.",
+    "assemblyComparison": "Stabilise and join the curved waist before hemming the outer arc.",
+    "proportionComparison": "Compare waist opening and 90-degree sweep. A pencil-skirt dart measures a different operation."
+  },
+  {
+    "caseId": "C16",
+    "corpus": {
+      "id": "PE006",
+      "pages": 16,
+      "vectorPages": 16,
+      "layerCount": 0,
+      "sha256Verified": true,
+      "instructionVerbsDetected": false,
+      "observedMarkTypes": [
+        "grainline",
+        "seam allowance"
+      ],
+      "observedSeamAllowanceMm": 12.7,
+      "publisherChart": {
+        "chartSize": "Ladies'-M",
+        "dimensionsMm": {
+          "hip": 940.0,
+          "length": 940.0,
+          "inseam": 720.0
+        },
+        "matchedOn": "hip",
+        "bodyInputMm": 1050,
+        "absoluteDifferenceMm": 110.0
+      },
+      "alternatePublisherChart": {
+        "chartSize": "Ladies'-M",
+        "dimensionsMm": {
+          "hip": 940.0,
+          "length": 940.0,
+          "inseam": 720.0
+        },
+        "matchedOn": "hip",
+        "bodyInputMm": 930,
+        "absoluteDifferenceMm": 10.0
+      },
+      "detectedConventions": [
+        "grain",
+        "registration"
+      ]
+    },
+    "online": {
+      "url": "https://dr-cos.info/fp-sarrouelpants.html",
+      "pages": 8,
+      "sourceFormat": "PDF",
+      "publisherChart": {
+        "chartSize": "Ladies'-F",
+        "dimensionsMm": {
+          "length": 1030.0
+        }
+      },
+      "alternatePublisherChart": {
+        "chartSize": "Ladies'-F",
+        "dimensionsMm": {
+          "length": 1030.0
+        }
+      },
+      "detectedConventions": []
+    },
+    "expectedRoles": [
+      "front",
+      "back",
+      "waistband",
+      "cuff",
+      "pocket"
+    ],
+    "inventoryComparison": "Both trouser comparators have front and rear leg surfaces. The studio adds cuff rings and front/back pocket assemblies beyond the public loose-leg pattern.",
+    "assemblyComparison": "Make pockets first, then inseams and rise, followed by the waist and cuffs.",
+    "proportionComparison": "Compare rise, leg length and unconstrained waist against hip. Low-crotch style changes rise deliberately."
+  },
+  {
+    "caseId": "C17",
+    "corpus": {
+      "id": "PE006",
+      "pages": 16,
+      "vectorPages": 16,
+      "layerCount": 0,
+      "sha256Verified": true,
+      "instructionVerbsDetected": false,
+      "observedMarkTypes": [
+        "grainline",
+        "seam allowance"
+      ],
+      "observedSeamAllowanceMm": 12.7,
+      "publisherChart": {
+        "chartSize": "Ladies'-M",
+        "dimensionsMm": {
+          "hip": 940.0,
+          "length": 940.0,
+          "inseam": 720.0
+        },
+        "matchedOn": "hip",
+        "bodyInputMm": 930,
+        "absoluteDifferenceMm": 10.0
+      },
+      "alternatePublisherChart": {
+        "chartSize": "Ladies'-M",
+        "dimensionsMm": {
+          "hip": 940.0,
+          "length": 940.0,
+          "inseam": 720.0
+        },
+        "matchedOn": "hip",
+        "bodyInputMm": 1050,
+        "absoluteDifferenceMm": 110.0
+      },
+      "detectedConventions": [
+        "grain",
+        "registration"
+      ]
+    },
+    "online": {
+      "url": "https://dr-cos.info/fp-straightpants.html",
+      "pages": null,
+      "sourceFormat": "web pattern",
+      "publisherChart": {
+        "chartSize": "Ladies' M size",
+        "dimensionsMm": {
+          "waist": 740.0,
+          "hip": 950.0,
+          "rise": 215.0,
+          "inseam": 740.0
+        },
+        "matchedOn": "waist",
+        "bodyInputMm": 745,
+        "absoluteDifferenceMm": 5.0
+      },
+      "alternatePublisherChart": {
+        "chartSize": "Men's LL size",
+        "dimensionsMm": {
+          "waist": 940.0,
+          "hip": 1160.0,
+          "rise": 245.0,
+          "inseam": 815.0
+        },
+        "matchedOn": "waist",
+        "bodyInputMm": 920,
+        "absoluteDifferenceMm": 20.0
+      },
+      "detectedConventions": [
+        "dart",
+        "hemming",
+        "interfacing",
+        "numberedInstructions",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "expectedRoles": [
+      "front",
+      "back",
+      "waistband"
+    ],
+    "inventoryComparison": "The corpus elastic trouser and public straight trouser share leg and rise construction. The studio version omits cuffs and pockets by request.",
+    "assemblyComparison": "Close leg seams and rise before attaching waist elastic; hem the open ankles.",
+    "proportionComparison": "Compare hip, inseam and elastic opening; an uncuffed hem must pass the foot."
+  },
+  {
+    "caseId": "C18",
+    "corpus": {
+      "id": "PE009",
+      "pages": 4,
+      "vectorPages": 4,
+      "layerCount": 4,
+      "sha256Verified": true,
+      "instructionVerbsDetected": true,
+      "observedMarkTypes": [
+        "fold",
+        "seam allowance"
+      ],
+      "measurements": {
+        "sashCutLengthMm": 914.4,
+        "sashCutWidthMm": 203.2,
+        "bandReductionPerHalfMm": 12.7
+      },
+      "detectedConventions": [
+        "hemming",
+        "interfacing",
+        "seamAllowance",
+        "sewingAction",
+        "stretch"
+      ]
+    },
+    "online": {
+      "url": "https://dr-cos.info/fp-gatheredskirt2.html",
+      "pages": 12,
+      "sourceFormat": "PDF",
+      "publisherChart": {
+        "chartSize": "Ladies'-F",
+        "dimensionsMm": {
+          "length": 450.0
+        }
+      },
+      "alternatePublisherChart": {
+        "chartSize": "Ladies'-F",
+        "dimensionsMm": {
+          "length": 450.0
+        }
+      },
+      "detectedConventions": [
+        "grain",
+        "registration"
+      ]
+    },
+    "expectedRoles": [
+      "front",
+      "back",
+      "waistband"
+    ],
+    "inventoryComparison": "Both references gather the upper edge. The maxi brief extends the body panels and requires a genuinely walkable hem circumference.",
+    "assemblyComparison": "Close panels and casing, check elastic length, then level the long hem.",
+    "proportionComparison": "Compare waist and panel length separately; the public skirt is deliberately shorter."
+  },
+  {
+    "caseId": "C19",
+    "corpus": {
+      "id": "PE028",
+      "pages": 5,
+      "vectorPages": 5,
+      "layerCount": 5,
+      "sha256Verified": true,
+      "instructionVerbsDetected": true,
+      "observedMarkTypes": [
+        "fold",
+        "seam allowance"
+      ],
+      "measurements": {
+        "handleCutLengthMm": 685.8,
+        "handleCutWidthMm": 177.8,
+        "handleDistanceFromSideMm": 76.2
+      },
+      "observedSeamAllowanceMm": 9.525,
+      "detectedConventions": [
+        "lining",
+        "numberedInstructions",
+        "seamAllowance",
+        "sewingAction",
+        "turning"
+      ]
+    },
+    "online": {
+      "url": "https://www.pellonprojects.com/projects/off-to-market-bag",
+      "pages": 8,
+      "sourceFormat": "PDF",
+      "measurements": {
+        "handleWidthMm": 203.2
+      },
+      "detectedConventions": [
+        "lining",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "expectedRoles": [
+      "front",
+      "back",
+      "handle"
+    ],
+    "inventoryComparison": "The corpus tote includes additional lining and pocket parts. The public market bag uses purchased handles. The unlined book tote instead needs two sewn handles.",
+    "assemblyComparison": "Secure handle attachments before closing access to their seam allowances.",
+    "proportionComparison": "Compare handle span and strap attachment spacing to body width."
+  },
+  {
+    "caseId": "C20",
+    "corpus": {
+      "id": "PE029",
+      "pages": 7,
+      "vectorPages": 7,
+      "layerCount": 7,
+      "sha256Verified": true,
+      "instructionVerbsDetected": true,
+      "observedMarkTypes": [
+        "fold",
+        "seam allowance"
+      ],
+      "measurements": {
+        "liningCutWidthMm": 647.7,
+        "liningCutHeightMm": 495.3,
+        "turnGapMm": 101.6
+      },
+      "observedSeamAllowanceMm": [
+        6.35,
+        12.7
+      ],
+      "detectedConventions": [
+        "interfacing",
+        "lining",
+        "seamAllowance",
+        "sewingAction",
+        "turning"
+      ]
+    },
+    "online": {
+      "url": "https://www.pellonprojects.com/projects/market-2-market-tote",
+      "pages": 8,
+      "sourceFormat": "PDF",
+      "measurements": {
+        "squarePanelCutWidthMm": 330.2
+      },
+      "detectedConventions": [
+        "fold",
+        "hemming",
+        "interfacing",
+        "lining",
+        "numberedInstructions",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "expectedRoles": [
+      "front",
+      "back",
+      "handle"
+    ],
+    "inventoryComparison": "The corpus bucket and online market tote both develop depth. The generated tote boxes the corners of its panels rather than cutting a separate base.",
+    "assemblyComparison": "Match and stitch boxed corners before finishing the rim and securing handles.",
+    "proportionComparison": "Compare the sewn base depth and upright body size; a flat bag width includes part of that depth."
+  },
+  {
+    "caseId": "C21",
+    "corpus": {
+      "id": "PE028",
+      "pages": 5,
+      "vectorPages": 5,
+      "layerCount": 5,
+      "sha256Verified": true,
+      "instructionVerbsDetected": true,
+      "observedMarkTypes": [
+        "fold",
+        "seam allowance"
+      ],
+      "measurements": {
+        "handleCutLengthMm": 685.8,
+        "handleCutWidthMm": 177.8,
+        "handleDistanceFromSideMm": 76.2
+      },
+      "observedSeamAllowanceMm": 9.525,
+      "detectedConventions": [
+        "lining",
+        "numberedInstructions",
+        "seamAllowance",
+        "sewingAction",
+        "turning"
+      ]
+    },
+    "online": {
+      "url": "https://www.pellonprojects.com/projects/about-town-bag",
+      "pages": 7,
+      "sourceFormat": "PDF",
+      "measurements": {
+        "assembledTrimmedFrontHeightMm": 368.3
+      },
+      "detectedConventions": [
+        "interfacing",
+        "lining",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "expectedRoles": [
+      "front",
+      "back",
+      "lining",
+      "pocket",
+      "handle"
+    ],
+    "inventoryComparison": "The corpus tote has an exterior, inside layer, pockets and handles. The public town bag adds a top zip and more compartments. The brief calls for one patch pocket.",
+    "assemblyComparison": "Attach the pocket to its host before assembling and turning the lining.",
+    "proportionComparison": "Compare the finished bag and handle dimensions. Additional compartment counts are a design choice."
+  },
+  {
+    "caseId": "C22",
+    "corpus": {
+      "id": "PE029",
+      "pages": 7,
+      "vectorPages": 7,
+      "layerCount": 7,
+      "sha256Verified": true,
+      "instructionVerbsDetected": true,
+      "observedMarkTypes": [
+        "fold",
+        "seam allowance"
+      ],
+      "measurements": {
+        "liningCutWidthMm": 647.7,
+        "liningCutHeightMm": 495.3,
+        "turnGapMm": 101.6
+      },
+      "observedSeamAllowanceMm": [
+        6.35,
+        12.7
+      ],
+      "detectedConventions": [
+        "interfacing",
+        "lining",
+        "seamAllowance",
+        "sewingAction",
+        "turning"
+      ]
+    },
+    "online": {
+      "url": "https://www.applegreencottage.com/drawstring-backpack-pattern/",
+      "pages": 10,
+      "sourceFormat": "PDF",
+      "measurements": {
+        "smallFinishedMm": [
+          254,
+          381,
+          50.8
+        ]
+      },
+      "detectedConventions": [
+        "actualSize"
+      ]
+    },
+    "expectedRoles": [
+      "front",
+      "back",
+      "strap",
+      "casing"
+    ],
+    "inventoryComparison": "The corpus bucket bag supplies a deep shell comparison. The public backpack supplies drawcord channels and lower anchors. The studio has separate shoulder straps and closure cord.",
+    "assemblyComparison": "Prepare strap anchors and cord channels while the seam margins remain reachable.",
+    "proportionComparison": "Compare depth-to-width ratio and installed carrying length separately."
+  },
+  {
+    "caseId": "C23",
+    "corpus": {
+      "id": "PE035",
+      "pages": 4,
+      "vectorPages": 0,
+      "layerCount": 0,
+      "sha256Verified": true,
+      "instructionVerbsDetected": false,
+      "observedMarkTypes": [],
+      "measurements": {
+        "outerBodyCutMm": [
+          203.2,
+          127.0
+        ],
+        "trimmedZipperMm": 177.8
+      },
+      "observedSeamAllowanceMm": 6.35,
+      "detectedConventions": [
+        "interfacing",
+        "lining",
+        "numberedInstructions",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "online": {
+      "url": "https://www.pellonprojects.com/projects/christmas-hst-zip-pouch",
+      "pages": 6,
+      "sourceFormat": "PDF",
+      "measurements": {
+        "finishedFaceMm": [
+          203.2,
+          139.7
+        ]
+      },
+      "detectedConventions": [
+        "interfacing",
+        "lining",
+        "numberedInstructions",
+        "seamAllowance",
+        "sewingAction",
+        "turning"
+      ]
+    },
+    "expectedRoles": [
+      "front",
+      "back"
+    ],
+    "inventoryComparison": "The corpus pouch and external quilted pouch both use a top zipper. Peaked or quilted fronts are optional. A two-panel zipper case still needs explicit end treatment.",
+    "assemblyComparison": "Install the zipper while the panels lie flat, leave it open and then close the side seams.",
+    "proportionComparison": "Compare width, height and usable zipper opening rather than quilting blocks."
+  },
+  {
+    "caseId": "C24",
+    "corpus": {
+      "id": "PE034",
+      "pages": 16,
+      "vectorPages": 16,
+      "layerCount": 17,
+      "sha256Verified": true,
+      "instructionVerbsDetected": true,
+      "observedMarkTypes": [
+        "fold",
+        "seam allowance",
+        "bias"
+      ],
+      "measurements": {
+        "outerCutMm": [
+          546.1,
+          228.6
+        ]
+      },
+      "detectedConventions": [
+        "actualSize",
+        "interfacing",
+        "lining",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "online": {
+      "url": "https://sewingtimes.net/diy-zippered-box-pouch/",
+      "pages": null,
+      "sourceFormat": "web pattern",
+      "measurements": {
+        "finishedMm": [
+          200,
+          150,
+          105
+        ]
+      },
+      "detectedConventions": [
+        "interfacing",
+        "lining",
+        "numberedInstructions",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "expectedRoles": [
+      "front",
+      "back",
+      "lining",
+      "loop"
+    ],
+    "inventoryComparison": "The corpus cosmetics organizer has extra internal compartments. The online box pouch is the closer exterior form. The brief requests a lining and wrist loop.",
+    "assemblyComparison": "Stitch the zipper and lining before boxing the base and closing the turning gap.",
+    "proportionComparison": "Compare all three dimensions. The public case measures 200 × 150 × 105 mm."
+  },
+  {
+    "caseId": "C25",
+    "corpus": {
+      "id": "PE031",
+      "pages": 2,
+      "vectorPages": 2,
+      "layerCount": 2,
+      "sha256Verified": true,
+      "instructionVerbsDetected": false,
+      "observedMarkTypes": [
+        "fold"
+      ],
+      "measurements": {
+        "outerCutMm": [
+          457.2,
+          152.4
+        ],
+        "shortDimensionEaseMm": 50.8
+      },
+      "detectedConventions": [
+        "interfacing",
+        "lining",
+        "sewingAction"
+      ]
+    },
+    "online": {
+      "url": "https://www.applegreencottage.com/eyeglasses-case-pattern/",
+      "pages": null,
+      "sourceFormat": "web pattern",
+      "measurements": {
+        "finishedMm": [
+          220,
+          100,
+          40
+        ]
+      },
+      "detectedConventions": [
+        "dart",
+        "interfacing",
+        "lining",
+        "notch",
+        "numberedInstructions",
+        "placement",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "expectedRoles": [
+      "front",
+      "back"
+    ],
+    "inventoryComparison": "The corpus quilted sleeve uses the glasses as a sizing form. The online padded case adds a magnetic fastener. The requested zipper protects a different edge.",
+    "assemblyComparison": "Protect both zipper ends, then close the side seams without narrowing access to the lenses.",
+    "proportionComparison": "Compare a closed public case of about 220 × 100 × 40 mm to the smaller case brief."
+  },
+  {
+    "caseId": "C26",
+    "corpus": {
+      "id": "PE032",
+      "pages": 7,
+      "vectorPages": 7,
+      "layerCount": 7,
+      "sha256Verified": true,
+      "instructionVerbsDetected": true,
+      "observedMarkTypes": [
+        "fold",
+        "seam allowance",
+        "bias"
+      ],
+      "measurements": {
+        "baseCutMm": [
+          279.4,
+          215.9
+        ]
+      },
+      "detectedConventions": [
+        "interfacing",
+        "lining",
+        "numberedInstructions",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "online": {
+      "url": "https://www.pellonprojects.com/projects/jewelry-travel-case",
+      "pages": 6,
+      "sourceFormat": "PDF",
+      "measurements": {
+        "outerCutMm": [
+          406.4,
+          304.8
+        ]
+      },
+      "detectedConventions": [
+        "fold",
+        "interfacing",
+        "lining",
+        "numberedInstructions",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "expectedRoles": [
+      "inner",
+      "outer",
+      "pocket",
+      "tie"
+    ],
+    "inventoryComparison": "The corpus and online jewelry cases separate small contents and provide closure. The studio uses five open slots and a wrap tie, without zippered compartments.",
+    "assemblyComparison": "Mark all divisions, stitch pocket to inner layer, then enclose tie and finish the perimeter.",
+    "proportionComparison": "Compare slot spacing against usable width; users should try the intended jewelry."
+  },
+  {
+    "caseId": "C27",
+    "corpus": {
+      "id": "PE041",
+      "pages": 2,
+      "vectorPages": 2,
+      "layerCount": 0,
+      "sha256Verified": true,
+      "instructionVerbsDetected": false,
+      "observedMarkTypes": [
+        "grainline",
+        "seam allowance"
+      ],
+      "publisherChart": {
+        "chartSize": "Ladies'-M",
+        "dimensionsMm": {
+          "hand_circumference": 185.0
+        },
+        "matchedOn": "hand_circumference",
+        "bodyInputMm": 190,
+        "absoluteDifferenceMm": 5.0
+      },
+      "detectedConventions": [
+        "grain",
+        "registration",
+        "seamAllowance"
+      ]
+    },
+    "online": {
+      "url": "https://dr-cos.info/fp-longglove.html",
+      "pages": 5,
+      "sourceFormat": "PDF",
+      "publisherChart": {
+        "chartSize": "Ladies'-S",
+        "dimensionsMm": {
+          "arm": 195.0,
+          "length": 785.0
+        }
+      },
+      "detectedConventions": [
+        "grain",
+        "registration",
+        "seamAllowance"
+      ]
+    },
+    "expectedRoles": [
+      "glove"
+    ],
+    "inventoryComparison": "The corpus and public glove use finger gussets. The requested stretch glove folds flat and joins front/back fingers without separate gussets. Material stretch is essential.",
+    "assemblyComparison": "Join digit edges in sequence and leave an unobstructed wrist opening.",
+    "proportionComparison": "Compare hand girth; the long public forearm section should not be treated as a fitted studio wrist."
+  },
+  {
+    "caseId": "C28",
+    "corpus": {
+      "id": "PE038",
+      "pages": 4,
+      "vectorPages": 4,
+      "layerCount": 4,
+      "sha256Verified": true,
+      "instructionVerbsDetected": true,
+      "observedMarkTypes": [
+        "fold",
+        "seam allowance",
+        "bias"
+      ],
+      "measurements": {
+        "stiffBrimLayers": 1,
+        "brimFabricLayers": 2
+      },
+      "observedSeamAllowanceMm": 6.35,
+      "detectedConventions": [
+        "interfacing",
+        "lining",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "online": {
+      "url": "https://dr-cos.info/fp-safarihat.html",
+      "pages": 2,
+      "sourceFormat": "PDF",
+      "publisherChart": {
+        "chartSize": "60cm",
+        "dimensionsMm": {
+          "head_size": 600.0
+        },
+        "matchedOn": "head_size",
+        "bodyInputMm": 595,
+        "absoluteDifferenceMm": 5.0
+      },
+      "detectedConventions": [
+        "grain",
+        "notch",
+        "registration",
+        "seamAllowance"
+      ]
+    },
+    "expectedRoles": [
+      "crown",
+      "brim"
+    ],
+    "inventoryComparison": "The corpus cap divides the crown into panels. The public safari hat has a continuous brim and separate crown wall; this is the closer geometry for a bucket hat.",
+    "assemblyComparison": "Close the crown wall and brim ring before attaching them to their measured circumferences.",
+    "proportionComparison": "Compare the finished head opening, crown height and brim width rather than panel count."
+  },
+  {
+    "caseId": "C29",
+    "corpus": {
+      "id": "PE040",
+      "pages": 3,
+      "vectorPages": 3,
+      "layerCount": 3,
+      "sha256Verified": true,
+      "instructionVerbsDetected": true,
+      "observedMarkTypes": [],
+      "measurements": {
+        "stiffeningPieces": 2
+      },
+      "detectedConventions": [
+        "interfacing",
+        "numberedInstructions",
+        "placement",
+        "sewingAction",
+        "stretch"
+      ]
+    },
+    "online": {
+      "url": "https://blog.moodfabrics.com/how-to-sew-scrunchies-headbands/",
+      "pages": null,
+      "sourceFormat": "web pattern",
+      "measurements": {
+        "stripCutWidthMm": 127,
+        "extraTieLengthMm": [
+          101.6,
+          152.4
+        ]
+      },
+      "detectedConventions": [
+        "numberedInstructions",
+        "seamAllowance",
+        "sewingAction",
+        "stretch"
+      ]
+    },
+    "expectedRoles": [
+      "band"
+    ],
+    "inventoryComparison": "The corpus decorative headband builds on a rigid support. The public fabric tie headband uses one folded piece. The studio uses a sewn tie profile with turn clearance.",
+    "assemblyComparison": "Join the long edges and ends, leave an opening, turn and close.",
+    "proportionComparison": "Public cut strip height is 127 mm; its ties add about 102–152 mm to head girth."
+  },
+  {
+    "caseId": "C30",
+    "corpus": {
+      "id": "PE046",
+      "pages": 9,
+      "vectorPages": 9,
+      "layerCount": 9,
+      "sha256Verified": true,
+      "instructionVerbsDetected": true,
+      "observedMarkTypes": [
+        "fold",
+        "seam allowance",
+        "bias"
+      ],
+      "measurements": {
+        "shortTieMm": 508.0,
+        "bodyOverlapAllowanceMm": 101.6
+      },
+      "observedSeamAllowanceMm": 6.35,
+      "detectedConventions": [
+        "interfacing",
+        "placement",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "online": {
+      "url": "https://www.sartorbohemia.com/article/134/diy-obi-belt/",
+      "pages": null,
+      "sourceFormat": "web pattern",
+      "measurements": {
+        "centreWidthMm": 110
+      },
+      "detectedConventions": [
+        "actualSize",
+        "grain",
+        "interfacing",
+        "lining",
+        "numberedInstructions",
+        "placement",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "expectedRoles": [
+      "belt"
+    ],
+    "inventoryComparison": "The corpus and public wrap belts both broaden at the waist and narrow into ties. A long, faced textile belt can join across the fabric width.",
+    "assemblyComparison": "Secure tie transitions and turn the faced belt before edge stitching.",
+    "proportionComparison": "Compare usable wrap length and centre width. The public sample is about 110 mm wide at centre."
+  },
+  {
+    "caseId": "C31",
+    "corpus": {
+      "id": "PE033",
+      "pages": 3,
+      "vectorPages": 3,
+      "layerCount": 3,
+      "sha256Verified": true,
+      "instructionVerbsDetected": false,
+      "observedMarkTypes": [
+        "fold",
+        "seam allowance"
+      ],
+      "measurements": {
+        "baseCutMm": [
+          482.6,
+          355.6
+        ]
+      },
+      "observedSeamAllowanceMm": 6.35,
+      "detectedConventions": [
+        "lining",
+        "placement",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "online": {
+      "url": "https://www.pellonprojects.com/projects/makeup-brush-roll",
+      "pages": 4,
+      "sourceFormat": "PDF",
+      "measurements": {
+        "outerCutMm": [
+          304.8,
+          228.6
+        ]
+      },
+      "detectedConventions": [
+        "interfacing",
+        "lining",
+        "sewingAction",
+        "stretch"
+      ]
+    },
+    "expectedRoles": [
+      "inner",
+      "outer",
+      "pocket",
+      "tie"
+    ],
+    "inventoryComparison": "Both brush rolls have an exterior, inner layer, pocket divisions and a fastening. The studio requests eight divisions, while the two references differ in fold-over protection.",
+    "assemblyComparison": "Measure brush height and mark divisions before enclosing the outside layer.",
+    "proportionComparison": "Compare pocket height and spacing at the requested tool size. The public outer cut panel is 305 × 229 mm."
+  },
+  {
+    "caseId": "C32",
+    "corpus": {
+      "id": "PE036",
+      "pages": 2,
+      "vectorPages": 2,
+      "layerCount": 0,
+      "sha256Verified": true,
+      "instructionVerbsDetected": false,
+      "observedMarkTypes": [
+        "grainline",
+        "seam allowance"
+      ],
+      "publisherChart": {
+        "chartSize": "unisex 56 size",
+        "dimensionsMm": {
+          "head_size": 560.0
+        },
+        "matchedOn": "head_size",
+        "bodyInputMm": 550,
+        "absoluteDifferenceMm": 10.0
+      },
+      "detectedConventions": [
+        "grain",
+        "registration",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "online": {
+      "url": "https://dr-cos.info/fp-plumberberet.html",
+      "pages": 4,
+      "sourceFormat": "PDF",
+      "publisherChart": {
+        "chartSize": "54cm",
+        "dimensionsMm": {
+          "head_size": 540.0
+        },
+        "matchedOn": "head_size",
+        "bodyInputMm": 550,
+        "absoluteDifferenceMm": 10.0
+      },
+      "detectedConventions": [
+        "grain",
+        "interfacing",
+        "registration",
+        "sewingAction"
+      ]
+    },
+    "expectedRoles": [
+      "crown",
+      "band"
+    ],
+    "inventoryComparison": "The corpus beret is close to the intended flat crown. The public plumber beret has a structured front brim and inner band. The extra brim changes the silhouette.",
+    "assemblyComparison": "Join crown pieces and match the band circumference before attaching it.",
+    "proportionComparison": "Compare the opening to head girth and spread of the crown; a decorative brim adds no useful fit evidence."
+  },
+  {
+    "caseId": "C33",
+    "corpus": {
+      "id": "PE066",
+      "pages": 4,
+      "vectorPages": 4,
+      "layerCount": 4,
+      "sha256Verified": true,
+      "instructionVerbsDetected": true,
+      "observedMarkTypes": [
+        "grainline",
+        "fold",
+        "seam allowance"
+      ],
+      "measurements": {
+        "fusibleGridMm": [
+          558.8,
+          457.2
+        ]
+      },
+      "detectedConventions": [
+        "fold",
+        "hemming",
+        "interfacing",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "online": {
+      "url": "https://easypeasypleasy.com/wp-content/uploads/2015/05/envelope-pillow-cover-measurement-guide.pdf",
+      "pages": 1,
+      "sourceFormat": "PDF",
+      "measurements": {
+        "sampleInsertMm": [
+          406.4,
+          304.8
+        ],
+        "correspondingCutMm": [
+          711.2,
+          457.2
+        ]
+      },
+      "detectedConventions": []
+    },
+    "expectedRoles": [
+      "front",
+      "back"
+    ],
+    "inventoryComparison": "The corpus sham uses overlapping back panels and extra face decoration. The public envelope cutting guide gives one-piece equivalents. The generated cover needs two hemmed back openings.",
+    "assemblyComparison": "Hem both back lips before overlapping and closing the outer perimeter.",
+    "proportionComparison": "Compare the insertion overlap at the same insert width and keep cut dimensions distinct from the finished cover."
+  },
+  {
+    "caseId": "C34",
+    "corpus": {
+      "id": "PE051",
+      "pages": 4,
+      "vectorPages": 0,
+      "layerCount": 0,
+      "sha256Verified": true,
+      "instructionVerbsDetected": false,
+      "observedMarkTypes": [],
+      "measurements": {
+        "faceCutDiameterMm": 609.6,
+        "faceCount": 2
+      },
+      "observedSeamAllowanceMm": 12.7,
+      "detectedConventions": [
+        "interfacing",
+        "numberedInstructions",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "online": {
+      "url": "https://www.sailrite.com/how-to-make-box-cushion",
+      "pages": null,
+      "sourceFormat": "web pattern",
+      "measurements": {
+        "minRequiredFaceCount": 2
+      },
+      "detectedConventions": [
+        "placement",
+        "stretch"
+      ]
+    },
+    "expectedRoles": [
+      "face"
+    ],
+    "inventoryComparison": "The corpus round floor pad has two faces and a side band. The public box cushion uses a rectangular face and boxing; the seat cushion in the brief also requires vertical depth.",
+    "assemblyComparison": "Walk the boxing around each face and preserve an opening for the actual insert.",
+    "proportionComparison": "Compare 60 mm finished depth and the two face axes; a circular floor pad has different corner behavior."
+  },
+  {
+    "caseId": "C35",
+    "corpus": {
+      "id": "PE052",
+      "pages": 5,
+      "vectorPages": 3,
+      "layerCount": 5,
+      "sha256Verified": true,
+      "instructionVerbsDetected": true,
+      "observedMarkTypes": [
+        "fold",
+        "seam allowance",
+        "calibration"
+      ],
+      "measurements": {
+        "finishedLengthMm": 406.4,
+        "finishedDiameterMm": 101.6
+      },
+      "observedSeamAllowanceMm": 12.7,
+      "detectedConventions": [
+        "actualSize",
+        "interfacing",
+        "numberedInstructions",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "online": {
+      "url": "https://www.sailrite.com/How-to-Make-Bolster-Pillows",
+      "pages": null,
+      "sourceFormat": "web pattern",
+      "measurements": {
+        "insertLengthMm": 508,
+        "insertDiameterMm": 228.6
+      },
+      "detectedConventions": [
+        "placement",
+        "sewingAction"
+      ]
+    },
+    "expectedRoles": [
+      "wall",
+      "cap"
+    ],
+    "inventoryComparison": "Both sources use a developed cylinder and two ends. The corpus adds decorative finishing. The public tutorial also offers a removable insert.",
+    "assemblyComparison": "Close the long wall and match each rim to its circular cap before stuffing or inserting.",
+    "proportionComparison": "The corpus length/diameter ratio is 4.0. The public 20 × 9 inch insert ratio is 2.22."
+  },
+  {
+    "caseId": "C36",
+    "corpus": {
+      "id": "PE053",
+      "pages": 9,
+      "vectorPages": 9,
+      "layerCount": 10,
+      "sha256Verified": true,
+      "instructionVerbsDetected": true,
+      "observedMarkTypes": [
+        "fold",
+        "seam allowance",
+        "notch"
+      ],
+      "measurements": {
+        "gussetCutMm": [
+          1574.8,
+          88.9
+        ]
+      },
+      "observedSeamAllowanceMm": 6.35,
+      "detectedConventions": [
+        "actualSize",
+        "fold",
+        "notch",
+        "seamAllowance",
+        "sewingAction",
+        "stretch"
+      ]
+    },
+    "online": {
+      "url": "https://www.sailrite.com/How-to-Make-a-Neckroll-Pillow-with-Piping-Video",
+      "pages": null,
+      "sourceFormat": "web pattern",
+      "measurements": {
+        "insertLengthMm": 508,
+        "insertDiameterMm": 152.4
+      },
+      "detectedConventions": [
+        "placement",
+        "sewingAction"
+      ]
+    },
+    "expectedRoles": [
+      "wall",
+      "cap"
+    ],
+    "inventoryComparison": "The corpus neck support has gussets and quilting. The public piped cylinder is closer to the compact roll. Piping is an optional inserted layer.",
+    "assemblyComparison": "Prepare piping if used, then match endcap quarters to wall marks.",
+    "proportionComparison": "Compare the 355/120 length-to-diameter ratio against the public 20/6 roll; contouring differs in the corpus neck support."
+  },
+  {
+    "caseId": "C37",
+    "corpus": {
+      "id": "PE066",
+      "pages": 4,
+      "vectorPages": 4,
+      "layerCount": 4,
+      "sha256Verified": true,
+      "instructionVerbsDetected": true,
+      "observedMarkTypes": [
+        "grainline",
+        "fold",
+        "seam allowance"
+      ],
+      "measurements": {
+        "fusibleGridMm": [
+          558.8,
+          457.2
+        ]
+      },
+      "detectedConventions": [
+        "fold",
+        "hemming",
+        "interfacing",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "online": {
+      "url": "https://sew4home.com/patio-party-sunny-throw-pillows/",
+      "pages": null,
+      "sourceFormat": "web pattern",
+      "measurements": {
+        "exampleFaceWidthsMm": [
+          406.4,
+          508
+        ],
+        "openingCentreFraction": 0.5
+      },
+      "detectedConventions": [
+        "hemming",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "expectedRoles": [
+      "front",
+      "back"
+    ],
+    "inventoryComparison": "The corpus sham adds decorative patches; the public throw pillow gives an envelope-back variant. The rectangular studio sham calls for an overlap with no external flange.",
+    "assemblyComparison": "Finish overlapping back edges, stabilise the overlap and close the perimeter.",
+    "proportionComparison": "Compare overlap as a fraction of the longer back dimension. Decorative flanges must be excluded."
+  },
+  {
+    "caseId": "C38",
+    "corpus": {
+      "id": "PE056",
+      "pages": 2,
+      "vectorPages": 0,
+      "layerCount": 0,
+      "sha256Verified": true,
+      "instructionVerbsDetected": false,
+      "observedMarkTypes": [],
+      "measurements": {
+        "finishedFaceMm": [
+          482.6,
+          355.6
+        ]
+      },
+      "observedSeamAllowanceMm": 12.7,
+      "detectedConventions": [
+        "interfacing",
+        "numberedInstructions",
+        "seamAllowance"
+      ]
+    },
+    "online": {
+      "url": "https://www.pellonprojects.com/projects/patchwork-placemat",
+      "pages": 2,
+      "sourceFormat": "PDF",
+      "measurements": {
+        "backingCutMm": [
+          317.5,
+          215.9
+        ]
+      },
+      "detectedConventions": [
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "expectedRoles": [
+      "face"
+    ],
+    "inventoryComparison": "The corpus mat has two reversible faces. The public patchwork mat adds a pieced top and batting. The studio needs its front and reverse connected with a turning opening.",
+    "assemblyComparison": "Construct the face before bagging the two layers, turning and topstitching.",
+    "proportionComparison": "Compare the corpus finished 483 × 356 mm to the studio width/height ratio. Public backing is a cut dimension."
+  },
+  {
+    "caseId": "C39",
+    "corpus": {
+      "id": "PE059",
+      "pages": 5,
+      "vectorPages": 5,
+      "layerCount": 5,
+      "sha256Verified": true,
+      "instructionVerbsDetected": true,
+      "observedMarkTypes": [
+        "seam allowance"
+      ],
+      "measurements": {
+        "faceCutWidthMm": 127,
+        "battingWidthMm": 114.3
+      },
+      "observedSeamAllowanceMm": 6.35,
+      "detectedConventions": [
+        "interfacing",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "online": {
+      "url": "https://www.pellonprojects.com/projects/holiday-coasters",
+      "pages": 4,
+      "sourceFormat": "PDF",
+      "measurements": {
+        "backingFilmWidthMm": 101.6
+      },
+      "detectedConventions": [
+        "actualSize",
+        "interfacing",
+        "numberedInstructions",
+        "sewingAction"
+      ]
+    },
+    "expectedRoles": [
+      "face"
+    ],
+    "inventoryComparison": "The corpus strip-set coaster and public holiday coaster use paired faces with added stiffening. A solid reversible square omits piecing.",
+    "assemblyComparison": "Join faces, keep an opening large enough to turn, then close or topstitch it.",
+    "proportionComparison": "The corpus cuts 127 mm square faces and 114.3 mm batting. The finished brief is 110 mm square."
+  },
+  {
+    "caseId": "C40",
+    "corpus": {
+      "id": "PE058",
+      "pages": 5,
+      "vectorPages": 5,
+      "layerCount": 5,
+      "sha256Verified": true,
+      "instructionVerbsDetected": true,
+      "observedMarkTypes": [
+        "fold",
+        "seam allowance",
+        "notch"
+      ],
+      "measurements": {
+        "outerCutMm": [
+          381.0,
+          177.8
+        ],
+        "insulationCutMm": [
+          355.6,
+          152.4
+        ]
+      },
+      "observedSeamAllowanceMm": 12.7,
+      "detectedConventions": [
+        "actualSize",
+        "lining",
+        "notch",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "online": {
+      "url": "https://sew4home.com/scrapbusters-french-press-cozy/",
+      "pages": null,
+      "sourceFormat": "web pattern",
+      "measurements": {
+        "pressCircumferenceMm": 377.8,
+        "pressHeightMm": 165.1,
+        "handleOpeningMm": 114.3
+      },
+      "detectedConventions": [
+        "actualSize",
+        "hemming",
+        "placement",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "expectedRoles": [
+      "body"
+    ],
+    "inventoryComparison": "The corpus and public wraps have two faces, an insulating layer and a closure. Handle clearance is central to usability.",
+    "assemblyComparison": "Position the closure before closing both layers. Test handle clearance on the chosen cold press.",
+    "proportionComparison": "The public press has a 377.8 mm circumference and is 165.1 mm high. The corpus insulating insert is 355.6 × 152.4 mm."
+  },
+  {
+    "caseId": "C41",
+    "corpus": {
+      "id": "PE073",
+      "pages": 5,
+      "vectorPages": 5,
+      "layerCount": 5,
+      "sha256Verified": true,
+      "instructionVerbsDetected": true,
+      "observedMarkTypes": [
+        "fold",
+        "seam allowance"
+      ],
+      "measurements": {
+        "fullnessFactor": 2,
+        "rodCasingCutWidthMm": 101.6
+      },
+      "detectedConventions": [
+        "actualSize",
+        "interfacing",
+        "numberedInstructions",
+        "placement",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "online": {
+      "url": "https://www.sewing.org/files/guidelines/8_150_making_rod_pocket_curtains.pdf",
+      "pages": 2,
+      "sourceFormat": "PDF",
+      "measurements": {
+        "fullnessFactor": 2
+      },
+      "detectedConventions": [
+        "hemming",
+        "sewingAction"
+      ]
+    },
+    "expectedRoles": [
+      "panel"
+    ],
+    "inventoryComparison": "Both references allow fullness at the rod and reserve fabric for the top channel. The corpus design adds a contrast ruffle.",
+    "assemblyComparison": "Hem sides first, then form the top channel and finish the lower edge.",
+    "proportionComparison": "The two references use roughly twice the window width for fullness. The studio width is a finished panel dimension."
+  },
+  {
+    "caseId": "C42",
+    "corpus": {
+      "id": "PE051",
+      "pages": 4,
+      "vectorPages": 0,
+      "layerCount": 0,
+      "sha256Verified": true,
+      "instructionVerbsDetected": false,
+      "observedMarkTypes": [],
+      "measurements": {
+        "faceCutDiameterMm": 609.6,
+        "faceCount": 2
+      },
+      "observedSeamAllowanceMm": 12.7,
+      "detectedConventions": [
+        "interfacing",
+        "numberedInstructions",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "online": {
+      "url": "https://www.pellonprojects.com/projects/paper-snowflake-pillow",
+      "pages": 6,
+      "sourceFormat": "PDF",
+      "measurements": {
+        "trimmedFaceWidthMm": 419.1
+      },
+      "detectedConventions": [
+        "interfacing",
+        "lining",
+        "notch",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "expectedRoles": [
+      "front",
+      "back"
+    ],
+    "inventoryComparison": "The corpus padded floor pillow contains multiple layers. The public pillow uses a quilted square face. The brief asks for a plain rectangular shell with a zipper.",
+    "assemblyComparison": "Set the zipper and open it before sewing the remaining perimeter.",
+    "proportionComparison": "Compare finished face dimensions and access length; the public 419.1 mm square is its trimmed cut face."
+  },
+  {
+    "caseId": "C43",
+    "corpus": {
+      "id": "PE085",
+      "pages": 15,
+      "vectorPages": 15,
+      "layerCount": 0,
+      "sha256Verified": true,
+      "instructionVerbsDetected": true,
+      "observedMarkTypes": [
+        "fold",
+        "seam allowance",
+        "notch",
+        "dart",
+        "calibration"
+      ],
+      "measurements": {
+        "appendageCount": 8,
+        "finishedWidthMm": 127.0,
+        "finishedHeightMm": 76.2,
+        "finishedLengthMm": 177.8
+      },
+      "observedSeamAllowanceMm": 6.35,
+      "detectedConventions": [
+        "actualSize",
+        "dart",
+        "grain",
+        "interfacing",
+        "nap",
+        "notch",
+        "numberedInstructions",
+        "placement",
+        "seamAllowance",
+        "sewingAction",
+        "stretch"
+      ]
+    },
+    "online": {
+      "url": "https://freesewing.eu/docs/designs/octoplushy/",
+      "pages": null,
+      "sourceFormat": "web pattern",
+      "measurements": {
+        "appendageCount": 8
+      },
+      "detectedConventions": [
+        "grain",
+        "stretch"
+      ]
+    },
+    "expectedRoles": [
+      "gore",
+      "underside",
+      "tentacle"
+    ],
+    "inventoryComparison": "The corpus spider has eight appendages and marked attachment order. The external octopus provides a species-matched comparison. This studio dome uses six gores, eight paired arms and a separate underside.",
+    "assemblyComparison": "Make and turn all arms, mark roots, assemble the head, insert arms and keep one accessible stuffing gap.",
+    "proportionComparison": "Compare eight root intervals on the underside and the span of opposite arms; private spider body proportions are secondary."
+  },
+  {
+    "caseId": "C44",
+    "corpus": {
+      "id": "PE076",
+      "pages": 33,
+      "vectorPages": 33,
+      "layerCount": 0,
+      "sha256Verified": true,
+      "instructionVerbsDetected": true,
+      "observedMarkTypes": [
+        "seam allowance",
+        "notch",
+        "calibration"
+      ],
+      "measurements": {
+        "coiledLengthMm": 203.2,
+        "coiledHeightMm": 127.0
+      },
+      "observedSeamAllowanceMm": 6.35,
+      "detectedConventions": [
+        "actualSize",
+        "calibration",
+        "grain",
+        "interfacing",
+        "lining",
+        "nap",
+        "notch",
+        "numberedInstructions",
+        "placement",
+        "seamAllowance",
+        "sewingAction",
+        "stretch"
+      ]
+    },
+    "online": {
+      "url": "https://siloandsage.com/2015/12/02/handmade-gifts-for-boys-day-3-snake-stuffie-free-pattern-and-tutorial/",
+      "pages": null,
+      "sourceFormat": "web pattern",
+      "measurements": {
+        "longBodySides": 2
+      },
+      "detectedConventions": [
+        "nap",
+        "sewingAction"
+      ]
+    },
+    "expectedRoles": [
+      "body"
+    ],
+    "inventoryComparison": "The private coiled snake adds a shaped head and colour sections. The public straight stuffed snake is the closer longitudinal topology for the requested taper.",
+    "assemblyComparison": "Close and turn the long body before stuffing the narrow tail. Secure the turning gap last.",
+    "proportionComparison": "Compare body length to greatest cross-section. A coiled snake bounding box cannot stand in for developed length."
+  },
+  {
+    "caseId": "C45",
+    "corpus": {
+      "id": "PE078",
+      "pages": 15,
+      "vectorPages": 15,
+      "layerCount": 0,
+      "sha256Verified": true,
+      "instructionVerbsDetected": true,
+      "observedMarkTypes": [
+        "fold",
+        "seam allowance",
+        "dart",
+        "calibration"
+      ],
+      "measurements": {
+        "finishedWidthWithoutFinsMm": 101.6,
+        "finishedHeightWithoutFinsMm": 88.9
+      },
+      "observedSeamAllowanceMm": 6.35,
+      "detectedConventions": [
+        "actualSize",
+        "dart",
+        "grain",
+        "interfacing",
+        "nap",
+        "numberedInstructions",
+        "placement",
+        "seamAllowance",
+        "sewingAction",
+        "stretch",
+        "turning"
+      ]
+    },
+    "online": {
+      "url": "https://freesewing.eu/docs/designs/hi/",
+      "pages": null,
+      "sourceFormat": "web pattern",
+      "measurements": {
+        "upperAndLowerTeethTemplates": 2
+      },
+      "detectedConventions": [
+        "dart",
+        "grain",
+        "stretch"
+      ]
+    },
+    "expectedRoles": [
+      "body",
+      "tail",
+      "fin",
+      "mouth",
+      "teeth",
+      "belly"
+    ],
+    "inventoryComparison": "The corpus baby shark and online configurable shark both have a three-dimensional head, belly and fins. The public pattern is also the upstream design used by the app.",
+    "assemblyComparison": "Prepare fins and mouth parts before closing the body and inserting stuffing.",
+    "proportionComparison": "Compare fin and tail inventory and body length. The upstream pattern cannot serve as independent proof of its own native geometry."
+  },
+  {
+    "caseId": "C46",
+    "corpus": {
+      "id": "PE095",
+      "pages": 30,
+      "vectorPages": 30,
+      "layerCount": 0,
+      "sha256Verified": true,
+      "instructionVerbsDetected": true,
+      "observedMarkTypes": [
+        "fold",
+        "seam allowance",
+        "notch",
+        "dart",
+        "calibration"
+      ],
+      "measurements": {
+        "finishedHeightMm": 165.1,
+        "finishedWidthMm": 114.3
+      },
+      "observedSeamAllowanceMm": 6.35,
+      "detectedConventions": [
+        "actualSize",
+        "calibration",
+        "dart",
+        "fold",
+        "grain",
+        "interfacing",
+        "nap",
+        "notch",
+        "numberedInstructions",
+        "placement",
+        "seamAllowance",
+        "sewingAction",
+        "stretch",
+        "turning"
+      ]
+    },
+    "online": {
+      "url": "https://cholyknight.com/2020/08/07/panda-plush/",
+      "pages": 27,
+      "sourceFormat": "PDF",
+      "measurements": {
+        "heightRangeMm": [
+          177.8,
+          203.2
+        ],
+        "widthRangeMm": [
+          114.3,
+          152.4
+        ]
+      },
+      "detectedConventions": [
+        "actualSize",
+        "dart",
+        "interfacing",
+        "nap",
+        "notch",
+        "numberedInstructions",
+        "placement",
+        "seamAllowance",
+        "sewingAction",
+        "stretch",
+        "turning"
+      ]
+    },
+    "expectedRoles": [
+      "front",
+      "back",
+      "ear"
+    ],
+    "inventoryComparison": "The corpus bear and public panda use multiple shaped body parts. The studio brief specifies a two-panel toy with rounded ears; a flat bear will have a different profile.",
+    "assemblyComparison": "Prepare ears, baste them inside the perimeter seam, turn and stuff.",
+    "proportionComparison": "Compare width-to-height and paired ear placement. The public bear spans roughly 114–152 mm across at 178–203 mm tall."
+  },
+  {
+    "caseId": "C47",
+    "corpus": {
+      "id": "PE094",
+      "pages": 39,
+      "vectorPages": 39,
+      "layerCount": 0,
+      "sha256Verified": true,
+      "instructionVerbsDetected": true,
+      "observedMarkTypes": [
+        "fold",
+        "seam allowance",
+        "notch",
+        "dart",
+        "calibration"
+      ],
+      "measurements": {
+        "finishedLengthMm": 228.6,
+        "finishedWidthMm": 139.7,
+        "finishedHeightMm": 88.9
+      },
+      "observedSeamAllowanceMm": 6.35,
+      "detectedConventions": [
+        "actualSize",
+        "calibration",
+        "dart",
+        "grain",
+        "interfacing",
+        "lining",
+        "nap",
+        "notch",
+        "numberedInstructions",
+        "placement",
+        "seamAllowance",
+        "sewingAction",
+        "stretch",
+        "turning"
+      ]
+    },
+    "online": {
+      "url": "https://cholyknight.com/2016/08/19/astrobunny-plush/",
+      "pages": 13,
+      "sourceFormat": "PDF",
+      "measurements": {
+        "widthMm": 139.7,
+        "heightRangeMm": [
+          203.2,
+          228.6
+        ]
+      },
+      "detectedConventions": [
+        "actualSize",
+        "grain",
+        "interfacing",
+        "nap",
+        "numberedInstructions",
+        "placement",
+        "seamAllowance",
+        "sewingAction",
+        "stretch"
+      ]
+    },
+    "expectedRoles": [
+      "front",
+      "back",
+      "ear"
+    ],
+    "inventoryComparison": "The private beanbag animals use separate legs. The public rabbit has long ears and additional costume pieces. Here the ears should distinguish the requested rabbit from the teddy.",
+    "assemblyComparison": "Sew and turn the ears first, mark both roots, then close the front and back.",
+    "proportionComparison": "Compare the long-ear proportion and height. Public rabbit width is about 140 mm for 203–229 mm overall height."
+  },
+  {
+    "caseId": "C48",
+    "corpus": {
+      "id": "PE085",
+      "pages": 15,
+      "vectorPages": 15,
+      "layerCount": 0,
+      "sha256Verified": true,
+      "instructionVerbsDetected": true,
+      "observedMarkTypes": [
+        "fold",
+        "seam allowance",
+        "notch",
+        "dart",
+        "calibration"
+      ],
+      "measurements": {
+        "appendageCount": 8,
+        "finishedWidthMm": 127.0,
+        "finishedHeightMm": 76.2,
+        "finishedLengthMm": 177.8
+      },
+      "observedSeamAllowanceMm": 6.35,
+      "detectedConventions": [
+        "actualSize",
+        "dart",
+        "grain",
+        "interfacing",
+        "nap",
+        "notch",
+        "numberedInstructions",
+        "placement",
+        "seamAllowance",
+        "sewingAction",
+        "stretch"
+      ]
+    },
+    "online": {
+      "url": "https://www.spotlightstores.com/medias/cuddle-octopus-toy-project.pdf?context=bWFzdGVyfHJvb3R8NDE0NDI0fGFwcGxpY2F0aW9uL3BkZnxyb290L2g1ZC9oOGYvMTIwNjMxMDY2NjI0MzAvY3VkZGxlLW9jdG9wdXMtdG95LXByb2plY3QucGRmfDBmZjgzZWNhZTYzMTViNDA1MmFjODg0YmM5MDE2OTk1ZTliMjE5NjFjMDNiOGZkNTYxNDAzNzI2MWNlNWE0NGU",
+      "pages": 3,
+      "sourceFormat": "PDF",
+      "measurements": {
+        "tentacleTurnGapMm": 20
+      },
+      "detectedConventions": [
+        "actualSize",
+        "interfacing",
+        "numberedInstructions",
+        "sewingAction"
+      ]
+    },
+    "expectedRoles": [
+      "head",
+      "arm"
+    ],
+    "inventoryComparison": "The corpus spider provides eight-leg spacing. The public octopus has separate tentacles and a belly closure. The catalog version uses joined radial head and arm sections.",
+    "assemblyComparison": "Keep the eight legs identifiable during assembly and make the stuffing closure accessible.",
+    "proportionComparison": "Compare repeated sections at equal angular intervals. The public pattern locally turns narrow tentacles through small side openings."
+  },
+  {
+    "caseId": "C49",
+    "corpus": {
+      "id": "PE103",
+      "pages": 2,
+      "vectorPages": 2,
+      "layerCount": 3,
+      "sha256Verified": true,
+      "instructionVerbsDetected": true,
+      "observedMarkTypes": [
+        "fold",
+        "seam allowance"
+      ],
+      "measurements": {
+        "publishedProjectionMm": [
+          114.3,
+          114.3
+        ]
+      },
+      "observedSeamAllowanceMm": 6.35,
+      "detectedConventions": [
+        "actualSize",
+        "fold",
+        "interfacing",
+        "numberedInstructions",
+        "seamAllowance",
+        "sewingAction"
+      ]
+    },
+    "online": {
+      "url": "https://www.applegreencottage.com/how-to-sew-soft-ball/",
+      "pages": 1,
+      "sourceFormat": "PDF",
+      "measurements": {
+        "gores": 5,
+        "seamAllowanceMm": 6.35
+      },
+      "detectedConventions": [
+        "actualSize",
+        "numberedInstructions",
+        "seamAllowance",
+        "sewingAction",
+        "turning"
+      ]
+    },
+    "expectedRoles": [
+      "triangle"
+    ],
+    "inventoryComparison": "The private play ball derives volume from triangular faces. The online soft ball has five curved gores. Different piece shapes are expected for those two solids.",
+    "assemblyComparison": "Assemble adjacent faces progressively, preserve a turn gap, then fill and close.",
+    "proportionComparison": "Compare the studio tetrahedron's equilateral face altitude/edge ratio of 0.866. A five-gore sphere cannot validate the vertices."
+  },
+  {
+    "caseId": "C50",
+    "corpus": {
+      "id": "PE094",
+      "pages": 39,
+      "vectorPages": 39,
+      "layerCount": 0,
+      "sha256Verified": true,
+      "instructionVerbsDetected": true,
+      "observedMarkTypes": [
+        "fold",
+        "seam allowance",
+        "notch",
+        "dart",
+        "calibration"
+      ],
+      "measurements": {
+        "finishedLengthMm": 228.6,
+        "finishedWidthMm": 139.7,
+        "finishedHeightMm": 88.9
+      },
+      "observedSeamAllowanceMm": 6.35,
+      "detectedConventions": [
+        "actualSize",
+        "calibration",
+        "dart",
+        "grain",
+        "interfacing",
+        "lining",
+        "nap",
+        "notch",
+        "numberedInstructions",
+        "placement",
+        "seamAllowance",
+        "sewingAction",
+        "stretch",
+        "turning"
+      ]
+    },
+    "online": {
+      "url": "https://cholyknight.com/2017/11/10/kitty-bean-plush/",
+      "pages": 15,
+      "sourceFormat": "PDF",
+      "measurements": {
+        "finishedWidthMm": 114.3,
+        "finishedHeightExcludingEarsMm": 101.6
+      },
+      "detectedConventions": [
+        "actualSize",
+        "dart",
+        "fold",
+        "grain",
+        "interfacing",
+        "nap",
+        "notch",
+        "numberedInstructions",
+        "placement",
+        "seamAllowance",
+        "sewingAction",
+        "stretch",
+        "turning"
+      ]
+    },
+    "expectedRoles": [
+      "front",
+      "back",
+      "ear",
+      "appliqu"
+    ],
+    "inventoryComparison": "The private beanbag kitten and public stacking cat have fuller, multipiece bodies. The two-panel studio cat is distinguished by its triangular ears and face appliqué.",
+    "assemblyComparison": "Attach the face details and baste the ears before enclosing the perimeter.",
+    "proportionComparison": "Compare ear taper and overall width/height. The public bean measures about 114 mm wide and 102 mm tall without ears."
+  }
+]
