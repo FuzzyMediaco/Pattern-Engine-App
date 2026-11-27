@@ -16,9 +16,9 @@ interface Props {
   onNotice: (message: string) => void;
 }
 
-const panelClass = 'rounded-2xl border border-[#EADFE6] bg-white p-4 md:p-6 space-y-4';
+const panelClass = 'rounded-2xl border border-line bg-paper p-4 md:p-6 space-y-4';
 const buttonClass =
-  'min-h-10 inline-flex items-center justify-center gap-2 rounded-xl border border-[#DFC6D3] bg-white px-3 py-2 text-sm font-medium text-[#70384F] hover:bg-[#FAF2F6] disabled:opacity-50';
+  'min-h-10 inline-flex items-center justify-center gap-2 rounded-xl border border-edge bg-paper px-3 py-2 text-sm font-medium text-berry hover:bg-tinted disabled:opacity-50';
 const signed = (n: number) => (n > 0 ? '+' + n : String(n));
 
 function exportJson(title: string, suffix: string, value: unknown) {
@@ -59,9 +59,9 @@ export function LocalLibrary({ activePattern, patterns, onLoad, onRefresh, onNot
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5 text-[#271C24]">
+    <div className="mx-auto max-w-5xl space-y-5 text-ink">
       {error && (
-        <p role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm">
+        <p role="alert" className="rounded-xl border border-edge bg-soft p-3 text-sm">
           {error}
         </p>
       )}
@@ -71,7 +71,7 @@ export function LocalLibrary({ activePattern, patterns, onLoad, onRefresh, onNot
             <h2 id="project-heading" className="text-xl font-display font-semibold">
               Project library
             </h2>
-            <p className="mt-1 text-sm text-[#6E5A67]">
+            <p className="mt-1 text-sm text-muted">
               Projects are saved in this browser. Export a JSON copy to back up a draft or move it to another
               device.
             </p>
@@ -105,9 +105,9 @@ export function LocalLibrary({ activePattern, patterns, onLoad, onRefresh, onNot
           }}
         />
         {activePattern && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F9F4F7] p-3 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-tinted p-3 text-sm">
             <div>
-              <span className="text-[#6E5A67]">In the studio</span>
+              <span className="text-muted">In the studio</span>
               <p className="font-semibold">{activePattern.title}</p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -138,14 +138,14 @@ export function LocalLibrary({ activePattern, patterns, onLoad, onRefresh, onNot
           </div>
         )}
         {patterns.length === 0 ? (
-          <p className="text-sm text-[#6E5A67]">Your saved patterns will appear here.</p>
+          <p className="text-sm text-muted">Your saved patterns will appear here.</p>
         ) : (
-          <ul className="divide-y divide-[#EADFE6]">
+          <ul className="divide-y divide-line">
             {patterns.map((pattern) => (
               <li key={pattern.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div className="min-w-0">
                   <p className="font-medium break-words">{pattern.title}</p>
-                  <p className="text-xs text-[#6E5A67]">
+                  <p className="text-xs text-muted">
                     {pattern.pieces.length} pieces · {pattern.baseSize} ·{' '}
                     {new Date(pattern.createdAt).toLocaleDateString()}
                   </p>
@@ -212,7 +212,7 @@ export function LocalLibrary({ activePattern, patterns, onLoad, onRefresh, onNot
         </h2>
         {activePattern ? (
           <>
-            <p className="text-sm text-[#6E5A67]">
+            <p className="text-sm text-muted">
               Compare “{activePattern.title}” with a saved project, an exported SVG, a PDF or an image.
             </p>
             <div className="flex flex-wrap items-center gap-2">
@@ -306,14 +306,14 @@ export function LocalLibrary({ activePattern, patterns, onLoad, onRefresh, onNot
                 )}
                 {report.matched.length > 0 && (
                   <div className="space-y-3">
-                    <p className="text-sm text-[#6E5A67]">
+                    <p className="text-sm text-muted">
                       Measurements show the active draft minus the reference. Outline deviation is the largest
                       sampled distance between aligned stitch lines.
                     </p>
                     {report.matched.map((p) => (
                       <details
                         key={p.pieceKey}
-                        className="rounded-xl border border-[#EADFE6] px-3 py-2 text-sm"
+                        className="rounded-xl border border-line px-3 py-2 text-sm"
                       >
                         <summary className="cursor-pointer font-medium">
                           {p.name} · {p.maxOutlineDeviationMm} mm outline deviation
@@ -347,7 +347,7 @@ export function LocalLibrary({ activePattern, patterns, onLoad, onRefresh, onNot
             )}
           </>
         ) : (
-          <p className="text-sm text-[#6E5A67]">
+          <p className="text-sm text-muted">
             Open or draft a pattern to compare it against a reference project.
           </p>
         )}

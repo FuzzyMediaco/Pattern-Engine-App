@@ -183,7 +183,7 @@ export function catalogAnnotationPath(piece: PatternPiece, classes: string[], se
 }
 
 export function catalogAnnotation(piece: PatternPiece, classes: string[], segments: number) {
-  const bits = new svgPathProperties(catalogAnnotationPath(piece,classes,segments)).getParts();
+  const bits = new svgPathProperties(catalogAnnotationPath(piece, classes, segments)).getParts();
   return [bits[0].start, ...bits.map((b) => b.end)];
 }
 function scopeDrawing(root: Element, prefix: string) {
@@ -347,19 +347,33 @@ export function studioPiece(
       return { ...point, angleDeg: 0, type: 'single' as const };
     });
   if (!grain && designId === 'sven' && /^(cuff|waistband)$/i.test(piece.name)) {
-    // Sven's folded rib trims run with the course along their long edge.
+    // The first rectangle edge stitches to the wrist or lower body. The wales
+    // run across it, so the course stretches along the attachment seam.
+    const [a, b] = seam.points;
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
     const xs = seam.points.map((p) => p.x),
       ys = seam.points.map((p) => p.y);
-    const left = Math.min(...xs),
-      right = Math.max(...xs),
-      y = (Math.max(...ys) + Math.min(...ys)) / 2;
+    const width = Math.max(...xs) - Math.min(...xs),
+      height = Math.max(...ys) - Math.min(...ys);
+    const span = Math.min(width, height) * 0.3;
+    const x = (Math.max(...xs) + Math.min(...xs)) * 0.5,
+      y = (Math.max(...ys) + Math.min(...ys)) * 0.5;
+    const nx = (-(b.y - a.y) * span) / length,
+      ny = ((b.x - a.x) * span) / length;
     grain = [
-      { x: left + (right - left) * 0.2, y },
-      { x: left + (right - left) * 0.8, y },
+      { x: x - nx, y: y - ny },
+      { x: x + nx, y: y + ny },
     ];
     const axis = root.ownerDocument!.createElement('line');
-    for (const [name, value] of Object.entries({x1: grain[0].x, y1:y, x2:grain[1].x, y2:y, stroke:'#454545', 'stroke-width':0.65}))
-      axis.setAttribute(name,String(value));
+    for (const [key, v] of Object.entries({
+      x1: grain[0].x,
+      y1: grain[0].y,
+      x2: grain[1].x,
+      y2: grain[1].y,
+      stroke: '#454545',
+      'stroke-width': 0.65,
+    }))
+      axis.setAttribute(key, String(v));
     root.appendChild(axis);
   }
   if (!grain && designId === 'hi') {
@@ -395,9 +409,22 @@ export function studioPiece(
   return {
     pieceKey: key,
     name: piece.name,
-    ...(designId==='hi' && /from belly contrast/i.test(piece.cut) ? {materialGroup:'Belly contrast'} : {}),
-    ...(designId==='hi' && /from mouth contrast/i.test(piece.cut) ? {materialGroup:'Mouth contrast'} : {}),
-    ...(designId==='hi' && /from tooth felt/i.test(piece.cut) ? {materialGroup:'Tooth felt',materialSpec:'Non-fraying felt'} : {}),
+    ...(/from ribbing/i.test(piece.cut)
+      ? {
+          materialGroup: 'Ribbing',
+          materialSpec:
+            'Rib knit with good recovery and its greatest stretch along the marked attachment edge',
+        }
+      : {}),
+    ...(designId === 'hi' && /from belly contrast/i.test(piece.cut)
+      ? { materialGroup: 'Belly contrast' }
+      : {}),
+    ...(designId === 'hi' && /from mouth contrast/i.test(piece.cut)
+      ? { materialGroup: 'Mouth contrast' }
+      : {}),
+    ...(designId === 'hi' && /from tooth felt/i.test(piece.cut)
+      ? { materialGroup: 'Tooth felt', materialSpec: 'Non-fraying felt' }
+      : {}),
     cutQty: qty,
     mirror: /mirrored/i.test(piece.cut),
     cutOnFold: /on (the )?fold/i.test(piece.cut),

@@ -90,29 +90,112 @@ export function packPatternPieces(pieces: PatternPiece[], maxSheetWidthMm = 806)
   return { slots, totalWidthMm: Math.ceil(right + gap), totalHeightMm: Math.ceil(y + rowHeight + gap) };
 }
 
-function constructionMarks(marks: ConstructionMark[] | undefined, piece: PatternPiece, color: string, labels = true) {
+function constructionMarks(
+  marks: ConstructionMark[] | undefined,
+  piece: PatternPiece,
+  color: string,
+  labels = true,
+) {
   if (!marks?.length) return '';
-  return marks.map(mark => {
-    const [a,b] = mark.points;
-    if (!a || !b) return '';
-    const line = mark.points.map((p,i) => (i ? 'L ' : 'M ') + p.x + ' ' + p.y).join(' ');
-    const length = Math.hypot(b.x-a.x,b.y-a.y);
-    const dx = length ? (b.x-a.x)/length : 0, dy = length ? (b.y-a.y)/length : 1;
+  const strokes: string[] = [],
+    leaders: string[] = [],
+    captions: string[] = [];
+  const placed: Bounds[] = [];
+  const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
+  // Keep the centre piece name and cutting quantity readable on studio-drafted pieces.
+  if (!piece.catalogDrawing)
+    placed.push({
+      left: piece.widthMm * 0.2,
+      right: piece.widthMm * 0.8,
+      top: piece.heightMm / 2 - 4,
+      bottom: piece.heightMm / 2 + 8,
+    });
+  for (const mark of marks) {
+    const [a, b] = mark.points;
+    if (!a || !b) continue;
+    const line = mark.points.map((p, i) => (i ? 'L ' : 'M ') + p.x + ' ' + p.y).join(' ');
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    const dx = length ? (b.x - a.x) / length : 0,
+      dy = length ? (b.y - a.y) / length : 1;
     const arrow = (point: Point2D, sign: number) => {
-      const x = point.x + sign*dx*3, y = point.y + sign*dy*3;
+      const x = point.x + sign * dx * 3,
+        y = point.y + sign * dy * 3;
       return `M ${x + dy} ${y - dx} L ${point.x} ${point.y} L ${x - dy} ${y + dx}`;
     };
     let extra = '';
-    if (mark.kind === 'nap' || mark.kind === 'stretch') extra += arrow(b,-1);
-    if (mark.kind === 'stretch') extra += ' '+arrow(a,1);
-    if (mark.kind === 'opening') extra = `M ${a.x-dy*2} ${a.y+dx*2} L ${a.x+dy*2} ${a.y-dx*2}`;
-    const anchor = a.x > piece.widthMm/2 ? 'end' : 'start';
-    const x = a.x + (anchor === 'end' ? -2 : 2);
-    const y = a.y + (a.y < piece.heightMm/2 ? 4.5 : -2);
-    const label = mark.label + (piece.cutQty > 1 && mark.copy !== undefined ? ' #' + (mark.copy+1) : '');
-    const font = Math.max(1.8, Math.min(3, (piece.widthMm*0.78)/Math.max(1,label.length*0.58)));
-    return `<g><title>${xml(label)}</title><path d="${line} ${extra}" fill="none" stroke="${xml(color)}" stroke-width="0.48"${mark.kind === 'placement' ? ' stroke-dasharray="2 1"' : ''}/>${labels ? `<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="sans-serif" font-size="${font}" fill="${xml(color)}">${xml(label)}</text>` : ''}</g>`;
-  }).join('');
+    if (mark.kind === 'nap' || mark.kind === 'stretch') extra += arrow(b, -1);
+    if (mark.kind === 'stretch') extra += ' ' + arrow(a, 1);
+    if (mark.kind === 'opening')
+      extra = `M ${a.x - dy * 2} ${a.y + dx * 2} L ${a.x + dy * 2} ${a.y - dx * 2}`;
+    strokes.push(
+      `<g><title>${xml(mark.label)}</title><path d="${line} ${extra}" fill="none" stroke="${xml(color)}" stroke-width="0.48"${mark.kind === 'placement' ? ' stroke-dasharray="2 1"' : ''}/></g>`,
+    );
+    if (!labels) continue;
+    const label =
+      mark.label + (piece.cutQty > 1 && mark.copy !== undefined ? ' #' + (mark.copy + 1) : '');
+    // A deliberately generous Helvetica text estimate also works in an offline browser
+    // without loaded fonts. Leaders preserve the exact dart/notch position as keys move.
+    const font = Math.max(
+      1.65,
+      Math.min(3, (piece.widthMm - 3) / Math.max(1, label.length * 0.68)),
+    );
+    const width = Math.min(piece.widthMm - 1, Math.max(font, label.length * font * 0.68)),
+      gap = 1.5;
+    const right = a.x > piece.widthMm / 2;
+    const x = clamp(right ? a.x - width - 2 : a.x + 2, 0, piece.widthMm - width);
+    const y = clamp(a.y + (a.y < piece.heightMm / 2 ? font + 1 : -2), font + 1, piece.heightMm - 1);
+    let best = { x, y, overlap: Infinity, cost: Infinity };
+    const step = font + gap;
+    for (let row = 0; row <= Math.ceil(piece.heightMm / step); row++) {
+      const displacements = row ? [row * step, -row * step] : [0];
+      for (const move of displacements) {
+        const cy = y + move;
+        if (cy < font || cy > piece.heightMm) continue;
+        for (const cx of [
+          x,
+          clamp(a.x - width / 2, 0, piece.widthMm - width),
+          clamp(right ? a.x + 2 : a.x - width - 2, 0, piece.widthMm - width),
+          0,
+          piece.widthMm - width,
+        ]) {
+          const box = {
+            left: cx - 0.5,
+            top: cy - font - 0.7,
+            right: cx + width + 0.5,
+            bottom: cy + 0.8,
+          };
+          const overlap = placed.reduce(
+            (sum, r) =>
+              sum +
+              Math.max(0, Math.min(box.right, r.right) - Math.max(box.left, r.left)) *
+                Math.max(0, Math.min(box.bottom, r.bottom) - Math.max(box.top, r.top)),
+            0,
+          );
+          const cost = Math.abs(cx - x) + Math.abs(cy - y);
+          if (overlap < best.overlap || (overlap === best.overlap && cost < best.cost))
+            best = { x: cx, y: cy, overlap, cost };
+        }
+      }
+      if (best.overlap === 0 && row * step >= best.cost) break;
+    }
+    placed.push({
+      left: best.x,
+      top: best.y - font - 0.4,
+      right: best.x + width,
+      bottom: best.y + 0.4,
+    });
+    if (Math.abs(best.x - x) + Math.abs(best.y - y) > 1) {
+      const endX = clamp(a.x, best.x, best.x + width),
+        endY = best.y - font * 0.45;
+      leaders.push(
+        `<path d="M ${a.x} ${a.y} L ${endX} ${endY}" fill="none" stroke="#857980" stroke-width="0.16"/>`,
+      );
+    }
+    captions.push(
+      `<text x="${best.x}" y="${best.y}" font-family="sans-serif" font-size="${font}" fill="${xml(color)}">${xml(label)}</text>`,
+    );
+  }
+  return [...strokes, ...leaders, ...captions].join('');
 }
 
 export function pieceDrawing(piece: PatternPiece, options: PrintOptions): string {
@@ -319,16 +402,28 @@ export async function exportPatternPdf(pattern: UniversalPatternBundle, format: 
   pdf.setProperties({ title: pattern.title, subject: 'Actual-size sewing pattern', creator: 'Pattern Engine' });
   const paper = format === 'letter' ? 'US Letter' : format.toUpperCase();
 
-  function drawMap(x:number, y:number, cell:number, rowStart=0, rowEnd=rows, colStart=0, colEnd=cols) {
-    pdf.setLineWidth(.2);
+  function drawMap(
+    x: number,
+    y: number,
+    cell: number,
+    rowStart = 0,
+    rowEnd = rows,
+    colStart = 0,
+    colEnd = cols,
+  ) {
+    pdf.setLineWidth(0.2);
     pdf.setDrawColor(98);
     pdf.setTextColor(47);
-    pdf.setFontSize(Math.min(8, cell*1.1));
-    for (let r=rowStart;r<rowEnd;r++) for(let c=colStart;c<colEnd;c++){
-      const left=x+(c-colStart)*cell,top=y+(r-rowStart)*cell,code=sheetRowLabel(r)+(c+1);
-      pdf.rect(left,top,cell,cell);
-      if(occupied.has(code))pdf.text(code,left+cell/2,top+cell*.57,{align:'center'});
-    }
+    pdf.setFontSize(Math.min(8, cell * 1.1));
+    for (let r = rowStart; r < rowEnd; r++)
+      for (let c = colStart; c < colEnd; c++) {
+        const left = x + (c - colStart) * cell,
+          top = y + (r - rowStart) * cell,
+          code = sheetRowLabel(r) + (c + 1);
+        pdf.rect(left, top, cell, cell);
+        if (occupied.has(code))
+          pdf.text(code, left + cell / 2, top + cell * 0.57, { align: 'center' });
+      }
   }
 
   if (format !== 'a0') {

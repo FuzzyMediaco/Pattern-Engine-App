@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from 'react';
+import { PrintStatus } from './PrintStatus';
+import { SkillControl } from './SkillControl';
 import { Printer } from 'lucide-react';
 import type { UniversalPatternBundle } from '../types/pattern';
 import { exportTechPackPdf } from '../utils/patternExporter';
@@ -6,9 +8,11 @@ import { safePreviewUrl, sanitizeDiagramSvg } from '../local/librarySvg';
 
 interface Props {
   pattern: UniversalPatternBundle | null;
+  blockers: string[];
+  level:number; onLevelChange:(n:number)=>void; onUpdateGuide:()=>void; busy:boolean; onStart:()=>void;
 }
 
-export const TechPackView: React.FC<Props> = ({ pattern }) => {
+export const TechPackView: React.FC<Props> = ({ pattern, blockers, level, onLevelChange, onUpdateGuide, busy, onStart }) => {
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
   const preview = useMemo(() => safePreviewUrl(pattern?.finishedPreviewImageUrl), [pattern?.finishedPreviewImageUrl]);
@@ -32,33 +36,35 @@ export const TechPackView: React.FC<Props> = ({ pattern }) => {
 
   if (!pattern) {
     return (
-      <div className="bg-white border border-[#EADFE6] rounded-2xl p-10 text-center space-y-2 shadow-xs">
-        <h2 className="text-base font-display font-semibold text-[#271C24]">No Active Tech Pack</h2>
-        <p className="text-sm text-[#6E5A67] max-w-md mx-auto">
-          Draft a sewing pattern in the Studio tab first to inspect its Bill of Materials, fabric
-          cutting layout, and step-by-step piece-accurate assembly illustrations.
+      <div className="bg-paper border border-line rounded-2xl p-10 text-center space-y-2 shadow-xs">
+        <h2 className="text-base font-display font-semibold text-ink">Your sewing instructions will appear here</h2>
+        <p className="text-sm text-muted max-w-md mx-auto">
+          Choose a project to get a materials list, cutting layout and illustrated sewing steps.
         </p>
+        <button type="button" className="studio-primary" onClick={onStart}>Choose a project</button>
       </div>
     );
   }
 
+  const joins = pattern.constructionGraph?.sizes.find(size => size.size === pattern.baseSize)?.joins ?? [];
+  const names = new Map(pattern.pieces.map(piece => [piece.pieceKey, piece.name]));
   return (
     <div className="space-y-6">
-      <div className="bg-white border border-[#EADFE6] rounded-2xl p-6 flex flex-wrap items-center justify-between gap-5 shadow-xs">
+      <div className="bg-paper border border-line rounded-2xl p-6 flex flex-wrap items-center justify-between gap-5 shadow-xs">
         <div className="flex items-center gap-4">
           {preview && (
             <img
               src={preview}
               alt={pattern.finishedPreviewCaption || pattern.title}
               referrerPolicy="no-referrer"
-              className="w-20 h-16 rounded-xl object-cover border border-[#EADFE6] shrink-0"
+              className="w-20 h-16 rounded-xl object-cover border border-line shrink-0"
             />
           )}
           <div className="space-y-1">
-            <h2 className="text-xl font-display font-semibold text-[#271C24]">
-              {pattern.title} — Technical Pack
+            <h2 className="text-xl font-display font-semibold text-ink">
+              {pattern.title}
             </h2>
-            <p className="text-xs text-[#6E5A67] font-mono tabular-nums">
+            <p className="text-xs text-muted font-mono tabular-nums">
               {pattern.category} · {pattern.subSilhouette} · Size {pattern.baseSize} · SA{' '}
               {pattern.seamAllowanceMm}mm · {pattern.pieces.length} pieces · Skill{' '}
               {pattern.proficiencyLevel ?? 4}/10
@@ -66,36 +72,38 @@ export const TechPackView: React.FC<Props> = ({ pattern }) => {
           </div>
         </div>
         <button
-          disabled={exporting}
+          disabled={exporting || blockers.length > 0}
           aria-busy={exporting}
           onClick={() => void downloadPack()}
-          className="min-h-[44px] px-4 py-2 text-sm font-medium bg-[#9D5C7A] text-white rounded-xl hover:bg-[#7C3F5B] transition-colors flex items-center gap-2 whitespace-nowrap"
+          className="min-h-[44px] px-4 py-2 text-sm font-medium bg-action text-white rounded-xl hover:bg-action-hover transition-colors flex items-center gap-2 whitespace-nowrap"
         >
           <Printer className="w-4 h-4" />
           <span>{exporting ? 'Preparing PDF…' : 'Download Tech Pack PDF'}</span>
         </button>
       </div>
 
-      {exportError && <p role="alert" className="text-sm text-rose-700">{exportError}</p>}
+      <PrintStatus pattern={pattern} blockers={blockers}/>
+      {exportError && <p role="alert" className="text-sm text-urgent">{exportError}</p>}
 
-      {/* Bill of Materials & Notions */}
+      <SkillControl level={level} onChange={onLevelChange} onApply={onUpdateGuide} applied={pattern.proficiencyLevel} busy={busy}/>
+      {/* Fabric and supplies & Notions */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white border border-[#EADFE6] rounded-2xl p-6 space-y-4 shadow-xs">
+        <div className="bg-paper border border-line rounded-2xl p-6 space-y-4 shadow-xs">
           <div className="flex items-center justify-between">
-            <h3 className="text-base font-display font-semibold text-[#271C24]">Bill of Materials</h3>
-            <span className="text-xs font-mono tabular-nums text-[#7C3F5B]">
+            <h3 className="text-base font-display font-semibold text-ink">Fabric and supplies</h3>
+            <span className="text-xs font-mono tabular-nums text-berry">
               {pattern.techPack.estimatedYardage}
             </span>
           </div>
-          <p className="text-sm text-[#6E5A67]">{pattern.techPack.fabricSummary}</p>
-          <div className="divide-y divide-[#EADFE6] border-t border-[#EADFE6]">
+          <p className="text-sm text-muted">{pattern.techPack.fabricSummary}</p>
+          <div className="divide-y divide-line border-t border-line">
             {pattern.techPack.materials.map((m, idx) => (
               <div key={idx} className="py-2.5 flex items-start justify-between gap-4 text-sm">
                 <div>
-                  <div className="font-medium text-[#271C24]">{m.item}</div>
-                  <div className="text-xs text-[#6E5A67]">{m.spec}</div>
+                  <div className="font-medium text-ink">{m.item}</div>
+                  <div className="text-xs text-muted">{m.spec}</div>
                 </div>
-                <span className="font-mono tabular-nums text-xs text-[#271C24] shrink-0">
+                <span className="font-mono tabular-nums text-xs text-ink shrink-0">
                   {m.quantity}
                 </span>
               </div>
@@ -103,26 +111,26 @@ export const TechPackView: React.FC<Props> = ({ pattern }) => {
           </div>
         </div>
 
-        <div className="bg-white border border-[#EADFE6] rounded-2xl p-6 space-y-4 shadow-xs">
-          <h3 className="text-base font-display font-semibold text-[#271C24]">
-            Notions &amp; Cutting Prep
+        <div className="bg-paper border border-line rounded-2xl p-6 space-y-4 shadow-xs">
+          <h3 className="text-base font-display font-semibold text-ink">
+            Fasteners and cutting notes
           </h3>
-          <div className="divide-y divide-[#EADFE6] border-t border-[#EADFE6]">
+          <div className="divide-y divide-line border-t border-line">
             {pattern.techPack.notions.map((n, idx) => (
               <div key={idx} className="py-2.5 flex items-start justify-between gap-4 text-sm">
                 <div>
-                  <div className="font-medium text-[#271C24]">{n.item}</div>
-                  <div className="text-xs text-[#6E5A67]">{n.spec}</div>
+                  <div className="font-medium text-ink">{n.item}</div>
+                  <div className="text-xs text-muted">{n.spec}</div>
                 </div>
-                <span className="font-mono tabular-nums text-xs text-[#271C24] shrink-0">
+                <span className="font-mono tabular-nums text-xs text-ink shrink-0">
                   {n.quantity}
                 </span>
               </div>
             ))}
           </div>
-          <div className="pt-2 border-t border-[#EADFE6] space-y-1.5">
-            <div className="text-xs font-semibold text-[#271C24]">Cutting Notes</div>
-            <ul className="text-xs text-[#6E5A67] space-y-1">
+          <div className="pt-2 border-t border-line space-y-1.5">
+            <div className="text-xs font-semibold text-ink">Cutting Notes</div>
+            <ul className="text-xs text-muted space-y-1">
               {pattern.techPack.cuttingInstructions.map((line, i) => (
                 <li key={i}>• {line}</li>
               ))}
@@ -132,13 +140,13 @@ export const TechPackView: React.FC<Props> = ({ pattern }) => {
       </div>
 
       {/* Optimal Fabric Cutting Layout Diagram */}
-      <div className="bg-white border border-[#EADFE6] rounded-2xl p-6 space-y-3 shadow-xs">
+      <div className="bg-paper border border-line rounded-2xl p-6 space-y-3 shadow-xs">
         <div className="flex items-center justify-between">
-          <h3 className="text-base font-display font-semibold text-[#271C24]">Fabric Cutting Layout</h3>
-          <span className="text-xs text-[#6E5A67]">Selvedge-to-selvedge nesting plan</span>
+          <h3 className="text-base font-display font-semibold text-ink">Fabric Cutting Layout</h3>
+          <span className="text-xs text-muted">Arrangement across the fabric width</span>
         </div>
         <div
-          className="w-full overflow-auto rounded-xl border border-[#EADFE6] bg-[#FDFBFC] p-4"
+          className="ink-on-paper w-full overflow-auto rounded-xl border border-line p-4"
           dangerouslySetInnerHTML={{
             __html: diagrams.layout,
           }}
@@ -146,33 +154,42 @@ export const TechPackView: React.FC<Props> = ({ pattern }) => {
       </div>
 
       {/* Step-by-Step Illustrated Assembly Instructions */}
-      <div className="bg-white border border-[#EADFE6] rounded-2xl p-6 space-y-5 shadow-xs">
+      <div className="bg-paper border border-line rounded-2xl p-6 space-y-5 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-base font-display font-semibold text-[#271C24]">
+          <h3 className="text-base font-display font-semibold text-ink">
             Illustrated Assembly Sequence ({pattern.techPack.assemblySteps.length} Steps)
           </h3>
-          <span className="text-xs text-[#7C3F5B]">
-            Written for Skill Level {pattern.proficiencyLevel ?? 4}/10 using actual drafted pieces
+          <span className="text-xs text-berry">
+            Instruction level {pattern.proficiencyLevel ?? 4}/10
           </span>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {pattern.techPack.assemblySteps.map((step, index) => (
             <div
               key={step.stepNumber}
-              className="border border-[#EADFE6] rounded-2xl overflow-hidden flex flex-col bg-[#FDFBFC]"
+              className="border border-line rounded-2xl overflow-hidden flex flex-col bg-canvas"
             >
               <div
-                className="bg-white border-b border-[#EADFE6] p-3 flex items-center justify-center min-h-[185px]"
+                className="ink-on-paper border-b border-line p-3 flex items-center justify-center min-h-[185px]"
                 dangerouslySetInnerHTML={{
                   __html: diagrams.steps[index],
                 }}
               />
               <div className="p-4 space-y-1.5 flex-1">
-                <div className="text-xs font-mono tabular-nums text-[#7C3F5B]">
+                <div className="text-xs font-mono tabular-nums text-berry">
                   Step {step.stepNumber} · {step.piecesUsed.join(', ')}
                 </div>
-                <h4 className="text-sm font-display font-semibold text-[#271C24]">{step.title}</h4>
-                <p className="text-xs text-[#6E5A67] leading-relaxed">{step.instruction}</p>
+                <h4 className="text-sm font-display font-semibold text-ink">{step.title}</h4>
+                <p className="text-sm text-muted leading-relaxed whitespace-pre-line">{step.instruction}</p>
+                {!!step.joinIds?.length && <details className="studio-joins">
+                  <summary>Seams in this step ({step.joinIds.length})</summary>
+                  <ul>{step.joinIds.map(id => {
+                    const join = joins.find(item => item.id === id);
+                    return <li key={id}>{join
+                      ? (names.get(join.a.piece) ?? join.a.piece) + ' (copy ' + (join.a.copy+1) + ') to ' + (names.get(join.b.piece) ?? join.b.piece) + ' (copy ' + (join.b.copy+1) + ') · ' + id.replace(/[-_]/g,' ')
+                      : id.replace(/[-_]/g,' ')}</li>;
+                  })}</ul>
+                </details>}
               </div>
             </div>
           ))}

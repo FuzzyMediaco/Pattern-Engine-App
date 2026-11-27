@@ -168,3 +168,22 @@ test('nested sizes export their own cut allowance, sewing outline and transfer m
     await assert.rejects(exportTechPackPdf(stale), /complete, closed stitch and cut/);
   }
 });
+
+test('different copy or attachment labels at the same notch retain their exact mark and have separate printed captions', () => {
+  const panel = {
+    ...piece,
+    constructionMarks: ['Left shoulder', 'Right shoulder', 'Canvas shoulder'].map((label, copy) => ({
+      kind: 'notch', label, copy, points: [{x:34, y:26}, {x:34, y:29}],
+    })),
+  };
+  const svg=pieceDrawing(panel,{multiSize:false,showSeamAllowance:true});
+  assert.equal((svg.match(/M 34 26 L 34 29/g)||[]).length,3);
+  const captions=[...svg.matchAll(/<text x="([^"]+)" y="([^"]+)"[^>]*>([^<]*shoulder #[123])<\/text>/g)];
+  assert.equal(captions.length,3);
+  for(let i=0;i<captions.length;i++)for(let j=0;j<i;j++){
+    const dx=Math.abs(Number(captions[i][1])-Number(captions[j][1]));
+    const dy=Math.abs(Number(captions[i][2])-Number(captions[j][2]));
+    assert.ok(dx>24 || dy>3,'printed captions must occupy separate space');
+  }
+  assert.ok(svg.includes('stroke-width="0.16"'));
+});

@@ -231,7 +231,7 @@ function flatArticle(m: Operations, id: 'placemat' | 'cozy' | 'headband' | 'wrap
     'Tie and check the band',
     id === 'headband'
       ? 'Place the centre of the band against the head and tie the tapered ends. Check that the knot holds without pressure.'
-      : 'Wrap the belt around the waist and cross the tapered ends. Tie a comfortable knot; check the tails remain long enough for the chosen wrap.',
+      : 'Wrap the belt around the waist and cross the tapered ends. Tie a comfortable knot. Check the tails remain long enough for the chosen wrap.',
     [face, lining],
   );
 }
@@ -472,7 +472,7 @@ function tetrahedron(m: Operations) {
   );
   const sew = m.sew(
     'Join the three side faces',
-    'Join the long side edges with right sides together. Meet precisely at the apex and base stitch marks. On the last join, leave the marked turning gap open; secure the stitches at both ends of the opening.',
+    'Join the long side edges with right sides together. Meet precisely at the apex and base stitch marks. On the last join, leave the marked turning gap open. Secure the stitches at both ends of the opening.',
     [sidePanel],
   );
   for (let i = 0; i < 2; i++)
@@ -571,7 +571,7 @@ function hat(m: Operations, beret: boolean) {
   const top = m.sew(
     'Sew the round crown',
     beret
-      ? 'Pin the disk to the outside edge of the lower crown, right sides together. Match the centre and half-circle marks on each side; stitch and finish the allowances. Turn through the open head ring.'
+      ? 'Pin the disk to the outside edge of the lower crown, right sides together. Match the centre and half-circle marks on each side. Stitch and finish the allowances. Turn through the open head ring.'
       : 'Pin the top of the crown band to the round crown, right sides together. Match the marked halves, stitch around and clip the curved allowance. Finish the raw edge.',
     [crown, beret ? brim : band],
   );

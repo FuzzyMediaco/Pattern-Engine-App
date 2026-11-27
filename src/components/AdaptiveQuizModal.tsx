@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, X } from 'lucide-react';
 import type {
   ConfirmedDraftSpec,
@@ -26,6 +26,14 @@ export const AdaptiveQuizModal: React.FC<Props> = ({
   const [history, setHistory] = useState<QuizHistoryEntry[]>([]);
   const [customInput, setCustomInput] = useState('');
   const [error, setError] = useState<string | null>(null);
+
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (!isOpen || !dialog.current) return;
+    const modal = dialog.current;
+    modal.showModal();
+    return () => modal.close();
+  }, [isOpen]);
 
   if (!isOpen) return null;
   const params = {history, unitSystem, proficiencyLevel};
@@ -65,76 +73,76 @@ export const AdaptiveQuizModal: React.FC<Props> = ({
   const progressPct = Math.round((stepDisplay / 10) * 100);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#271C24]/35 p-4">
-      <div role="dialog" aria-modal="true" aria-label="Adaptive pattern specification" className="w-full max-w-xl bg-white border border-[#EADFE6] rounded-2xl overflow-hidden flex flex-col max-h-[90vh] shadow-xl">
-        <div className="px-6 py-4 border-b border-[#EADFE6] flex items-center justify-between gap-4">
+    <dialog ref={dialog} onCancel={event => {event.preventDefault(); onClose();}} aria-labelledby="project-quiz-title" className="studio-dialog max-w-xl bg-paper text-ink border border-line rounded-2xl overflow-hidden shadow-xl">
+      <div className="flex flex-col max-h-[85dvh]">
+        <div className="px-6 py-4 border-b border-line flex items-center justify-between gap-4">
           <div className="space-y-0.5">
-            <h2 className="text-base font-display font-semibold text-[#271C24]">
-              Adaptive Pattern Specification
+            <h2 id="project-quiz-title" className="text-base font-display font-semibold text-ink">
+              Choose your project
             </h2>
-            <p className="text-xs text-[#6E5A67] tabular-nums">
+            <p className="text-xs text-muted tabular-nums">
               Question {stepDisplay} of 10 · Adapted to Skill Level {proficiencyLevel}/10
             </p>
           </div>
           <button
             onClick={onClose}
             aria-label="Close quiz"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-[#6E5A67] hover:text-[#271C24] hover:bg-[#FAF4F7] transition-colors"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-muted hover:text-ink hover:bg-tinted transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="h-1 w-full bg-[#F4EBF0]">
+        <div className="h-1 w-full bg-soft">
           <div
-            className="h-full bg-[#9D5C7A] transition-all duration-200"
+            className="h-full bg-action transition-all duration-150"
             style={{ width: `${progressPct}%` }}
           />
         </div>
 
         <div className="p-6 overflow-y-auto space-y-5 flex-1">
           {error && (
-            <div role="alert" className="p-3.5 rounded-xl border border-rose-200 bg-rose-50 text-xs text-rose-700 flex items-center justify-between gap-3">
+            <div role="alert" className="p-3.5 rounded-xl border border-edge bg-soft text-xs text-urgent flex items-center justify-between gap-3">
               <span>{error}</span>
             </div>
           )}
 
           {currentPayload?.isComplete && currentPayload.synthesizedSpec ? (
             <div className="space-y-4">
-              <div className="p-4 rounded-xl bg-[#FDFBFC] border border-[#EADFE6] space-y-2">
-                <div className="text-xs font-medium text-[#7C3F5B]">
+              <div className="p-4 rounded-xl bg-canvas border border-line space-y-2">
+                <div className="text-xs font-medium text-berry">
                   Specification Complete (10 / 10)
                 </div>
-                <h3 className="text-lg font-display font-semibold text-[#271C24]">
+                <h3 className="text-lg font-display font-semibold text-ink">
                   {currentPayload.synthesizedSpec.objectName}
                 </h3>
-                <p className="text-xs text-[#6E5A67]">
+                <p className="text-xs text-muted">
                   {currentPayload.synthesizedSpec.category} ·{' '}
                   {currentPayload.synthesizedSpec.subSilhouette} ·{' '}
                   {currentPayload.synthesizedSpec.primaryColor}
                 </p>
-                <div className="pt-2 border-t border-[#EADFE6] grid grid-cols-2 gap-2 text-xs">
+                <div className="pt-2 border-t border-line grid grid-cols-2 gap-2 text-xs">
                   <div>
-                    <span className="text-[#6E5A67]">Target Scale: </span>
-                    <span className="font-mono tabular-nums text-[#271C24]">
+                    <span className="text-muted">Target Scale: </span>
+                    <span className="font-mono tabular-nums text-ink">
                       {currentPayload.synthesizedSpec.targetDimensionsSummary}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[#6E5A67]">Fabric: </span>
-                    <span className="text-[#271C24]">
+                    <span className="text-muted">Fabric: </span>
+                    <span className="text-ink">
                       {currentPayload.synthesizedSpec.fabricType}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[#6E5A67]">Seam Allowance: </span>
-                    <span className="font-mono tabular-nums text-[#271C24]">
+                    <span className="text-muted">Seam Allowance: </span>
+                    <span className="font-mono tabular-nums text-ink">
                       {currentPayload.synthesizedSpec.seamAllowanceMm}mm
                     </span>
                   </div>
                   <div>
-                    <span className="text-[#6E5A67]">Grading: </span>
-                    <span className="text-[#271C24]">
+                    <span className="text-muted">Grading: </span>
+                    <span className="text-ink">
                       {currentPayload.synthesizedSpec.gradingStyle}
                     </span>
                   </div>
@@ -144,7 +152,7 @@ export const AdaptiveQuizModal: React.FC<Props> = ({
               <div className="flex flex-wrap items-center justify-end gap-3">
                 <button
                   onClick={handleReset}
-                  className="min-h-[44px] px-4 py-2 text-sm font-medium text-[#6E5A67] border border-[#EADFE6] rounded-xl hover:bg-[#FAF4F7] transition-colors"
+                  className="min-h-[44px] px-4 py-2 text-sm font-medium text-muted border border-line rounded-xl hover:bg-tinted transition-colors"
                 >
                   Start Over
                 </button>
@@ -157,7 +165,7 @@ export const AdaptiveQuizModal: React.FC<Props> = ({
                     handleReset();
                     onClose();
                   }}
-                  className="min-h-[44px] px-5 py-2 text-sm font-medium text-white bg-[#9D5C7A] rounded-xl hover:bg-[#7C3F5B] transition-colors flex items-center gap-2"
+                  className="min-h-[44px] px-5 py-2 text-sm font-medium text-white bg-action rounded-xl hover:bg-action-hover transition-colors flex items-center gap-2"
                 >
                   <Check className="w-4 h-4" />
                   <span>Review Measurements</span>
@@ -167,10 +175,10 @@ export const AdaptiveQuizModal: React.FC<Props> = ({
           ) : currentPayload ? (
             <div className="space-y-4">
               <div className="space-y-1.5">
-                <h3 className="text-lg font-display font-semibold text-[#271C24] leading-snug">
+                <h3 className="text-lg font-display font-semibold text-ink leading-snug">
                   {currentPayload.question}
                 </h3>
-                <p className="text-xs text-[#6E5A67]">{currentPayload.rationale}</p>
+                <p className="text-xs text-muted">{currentPayload.rationale}</p>
               </div>
 
               <div className="space-y-2">
@@ -178,17 +186,17 @@ export const AdaptiveQuizModal: React.FC<Props> = ({
                   <button
                     key={idx}
                     onClick={() => handleSelectOption(opt.label)}
-                    className="w-full min-h-[48px] text-left px-4 py-3 rounded-xl border border-[#EADFE6] bg-white hover:border-[#9D5C7A] hover:bg-[#FAF1F5] transition-colors flex items-center justify-between gap-3 group"
+                    className="w-full min-h-[48px] text-left px-4 py-3 rounded-xl border border-line bg-paper hover:border-accent hover:bg-soft transition-colors flex items-center justify-between gap-3 group"
                   >
                     <div className="space-y-0.5">
-                      <div className="text-sm font-medium text-[#271C24] group-hover:text-[#7C3F5B]">
+                      <div className="text-sm font-medium text-ink group-hover:text-berry">
                         {opt.label}
                       </div>
                       {opt.detail && (
-                        <div className="text-xs text-[#6E5A67]">{opt.detail}</div>
+                        <div className="text-xs text-muted">{opt.detail}</div>
                       )}
                     </div>
-                    <ArrowRight className="w-4 h-4 text-[#B07D95] group-hover:text-[#7C3F5B] shrink-0" />
+                    <ArrowRight className="w-4 h-4 text-berry group-hover:text-berry shrink-0" />
                   </button>
                 ))}
               </div>
@@ -205,12 +213,12 @@ export const AdaptiveQuizModal: React.FC<Props> = ({
                   value={customInput}
                   onChange={(e) => setCustomInput(e.target.value)}
                   aria-label="Custom quiz answer" placeholder="Or type a custom answer..."
-                  className="flex-1 min-h-[44px] px-3.5 py-2 text-sm border border-[#EADFE6] rounded-xl focus:outline-none focus:border-[#9D5C7A]"
+                  className="flex-1 min-h-[44px] px-3.5 py-2 text-sm border border-line rounded-xl focus:outline-none focus:border-accent"
                 />
                 <button
                   type="submit"
                   disabled={!customInput.trim()}
-                  className="min-h-[44px] px-4 py-2 text-sm font-medium bg-[#271C24] text-white rounded-xl disabled:opacity-40 hover:bg-[#3B2B36] transition-colors"
+                  className="min-h-[44px] px-4 py-2 text-sm font-medium bg-fixed-plum text-white rounded-xl disabled:opacity-40 hover:bg-fixed-plum transition-colors"
                 >
                   Next
                 </button>
@@ -219,20 +227,20 @@ export const AdaptiveQuizModal: React.FC<Props> = ({
           ) : null}
         </div>
 
-        <div className="px-6 py-3 border-t border-[#EADFE6] bg-[#FDFBFC] flex items-center justify-between text-xs text-[#6E5A67]">
+        <div className="px-6 py-3 border-t border-line bg-canvas flex items-center justify-between text-xs text-muted">
           <button
             onClick={handleBack}
             disabled={history.length === 0}
-            className="min-h-[40px] px-2 flex items-center gap-1.5 disabled:opacity-40 hover:text-[#271C24]"
+            className="min-h-[40px] px-2 flex items-center gap-1.5 disabled:opacity-40 hover:text-ink"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Previous Step</span>
           </button>
-          <button onClick={handleReset} className="min-h-[40px] px-2 hover:text-[#271C24]">
+          <button onClick={handleReset} className="min-h-[40px] px-2 hover:text-ink">
             Reset Quiz
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 };

@@ -234,6 +234,22 @@ function tee(g: GraphBuilder, s: ConfirmedDraftSpec) {
     return { ref: line(surface.p.pieceKey, 0, [{ x: atFold.x, y: outer.y }, outer]), factor: 2 };
   });
   g.dimension('Chest including wearing ease', chest * (1 + ease), widthRefs);
+  const body = s.measurements!;
+  const hip = sweat ? body.hips : Math.max(body.hips, body.waist);
+  g.dimension(
+    'Body hem before ribbing or turning',
+    hip * (sweat ? 1.08 : 1.18),
+    hems.map((ref) => ({ ref })),
+  );
+  if (!sweat) {
+    const bodyLength =
+      (body.hpsToWaistBack + body.waistToHips) * (1 + Number(s.options?.lengthBonus ?? 15) / 100);
+    g.dimension(
+      'Centre front from neck seam to finished hem',
+      bodyLength - body.hpsToWaistBack * 0.25,
+      [{ ref: f.edge(0, f.n - 1) }],
+    );
+  }
   if (!sweat) {
     for (const h of hems) g.finish(h, 'hem', 'Body hem', op.hem, 3 * s.seamAllowanceMm);
     for (const i of [0, 1])

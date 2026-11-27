@@ -1,8 +1,10 @@
 import { useId, useState } from 'react';
 import type { ConfirmedDraftSpec } from '../types/pattern';
 import { getCatalogDesign, catalogMeasurement, type CatalogOption } from '../local/catalogInfo';
-import { getRecipeInfo } from '../local/recipeInfo';
-import { panelJoinsAfterRemoval } from '../local/panelJoins';
+import { getRecipeInfo, minimumDimension } from '../local/recipeInfo';
+import { panelEdges, panelJoinsAfterRemoval } from '../local/panelJoins';
+import { mmPerUnit } from '../local/intakeDimensions';
+import { MeasurementIllustration } from './MeasurementIllustration';
 import PanelJoins from './PanelJoins';
 
 interface Props {
@@ -11,13 +13,14 @@ interface Props {
 }
 type Panel = NonNullable<ConfirmedDraftSpec['customPieces']>[number];
 const inputClass =
-  'min-h-9 w-full min-w-0 rounded-lg border border-[#DFC6D3] bg-white px-2 py-1.5 text-xs text-[#271C24] focus:outline-2 focus:outline-[#9D5C7A]';
-const labelClass = 'block min-w-0 space-y-1 text-xs font-medium text-[#49333E]';
+  'min-h-9 w-full min-w-0 rounded-lg border border-edge bg-paper px-2 py-1.5 text-xs text-ink focus:outline-2 focus:outline-accent';
+const labelClass = 'block min-w-0 space-y-1 text-xs font-medium text-ink';
 const caption = (s: string) => s[0].toUpperCase() + s.slice(1);
 const round = (n: number) => +n.toFixed(4);
 
 function NumericField({
   label,
+  field,
   value,
   min,
   max,
@@ -28,6 +31,7 @@ function NumericField({
   onValue,
 }: {
   label: string;
+  field?: string;
   value?: number;
   min?: number;
   max?: number;
@@ -44,11 +48,15 @@ function NumericField({
     ((min !== undefined && value < min - 0.0001) ||
       (max !== undefined && value > max + 0.0001) ||
       (unit === 'count' && !Number.isInteger(value)));
+  const typical:Record<string,[number,number]>={waist:[320,1600],hips:[400,1850],hip:[400,1850],chest:[400,1700],head:[310,750],neck:[160,640],hand:[90,330],wrist:[80,310],biceps:[100,650],knee:[130,700],seat:[400,1850],shoulderToWrist:[200,860],shoulderToShoulder:[220,670]};
+  const range=field && typical[field];
+  const asCm=value===undefined?0:value/factor*10;
+  const maybeCm=unit==='in' && range && value!==undefined && value>range[1] && asCm>=range[0] && asCm<=range[1];
   const details = bad
     ? `Enter ${min !== undefined ? round(min / factor) : 'a value'} to ${max !== undefined ? round(max / factor) : 'the maximum'} ${unit}.`
-    : help;
+    : field ? undefined : help;
   return (
-    <label className={labelClass}>
+    <div className={labelClass}><label className="block space-y-1">
       <span>
         {label}
         {unit === 'count' ? '' : ` (${unit})`}
@@ -71,15 +79,24 @@ function NumericField({
           onValue(e.target.value === '' ? undefined : round(Number(e.target.value) * factor));
         }}
       />
+      </label>
       {details && (
         <span
           id={id}
-          className={`block text-[11px] leading-snug font-normal ${bad ? 'text-red-700' : 'text-[#6E5A67]'}`}
+          className={`block text-xs leading-snug font-normal ${bad ? 'text-urgent' : 'text-muted'}`}
         >
           {details}
         </span>
       )}
-    </label>
+      {maybeCm && <div className="measurement-caution" role="status">
+        This is a large measurement in inches. Did you measure in centimetres?
+        <button type="button" onClick={()=>{setEditing(null);onValue(round(asCm));}}>Use {round(asCm/10)} cm</button>
+      </div>}
+      {field && <details className="measure-help">
+        <summary>How to measure {label.toLowerCase()}</summary>
+        <div><MeasurementIllustration field={field} label={label}/><p>{help || 'Measure along the highlighted line with a tape or ruler.'}</p></div>
+      </details>}
+    </div>
   );
 }
 
@@ -125,7 +142,7 @@ function PolygonPoints({
           );
         }}
       />
-      <span className="block text-[11px] font-normal">
+      <span className="block text-xs font-normal">
         Enter one x, y pair per line in perimeter order. Width and height scale the finished
         outline.
       </span>
@@ -135,17 +152,22 @@ function PolygonPoints({
 
 function CustomPanels({ spec, onChange }: Props) {
   const pieces = spec.customPieces || [];
-  const factor = spec.unitSystem === 'in' ? 25.4 : 1;
+  const factor = mmPerUnit(spec.unitSystem);
   const patch = (index: number, change: Partial<Panel>) => {
-    const resetJoins = change.shape !== undefined && change.shape !== pieces[index].shape;
-    const panelJoins = resetJoins
-      ? spec.panelJoins?.filter((j) => j.a !== index && j.b !== index)
-      : spec.panelJoins;
-    onChange({
-      ...spec,
-      panelJoins,
-      customPieces: pieces.map((p, i) => (i === index ? { ...p, ...change } : p)),
+    const previous = pieces[index];
+    const outlineChanged = change.shape !== undefined && change.shape !== previous.shape
+      || change.points !== undefined && change.points.length !== previous.points?.length;
+    const edited = { ...previous, ...change };
+    const edges = panelEdges(edited);
+    const treatments = outlineChanged ? {} : { ...edited.edgeTreatments };
+    edges.forEach((edge, edgeIndex) => { if (edge.onFold) delete treatments[edgeIndex]; });
+    edited.edgeTreatments = treatments;
+    const panelJoins = spec.panelJoins?.filter(join => {
+      if (join.a !== index && join.b !== index) return true;
+      const edge = edges[join.a === index ? join.edgeA : join.edgeB];
+      return !outlineChanged && edge && !edge.onFold;
     });
+    onChange({ ...spec, panelJoins, customPieces: pieces.map((piece, i) => i === index ? edited : piece) });
   };
   const remove = (index: number) =>
     onChange({
@@ -156,7 +178,7 @@ function CustomPanels({ spec, onChange }: Props) {
   return (
     <div className="space-y-3">
       {pieces.map((piece, i) => (
-        <fieldset key={i} className="min-w-0 rounded-lg border border-[#DFC6D3] p-2 space-y-2">
+        <fieldset key={i} className="min-w-0 rounded-lg border border-edge p-2 space-y-2">
           <legend className="px-1 text-xs font-semibold">Piece {i + 1}</legend>
           <label className={labelClass}>
             Piece name
@@ -207,6 +229,7 @@ function CustomPanels({ spec, onChange }: Props) {
             {(['width', 'height'] as const).map((key) => (
               <NumericField
                 key={key}
+                field={key} help={key==='width' ? 'Measure across the finished piece.' : 'Measure from the top to the bottom of the finished piece.'}
                 label={caption(key)}
                 unit={spec.unitSystem}
                 factor={factor}
@@ -236,6 +259,28 @@ function CustomPanels({ spec, onChange }: Props) {
               Place straight left edge on a fold
             </label>
           )}
+          <details className="studio-joins">
+            <summary>Finish the edges of {piece.name || 'this piece'}</summary>
+            <p className="text-xs text-muted">Assign each edge a seam join, a fold, a hem, an opening or a finish before printing.</p>
+            {panelEdges(piece).map((edge, index) => {
+              const joined = spec.panelJoins?.some(join => (join.a === i && join.edgeA === index) || (join.b === i && join.edgeB === index));
+              if (edge.onFold || joined) return <p key={index} className="py-2 text-xs">{edge.name} · {edge.onFold ? 'Cut on fold' : 'Joined seam'}</p>;
+              return <label key={index} className={labelClass}>{edge.name}
+                <select className={inputClass} value={piece.edgeTreatments?.[index] || ''} onChange={event => {
+                  const treatments = { ...piece.edgeTreatments };
+                  const choice = event.currentTarget.value;
+                  if (choice === 'hem' || choice === 'finish' || choice === 'opening') treatments[index] = choice;
+                  else delete treatments[index];
+                  patch(i, {edgeTreatments:treatments});
+                }}>
+                  <option value="">Choose an edge treatment</option>
+                  <option value="finish">Finish the raw edge</option>
+                  <option value="hem">Fold and stitch a hem</option>
+                  <option value="opening">Finish and leave open</option>
+                </select>
+              </label>;
+            })}
+          </details>
           <label className={labelClass}>
             Cutting note
             <input
@@ -253,7 +298,7 @@ function CustomPanels({ spec, onChange }: Props) {
       <button
         type="button"
         disabled={pieces.length >= 40}
-        className="rounded-lg border border-[#BC99AB] px-3 py-2 text-xs font-medium"
+        className="rounded-lg border border-edge px-3 py-2 text-xs font-medium"
         onClick={() =>
           onChange({
             ...spec,
@@ -281,7 +326,7 @@ export default function ConstructionMeasurements({ spec, onChange }: Props) {
   const design = getCatalogDesign(spec.constructionId),
     recipe = getRecipeInfo(spec.constructionId);
   if (!design && !recipe) return null;
-  const factor = spec.unitSystem === 'in' ? 25.4 : 1;
+  const factor = mmPerUnit(spec.unitSystem);
   const measurements = design?.measurements || recipe?.measurements || [];
   const options: CatalogOption[] = design?.options || recipe?.options || [];
   const missing = measurements.filter((key) => !Number.isFinite(spec.measurements?.[key]));
@@ -317,8 +362,8 @@ export default function ConstructionMeasurements({ spec, onChange }: Props) {
     onChange({ ...spec, features: [...features], closures });
   };
   return (
-    <div className="space-y-3 rounded-lg border border-[#E4D5DC] bg-white/65 p-2.5">
-      <p className="text-xs font-semibold text-[#49333E]">
+    <div className="studio-measurements space-y-3 rounded-lg border border-line bg-paper/65 p-2.5">
+      <p className="text-xs font-semibold text-ink">
         {missing.length
           ? `Enter ${missing.length} body measurement${missing.length === 1 ? '' : 's'}`
           : 'Construction settings'}
@@ -328,12 +373,14 @@ export default function ConstructionMeasurements({ spec, onChange }: Props) {
           {recipe.dimensions.map((key) => (
             <NumericField
               key={key}
+              field={key}
+              help={key==='width'?'Measure across the finished object from side to side.':key==='height'?'Measure from the base to the top of the finished object.':'Measure from the front face to the back of the finished object.'}
               label={
                 recipe.id === 'skirt' && key === 'width' ? 'Minimum flat hem width' : caption(key)
               }
               unit={spec.unitSystem}
               factor={factor}
-              min={key === 'depth' ? 0 : 25}
+              min={minimumDimension(recipe.id,key)}
               max={
                 key === 'depth'
                   ? Math.min(1200, 0.8 * spec.scaleMm.width, 0.8 * spec.scaleMm.height)
@@ -358,6 +405,7 @@ export default function ConstructionMeasurements({ spec, onChange }: Props) {
             return (
               <NumericField
                 key={key}
+                field={key}
                 label={field.label}
                 unit={field.unit === 'degrees' ? '°' : spec.unitSystem}
                 factor={field.unit === 'degrees' ? 1 : factor}
@@ -375,6 +423,7 @@ export default function ConstructionMeasurements({ spec, onChange }: Props) {
       {spec.constructionId === 'panel' && <CustomPanels spec={spec} onChange={onChange} />}
       <div className="space-y-2">
         <NumericField
+          field="allowance" help="Measure straight across from the seam you sew to the edge you cut."
           label="Seam allowance"
           unit={spec.unitSystem}
           factor={factor}
@@ -420,6 +469,8 @@ export default function ConstructionMeasurements({ spec, onChange }: Props) {
           return (
             <NumericField
               key={option.key}
+              field={option.unit === 'mm' ? option.key : undefined}
+              help={option.unit === 'mm' ? 'Use a tape to check the ' + label.toLowerCase() + ' on a similar item.' : undefined}
               label={label}
               unit={option.unit === 'mm' ? spec.unitSystem : option.unit}
               factor={option.unit === 'mm' ? factor : 1}

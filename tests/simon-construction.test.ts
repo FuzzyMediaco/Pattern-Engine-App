@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { draftLocalPattern } from '../src/local/construction';
 import { checkConstruction } from '../src/local/constructionGraph';
-import {exportBlockers} from '../src/utils/exportReadiness';
+import { exportBlockers } from '../src/utils/exportReadiness';
 import bodies from '../docs/qa/campaign-bodies.json';
 import type { ConfirmedDraftSpec } from '../src/types/pattern';
 
@@ -44,7 +44,7 @@ test('the poplin shirt walks the complete cap, wrist and neck, including the lam
   const b = draftLocalPattern(shirt),
     q = checkConstruction(b);
   assert.deepEqual(q.blockers, []);
-  assert.deepEqual(exportBlockers(b),[]);
+  assert.deepEqual(exportBlockers(b), []);
   const checks = q.checks.filter((c) => c.category === 'dimensions');
   assert.ok(
     Math.abs(checks.find((c) => c.name.includes('standard cuff button'))!.actual! - 220.8) < 0.02,
@@ -80,12 +80,16 @@ test('a different shirt yoke construction requires its own seam map', () => {
   assert.match(checkConstruction(variant).blockers.join(' '), /variant|yoke/i);
 });
 
-
-test('the narrow stand end retains a simple printable 8 mm allowance for the fabric and fusible',()=>{
- const measured=Object.fromEntries(Object.entries(bodies.A).map(([key,a])=>[key,Math.round((a*1.05-(bodies.B as Record<string,number>)[key]*.05)*10)/10]));
- const draft=draftLocalPattern({...shirt,measurements:measured,seamAllowanceMm:8});
- assert.deepEqual(exportBlockers(draft),[]);
- const outer=draft.pieces.find(p=>p.name==='Collar Stand')!;
- const inner=draft.pieces.find(p=>p.name==='Collar Stand interfacing')!;
- assert.equal(inner.seamAllowancePathD,outer.seamAllowancePathD);
+test('the narrow stand end retains a simple printable 8 mm allowance for the fabric and fusible', () => {
+  const measured = Object.fromEntries(
+    Object.entries(bodies.A).map(([key, a]) => [
+      key,
+      Math.round((a * 1.05 - (bodies.B as Record<string, number>)[key] * 0.05) * 10) / 10,
+    ]),
+  );
+  const draft = draftLocalPattern({ ...shirt, measurements: measured, seamAllowanceMm: 8 });
+  assert.deepEqual(exportBlockers(draft), []);
+  const outer = draft.pieces.find((p) => p.name === 'Collar Stand')!;
+  const inner = draft.pieces.find((p) => p.name === 'Collar Stand interfacing')!;
+  assert.equal(inner.seamAllowancePathD, outer.seamAllowancePathD);
 });

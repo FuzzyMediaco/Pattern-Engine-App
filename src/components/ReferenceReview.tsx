@@ -42,7 +42,7 @@ interface Pixel {
   y: number;
 }
 const separation = (p: Pixel[]) => (p.length === 2 ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) : 0);
-const control = 'min-h-10 rounded-lg border border-[#DFC6D3] bg-white px-3 text-sm text-[#70384F]';
+const control = 'min-h-10 rounded-lg border border-edge bg-paper px-3 text-sm text-berry';
 
 function RasterMeasure({ url, name }: { url: string; name: string }) {
   const [known, setKnown] = useState('50');
@@ -85,7 +85,7 @@ function RasterMeasure({ url, name }: { url: string; name: string }) {
   };
   return (
     <div className="space-y-2">
-      <div className="relative bg-white">
+      <div className="relative bg-paper">
         <img
           src={url}
           alt={name}
@@ -166,13 +166,13 @@ function ManualReference({
         Visual comparison · {reference.name}. The active pattern includes a 50 mm calibration square.
       </p>
       <div className="grid gap-3 md:grid-cols-2">
-        <figure className="min-w-0 rounded-lg border border-[#EADFE6] p-2">
+        <figure className="min-w-0 rounded-lg border border-line p-2">
           <figcaption className="mb-2 text-sm font-semibold">{active.title}</figcaption>
           {sheetUrl && (
-            <img alt="Active pattern sheet at base size" src={sheetUrl} className="w-full bg-white" />
+            <img alt="Active pattern sheet at base size" src={sheetUrl} className="w-full bg-paper" />
           )}
         </figure>
-        <figure className="min-w-0 rounded-lg border border-[#EADFE6] p-2">
+        <figure className="min-w-0 rounded-lg border border-line p-2">
           <figcaption className="mb-2 text-sm font-semibold break-words">{reference.name}</figcaption>
           {referenceUrl &&
             (reference.kind === 'pdf' ? (

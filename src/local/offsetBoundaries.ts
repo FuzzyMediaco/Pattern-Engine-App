@@ -16,21 +16,39 @@ function signedArea(points: Point2D[]) {
 }
 
 export function hasCrossingBoundary(points: Point2D[]) {
-  for (let i = 0; i < points.length; i++) {
-    const a = points[i],
-      b = points[(i + 1) % points.length],
+  // Sweep actual edge boxes from left to right. Long native curves may contain
+  // thousands of samples, most of which cannot touch the current edge.
+  const edges = points
+    .map((a, i) => {
+      const b = points[(i + 1) % points.length];
+      return {
+        a,
+        b,
+        i,
+        x0: Math.min(a.x, b.x),
+        x1: Math.max(a.x, b.x),
+        y0: Math.min(a.y, b.y),
+        y1: Math.max(a.y, b.y),
+      };
+    })
+    .sort((a, b) => a.x0 - b.x0);
+  for (let i = 0; i < edges.length; i++) {
+    const edge = edges[i],
+      { a, b } = edge,
       ab = minus(b, a);
-    for (let j = i + 2; j < points.length; j++) {
-      if (!i && j === points.length - 1) continue;
-      const c = points[j],
-        d = points[(j + 1) % points.length];
+    for (let j = i + 1; j < edges.length; j++) {
+      const other = edges[j];
+      if (other.x0 > edge.x1 + epsilon) break;
+      const diff = Math.abs(edge.i - other.i);
       if (
-        Math.max(a.x, b.x) < Math.min(c.x, d.x) - epsilon ||
-        Math.max(c.x, d.x) < Math.min(a.x, b.x) - epsilon ||
-        Math.max(a.y, b.y) < Math.min(c.y, d.y) - epsilon ||
-        Math.max(c.y, d.y) < Math.min(a.y, b.y) - epsilon
+        diff === 1 ||
+        diff === points.length - 1 ||
+        edge.y1 < other.y0 - epsilon ||
+        other.y1 < edge.y0 - epsilon
       )
         continue;
+      const c = other.a,
+        d = other.b;
       const cd = minus(d, c);
       const s = cross(ab, minus(c, a)),
         t = cross(ab, minus(d, a));

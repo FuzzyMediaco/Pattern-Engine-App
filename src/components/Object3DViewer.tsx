@@ -398,7 +398,8 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
 
       const controls = new OrbitControls(camera, renderer.domElement);
       controls.target.copy(modelCenter);
-      controls.enableDamping = !software;
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      controls.enableDamping = !software && !reducedMotion.matches;
       controls.dampingFactor = 0.08;
       controls.minDistance = 0.65;
       controls.maxDistance = Math.max(5.5, fitDistance(modelSphere.radius) * 3);
@@ -632,7 +633,11 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
 
         let keepAnimating = false;
 
-        if (isFocusing) {
+        if (isFocusing && reducedMotion.matches) {
+          controls.target.copy(desiredTarget);
+          camera.position.copy(desiredCamPos);
+          isFocusing = false;
+        } else if (isFocusing) {
           controls.target.x = THREE.MathUtils.damp(controls.target.x, desiredTarget.x, 7, dt);
           controls.target.y = THREE.MathUtils.damp(controls.target.y, desiredTarget.y, 7, dt);
           controls.target.z = THREE.MathUtils.damp(controls.target.z, desiredTarget.z, 7, dt);
@@ -720,27 +725,27 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
 
   if (webglError) {
     return (
-      <figure className="relative flex h-full min-h-56 w-full items-center justify-center bg-[#FAF6F8]">
+      <figure className="relative flex h-full min-h-56 w-full items-center justify-center bg-tinted">
         {previewUrl && <img src={previewUrl} alt={`Assembly of ${pattern.title}`} className="absolute inset-0 h-full w-full object-contain" />}
-        <figcaption className="absolute bottom-3 rounded-lg bg-white/95 px-3 py-1.5 text-xs text-[#6E5A67]">
-          Assembly illustration · interactive 3D unavailable
+        <figcaption className="absolute bottom-3 rounded-lg bg-paper/95 px-3 py-1.5 text-xs text-muted">
+          Approximate assembly · Static view
         </figcaption>
       </figure>
     );
   }
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[#FAF6F8] select-none">
+    <div className="relative h-full w-full overflow-hidden bg-tinted select-none">
       {/* Three.js Canvas Mount */}
       <div ref={mountRef} className="h-full w-full" />
 
       {/* Lightweight Top Corner Part Readout (no blur over WebGL canvas) */}
       <div className="pointer-events-none absolute top-3.5 left-3.5 right-3.5 flex items-start justify-between gap-2">
-        <div className="rounded-lg border border-[#EADFE6] bg-white/95 px-3 py-1.5 shadow-sm">
-          <div className="text-[11px] font-medium text-[#7C3F5B]">
-            360° Interactive Model · Drag to orbit, scroll to zoom
+        <div className="rounded-lg border border-line bg-paper/95 px-3 py-1.5 shadow-sm">
+          <div className="text-xs font-medium text-berry">
+            Approximate assembly · Drag to turn, scroll to zoom
           </div>
-          <div className="text-xs font-semibold text-[#271C24] mt-0.5">
+          <div className="text-xs font-semibold text-ink mt-0.5">
             {hoveredPieceName
               ? `Click to inspect: ${hoveredPieceName}`
               : selectedPieceKey
@@ -755,15 +760,15 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         {controlsCollapsed ? (
           <button
             onClick={() => setControlsCollapsed(false)}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-[#EADFE6] text-xs font-medium text-[#271C24] hover:border-[#9D5C7A] shadow-sm transition-colors"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-paper border border-line text-xs font-medium text-ink hover:border-accent shadow-sm transition-colors"
           >
-            <ChevronUp className="w-3.5 h-3.5 text-[#9D5C7A]" />
+            <ChevronUp className="w-3.5 h-3.5 text-berry" />
             Show 3D Controls
           </button>
         ) : (
-          <div className="flex flex-wrap items-center justify-center gap-2.5 px-3.5 py-2 rounded-2xl bg-white border border-[#EADFE6] shadow-md">
-            <label className="flex items-center gap-2 text-[11px] font-medium text-[#271C24]">
-              <Layers className="w-3.5 h-3.5 text-[#9D5C7A]" />
+          <div className="flex flex-wrap items-center justify-center gap-2.5 px-3.5 py-2 rounded-2xl bg-paper border border-line shadow-md">
+            <label className="flex items-center gap-2 text-xs font-medium text-ink">
+              <Layers className="w-3.5 h-3.5 text-berry" />
               <span>Explode</span>
               <input
                 type="range"
@@ -777,14 +782,14 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
               />
             </label>
 
-            <span className="text-[#DFD1DA]">|</span>
+            <span className="text-muted">|</span>
 
             <button
               onClick={() => setAutoRotate((v) => !v)}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
                 autoRotate
-                  ? 'bg-[#9D5C7A] text-white'
-                  : 'bg-[#FAF4F7] text-[#5C4955] hover:bg-[#F3E5EC]'
+                  ? 'bg-action text-white'
+                  : 'bg-tinted text-muted hover:bg-soft'
               }`}
             >
               <RotateCw className="w-3 h-3" />
@@ -793,10 +798,10 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
 
             <button
               onClick={() => setShowSeamLines((v) => !v)}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
                 showSeamLines
-                  ? 'bg-[#FAF4F7] border border-[#DFD1DA] text-[#7C3F5B]'
-                  : 'bg-[#FAF4F7] text-[#8B7280]'
+                  ? 'bg-tinted border border-edge text-berry'
+                  : 'bg-tinted text-muted'
               }`}
             >
               <Scissors className="w-3 h-3" />
@@ -809,7 +814,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
                 setExplodeFactor(0);
                 resetViewRef.current();
               }}
-              className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-[#FAF4F7] text-[#5C4955] hover:bg-[#F3E5EC] transition-colors"
+              className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-tinted text-muted hover:bg-soft transition-colors"
               title="Reset 3D camera & selection"
             >
               <RotateCcw className="w-3 h-3" />
@@ -818,7 +823,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
 
             <button
               onClick={() => setControlsCollapsed(true)}
-              className="p-1 rounded-md text-[#8B7280] hover:text-[#271C24] hover:bg-[#FAF4F7]"
+              className="p-1 rounded-md text-muted hover:text-ink hover:bg-tinted"
               title="Hide controls"
               aria-label="Hide 3D controls"
             >
@@ -830,9 +835,9 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
 
       {/* Subtle Empty Pieces Guard */}
       {pattern.pieces.length === 0 && (
-        <div className="absolute inset-0 flex items-center justify-center bg-[#FAF6F8]/80">
-          <div className="flex items-center gap-2 text-xs text-[#6E5A67]">
-            <Eye className="w-4 h-4 text-[#9D5C7A]" />
+        <div className="absolute inset-0 flex items-center justify-center bg-tinted/80">
+          <div className="flex items-center gap-2 text-xs text-muted">
+            <Eye className="w-4 h-4 text-berry" />
             Draft a pattern to preview its interactive 3D structure.
           </div>
         </div>

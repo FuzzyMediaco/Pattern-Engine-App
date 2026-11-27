@@ -225,8 +225,13 @@ function walkChains(
   two: EdgeRef[],
   label: string,
   step: string,
+  reverseOne: readonly number[],
+  reverseTwo: readonly number[],
   overlay?: 'b',
 ) {
+  function interval(ref: EdgeRef, from: number, to: number, reverse: boolean) {
+    return reverse ? part(g, ref, 1 - to, 1 - from) : part(g, ref, from, to);
+  }
   let a = 0,
     b = 0,
     da = 0,
@@ -244,10 +249,13 @@ function walkChains(
     if (common > 0.001)
       g.join(
         label + ' ' + ++n,
-        part(g, one[a], da / x, nextA / x),
-        part(g, two[b], db / y, nextB / y),
+        interval(one[a], da / x, nextA / x, reverseOne.includes(a)),
+        interval(two[b], db / y, nextB / y, reverseTwo.includes(b)),
         step,
-        { overlay },
+        {
+          overlay,
+          orientation: reverseOne.includes(a) === reverseTwo.includes(b) ? 'same' : 'opposite',
+        },
       );
     da = nextA;
     db = nextB;
@@ -319,14 +327,22 @@ export function declareHugo(g: GraphBuilder, s: ConfirmedDraftSpec) {
   g.join('Hood forehead facing', hc.edge(0, 0), hc.edge(1, 0), hood);
   const outer = [hs.edge(0, 4), hc.edge(0, 2), hs.edge(1, 4)],
     lining = [hs.edge(2, 4), hc.edge(1, 2), hs.edge(3, 4)];
-  walkChains(g, outer, necks, 'Hood neckline', neck);
-  walkChains(g, lining, outer, 'Line neckline', neck, 'b');
-  walkChains(g, [bind.edge(0, 1)], necks, 'Cover neck seam', neck, 'b');
+  // Walk continuously from one centre front corner, around the nape, and back to the other corner.
+  const reverseBodice = [0, 1, 3],
+    reverseHood = [0];
+  walkChains(g, outer, necks, 'Hood neckline', neck, reverseHood, reverseBodice);
+  walkChains(g, lining, outer, 'Line neckline', neck, reverseHood, reverseHood, 'b');
+  walkChains(g, [bind.edge(0, 1)], necks, 'Cover neck seam', neck, [], reverseBodice, 'b');
   g.join('Binding ends', bind.edge(0, 0), bind.edge(0, 2), neck);
   g.finish(bind.edge(0, 3), 'finish', 'Wrap and topstitch neck binding', neck);
   walkBand(g, hems, wa.edge(0, 0), 'Waist ribbing', ribs, ratio);
   g.join('Waist ribbing ring', wa.edge(0, 1), wa.edge(0, 3), ribs);
   g.finish(wa.edge(0, 2), 'finish', 'Waistband return', ribs);
+  g.dimension(
+    'Lower torso seam before ribbing',
+    s.measurements!.hips * 1.12,
+    hems.map((ref) => ({ ref })),
+  );
   g.opening('Relaxed hooded neckline', necks, s.measurements!.head + 25, neck);
   g.dimension(
     'Chest including selected wearing ease',

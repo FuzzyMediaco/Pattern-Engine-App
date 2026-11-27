@@ -1,9 +1,15 @@
 import { GraphBuilder, rim, type EdgeRef } from './graphBuilder';
 import { sampleCatalogOutline } from './catalogDrawing';
+const outlines = new WeakMap<GraphBuilder['pieces'][number], { pathD: string; nodes: number[] }>();
 export function surface(g: GraphBuilder, name: string) {
   const p = g.pieces.find((piece) => piece.name === name);
   if (!p) throw new Error('Missing catalog surface: ' + name);
-  const { nodes } = sampleCatalogOutline(p.pathD);
+  let cached = outlines.get(p);
+  if (!cached || cached.pathD !== p.pathD) {
+    cached = { pathD: p.pathD, nodes: sampleCatalogOutline(p.pathD).nodes };
+    outlines.set(p, cached);
+  }
+  const { nodes } = cached;
   return {
     p,
     n: nodes.length - 1,

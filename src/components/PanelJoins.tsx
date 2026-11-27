@@ -16,7 +16,7 @@ export default function PanelJoins({
   if (panels.length < 2) return null;
   const candidate = { a: left.panel, edgeA: left.edge, b: right.panel, edgeB: right.edge };
   const problem = joinError(panels, joins, candidate);
-  const control = 'block w-full min-w-0 rounded-md border border-[#DFC6D3] bg-white p-1.5 text-xs';
+  const control = 'block w-full min-w-0 rounded-md border border-edge bg-paper p-1.5 text-xs';
   function selector(which: 'First' | 'Second', value: typeof left, change: typeof setLeft) {
     const edgeOptions = panels[value.panel] ? panelEdges(panels[value.panel]) : [];
     return (
@@ -51,9 +51,9 @@ export default function PanelJoins({
     );
   }
   return (
-    <fieldset className="min-w-0 space-y-2 border-t border-[#EADFE6] pt-2">
+    <fieldset className="min-w-0 space-y-2 border-t border-line pt-2">
       <legend className="text-xs font-semibold">Panel joins</legend>
-      <p className="text-xs text-[#6E5A67]">
+      <p className="text-xs text-muted">
         Pick the two stitch edges that meet. Each join adds matching labels to the printout and a
         step to the sewing guide.
       </p>
@@ -77,12 +77,20 @@ export default function PanelJoins({
         {selector('First', left, setLeft)}
         {selector('Second', right, setRight)}
       </div>
-      {problem && <p className="text-xs text-[#6E5A67]">{problem}</p>}
+      {problem && <p className="text-xs text-muted">{problem}</p>}
       <button
         type="button"
         disabled={!!problem}
-        className="rounded-lg border border-[#C7AAB9] bg-white px-3 py-2 text-xs disabled:opacity-45"
-        onClick={() => onChange({ ...spec, panelJoins: [...joins, candidate] })}
+        className="rounded-lg border border-edge bg-paper px-3 py-2 text-xs disabled:opacity-45"
+        onClick={() => {
+          const customPieces = panels.map((panel,index) => {
+            if (index !== candidate.a && index !== candidate.b) return panel;
+            const edgeTreatments = { ...panel.edgeTreatments };
+            delete edgeTreatments[index === candidate.a ? candidate.edgeA : candidate.edgeB];
+            return {...panel,edgeTreatments};
+          });
+          onChange({ ...spec, customPieces, panelJoins: [...joins, candidate] });
+        }}
       >
         Add seam join
       </button>

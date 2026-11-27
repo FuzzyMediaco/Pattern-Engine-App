@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useEffect, useRef, useState } from 'react';
 import { FolderOpen, Layers, MessageSquare, PanelRightOpen, Scissors } from 'lucide-react';
-import brandSymbol from '../public/brand-symbol.svg?inline';
+import wordmark from '../brand/pattern-engine/wordmark-horizontal.svg?inline';
+import reversedWordmark from '../brand/pattern-engine/wordmark-horizontal-reversed.svg?inline';
 import { AdaptiveQuizModal } from './components/AdaptiveQuizModal';
 import { DraftingCanvas } from './components/DraftingCanvas';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -9,9 +10,12 @@ import { LocalLibrary } from './components/LocalLibrary';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 import { useOnlineStatus } from './hooks/usePWAInstall';
 import { TechPackView } from './components/TechPackView';
+import { formatLength } from './local/intakeDimensions';
+import { getRecipeInfo } from './local/recipeInfo';
 import { processLocalIntake } from './local/intake';
 import { listPatterns, savePattern } from './local/library';
 import { runDraftJob } from './local/draftClient';
+import { exportBlockers } from './utils/exportReadiness';
 import { renderAssemblyPreview } from './utils/assemblyPreview';
 import type {
   ConfirmedDraftSpec,
@@ -38,6 +42,7 @@ function PatternEngineStudio() {
   const [mobilePane, setMobilePane] = useState<MobilePane>('intake');
   const [isStudioOpen, setIsStudioOpen] = useState(true);
   const [unitSystem, setUnitSystem] = useState<UnitSystem>('in');
+  const [printedPattern, setPrintedPattern] = useState<string | null>(null);
   const [paperFormat, setPaperFormat] = useState<PaperFormat>('letter');
   const [proficiencyLevel, setProficiencyLevel] = useState(4);
   const [showQuickOptions, setShowQuickOptions] = useState(true);
@@ -54,83 +59,10 @@ function PatternEngineStudio() {
   const [savedPatterns, setSavedPatterns] = useState<UniversalPatternBundle[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [lastTurnPayload, setLastTurnPayload] = useState<IntakeTurn | null>(null);
+  const printBlockers = useMemo(() => activePattern ? exportBlockers(activePattern) : [], [activePattern]);
   const job = useRef<AbortController | null>(null);
   const session = useRef(0);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-  // Compositor-only cursor-following mauve orb ref (no React re-renders per mousemove)
-  const cursorOrbRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    const orb = cursorOrbRef.current;
-    if (!orb || typeof window === 'undefined') return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      orb.style.transform = `translate3d(${Math.round(window.innerWidth * 0.45)}px, ${Math.round(
-        window.innerHeight * 0.35,
-      )}px, 0)`;
-      return;
-    }
-
-    let targetX = window.innerWidth * 0.48;
-    let targetY = window.innerHeight * 0.34;
-    let currentX = targetX;
-    let currentY = targetY;
-    let rafId = 0;
-    let active = false;
-
-    const tick = () => {
-      const dx = targetX - currentX;
-      const dy = targetY - currentY;
-      currentX += dx * 0.085;
-      currentY += dy * 0.085;
-      orb.style.transform = `translate3d(${currentX.toFixed(1)}px, ${currentY.toFixed(1)}px, 0)`;
-
-      if (Math.abs(dx) > 0.35 || Math.abs(dy) > 0.35) {
-        rafId = window.requestAnimationFrame(tick);
-      } else {
-        active = false;
-      }
-    };
-
-    const scheduleTick = () => {
-      if (!active) {
-        active = true;
-        rafId = window.requestAnimationFrame(tick);
-      }
-    };
-
-    const handlePointerMove = (e: PointerEvent) => {
-      targetX = e.clientX;
-      targetY = e.clientY;
-      scheduleTick();
-    };
-
-    orb.style.transform = `translate3d(${currentX.toFixed(1)}px, ${currentY.toFixed(1)}px, 0)`;
-    window.addEventListener('pointermove', handlePointerMove, { passive: true });
-    return () => {
-      window.removeEventListener('pointermove', handlePointerMove);
-      if (rafId) window.cancelAnimationFrame(rafId);
-    };
-  }, []);
-
-  // Chat-reactive drift coordinates & warmth for the secondary ambient mauve gradient
-  const chatAmbientTransform = useMemo(() => {
-    const step = messages.length % 6;
-    const offsets = [
-      { x: 6, y: 12, scale: 1.0 },
-      { x: 22, y: 4, scale: 1.07 },
-      { x: 38, y: 20, scale: 1.12 },
-      { x: 18, y: 34, scale: 1.05 },
-      { x: 46, y: 10, scale: 1.1 },
-      { x: 12, y: 26, scale: 1.03 },
-    ];
-    const current = offsets[step];
-    const boostScale = isSending || isDrafting ? current.scale + 0.14 : current.scale;
-    return {
-      transform: `translate3d(${current.x}vw, ${current.y}vh, 0) scale(${boostScale})`,
-      opacity: isSending || isDrafting ? 0.92 : 0.68,
-    };
-  }, [messages.length, isSending, isDrafting]);
 
   function showToast(message: string) {
     clearTimeout(toastTimer.current);
@@ -174,6 +106,7 @@ function PatternEngineStudio() {
     setRejectionCount(0);
     setShowQuizFailsafe(false);
     setPendingSpec(null);
+    setPrintedPattern(null);
     setDraftError(null);
     setLastTurnPayload(null);
     setSelectedPieceKey(null);
@@ -215,7 +148,10 @@ function PatternEngineStudio() {
       setSelectedPieceKey(null);
       setPendingSpec(null);
       setIsStudioOpen(true);
-      setMobilePane('canvas');
+      if (spec) {
+        setPrintedPattern(null);
+        setMobilePane('canvas');
+      }
       showToast(spec ? 'Drafted ' + pattern.title : 'Updated sewing instructions.');
       await persist(pattern, false);
     } catch (error) {
@@ -305,7 +241,12 @@ function PatternEngineStudio() {
     unitSystem,
     onUnitSystemChange: (unit: UnitSystem) => {
       setUnitSystem(unit);
-      setPendingSpec((spec) => (spec ? { ...spec, unitSystem: unit } : null));
+      setPendingSpec(spec => {
+        if (!spec) return null;
+        const dimensions = getRecipeInfo(spec.constructionId)?.dimensions;
+        const summary = dimensions?.map(axis => formatLength(spec.scaleMm[axis] ?? 0, unit) + ' ' + axis).join(' × ');
+        return { ...spec, unitSystem:unit, targetDimensionsSummary:summary || spec.targetDimensionsSummary };
+      });
     },
     proficiencyLevel,
     onProficiencyLevelChange: setProficiencyLevel,
@@ -335,103 +276,57 @@ function PatternEngineStudio() {
   };
 
   return (
-    <div className="relative min-h-screen flex flex-col bg-[#FDFBFC] text-[#271C24] overflow-x-clip">
-      {/* Global Soft Flowing Mauve Cursor-Following & Chat-Reactive Gradient Layer */}
-      <div aria-hidden="true" className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
-        {/* Top-right warm atelier rose-mauve wash */}
-        <div
-          className="absolute -top-36 right-[-10%] w-[640px] h-[640px] rounded-full"
-          style={{
-            background:
-              'radial-gradient(circle, rgba(214, 168, 190, 0.22) 0%, rgba(244, 224, 234, 0.1) 48%, rgba(253, 251, 252, 0) 75%)',
-          }}
-        />
-
-        {/* Chat-reactive flowing mauve orb */}
-        <div
-          className="absolute top-0 left-0 w-[560px] h-[560px] rounded-full transition-all duration-1000 ease-out"
-          style={{
-            transform: chatAmbientTransform.transform,
-            opacity: chatAmbientTransform.opacity,
-            background:
-              'radial-gradient(circle, rgba(186, 126, 158, 0.2) 0%, rgba(235, 203, 220, 0.12) 45%, rgba(253, 251, 252, 0) 72%)',
-          }}
-        />
-
-        {/* Bottom-left soft dusty blush wash */}
-        <div
-          className="absolute -bottom-44 -left-24 w-[520px] h-[520px] rounded-full transition-transform duration-1000 ease-out"
-          style={{
-            transform: isStudioOpen
-              ? 'translate3d(0, 0, 0)'
-              : 'translate3d(18vw, -6vh, 0) scale(1.08)',
-            background:
-              'radial-gradient(circle, rgba(226, 186, 206, 0.2) 0%, rgba(248, 236, 242, 0.1) 50%, rgba(253, 251, 252, 0) 76%)',
-          }}
-        />
-
-        {/* Smooth cursor-following mauve aura (compositor-only translate3d) */}
-        <div
-          ref={cursorOrbRef}
-          className="fixed top-0 left-0 w-[560px] h-[560px] -ml-[280px] -mt-[280px] rounded-full will-change-transform"
-          style={{
-            background:
-              'radial-gradient(circle, rgba(157, 92, 122, 0.18) 0%, rgba(221, 175, 198, 0.11) 40%, rgba(253, 251, 252, 0) 70%)',
-          }}
-        />
-      </div>
-
-      {/* Strict 3-Zone Top Bar */}
-      <header className="sticky top-0 z-30 bg-white/95 border-b border-[#EADFE6] px-4 md:px-6 h-14 flex items-center justify-between gap-4 md:gap-8">
+    <div className="studio-app relative min-h-screen flex flex-col bg-canvas text-ink overflow-x-clip">
+      <a className="studio-skip" href="#main-content">Skip to workspace</a>
+      <header className="studio-header sticky top-0 z-30 bg-paper/95 border-b border-line px-4 md:px-6 h-14 flex items-center justify-between gap-4 md:gap-8">
         <button
           type="button"
+          aria-current={activeTab === 'studio' && mobilePane === 'intake' ? 'page' : undefined}
           onClick={() => {
             setActiveTab('studio');
             setMobilePane('intake');
           }}
-          className="inline-flex items-center gap-2 text-base md:text-lg font-display font-bold tracking-tight text-[#271C24] whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 text-base md:text-lg font-display font-bold tracking-tight text-ink whitespace-nowrap shrink-0"
         >
-          <img
-            src={brandSymbol}
-            alt=""
-            aria-hidden="true"
-            width="28"
-            height="28"
-            className="h-7 w-7 shrink-0 object-contain"
-          />
-          <span>Pattern Engine</span>
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcSet={reversedWordmark} />
+            <img src={wordmark} alt="Pattern Engine" className="studio-wordmark" width="164" height="35" />
+          </picture>
         </button>
 
-        <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[#6E5A67]">
+        <nav aria-label="Main navigation" className="hidden md:flex items-center gap-6 text-sm font-medium text-muted">
           <button
             type="button"
+            aria-current={activeTab === 'studio' ? 'page' : undefined}
             onClick={() => setActiveTab('studio')}
             className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors ${
               activeTab === 'studio'
-                ? 'border-[#9D5C7A] text-[#271C24]'
-                : 'border-transparent hover:text-[#271C24]'
+                ? 'border-accent text-ink'
+                : 'border-transparent hover:text-ink'
             }`}
           >
             Drafting Studio
           </button>
           <button
             type="button"
+            aria-current={activeTab === 'techpack' ? 'page' : undefined}
             onClick={() => setActiveTab('techpack')}
             className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors ${
               activeTab === 'techpack'
-                ? 'border-[#9D5C7A] text-[#271C24]'
-                : 'border-transparent hover:text-[#271C24]'
+                ? 'border-accent text-ink'
+                : 'border-transparent hover:text-ink'
             }`}
           >
             Tech Pack
           </button>
           <button
             type="button"
+            aria-current={activeTab === 'library' ? 'page' : undefined}
             onClick={() => setActiveTab('library')}
             className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors ${
               activeTab === 'library'
-                ? 'border-[#9D5C7A] text-[#271C24]'
-                : 'border-transparent hover:text-[#271C24]'
+                ? 'border-accent text-ink'
+                : 'border-transparent hover:text-ink'
             }`}
           >
             Library &amp; QA
@@ -443,7 +338,7 @@ function PatternEngineStudio() {
             <button
               type="button"
               onClick={() => setIsStudioOpen(true)}
-              className="hidden md:inline-flex min-h-[34px] px-3 items-center gap-1.5 text-xs font-medium bg-[#F9F4F7] border border-[#EADFE6] text-[#7C3F5B] rounded-xl hover:border-[#9D5C7A] transition-colors"
+              className="hidden md:inline-flex min-h-[34px] px-3 items-center gap-1.5 text-xs font-medium bg-tinted border border-line text-berry rounded-xl hover:border-accent transition-colors"
             >
               <PanelRightOpen className="w-3.5 h-3.5" />
               <span>Show Studio Grid</span>
@@ -453,7 +348,7 @@ function PatternEngineStudio() {
             <a
               href="./Pattern-Engine.html"
               download="Pattern-Engine.html"
-              className="rounded-lg border border-[#EADFE6] bg-white px-3 py-2 text-xs font-medium text-[#7C3F5B]"
+              className="rounded-lg border border-line bg-paper px-3 py-2 text-xs font-medium text-berry"
             >
               Offline app
             </a>
@@ -462,12 +357,22 @@ function PatternEngineStudio() {
         </div>
       </header>
 
+      <div className="studio-context">
+        <div><p className="studio-context-label">{activeTab === 'library' ? 'On this device' : activeTab === 'techpack' ? 'Construction guide' : 'Sewing workspace'}</p>
+        <h1>{activeTab==='library'?'Pattern library':activeTab==='techpack'?'Sewing instructions':pendingSpec?'Prepare your pattern':activePattern?activePattern.title:'Drafting studio'}</h1></div>
+        {activeTab==='studio' && <ol aria-label="Project progress" className="studio-progress">
+          {['Project','Measurements','Preview','Print'].map((name,index)=>{
+            const stage=pendingSpec?1:activePattern?(printedPattern===activePattern.id?3:2):0;
+            return <li key={name} aria-current={index===stage?'step':undefined} data-complete={index<stage}>{name}</li>;
+          })}
+        </ol>}
+      </div>
       {/* Main Content */}
-      <main className="relative z-10 flex-1 max-w-[1440px] w-full mx-auto px-3 md:px-6 py-4 pb-20 md:pb-6">
+      <main id="main-content" className="studio-main relative z-10 flex-1 max-w-[1440px] w-full mx-auto px-4 md:px-6 py-4 pb-20 md:pb-6">
         {/* Desktop Studio Split / Chat-Only Focus Mode */}
         <div className={`${activeTab === 'studio' ? 'block' : 'hidden'} h-full`}>
           {isStudioOpen ? (
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 md:h-[calc(100vh-7.5rem)]">
+            <div className="studio-split grid grid-cols-1 md:grid-cols-12 gap-4 md:h-[calc(100vh-7.5rem)]">
               <div
                 className={`md:col-span-5 lg:col-span-4 h-[calc(100vh-9.5rem)] md:h-full ${
                   mobilePane === 'intake' ? 'block' : 'hidden md:block'
@@ -486,6 +391,9 @@ function PatternEngineStudio() {
                   isDrafting={isDrafting}
                   draftStageText="Calculating pieces, seam lengths and assembly diagrams on this device…"
                   paperFormat={paperFormat}
+                  onChooseProject={() => setIsQuizOpen(true)}
+                  onPrinted={setPrintedPattern}
+                  blockers={printBlockers}
                   selectedPieceKey={selectedPieceKey}
                   onSelectPieceKey={setSelectedPieceKey}
                   onPaperFormatChange={setPaperFormat}
@@ -514,7 +422,7 @@ function PatternEngineStudio() {
               : 'hidden'
           }
         >
-          <TechPackView pattern={activePattern} />
+          <TechPackView pattern={activePattern} blockers={printBlockers} level={proficiencyLevel} onLevelChange={setProficiencyLevel} onUpdateGuide={() => void generate()} busy={isDrafting} onStart={() => {setActiveTab('studio');setMobilePane('intake');}} />
         </div>
 
         {/* Local projects and comparisons */}
@@ -536,15 +444,16 @@ function PatternEngineStudio() {
       </main>
 
       {/* Mobile Bottom Thumb Bar (<= 15% sticky height cap) */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 border-t border-[#EADFE6] grid grid-cols-4 h-14">
+      <nav aria-label="Mobile navigation" className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-paper/95 border-t border-line grid grid-cols-4 h-14">
         <button
           type="button"
+          aria-current={activeTab === 'studio' && mobilePane === 'intake' ? 'page' : undefined}
           onClick={() => {
             setActiveTab('studio');
             setMobilePane('intake');
           }}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
-            activeTab === 'studio' && mobilePane === 'intake' ? 'text-[#7C3F5B]' : 'text-[#6E5A67]'
+          className={`flex flex-col items-center justify-center gap-0.5 text-xs font-medium ${
+            activeTab === 'studio' && mobilePane === 'intake' ? 'text-berry' : 'text-muted'
           }`}
         >
           <MessageSquare className="w-4 h-4" />
@@ -558,8 +467,8 @@ function PatternEngineStudio() {
             setIsStudioOpen(true);
             setMobilePane('canvas');
           }}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
-            activeTab === 'studio' && mobilePane === 'canvas' ? 'text-[#7C3F5B]' : 'text-[#6E5A67]'
+          className={`flex flex-col items-center justify-center gap-0.5 text-xs font-medium ${
+            activeTab === 'studio' && mobilePane === 'canvas' ? 'text-berry' : 'text-muted'
           }`}
         >
           <Scissors className="w-4 h-4" />
@@ -568,12 +477,13 @@ function PatternEngineStudio() {
 
         <button
           type="button"
+          aria-current={activeTab === 'techpack' && mobilePane === 'techpack' ? 'page' : undefined}
           onClick={() => {
             setActiveTab('techpack');
             setMobilePane('techpack');
           }}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
-            activeTab === 'techpack' ? 'text-[#7C3F5B]' : 'text-[#6E5A67]'
+          className={`flex flex-col items-center justify-center gap-0.5 text-xs font-medium ${
+            activeTab === 'techpack' ? 'text-berry' : 'text-muted'
           }`}
         >
           <Layers className="w-4 h-4" />
@@ -582,12 +492,13 @@ function PatternEngineStudio() {
 
         <button
           type="button"
+          aria-current={activeTab === 'library' && mobilePane === 'library' ? 'page' : undefined}
           onClick={() => {
             setActiveTab('library');
             setMobilePane('library');
           }}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
-            activeTab === 'library' ? 'text-[#7C3F5B]' : 'text-[#6E5A67]'
+          className={`flex flex-col items-center justify-center gap-0.5 text-xs font-medium ${
+            activeTab === 'library' ? 'text-berry' : 'text-muted'
           }`}
         >
           <FolderOpen className="w-4 h-4" />
@@ -615,7 +526,7 @@ function PatternEngineStudio() {
       <OfflineIndicator />
 
       {toastMessage && (
-        <div className="fixed bottom-16 md:bottom-5 right-4 z-50 bg-[#3A2431] text-white border border-[#9D5C7A]/40 text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg max-w-sm">
+        <div role="status" className="fixed bottom-16 md:bottom-5 right-4 z-50 bg-fixed-plum text-white border border-accent/40 text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg max-w-sm">
           {toastMessage}
         </div>
       )}

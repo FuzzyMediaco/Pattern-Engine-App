@@ -31,8 +31,10 @@ import {
   pieceDrawing,
   tileCounts,
   sheetRowLabel,
+  sheetHeader,
 } from '../utils/patternExporter';
 import { renderAssemblyPreview } from '../utils/assemblyPreview';
+import { PrintStatus } from './PrintStatus';
 import { Object3DViewer } from './Object3DViewer';
 
 type StudioViewMode = 'split' | '2d' | '3d';
@@ -49,6 +51,9 @@ interface Props {
   savedPatterns: UniversalPatternBundle[];
   onSelectSavedPattern: (pattern: UniversalPatternBundle) => void;
   onCollapseStudio?: () => void;
+  onChooseProject: () => void;
+  onPrinted: (patternId: string) => void;
+  blockers: string[];
 }
 
 export const DraftingCanvas: React.FC<Props> = ({
@@ -63,11 +68,15 @@ export const DraftingCanvas: React.FC<Props> = ({
   savedPatterns,
   onSelectSavedPattern,
   onCollapseStudio,
+  onChooseProject,
+  onPrinted,
+  blockers,
 }) => {
-  const [viewMode, setViewMode] = useState<StudioViewMode>('split');
+  const [viewMode, setViewMode] = useState<StudioViewMode>('2d');
   const [preferMultiSize, setMultiSize] = useState(true);
   const [showSeamAllowance, setShowSeamAllowance] = useState(true);
   const [showTileGrid, setShowTileGrid] = useState(false);
+  const [moreTools, setMoreTools] = useState(false);
   const [zoom, setZoom] = useState(1);
   const previewDialog = useRef<HTMLDialogElement | null>(null);
   const [previewAngle, setPreviewAngle] = useState({ id: '', index: 0 });
@@ -100,7 +109,7 @@ export const DraftingCanvas: React.FC<Props> = ({
     const targetEl = svgContainerRef.current.querySelector(`[data-piece-key="${CSS.escape(selectedPieceKey)}"]`);
     if (targetEl && typeof (targetEl as Element).scrollIntoView === 'function') {
       (targetEl as Element).scrollIntoView({
-        behavior: 'smooth',
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
         block: 'nearest',
         inline: 'nearest',
       });
@@ -140,25 +149,25 @@ export const DraftingCanvas: React.FC<Props> = ({
 
   if (isDrafting) {
     return (
-      <div className="h-full min-h-[480px] drafting-grid border border-[#EADFE6] rounded-2xl flex flex-col items-center justify-center p-8 text-center shadow-xs">
-        <div className="w-12 h-12 rounded-2xl border border-[#EADFE6] bg-white flex items-center justify-center mb-4 shadow-xs">
-          <div className="w-5 h-5 border-2 border-[#9D5C7A] border-t-transparent rounded-full animate-spin" />
+      <div className="h-full min-h-[480px] drafting-grid border border-line rounded-2xl flex flex-col items-center justify-center p-8 text-center shadow-xs">
+        <div className="w-12 h-12 rounded-2xl border border-line bg-paper flex items-center justify-center mb-4 shadow-xs">
+          <div className="w-5 h-5 border-2 border-accent border-t-transparent rounded-full animate-spin" />
         </div>
-        <h3 className="text-base font-display font-semibold text-[#271C24]">
-          Drafting True-Scale Pattern &amp; 3D Model
+        <h3 className="text-base font-display font-semibold text-ink">
+          Drawing your pattern pieces
         </h3>
-        <p className="text-sm text-[#6E5A67] mt-1 max-w-md">{draftStageText}</p>
+        <p className="text-sm text-muted mt-1 max-w-md">{draftStageText}</p>
       </div>
     );
   }
 
   if (!pattern || !packed) {
     return (
-      <div className="h-full min-h-[480px] drafting-grid border border-[#EADFE6] rounded-2xl relative flex flex-col items-center justify-center p-8 text-center shadow-xs">
+      <div className="h-full min-h-[480px] drafting-grid border border-line rounded-2xl relative flex flex-col items-center justify-center p-8 text-center shadow-xs">
         {onCollapseStudio && (
           <button
             onClick={onCollapseStudio}
-            className="absolute top-3.5 right-3.5 min-h-[36px] px-3 py-1.5 rounded-xl bg-white/95 border border-[#EADFE6] text-xs font-medium text-[#6E5A67] hover:text-[#7C3F5B] hover:border-[#9D5C7A] flex items-center gap-1.5 shadow-xs transition-colors"
+            className="absolute top-3.5 right-3.5 min-h-[36px] px-3 py-1.5 rounded-xl bg-paper/95 border border-line text-xs font-medium text-muted hover:text-berry hover:border-accent flex items-center gap-1.5 shadow-xs transition-colors"
             title="Hide drafting grid to focus on chat"
           >
             <PanelRightClose className="w-3.5 h-3.5" />
@@ -166,29 +175,35 @@ export const DraftingCanvas: React.FC<Props> = ({
           </button>
         )}
 
-        <div className="max-w-md space-y-3 bg-white/95 border border-[#EADFE6] rounded-2xl p-6 shadow-sm">
-          <h3 className="text-base font-display font-semibold text-[#271C24]">
-            Drafting &amp; 3D Atelier Ready
+        <div className="max-w-md space-y-3 bg-paper/95 border border-line rounded-2xl p-6 shadow-sm">
+          <svg viewBox="0 0 160 92" width="160" height="92" className="mx-auto" role="img" aria-label="A pattern piece with a cut edge, a stitching line and a grain arrow">
+            <path d="M29 75 L35 27 Q59 32 70 12 L121 24 L131 78 Z" fill="var(--mauve-soft)" stroke="var(--mauve-accent-deep)" strokeWidth="2"/>
+            <path d="M35 70 L40 33 Q61 37 73 18 L116 29 L125 72 Z" fill="none" stroke="var(--mauve-accent)" strokeDasharray="4 3"/>
+            <path d="M74 60 L82 31 M70 53 L74 60 L80 56 M76 36 L82 31 L85 38" fill="none" stroke="var(--mauve-accent-deep)" strokeWidth="1.5"/>
+          </svg>
+          <h3 className="text-base font-display font-semibold text-ink">
+            Your pattern pieces
           </h3>
-          <p className="text-sm text-[#6E5A67] leading-relaxed">
-            Describe your project in Intake or open the guided quiz to choose a shape, measurements and fabric.
+          <p className="text-sm text-muted leading-relaxed">
+            After you enter measurements, the pieces appear here at print scale.
           </p>
-          <div className="pt-2 border-t border-[#EADFE6] text-xs text-[#6E5A67]">
-            Includes multi-size &amp; single-size lines · interactive 3D model · finished preview · tiled PDF
+          <div className="pt-2 border-t border-line text-xs text-muted">
+            Print at 100% and measure the calibration square before cutting.
           </div>
 
+          <div className="md:hidden"><button type="button" className="studio-primary" onClick={onChooseProject}>Choose a project</button></div>
           {savedPatterns.length > 0 && (
-            <div className="pt-3 border-t border-[#EADFE6] text-left space-y-2">
-              <div className="text-xs font-medium text-[#271C24]">Recent Saved Patterns</div>
+            <div className="pt-3 border-t border-line text-left space-y-2">
+              <div className="text-xs font-medium text-ink">Recent Saved Patterns</div>
               <div className="space-y-1.5 max-h-40 overflow-y-auto">
                 {savedPatterns.slice(0, 5).map((sp) => (
                   <button
                     key={sp.id}
                     onClick={() => onSelectSavedPattern(sp)}
-                    className="w-full text-left px-3 py-2 rounded-xl border border-[#EADFE6] bg-[#FDFBFC] hover:border-[#9D5C7A] hover:bg-[#FAF1F5]/50 transition-colors flex items-center justify-between gap-2 text-xs"
+                    className="w-full text-left px-3 py-2 rounded-xl border border-line bg-canvas hover:border-accent hover:bg-soft/50 transition-colors flex items-center justify-between gap-2 text-xs"
                   >
-                    <span className="font-medium text-[#271C24] truncate">{sp.title}</span>
-                    <span className="text-[#6E5A67] font-mono tabular-nums shrink-0">
+                    <span className="font-medium text-ink truncate">{sp.title}</span>
+                    <span className="text-muted font-mono tabular-nums shrink-0">
                       {sp.pieces.length} pcs
                     </span>
                   </button>
@@ -202,9 +217,14 @@ export const DraftingCanvas: React.FC<Props> = ({
   }
 
   const handleDownloadSvg = () => {
-    const svg = buildStandaloneSvg(pattern, { multiSize, showSeamAllowance });
-    const slug = pattern.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 50);
-    downloadTextFile(`${slug || 'pattern'}.svg`, svg, 'image/svg+xml');
+    setPrintError('');
+    try {
+      const svg = buildStandaloneSvg(pattern, { multiSize, showSeamAllowance });
+      const slug = pattern.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 50);
+      downloadTextFile(`${slug || 'pattern'}.svg`, svg, 'image/svg+xml');
+    } catch (error) {
+      setPrintError(error instanceof Error ? error.message : 'Unable to create the SVG.');
+    }
   };
 
   const handlePrint = async () => {
@@ -213,6 +233,7 @@ export const DraftingCanvas: React.FC<Props> = ({
     setPrintError('');
     try {
       await exportPatternPdf(pattern, paperFormat, { multiSize, showSeamAllowance });
+      onPrinted(pattern.id);
     } catch (error) {
       setPrintError(error instanceof Error ? error.message : 'Unable to create the PDF.');
     } finally {
@@ -221,19 +242,20 @@ export const DraftingCanvas: React.FC<Props> = ({
   };
 
   return (
-    <div className="flex flex-col h-full bg-white border border-[#EADFE6] rounded-2xl overflow-hidden shadow-xs">
+    <div className="flex flex-col h-full bg-paper border border-line rounded-2xl overflow-hidden shadow-xs">
       {/* Canvas Control Bar */}
-      <div className="px-3.5 py-2.5 border-b border-[#EADFE6] bg-[#FDFBFC] flex flex-wrap items-center justify-between gap-2">
+      <div className="canvas-tools px-3.5 py-2.5 border-b border-line bg-canvas flex flex-wrap items-center justify-between gap-2" data-expanded={moreTools}>
         <div className="flex flex-wrap items-center gap-1.5">
           {/* 2D / 3D / Split View Mode Switcher */}
-          <div className="flex items-center p-0.5 bg-[#F4EBF0] rounded-xl border border-[#EADFE6]">
+          <div className="flex items-center p-0.5 bg-soft rounded-xl border border-line">
             <button
+              data-split-button
               aria-pressed={viewMode === 'split'}
               onClick={() => setViewMode('split')}
               className={`min-h-[32px] px-2.5 py-1 text-xs font-medium rounded-lg transition-colors whitespace-nowrap flex items-center gap-1 ${
                 viewMode === 'split'
-                  ? 'bg-white text-[#7C3F5B] shadow-xs'
-                  : 'text-[#6E5A67] hover:text-[#271C24]'
+                  ? 'bg-paper text-berry shadow-xs'
+                  : 'text-muted hover:text-ink'
               }`}
               title="View 2D pattern and 3D model side-by-side"
             >
@@ -245,36 +267,38 @@ export const DraftingCanvas: React.FC<Props> = ({
               onClick={() => setViewMode('2d')}
               className={`min-h-[32px] px-2.5 py-1 text-xs font-medium rounded-lg transition-colors whitespace-nowrap flex items-center gap-1 ${
                 viewMode === '2d'
-                  ? 'bg-white text-[#7C3F5B] shadow-xs'
-                  : 'text-[#6E5A67] hover:text-[#271C24]'
+                  ? 'bg-paper text-berry shadow-xs'
+                  : 'text-muted hover:text-ink'
               }`}
             >
               <Scissors className="w-3 h-3" />
-              <span>2D Pattern</span>
+              <span>Pattern pieces</span>
             </button>
             <button
               aria-pressed={viewMode === '3d'}
               onClick={() => setViewMode('3d')}
               className={`min-h-[32px] px-2.5 py-1 text-xs font-medium rounded-lg transition-colors whitespace-nowrap flex items-center gap-1 ${
                 viewMode === '3d'
-                  ? 'bg-white text-[#7C3F5B] shadow-xs'
-                  : 'text-[#6E5A67] hover:text-[#271C24]'
+                  ? 'bg-paper text-berry shadow-xs'
+                  : 'text-muted hover:text-ink'
               }`}
             >
               <Box className="w-3 h-3" />
-              <span>3D Model</span>
+              <span>Assembly</span>
             </button>
           </div>
 
+          <button type="button" className="md:hidden rounded-lg border border-line bg-paper px-2 text-xs" aria-expanded={moreTools} onClick={()=>setMoreTools(value=>!value)}>Options</button>
+          <div className="canvas-more flex flex-wrap items-center gap-1.5">
           {hasGrades ? (
-            <div className="flex items-center p-0.5 bg-[#F4EBF0] rounded-xl">
+            <div className="flex items-center p-0.5 bg-soft rounded-xl">
               <button
                 aria-pressed={multiSize}
                 onClick={() => setMultiSize(true)}
                 className={`min-h-[32px] px-2.5 py-1 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
                   multiSize
-                    ? 'bg-white text-[#271C24] shadow-xs'
-                    : 'text-[#6E5A67] hover:text-[#271C24]'
+                    ? 'bg-paper text-ink shadow-xs'
+                    : 'text-muted hover:text-ink'
                 }`}
               >
                 Multi-Size
@@ -284,15 +308,15 @@ export const DraftingCanvas: React.FC<Props> = ({
                 onClick={() => setMultiSize(false)}
                 className={`min-h-[32px] px-2.5 py-1 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
                   !multiSize
-                    ? 'bg-white text-[#271C24] shadow-xs'
-                    : 'text-[#6E5A67] hover:text-[#271C24]'
+                    ? 'bg-paper text-ink shadow-xs'
+                    : 'text-muted hover:text-ink'
                 }`}
               >
                 Single ({pattern.baseSize})
               </button>
             </div>
           ) : (
-            <span className="rounded-xl border border-[#EADFE6] bg-white px-2.5 py-2 text-xs text-[#6E5A67]">
+            <span className="rounded-xl border border-line bg-paper px-2.5 py-2 text-xs text-muted">
               Size {pattern.baseSize}
             </span>
           )}
@@ -301,12 +325,12 @@ export const DraftingCanvas: React.FC<Props> = ({
             onClick={() => setShowSeamAllowance((v) => !v)}
             className={`min-h-[34px] px-2.5 py-1 text-xs font-medium rounded-xl border transition-colors flex items-center gap-1.5 whitespace-nowrap ${
               showSeamAllowance
-                ? 'border-[#9D5C7A] bg-[#FAF1F5] text-[#7C3F5B]'
-                : 'border-[#EADFE6] bg-white text-[#6E5A67]'
+                ? 'border-accent bg-soft text-berry'
+                : 'border-line bg-paper text-muted'
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
-            <span>SA {pattern.seamAllowanceMm}mm</span>
+            <span>Seam allowance · {pattern.seamAllowanceMm} mm</span>
           </button>
 
           <button
@@ -314,22 +338,24 @@ export const DraftingCanvas: React.FC<Props> = ({
             onClick={() => setShowTileGrid((v) => !v)}
             className={`min-h-[34px] px-2.5 py-1 text-xs font-medium rounded-xl border transition-colors flex items-center gap-1.5 whitespace-nowrap ${
               showTileGrid
-                ? 'border-[#9D5C7A] bg-[#FAF1F5] text-[#7C3F5B]'
-                : 'border-[#EADFE6] bg-white text-[#6E5A67]'
+                ? 'border-accent bg-soft text-berry'
+                : 'border-line bg-paper text-muted'
             }`}
           >
             <Grid className="w-3.5 h-3.5" />
             <span>Tiles</span>
           </button>
+          </div>
         </div>
 
         {/* Print Paper + Export Actions + Studio Collapse */}
         <div className="flex flex-wrap items-center gap-1.5">
           <select
+            data-detail-tool
             aria-label="Print Paper Format"
             value={paperFormat}
             onChange={(e) => onPaperFormatChange(e.target.value as PaperFormat)}
-            className="min-h-[34px] px-2.5 py-1 text-xs font-medium bg-white border border-[#EADFE6] rounded-xl text-[#271C24] focus:outline-none focus:border-[#9D5C7A]"
+            className="min-h-[34px] px-2.5 py-1 text-xs font-medium bg-paper border border-line rounded-xl text-ink focus:outline-none focus:border-accent"
           >
             <option value="letter">US Letter</option>
             <option value="a4">A4 (Tiled)</option>
@@ -337,8 +363,10 @@ export const DraftingCanvas: React.FC<Props> = ({
           </select>
 
           <button
+            disabled={blockers.length > 0}
+            data-detail-tool
             onClick={handleDownloadSvg}
-            className="min-h-[34px] px-2.5 py-1 text-xs font-medium bg-white border border-[#EADFE6] rounded-xl text-[#271C24] hover:bg-[#FAF4F7] transition-colors flex items-center gap-1 whitespace-nowrap"
+            className="min-h-[34px] px-2.5 py-1 text-xs font-medium bg-paper border border-line rounded-xl text-ink hover:bg-tinted transition-colors flex items-center gap-1 whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" />
             <span>SVG</span>
@@ -346,27 +374,29 @@ export const DraftingCanvas: React.FC<Props> = ({
 
           <button
             onClick={() => void handlePrint()}
-            disabled={isPrinting}
+            disabled={isPrinting || blockers.length > 0}
             aria-busy={isPrinting}
-            className="min-h-[34px] px-3 py-1 text-xs font-medium bg-[#9D5C7A] text-white rounded-xl hover:bg-[#7C3F5B] transition-colors flex items-center gap-1.5 whitespace-nowrap"
+            className="min-h-[34px] px-3 py-1 text-xs font-medium bg-action text-white rounded-xl hover:bg-action-hover transition-colors flex items-center gap-1.5 whitespace-nowrap"
           >
             {isPrinting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Printer className="w-3.5 h-3.5" />}
             <span>{isPrinting ? 'Preparing PDF…' : 'Print PDF'}</span>
           </button>
 
           <button
+            data-detail-tool
             onClick={() => onSavePattern(pattern)}
             title="Save to the library on this device"
-            className="min-h-[34px] px-2.5 py-1 text-xs font-medium bg-white border border-[#EADFE6] rounded-xl text-[#271C24] hover:bg-[#FAF4F7] transition-colors flex items-center gap-1"
+            className="min-h-[34px] px-2.5 py-1 text-xs font-medium bg-paper border border-line rounded-xl text-ink hover:bg-tinted transition-colors flex items-center gap-1"
           >
-            <Save className="w-3.5 h-3.5 text-[#9D5C7A]" />
+            <Save className="w-3.5 h-3.5 text-berry" />
             <span>Save</span>
           </button>
 
           {onCollapseStudio && (
             <button
               onClick={onCollapseStudio}
-              className="min-h-[34px] px-2 py-1 text-xs font-medium bg-white border border-[#EADFE6] rounded-xl text-[#6E5A67] hover:text-[#7C3F5B] hover:border-[#9D5C7A] transition-colors flex items-center gap-1"
+              className="min-h-[34px] px-2 py-1 text-xs font-medium bg-paper border border-line rounded-xl text-muted hover:text-berry hover:border-accent transition-colors flex items-center gap-1"
+              data-split-button
               title="Close drafting grid (Chat Only mode)"
             >
               <PanelRightClose className="w-3.5 h-3.5" />
@@ -375,12 +405,13 @@ export const DraftingCanvas: React.FC<Props> = ({
         </div>
       </div>
 
-      {printError && <p role="alert" className="px-4 py-2 text-xs text-[#9D2445]">{printError}</p>}
+      <PrintStatus pattern={pattern} blockers={blockers}/>
+      {printError && <p role="alert" className="px-4 py-2 text-xs text-urgent">{printError}</p>}
       {/* Main Viewport Area: Interactive 2D Pattern + Interactive 3D Object + Piece Inspector */}
-      <div className="flex-1 grid grid-cols-1 xl:grid-cols-12 min-h-[440px] overflow-hidden">
-        <div className="xl:col-span-8 flex flex-col border-b xl:border-b-0 xl:border-r border-[#EADFE6] min-h-[420px] overflow-hidden">
+      <div className="pattern-workspace flex-1 grid grid-cols-1 xl:grid-cols-12 min-h-[440px]">
+        <div className="xl:col-span-8 flex flex-col border-b xl:border-b-0 xl:border-r border-line min-h-[420px] overflow-hidden">
           {viewMode === 'split' ? (
-            <div className="flex-1 grid grid-cols-1 lg:grid-cols-2 min-h-[420px] overflow-hidden divide-y lg:divide-y-0 lg:divide-x divide-[#EADFE6]">
+            <div className="flex-1 grid grid-cols-1 lg:grid-cols-2 min-h-[420px] overflow-hidden divide-y lg:divide-y-0 lg:divide-x divide-line">
               {/* Interactive 3D Viewport */}
               <div className="min-h-[260px] lg:min-h-full relative overflow-hidden">
                 <Object3DViewer
@@ -435,18 +466,18 @@ export const DraftingCanvas: React.FC<Props> = ({
         </div>
 
         {/* Right Finished Preview + Piece & Seam Parity Inspector */}
-        <div className="xl:col-span-4 p-4 bg-[#FDFBFC] overflow-y-auto space-y-4">
+        <div className="xl:col-span-4 p-4 bg-canvas overflow-y-auto space-y-4">
           {previewUrl && (
-            <section className="space-y-2 pb-3 border-b border-[#EADFE6]">
+            <section className="space-y-2 pb-3 border-b border-line">
               <div className="flex items-center justify-between gap-2">
-                <h4 className="text-xs font-semibold text-[#271C24] flex items-center gap-1.5">
-                  <ImageIcon className="w-3.5 h-3.5 text-[#9D5C7A]" />
-                  Assembly preview
+                <h4 className="text-xs font-semibold text-ink flex items-center gap-1.5">
+                  <ImageIcon className="w-3.5 h-3.5 text-berry" />
+                  Approximate assembly
                 </h4>
                 <button
                   type="button"
                   onClick={() => setPreviewAngle({ id: pattern.id, index: (angle + 1) % 4 })}
-                  className="inline-flex items-center gap-1 rounded-md p-1.5 text-xs text-[#7C3F5B] hover:bg-[#FAF1F5]"
+                  className="inline-flex items-center gap-1 rounded-md p-1.5 text-xs text-berry hover:bg-soft"
                 >
                   <RotateCw className="w-3.5 h-3.5" /> Turn
                 </button>
@@ -454,21 +485,21 @@ export const DraftingCanvas: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => previewDialog.current?.showModal()}
-                className="relative block w-full overflow-hidden rounded-xl border border-[#EADFE6] bg-[#F9F4F6]"
+                className="relative block w-full overflow-hidden rounded-xl border border-line bg-tinted"
                 aria-label="Expand assembly preview"
               >
                 <img src={previewUrl} alt={`Assembly illustration of ${pattern.title}`} className="w-full h-40 object-contain" />
-                <Expand className="absolute bottom-2 right-2 rounded bg-white/95 p-1 w-6 h-6 text-[#7C3F5B]" />
+                <Expand className="absolute bottom-2 right-2 rounded bg-paper/95 p-1 w-6 h-6 text-berry" />
               </button>
             </section>
           )}
 
           {multiSize && Boolean(selectedPiece?.gradedContours.length) && (
-            <div className="space-y-1.5 pb-3 border-b border-[#EADFE6]">
-              <div className="text-xs font-semibold text-[#271C24]">Nested Size Key</div>
+            <div className="space-y-1.5 pb-3 border-b border-line">
+              <div className="text-xs font-semibold text-ink">Nested Size Key</div>
               <div className="grid grid-cols-3 gap-1.5 text-xs font-mono tabular-nums">
                 {(selectedPiece?.gradedContours || []).map((g) => (
-                  <div key={g.sizeLabel} className="flex items-center gap-1.5 text-[#6E5A67]">
+                  <div key={g.sizeLabel} className="flex items-center gap-1.5 text-muted">
                     <span
                       className="w-4 h-0.5 inline-block"
                       style={{
@@ -485,35 +516,35 @@ export const DraftingCanvas: React.FC<Props> = ({
           )}
 
           {selectedPiece && (
-            <div className="space-y-2 pb-3 border-b border-[#EADFE6]">
+            <div className="space-y-2 pb-3 border-b border-line">
               <div className="flex items-center justify-between gap-2">
-                <h4 className="text-sm font-display font-semibold text-[#271C24]">
+                <h4 className="text-sm font-display font-semibold text-ink">
                   {selectedPiece.name}
                 </h4>
-                <span className="text-xs font-mono tabular-nums text-[#7C3F5B]">
+                <span className="text-xs font-mono tabular-nums text-berry">
                   {selectedPiece.fabricZone}
                 </span>
               </div>
-              <div className="text-xs text-[#6E5A67] font-mono tabular-nums">
+              <div className="text-xs text-muted font-mono tabular-nums">
                 {Math.round(selectedPiece.widthMm)} × {Math.round(selectedPiece.heightMm)} mm · Cut{' '}
                 {selectedPiece.cutQty}
                 {selectedPiece.cutOnFold ? ' on fold' : ''} · {selectedPiece.notches.length} notches
               </div>
-              <p className="text-xs text-[#6E5A67] leading-relaxed">
+              <p className="text-xs text-muted leading-relaxed">
                 {selectedPiece.sewingNotes}
               </p>
             </div>
           )}
 
-          <div className="space-y-2 pb-3 border-b border-[#EADFE6]">
+          <div className="space-y-2 pb-3 border-b border-line">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-[#271C24]">
+              <span className="text-xs font-semibold text-ink">
                 Pieces ({pattern.pieces.length})
               </span>
               {selectedPieceKey && (
                 <button
                   onClick={() => onSelectPieceKey(null)}
-                  className="text-[11px] text-[#7C3F5B] hover:underline"
+                  className="text-xs text-berry hover:underline"
                 >
                   Clear highlight
                 </button>
@@ -528,8 +559,8 @@ export const DraftingCanvas: React.FC<Props> = ({
                     onClick={() => handleSelectFrom2D(p.pieceKey)}
                     className={`w-full text-left px-3 py-2 rounded-xl border text-xs transition-colors flex items-center justify-between gap-2 ${
                       active
-                        ? 'border-[#9D5C7A] bg-[#FAF1F5] text-[#271C24]'
-                        : 'border-[#EADFE6] bg-white text-[#6E5A67] hover:text-[#271C24] hover:border-[#D3B6C6]'
+                        ? 'border-accent bg-soft text-ink'
+                        : 'border-line bg-paper text-muted hover:text-ink hover:border-edge'
                     }`}
                   >
                     <span className="font-medium truncate">{p.name}</span>
@@ -545,35 +576,35 @@ export const DraftingCanvas: React.FC<Props> = ({
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#271C24]">Seam length checks</span>
+              <span className="text-xs font-semibold text-ink">Seam length checks</span>
               {pattern.validation.seamParityChecks.length > 0 ? (
-                <span className={`flex items-center gap-1 text-xs font-medium ${pattern.validation.passed ? 'text-[#267040]' : 'text-[#914624]'}`}>
+                <span className={`flex items-center gap-1 text-xs font-medium ${pattern.validation.passed ? 'text-positive' : 'text-urgent'}`}>
                   {pattern.validation.passed ? <CircleCheck className="w-3.5 h-3.5" /> : <CircleAlert className="w-3.5 h-3.5" />}
                   {pattern.validation.seamParityChecks.length} measured
                 </span>
-              ) : <span className="text-xs text-[#6E5A67]">No pairs measured</span>}
+              ) : <span className="text-xs text-muted">No pairs measured</span>}
             </div>
             {pattern.validation.seamParityChecks.length > 0 ? (
               <div className="space-y-1.5">
                 {pattern.validation.seamParityChecks.map((c, idx) => (
                   <div
                     key={idx}
-                    className="p-2.5 rounded-xl bg-white border border-[#EADFE6] text-xs space-y-0.5"
+                    className="p-2.5 rounded-xl bg-paper border border-line text-xs space-y-0.5"
                   >
-                    <div className="font-medium text-[#271C24] truncate">
+                    <div className="font-medium text-ink truncate">
                       {c.pieceA} ({c.edgeA}) ↔ {c.pieceB} ({c.edgeB})
                     </div>
-                    <div className="text-[#6E5A67] font-mono tabular-nums flex items-center justify-between">
+                    <div className="text-muted font-mono tabular-nums flex items-center justify-between">
                       <span>
                         {c.lengthAMm}mm vs {c.lengthBMm}mm
                       </span>
                       <span
                         className={
                           c.status === 'pass'
-                            ? 'text-[#16A34A]'
+                            ? 'text-positive'
                             : c.status === 'adjusted'
-                            ? 'text-[#D97706]'
-                            : 'text-[#B83A4B]'
+                            ? 'text-urgent'
+                            : 'text-urgent'
                         }
                       >
                         Δ {c.deltaMm}mm ({c.status})
@@ -583,19 +614,19 @@ export const DraftingCanvas: React.FC<Props> = ({
                 ))}
               </div>
             ) : (
-              <p className="text-xs text-[#6E5A67] leading-relaxed">
+              <p className="text-xs text-muted leading-relaxed">
                 {pattern.validation.summaryNotes[0]}
               </p>
             )}
           </div>
 
           {pattern.driveReferencesUsed.length > 0 && (
-            <div className="pt-2 border-t border-[#EADFE6] space-y-1">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#271C24]">
-                <FileText className="w-3.5 h-3.5 text-[#9D5C7A]" />
+            <div className="pt-2 border-t border-line space-y-1">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+                <FileText className="w-3.5 h-3.5 text-berry" />
                 <span>Pattern references</span>
               </div>
-              <p className="text-xs text-[#6E5A67] leading-relaxed">
+              <p className="text-xs text-muted leading-relaxed">
                 {pattern.driveReferencesUsed.slice(0, 4).join(' · ')}
               </p>
             </div>
@@ -610,18 +641,18 @@ export const DraftingCanvas: React.FC<Props> = ({
           onClick={(event) => {
             if (event.target === previewDialog.current) previewDialog.current.close();
           }}
-          className="fixed inset-0 m-auto w-[min(92vw,44rem)] max-h-[90dvh] overflow-auto rounded-2xl border border-[#EADFE6] bg-white shadow-2xl backdrop:bg-[#271C24]/50"
+          className="fixed inset-0 m-auto w-[min(92vw,44rem)] max-h-[90dvh] overflow-auto rounded-2xl border border-line bg-paper shadow-2xl backdrop:bg-fixed-plum/50"
         >
-          <div className="px-5 py-3 border-b border-[#EADFE6] flex items-center justify-between gap-3">
+          <div className="px-5 py-3 border-b border-line flex items-center justify-between gap-3">
             <div>
-              <h3 id="assembly-preview-title" className="text-base font-display font-semibold text-[#271C24]">{pattern.title}</h3>
-              <p className="text-xs text-[#6E5A67]">Assembly preview</p>
+              <h3 id="assembly-preview-title" className="text-base font-display font-semibold text-ink">{pattern.title}</h3>
+              <p className="text-xs text-muted">Approximate assembly</p>
             </div>
-            <button type="button" autoFocus onClick={() => previewDialog.current?.close()} aria-label="Close preview" className="p-3 rounded-lg hover:bg-[#FAF4F7]">
+            <button type="button" autoFocus onClick={() => previewDialog.current?.close()} aria-label="Close preview" className="p-3 rounded-lg hover:bg-tinted">
               <X className="w-4 h-4" />
             </button>
           </div>
-          <img src={previewUrl} alt={`Assembly illustration of ${pattern.title}`} className="w-full max-h-[70dvh] object-contain bg-[#FAF6F8]" />
+          <img src={previewUrl} alt={`Assembly illustration of ${pattern.title}`} className="w-full max-h-[70dvh] object-contain bg-tinted" />
         </dialog>
       )}
     </div>
@@ -683,82 +714,44 @@ const PatternSvgViewport: React.FC<SvgViewportProps> = ({
   showSeamAllowance,
 }) => (
   <>
-    <div className="sticky top-2 left-2 z-10 inline-flex items-center gap-1 bg-white/95 border border-[#EADFE6] rounded-xl p-1 mb-2 shadow-xs">
+    <div className="sticky top-2 left-2 z-10 inline-flex items-center gap-1 bg-paper/95 border border-line rounded-xl p-1 mb-2 shadow-xs">
       <button
-        onClick={() => onZoomChange((z) => Math.max(0.4, Number((z - 0.15).toFixed(2))))}
+        onClick={() => onZoomChange((z) => Math.max(0.4, Number((z / 1.5).toFixed(2))))}
         aria-label="Zoom out"
-        className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-[#FAF4F7] text-[#271C24]"
+        className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-tinted text-ink"
       >
         <ZoomOut className="w-3.5 h-3.5" />
       </button>
-      <span className="px-2 text-xs font-mono tabular-nums text-[#6E5A67]">
+      <span className="px-2 text-xs font-mono tabular-nums text-muted">
         {Math.round(zoom * 100)}%
       </span>
       <button
-        onClick={() => onZoomChange((z) => Math.min(2.5, Number((z + 0.15).toFixed(2))))}
+        onClick={() => onZoomChange((z) => Math.min(12, Number((z * 1.5).toFixed(2))))}
         aria-label="Zoom in"
-        className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-[#FAF4F7] text-[#271C24]"
+        className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-tinted text-ink"
       >
         <ZoomIn className="w-3.5 h-3.5" />
       </button>
       <button
         onClick={() => onZoomChange(1)}
         aria-label="Reset zoom"
-        className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-[#FAF4F7] text-[#271C24]"
+        className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-tinted text-ink"
       >
         <Maximize2 className="w-3.5 h-3.5" />
       </button>
     </div>
 
     <div
-      className="origin-top-left transition-transform duration-150"
+      className="pattern-paper origin-top-left transition-transform duration-150"
       style={{
-        width: `${packed.totalWidthMm * zoom}px`,
-        minWidth: '100%',
+        width: `${zoom * 100}%`,
       }}
     >
       <svg
         viewBox={`0 0 ${packed.totalWidthMm} ${packed.totalHeightMm}`}
         className="w-full h-auto"
       >
-        {/* Calibration Block */}
-        <g transform={`translate(${packed.totalWidthMm - 86}, 14)`}>
-          <rect
-            x="0"
-            y="0"
-            width="50"
-            height="50"
-            fill="#FFFFFF"
-            stroke="#271C24"
-            strokeWidth="1.2"
-          />
-          <rect
-            x="0"
-            y="0"
-            width="25.4"
-            height="25.4"
-            fill="none"
-            stroke="#9D5C7A"
-            strokeWidth="1"
-          />
-          <text
-            x="25"
-            y="44"
-            fontSize="6"
-            fontFamily="monospace"
-            fill="#271C24"
-            textAnchor="middle"
-          >
-            50mm / 1&quot;
-          </text>
-        </g>
-
-        <text x="28" y="30" fontSize="14" fontWeight="700" fill="#271C24">
-          {pattern.title}
-        </text>
-        <text x="28" y="46" fontSize="8.5" fontFamily="monospace" fill="#6E5A67">
-          {pattern.subSilhouette} · {pattern.pieces.length} pieces · SA {pattern.seamAllowanceMm}mm · Skill {pattern.proficiencyLevel ?? 4}/10
-        </text>
+        <g dangerouslySetInnerHTML={{__html:sheetHeader(pattern,{multiSize,showSeamAllowance},packed.totalWidthMm).header}}/>
 
         {/* Tile Grid Overlay */}
         {tileGridRects.map((tile) => (

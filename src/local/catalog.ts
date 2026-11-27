@@ -255,6 +255,10 @@ export function draftCatalogPattern(spec: ConfirmedDraftSpec): UniversalPatternB
       if (['Front', 'Back'].includes(p.name)) {
         if (spec.options?.elasticatedCuff ?? true) replaceCatalogCut(p, spec.seamAllowanceMm);
         else normalizeCatalogCut(p);
+      }else if(p.name==='Front Pocket Bag'){
+        // The archived pocket drawing separates the offset and the fold. Develop the
+        // curved bag bowl to the true outside allowance, stopping it at the vertical fold.
+        replaceCatalogCut(p,spec.seamAllowanceMm,p.foldEdgeStart!.x);
       }
   if (design.id === 'tamiko') for (const p of rawPieces) selectTamikoGrain(p, spec);
   const pieces = ensurePiece3DDefaults(rawPieces, spec);

@@ -240,6 +240,19 @@ test('sewn and printed catalog parts share calibrated contours and reviewed cons
       b.pieces.some((p) => p.constructionMarks?.length),
       id,
     );
+    if (id === 'sven' || id === 'hugo') {
+      const rib = b.pieces.filter((p) => p.materialGroup === 'Ribbing');
+      assert.ok(rib.length >= 2);
+      for (const trim of rib) {
+        // Hugo cuff uses its second side along the wrist; all other rib strips attach on the first.
+        const i = id === 'hugo' && trim.name === 'Cuff' ? 1 : 0;
+        const a = trim.verticesMm[i],
+          c = trim.verticesMm[i + 1],
+          u = trim.grainlineStart,
+          v = trim.grainlineEnd;
+        assert.ok(Math.abs((v.x - u.x) * (c.x - a.x) + (v.y - u.y) * (c.y - a.y)) < 0.1, trim.name);
+      }
+    }
     assert.ok(b.validation.maxDeltaMm <= 1.5);
   }
 });
