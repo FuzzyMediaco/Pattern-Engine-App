@@ -24,7 +24,7 @@ export function pacoSteps(pieces: PatternPiece[]) {
   if (pieces.some((p) => p.name === 'Back Pocket Bag'))
     add(
       rear,
-      'Fuse each interfacing rectangle to the wrong side of its welt. Press the welt lengthwise. Baste its folded edge to the lower side of the marked opening on the back leg. Position the unfolded bag against the other side and stitch two equal parallel rows between the end marks. Slash through the centre and clip diagonally toward the ends. Turn the welt and bag inward, square and secure each triangular end, then sew the two bag sides. Baste the upper bag layers to the marked waist interval.',
+      'Centre each interfacing rectangle inside the seam allowance on the wrong side of its matching welt. Fuse it flat without stretching, then press the welt lengthwise. Baste its folded edge to the lower side of the marked opening on the back leg. Position the unfolded bag against the other side and stitch two equal parallel rows between the end marks. Slash through the centre and clip diagonally toward the ends. Turn the welt and bag inward, square and secure each triangular end, then sew the two bag sides. Baste the upper bag layers to the marked waist interval.',
       'Back',
       'Back Pocket Bag',
       'Back Pocket Welt',
@@ -158,10 +158,7 @@ export function declarePaco(g: GraphBuilder, s: ConfirmedDraftSpec) {
         backing.edge(i, edge),
         welt.edge(i, edge),
         rear,
-        {
-          overlay: 'b',
-          insertion: 'Fuse the welt support inside its allowance without stretching.',
-        },
+        { overlay: 'b', orientation: 'same' },
       );
     g.join(
       'Sew welt lips ' + i,

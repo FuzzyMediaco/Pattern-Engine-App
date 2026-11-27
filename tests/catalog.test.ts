@@ -236,6 +236,23 @@ test('sewn and printed catalog parts share calibrated contours and reviewed cons
     const b = draftLocalPattern(spec(id, patch));
     assert.deepEqual(exportBlockers(b), [], id);
     assert.ok(b.constructionGraph!.sizes[0].joins.length > 8, id);
+    if (id === 'paco') {
+      const welt = b.pieces.find((p) => p.name === 'Back Pocket Welt')!;
+      const interfacing = b.pieces.find((p) => p.name === 'Back Pocket Welt Interfacing')!;
+      const fusing = b.constructionGraph!.sizes[0].joins.filter((j) => j.id.startsWith('Fuse welt backing'));
+      assert.equal(fusing.length, 8);
+      for (const join of fusing) {
+        assert.equal(join.a.piece, interfacing.pieceKey);
+        assert.equal(join.b.piece, welt.pieceKey);
+        assert.equal(join.orientation, 'same');
+        assert.equal(join.overlay, 'b');
+      }
+      const marks = welt.constructionMarks!;
+      assert.ok(marks.some((m) => m.kind === 'notch' && m.label.startsWith('Sew welt lips')));
+      assert.ok(!marks.some((m) => m.label.startsWith('Fuse welt backing') && m.kind === 'placement'));
+      const step = b.techPack.assemblySteps.find((s) => s.title === 'Construct the back welt pockets')!;
+      assert.match(step.instruction, /wrong side of its matching welt.*Fuse it flat/);
+    }
     assert.ok(
       b.pieces.some((p) => p.constructionMarks?.length),
       id,

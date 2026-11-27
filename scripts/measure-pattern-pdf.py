@@ -300,12 +300,15 @@ def raster_bounds(pdf, selected):
                     yy,xx = np.where(np.asarray(mask))
                     if not len(xx):
                         continue
-                    # Mid-coverage or darker actual ink; reject white and unrelated pen colors.
+                    # White-paper antialiasing puts a cut-pen pixel on the RGB line from
+                    # white to the recorded PDF pen. Allow two 8-bit rounding levels in
+                    # each channel. A gray leader or mauve transfer label can look equally
+                    # dark while falling several RGB levels off this line.
                     px = colors[yy,xx].astype(float)/255
                     ink = 1-np.clip(pen,0,1)
                     coverage = np.sum((1-px)*ink, axis=1) / max(1e-9,np.dot(ink,ink))
                     residual = np.max(abs((1-px)-coverage[:,None]*ink),axis=1)
-                    keep = (coverage>=.48)&(residual<.035)
+                    keep = (coverage>=.48)&(residual*255<=2)
                     if not keep.any():
                         continue
                     px_bounds = np.array([xx[keep].min(),yy[keep].min(),xx[keep].max()+1,yy[keep].max()+1])

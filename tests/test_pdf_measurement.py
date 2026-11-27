@@ -20,7 +20,8 @@ def rect(*mm):
     return fitz.Rect(*mm) * PT
 
 
-def fixture(folder, missing_tile=False, obscure_cut=False, obscure_square=False):
+def fixture(folder, missing_tile=False, obscure_cut=False, obscure_square=False,
+            nearby_ink=False, height_error_mm=0, recolor_cut=False):
     project = folder / 'project.json'
     project.write_text(json.dumps({'pieces': [{'pieceKey':'panel','name':'Panel','pathD':PATH,'seamAllowancePathD':PATH}]}))
     svg = folder / 'sheet.svg'
@@ -28,7 +29,16 @@ def fixture(folder, missing_tile=False, obscure_cut=False, obscure_square=False)
                    f'transform="translate(20 45)"><path stroke="#59324E" d="{PATH}"/></g></svg>')
     sheet = fitz.open()
     source = sheet.new_page(width=400*PT,height=260*PT)
-    source.draw_rect(rect(20,45,220,125),color=CUT_PEN,width=0.5*PT)
+    source.draw_rect(rect(20,45,220,125+height_error_mm),color=CUT_PEN,width=0.5*PT)
+    if nearby_ink:
+        # These are the observed RGB values of antialiased transfer text and
+        # leader ink beside C16’s welt. The rectangles prolong only those colors,
+        # leaving the cut-pen dimensions unchanged.
+        for area, ink in [
+            ((60,44.2,61,44.7), (156,146,151)),
+            ((95,125.3,96,125.8), (182,150,164)),
+        ]:
+            source.draw_rect(rect(*area), color=None, fill=tuple(c / 255 for c in ink))
     printed = fitz.open()
 
     def page():
@@ -44,9 +54,15 @@ def fixture(folder, missing_tile=False, obscure_cut=False, obscure_square=False)
         p = page()
         x = i * (PAPER[0]-24-5)
         p.show_pdf_page(frame,sheet,0,clip=rect(x,0,x+PAPER[0]-24,PAPER[1]-24),keep_proportion=False)
-        if obscure_cut and i == 1:
+        if (obscure_cut or recolor_cut) and i == 1:
             # White out the whole east extremity after the vector outline was painted.
             p.draw_rect(rect(43,52,53,142),color=None,fill=(1,1,1))
+            if recolor_cut:
+                # Draw the erased end at the correct physical position, but with
+                # the light transfer-letter color sampled in the actual PDF.
+                east = 12 + 220 - x
+                p.draw_line((east*PT,57*PT),(east*PT,137*PT),
+                            color=tuple(c/255 for c in (182,150,164)),width=.5*PT)
         p.draw_rect(frame,color=(.5,.5,.5),width=.2*PT,dashes='[3 2]')
         p.insert_text((12*PT,8*PT),f'US Letter A{i+1} | Metrology fixture',fontsize=8)
     pdf = folder / 'printed.pdf'
@@ -77,8 +93,27 @@ class PrintMeasurements(unittest.TestCase):
         self.assertFalse(report['pieces'][0]['vectorPassed'])
         self.assertFalse(report['pieces'][0]['rasterPassed'])
 
+    def test_antialiased_label_and_leader_colors_do_not_extend_a_cut(self):
+        report = self.measure(nearby_ink=True)
+        self.assertTrue(report['passed'],report)
+        self.assertLessEqual(report['pieces'][0]['rasterMaxErrorMm'],0.15)
+
+    def test_submillimetre_cut_error_still_fails_even_with_nearby_annotation(self):
+        report = self.measure(nearby_ink=True,height_error_mm=0.8)
+        piece = report['pieces'][0]
+        self.assertFalse(report['passed'])
+        self.assertFalse(piece['vectorPassed'])
+        self.assertFalse(piece['rasterPassed'])
+        self.assertGreater(piece['rasterMaxErrorMm'],0.5)
+
     def test_covered_cut_stroke_is_detected_even_if_its_pdf_vector_survives(self):
-        report = self.measure(obscure_cut=True)
+        report = self.measure(obscure_cut=True,nearby_ink=True)
+        self.assertTrue(report['pieces'][0]['vectorPassed'])
+        self.assertFalse(report['pieces'][0]['rasterPassed'])
+        self.assertFalse(report['passed'])
+
+    def test_transfer_tint_cannot_stand_in_for_an_erased_cut_stroke(self):
+        report = self.measure(recolor_cut=True)
         self.assertTrue(report['pieces'][0]['vectorPassed'])
         self.assertFalse(report['pieces'][0]['rasterPassed'])
         self.assertFalse(report['passed'])
