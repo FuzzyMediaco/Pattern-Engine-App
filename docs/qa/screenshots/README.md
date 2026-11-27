@@ -14,7 +14,7 @@ A maker described a cotton-canvas boxed tote, reviewed its dimensions in centime
 | Saved project library | [390 px](390-light-library.webp) | [390 px](390-dark-library.webp) | [1440 px](1440-light-library.webp) | [1440 px](1440-dark-library.webp) |
 | Compare pattern geometry | [390 px](390-light-compare.webp) | [390 px](390-dark-compare.webp) | [1440 px](1440-light-compare.webp) | [1440 px](1440-dark-compare.webp) |
 
-The exported US Letter PDF contains a cover and 13 occupied tiles. The raster images below were rendered from the actual PDF downloaded through **Print PDF**. The cover includes the print settings, 100 mm and 4 inch calibration squares, and a page map. The tile includes alignment marks and the marking key. Physical printer calibration and the sewn result still require a ruler and a sample.
+The **Print PDF** download for this tote contains 14 US Letter pages. Page 1 shows the printing settings, 100 mm and 4 inch calibration squares, and a map of the 13 occupied tiles. Page 2 is the first tile and includes registration marks and the marking key. Larger patterns can place the map on one or more separate pages after calibration and before the tiles. These captures come directly from the exported PDF. Measure the printed squares with a ruler and sew a sample to check the physical result.
 
 [Calibration and page map](print-calibration.webp) · [First occupied tile](print-tile.webp)
 

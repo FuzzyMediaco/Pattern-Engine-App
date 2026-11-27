@@ -1,0 +1,71 @@
+name: Offline pattern quality
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: offline-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  studio:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.16.0
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run lint
+      - run: npm run build
+
+  campaign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.16.0
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: scripts/requirements-*.txt
+      - name: Install the two pinned revisions and test tools
+        run: |
+          npm ci
+          git worktree add --detach "$RUNNER_TEMP/engine-before" f0c3b8c71f8a9149797be3db1b2f3c087f34a818
+          npm ci --prefix "$RUNNER_TEMP/engine-before"
+          python -m pip install -r scripts/requirements-campaign.txt
+          python -m playwright install --with-deps chromium
+      - name: Verify independent PDF inspection
+        run: python -m unittest discover -s tests -p 'test_*.py'
+      - name: Generate the original and current patterns in offline browser contexts
+        run: |
+          npm run campaign -- --phase before --source "$RUNNER_TEMP/engine-before"
+          npm run campaign -- --strict
+      - name: Score both sets of pattern exports
+        run: |
+          python scripts/score-campaign.py artifacts/campaign --strict
+          npm run campaign -- --summarize --skip-sweep --reuse-measurements --strict
+          python scripts/campaign-package.py --output artifacts/campaign --archive artifacts/pattern-engine-quality.zip
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: offline-pattern-quality
+          path: |
+            docs/qa/campaign-*.json
+            docs/qa/reference-scores.json
+            artifacts/pattern-engine-quality.zip
+          retention-days: 30
