@@ -28,7 +28,7 @@ export default defineConfig(({ mode }) => {
           navigateFallbackDenylist: [/\/Pattern-Engine\.html$/],
           maximumFileSizeToCacheInBytes: 16 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
-          globIgnores: ['assets/aistudio/**', 'Pattern-Engine.html'],
+          globIgnores: ['Pattern-Engine.html'],
         },
       }),
     ],

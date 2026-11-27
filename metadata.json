@@ -1,5 +1,0 @@
-{
-  "name": "Pattern Engine",
-  "description": "Offline sewing studio for made-to-measure patterns, construction previews and printable sewing guides.",
-  "requestFramePermissions": ["camera", "microphone"]
-}

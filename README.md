@@ -35,3 +35,11 @@ npm start
 The production build creates a static PWA under `dist/` and the self-contained `dist/Pattern-Engine.html`. The preview server listens on port 3000 by default. No API keys, accounts or backend services are required.
 
 The local rule-based intake and quiz live in `src/local/intake*.ts`. `src/local/construction.ts` composes recipes from shared geometry and construction operations. `src/local/catalog.ts` adapts the existing FreeSewing and custom drafting libraries. `src/local/panelJoins.ts` checks maker-defined seam pairs. `src/utils/assemblyPreview.ts` and the Three.js viewer share assembly geometry. `src/utils/patternExporter.ts` lays out SVG and PDF sheets. Original sources and notices remain under `archive/pattern-engine/`. Both distributions include notices for locally bundled libraries and fonts.
+
+## Cloudflare hosting
+
+The production studio uses the existing Cloudflare Worker named `pattern-engine`. The public entry point is https://pattern-engine.fuzzymedia.workers.dev/. Its standalone download is https://pattern-engine.fuzzymedia.workers.dev/Pattern-Engine.html. Open the downloaded file in a browser to start without internet.
+
+Workers Builds watches `FuzzyMediaco/Pattern-Engine-App` at the repository root. A push to `main` runs `npm ci && npm run build` and `npx wrangler deploy`. Other branches run the same build followed by `npx wrangler versions upload` for a preview. Both build triggers use Node 24.16.0. GitHub and Cloudflare credentials are needed only for release administration.
+
+To roll back, open **Workers & Pages → pattern-engine → Deployments**, select the last known working version and choose **Rollback**. Check the studio, its service worker and the offline download at the same address. Revert the faulty commit on GitHub before the next production push.
