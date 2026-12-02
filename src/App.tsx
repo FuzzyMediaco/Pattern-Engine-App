@@ -315,7 +315,7 @@ function PatternEngineStudio() {
         }
         const prior = currentDesign?.cloudDesign?.proposal;
         const measured = prior ? describeCloudRevision(prior,model.proposal,unitSystem) : [];
-        if (measured.length) model.changes = [...measured, ...model.changes.filter(change => change.startsWith('Adjusted the section heights') || change.startsWith('Widened the bottom section') || change.startsWith('Moved the eye marks') || change.startsWith('Restored your confirmed'))];
+        if (measured.length) model.changes = [...measured, ...model.changes.filter(change => change.startsWith('Adjusted the section heights') || change.startsWith('Widened the bottom section') || change.startsWith('Moved the eye marks') || change.startsWith('Restored your confirmed') || change.startsWith('Widened the proposed body') || change.startsWith('Added the requested contrast') || change.startsWith('Changed the underside') || change.startsWith('Simplified the face'))];
         if (reply.ticket) review.current = { ticket: reply.ticket, spec: next, context, photos };
         if (currentDesign?.componentDesign) setDesignHistory(items => [...items.slice(-11),{spec:currentDesign,pattern:activePattern}]);
         lastDesign.current = next;

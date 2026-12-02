@@ -77,6 +77,7 @@ function stuffedDesign(intent: PlushIntent): Design {
   if (tall && loft.sides >= 8) result.embroidery = [
     {id:'left-eye',label:'left eye',panel:'body-panel-2',triangle:4,size:.65},
     {id:'right-eye',label:'right eye',panel:'body-panel-3',triangle:4,size:.65},
+    {id:'mouth',label:'smile',style:'arc',panel:'body-panel-2',triangle:2,size:.65},
   ];
   const limbSectors = tall
     ? new Map(Array.from({ length: intent.arms }, (_, i) => [Math.floor(i * loft.sides / intent.arms), 'Arm ' + (i + 1)]))

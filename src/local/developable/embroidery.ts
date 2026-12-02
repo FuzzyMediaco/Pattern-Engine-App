@@ -3,7 +3,7 @@ import type { Point } from './geometry';
 
 /** A circular embroidery guide entirely inside a developed surface triangle.
  * Its vertices use the same triangle transform for the flat pattern and view. */
-export function embroideryOnLoft(loft: Loft, sector: number, triangle: number, size: number) {
+export function embroideryOnLoft(loft: Loft, sector: number, triangle: number, size: number, style: 'circle'|'arc' = 'circle') {
   const surface = unfoldLoft(loft,sector);
   const ids = surface.triangles.slice(triangle*3,triangle*3+3);
   if (ids.length !== 3) throw Error('Choose a triangle on the selected body panel for embroidery.');
@@ -14,9 +14,15 @@ export function embroideryOnLoft(loft: Loft, sector: number, triangle: number, s
   if (radius < 1.5) throw Error('This panel is too narrow for the requested embroidery.');
   const ox = Math.min(...surface.flat.map(p=>p.x));
   const oy = Math.min(...surface.flat.map(p=>p.y));
-  const points = Array.from({length:25},(_,i)=>({
-    x:center.x-ox+radius*Math.cos(i*Math.PI/12),
-    y:center.y-oy+radius*Math.sin(i*Math.PI/12),
-  }));
+  const points = Array.from({length:25},(_,i)=>{
+    const position = i/12-1;
+    return style === 'circle' ? {
+      x:center.x-ox+radius*Math.cos(i*Math.PI/12),
+      y:center.y-oy+radius*Math.sin(i*Math.PI/12),
+    } : {
+      x:center.x-ox+radius*position,
+      y:center.y-oy-radius*.5*(1-position*position),
+    };
+  });
   return {points,flat,vertices:ids.map(id=>surface.vertices[id]),ox,oy};
 }

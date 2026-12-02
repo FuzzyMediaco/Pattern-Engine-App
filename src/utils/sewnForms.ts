@@ -240,7 +240,7 @@ export function sewnDetails(
     const target = design?.lofts?.find(l=>l.id===form.target);
     if (!target) return [];
     return markings.map(mark => {
-      const {points,flat,vertices,ox,oy} = embroideryOnLoft(target,form.sector,mark.triangle,mark.size);
+      const {points,flat,vertices,ox,oy} = embroideryOnLoft(target,form.sector,mark.triangle,mark.size,mark.style);
       const [a,b,c] = flat;
       const den = (b.y-c.y)*(a.x-c.x)+(c.x-b.x)*(a.y-c.y);
       const normal = new THREE.Vector3(...vertices[1]).sub(new THREE.Vector3(...vertices[0]))
@@ -248,7 +248,7 @@ export function sewnDetails(
       // The guide calls for filled embroidery. Show stitches within the same
       // printed circular boundary; no independent decorative surface is added.
       const center = points.slice(0,-1).reduce((sum,p)=>({x:sum.x+p.x/24,y:sum.y+p.y/24}),{x:0,y:0});
-      const spiral = Array.from({length:145},(_,i)=>{
+      const spiral = mark.style === 'arc' ? points : Array.from({length:145},(_,i)=>{
         const edge = points[i%24];
         const fraction = i/144;
         return {x:center.x+(edge.x-center.x)*fraction,y:center.y+(edge.y-center.y)*fraction};

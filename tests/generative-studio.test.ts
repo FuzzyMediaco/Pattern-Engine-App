@@ -94,7 +94,7 @@ test('embroidered eyes are marked on the real panels and included in the constru
   const spec = (await intake('Make a stuffed octopus 12 inches tall')).confirmedSpec!;
   const pattern = draftLocalPattern(spec);
   const details = pattern.draftSpec!.componentDesign!.embroidery!;
-  assert.equal(details.length,2);
+  assert.equal(details.length,3);
   for (const detail of details) {
     const panel = pattern.pieces.find(piece=>piece.pieceKey===detail.panel)!;
     assert.ok(panel.constructionMarks?.some(mark=>mark.label.includes('Embroidery '+detail.id)));
@@ -105,5 +105,6 @@ test('embroidered eyes are marked on the real panels and included in the constru
   const svg = buildStandaloneSvg(pattern,{multiSize:false,showSeamAllowance:true});
   assert.match(svg,/Embroidery left-eye/);
   assert.match(svg,/Embroidery right-eye/);
-  assert.equal(readProjectJson(JSON.stringify(pattern)).draftSpec!.componentDesign!.embroidery!.length,2);
+  assert.equal(readProjectJson(JSON.stringify(pattern)).draftSpec!.componentDesign!.embroidery!.length,3);
+  assert.match(svg,/Embroidery mouth/);
 });

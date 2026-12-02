@@ -36,7 +36,7 @@ try {
   const entity = quota.get(quota.idFromName('local-gate'));
   const counts = await Promise.all(Array.from({length:30},()=>entity.reserve('first device',10)));
   assert.equal(counts.filter(Boolean).length,24);
-  assert.equal(await entity.reserve('second device',9260),true);
+  assert.equal(await entity.reserve('second device',49760),true);
   assert.equal(await entity.reserve('third device',1),false);
   const ticket = await entity.issue('second device','shape fingerprint');
   assert.equal(await entity.claim(ticket,'wrong device','shape fingerprint'),null);

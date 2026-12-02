@@ -45,7 +45,7 @@ function developSurface(plan: Proposal, shape: Extract<Proposal['shape'], { kind
     design.embroidery = shape.embroidery.map((detail,index) => {
       if (detail.sector >= sides || detail.triangle >= (stations.length-1)*2)
         throw Error(detail.name + ' needs a valid body panel and surface triangle.');
-      return {id:'detail-'+(index+1),label:detail.name,panel:'body-panel-'+(detail.sector+1),
+      return {id:'detail-'+(index+1),label:detail.name,style:detail.style,panel:'body-panel-'+(detail.sector+1),
         triangle:detail.triangle,size:detail.size};
     });
   }
@@ -248,6 +248,8 @@ export function checkBrief(plan: Proposal, checks: BriefChecks) {
   if (checks.minWidthToHeight !== undefined && width/height + 1e-9 < checks.minWidthToHeight)
     throw Error('The proposed body is narrower than the interpreted brief. Its width must be at least '+checks.minWidthToHeight+' times its height.');
   if (shape.kind === 'surface') {
+    if (checks.contrastUnderside !== undefined && shape.contrast !== checks.contrastUnderside)
+      throw Error(checks.contrastUnderside ? 'The underside needs a contrast fabric.' : 'Use the main fabric for the underside.');
     if (checks.roundEnds) {
       const widest = Math.max(...shape.stations.map(section=>section[1]));
       const base = shape.stations[0][1], crown = shape.stations.at(-1)![1];
@@ -261,12 +263,22 @@ export function checkBrief(plan: Proposal, checks: BriefChecks) {
     }
     if (checks.embroideryCount !== undefined && (shape.embroidery?.length ?? 0) !== checks.embroideryCount)
       throw Error('The design needs '+checks.embroideryCount+' embroidered details on the body.');
+    if (checks.eyeCount !== undefined && (shape.embroidery ?? []).filter(detail=>/eye/i.test(detail.name)).length !== checks.eyeCount)
+      throw Error('The design needs '+checks.eyeCount+' embroidered eyes on the body.');
+    if (checks.hasSmile && !(shape.embroidery ?? []).some(detail=>/smile|mouth/i.test(detail.name) && detail.style==='arc'))
+      throw Error('Include the requested backstitched smile on a front body panel.');
     if (checks.pairedEyes) {
       const eyes = (shape.embroidery ?? []).filter(detail=>/eye/i.test(detail.name));
       if (eyes.length !== 2) throw Error('Add two eye embroidery details on the front of the body.');
       const angles = eyes.map(eye=>(eye.sector+.5)*2*Math.PI/shape.sides);
+      const triangle = eyes[0].triangle;
+      const station = Math.floor(triangle/2);
+      const low = shape.stations[station]?.[0], high = shape.stations[station+1]?.[0];
+      const height = low === undefined || high === undefined ? -1 :
+        triangle%2 === 0 ? (2*low+high)/3 : (low+2*high)/3;
       if (angles.some(angle=>Math.sin(angle)<.1) || Math.cos(angles[0])*Math.cos(angles[1])>=0 ||
-          eyes[0].triangle !== eyes[1].triangle || eyes.some(eye=>eye.size<.4))
+          eyes[0].triangle !== eyes[1].triangle || height < .35 || height > .8 ||
+          eyes.some(eye=>eye.size<.4 || eye.style==='arc'))
         throw Error('Place one visible eye on each side of the front center, on matching-height triangles, with size at least 0.4.');
     }
     if (checks.appendageCount !== undefined && shape.limbs.length !== checks.appendageCount)
@@ -306,10 +318,14 @@ export function normalizeSectionHeights(plan: Proposal) {
  * Keep the confirmed envelope, section heights, limb dimensions and all
  * other sections unchanged. Return the measured change for the designer. */
 export function reconcileAttachmentBanks(plan: Proposal, checks: BriefChecks, units: UnitSystem) {
-  if (plan.shape.kind !== 'surface' || !plan.shape.limbs.length) return;
+  if (plan.shape.kind !== 'surface' || !plan.shape.limbs.length ||
+      plan.shape.stations.some(station=>station[3] !== 0 || station[4] !== 0)) return;
   const base = plan.shape.stations[0];
   const originalWidth = base[1], originalDepth = base[2];
-  let maximum = Math.min(1/originalWidth,1/originalDepth);
+  let maximum = Math.min(
+    Math.max(...plan.shape.stations.map(station=>station[1]))/originalWidth,
+    Math.max(...plan.shape.stations.map(station=>station[2]))/originalDepth,
+  );
   if (checks.widestSection) {
     const range = checks.widestSection;
     const middle = plan.shape.stations.filter(station=>station[0]>=range.min && station[0]<=range.max);
@@ -356,12 +372,20 @@ export function reconcileEyePair(plan: Proposal, checks: BriefChecks) {
   const left = sectors.filter(point=>point.x>0).sort((a,b)=>b.z-a.z)[0];
   const right = sectors.filter(point=>point.x<0).sort((a,b)=>b.z-a.z)[0];
   if (!left || !right) return;
-  const triangle = Math.min(eyes[0].triangle,eyes[1].triangle);
+  const triangle = Array.from({length:(shape.stations.length-1)*2},(_,i)=>i)
+    .sort((a,b)=>{
+      const height = (i:number) => {
+        const low=shape.stations[Math.floor(i/2)][0], high=shape.stations[Math.floor(i/2)+1][0];
+        return i%2 === 0 ? (2*low+high)/3 : (low+2*high)/3;
+      };
+      return Math.abs(height(a)-.58)-Math.abs(height(b)-.58);
+    })[0];
   eyes[0].sector = left.sector;
   eyes[1].sector = right.sector;
   for (const eye of eyes) {
     eye.triangle = triangle;
     eye.size = Math.max(.4,eye.size);
+    eye.style = 'circle';
   }
   checkBrief(plan,{pairedEyes:true});
   return 'Moved the eye marks to matching positions on the front of the body.';
@@ -378,4 +402,84 @@ export function restoreConfirmedDimensions(plan: Proposal, locks: SavedDesign['l
     }
   }
   return adjustments;
+}
+
+/** Keep the existing body envelope during unrelated follow-ups. The user can
+ * explicitly request body reshaping or a dimension change in the same turn. */
+export function restoreUnrequestedBodyDimensions(plan: Proposal, prior: Proposal | undefined, request: string, units: UnitSystem) {
+  if (!prior || prior.shape.kind !== plan.shape.kind) return [];
+  const text = request.toLowerCase();
+  const bodyReshape = /\b(body|head|shell|overall)\b/.test(text) &&
+    (/\b(rounder|wider|widen|narrower|thinner|thicker|bigger|larger|smaller|reshape|proportions?)\b/.test(text) ||
+     /\b(?:make|change|adjust)\s+(?:the\s+)?(?:body|head|shell)\s+(?:more\s+)?(?:round|narrow)\b/.test(text));
+  const changes: string[] = [];
+  for (const axis of ['height','width','depth'] as const) {
+    const specified = new RegExp('\\b(?:'+axis+'|'+({height:'tall|taller|shorter',width:'wide',depth:'deep'}[axis])+')\\b').test(text);
+    if (!specified && !bodyReshape && Math.abs(plan.dimensions[axis]-prior.dimensions[axis]) > 1e-7) {
+      plan.dimensions[axis] = prior.dimensions[axis];
+      changes.push('Kept the existing body '+axis+' of '+formatLength(prior.dimensions[axis],units)+'.');
+    }
+  }
+  return changes;
+}
+
+/** Refuse a dramatic unquantified growth rather than guessing the intent. */
+export function checkRevisionPlausibility(plan: Proposal, prior: Proposal | undefined, request: string) {
+  if (!prior || prior.shape.kind !== 'surface' || plan.shape.kind !== 'surface' || /\d/.test(request)) return;
+  const old = prior.shape.limbs;
+  for (const limb of plan.shape.limbs) {
+    const previous = old.find(item=>item.name.toLowerCase() === limb.name.toLowerCase());
+    if (previous && limb.reach > previous.reach*2 + 1e-7)
+      throw Error(limb.name+' grew to more than twice its previous length without a requested measurement. Use a moderate change or ask for the desired length.');
+  }
+}
+
+/** Apply explicit design choices and widen only an unconfirmed body width. */
+export function reconcileExplicitChoices(plan: Proposal, checks: BriefChecks, locks: SavedDesign['locks'], units: UnitSystem) {
+  const changes: string[] = [];
+  if (plan.shape.kind !== 'surface') return changes;
+  if (checks.contrastUnderside !== undefined && plan.shape.contrast !== checks.contrastUnderside) {
+    plan.shape.contrast = checks.contrastUnderside;
+    changes.push(checks.contrastUnderside ? 'Added the requested contrast underside.' : 'Changed the underside to the main fabric.');
+  }
+  if (checks.minWidthToHeight !== undefined && locks.width === undefined &&
+      plan.dimensions.width/plan.dimensions.height + 1e-9 < checks.minWidthToHeight) {
+    const width = plan.dimensions.height*checks.minWidthToHeight;
+    if (width <= 1800) {
+      plan.dimensions.width = width;
+      changes.push('Widened the proposed body to '+formatLength(width,units)+' for the requested proportions.');
+    }
+  }
+  return changes;
+}
+
+/** Reduce redundant vertices only when the requested count can be reached
+ * without crossing the outline or losing more than 15% of its area. */
+export function reconcilePolygonCorners(plan: Proposal, checks: BriefChecks) {
+  if (plan.shape.kind !== 'enclosure' || plan.shape.silhouette !== 'polygon' || !checks.corners ||
+      plan.shape.contour.length <= checks.corners) return;
+  const area = (vertices: [number,number][]) => Math.abs(vertices.reduce((sum,[x,y],index)=>{
+    const [nx,ny] = vertices[(index+1)%vertices.length];
+    return sum+x*ny-nx*y;
+  },0))/2;
+  let vertices = [...plan.shape.contour];
+  if (hasCrossingBoundary(vertices.map(([x,y])=>pt(x,y)))) return;
+  const originalArea = area(vertices);
+  if (originalArea < .01) return;
+  while (vertices.length > checks.corners) {
+    const candidates = vertices.map((_,i)=>vertices.filter((_,index)=>index!==i))
+      .filter(points=>area(points)>=originalArea*.85 && !hasCrossingBoundary(points.map(([x,y])=>pt(x,y))))
+      .sort((a,b)=>Math.abs(area(b)-originalArea)-Math.abs(area(a)-originalArea));
+    // Prefer the deletion that preserves the most area.
+    const next = candidates.at(-1);
+    if (!next) return;
+    vertices = next;
+  }
+  const xs = vertices.map(point=>point[0]), ys = vertices.map(point=>point[1]);
+  const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys);
+  if (right-left < .1 || bottom-top < .1) return;
+  const normalized: [number,number][] = vertices.map(([x,y])=>[(x-left)/(right-left),(y-top)/(bottom-top)]);
+  if (Math.abs(area(normalized)-originalArea) > .15*originalArea) return;
+  plan.shape.contour = normalized;
+  return 'Simplified the face to '+checks.corners+' corners while keeping its overall dimensions. Review the outline.';
 }

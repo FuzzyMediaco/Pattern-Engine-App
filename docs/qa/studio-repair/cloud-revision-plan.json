@@ -1,0 +1,198 @@
+{
+  "records": [
+    {
+      "key": "REVISED-CLOUD",
+      "request": "Make the arms longer and more curved, keep the round body, eyes and contrasting underside.",
+      "locks": {
+        "height": 304.8
+      },
+      "response": {
+        "kind": "plan",
+        "proposal": {
+          "version": 1,
+          "name": "Octopus",
+          "material": "cotton",
+          "color": "#F5F5DC",
+          "dimensions": {
+            "height": 304.8,
+            "width": 289.56,
+            "depth": 260
+          },
+          "shape": {
+            "kind": "surface",
+            "sides": 8,
+            "stations": [
+              [
+                0,
+                0.7,
+                0.7,
+                0,
+                0
+              ],
+              [
+                0.14,
+                0.8,
+                0.8,
+                0,
+                0
+              ],
+              [
+                0.29,
+                0.9,
+                0.9,
+                0,
+                0
+              ],
+              [
+                0.43,
+                1,
+                1,
+                0,
+                0
+              ],
+              [
+                0.57,
+                0.9,
+                0.9,
+                0,
+                0
+              ],
+              [
+                0.71,
+                0.8,
+                0.8,
+                0,
+                0
+              ],
+              [
+                0.86,
+                0.7,
+                0.7,
+                0,
+                0
+              ],
+              [
+                1,
+                0.5,
+                0.5,
+                0,
+                0
+              ]
+            ],
+            "limbs": [
+              {
+                "name": "Arm 1",
+                "sector": 0,
+                "center": 0.5,
+                "root": 0.8,
+                "reach": 220,
+                "tip": 0.4,
+                "curl": -50
+              },
+              {
+                "name": "Arm 2",
+                "sector": 1,
+                "center": 0.5,
+                "root": 0.7,
+                "reach": 200,
+                "tip": 0.5,
+                "curl": 35
+              },
+              {
+                "name": "Arm 3",
+                "sector": 2,
+                "center": 0.5,
+                "root": 0.9,
+                "reach": 250,
+                "tip": 0.3,
+                "curl": -65
+              },
+              {
+                "name": "Arm 4",
+                "sector": 3,
+                "center": 0.5,
+                "root": 0.6,
+                "reach": 230,
+                "tip": 0.6,
+                "curl": 50
+              },
+              {
+                "name": "Arm 5",
+                "sector": 4,
+                "center": 0.5,
+                "root": 0.8,
+                "reach": 240,
+                "tip": 0.4,
+                "curl": -35
+              },
+              {
+                "name": "Arm 6",
+                "sector": 5,
+                "center": 0.5,
+                "root": 0.5,
+                "reach": 180,
+                "tip": 0.7,
+                "curl": 65
+              },
+              {
+                "name": "Arm 7",
+                "sector": 6,
+                "center": 0.5,
+                "root": 0.7,
+                "reach": 260,
+                "tip": 0.5,
+                "curl": -50
+              },
+              {
+                "name": "Arm 8",
+                "sector": 7,
+                "center": 0.5,
+                "root": 0.6,
+                "reach": 210,
+                "tip": 0.6,
+                "curl": 35
+              }
+            ],
+            "contrast": true,
+            "gap": 75,
+            "embroidery": [
+              {
+                "name": "Left Eye",
+                "sector": 1,
+                "triangle": 8,
+                "size": 0.5,
+                "style": "circle"
+              },
+              {
+                "name": "Right Eye",
+                "sector": 2,
+                "triangle": 8,
+                "size": 0.5,
+                "style": "circle"
+              }
+            ]
+          }
+        },
+        "grounding": {
+          "observations": [
+            "The reference image shows an octopus with a round body and eight curved arms.",
+            "The body appears to be a similar color to the arms, but slightly lighter.",
+            "Two small black eyes are embroidered on the body."
+          ],
+          "uncertainties": [
+            "The exact proportions of the body and arms are not clear from the reference image.",
+            "The material and texture of the stuffed toy are not visible in the reference image."
+          ]
+        },
+        "changes": [
+          "Moved the eye marks to matching positions on the front of the body.",
+          "Kept the existing body width of 11.4 in.",
+          "Kept the existing body depth of 10.24 in.",
+          "Restored your confirmed height of 12 in.",
+          "Increased arm length and curvature to better match the reference image.",
+          "Adjusted eye placement to maintain symmetry and visibility."
+        ]
+      }
+    }
+  ]
+}

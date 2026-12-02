@@ -2,8 +2,8 @@ import { designRequestSchema, intakeDecisionSchema, planForMethod, type Proposal
 import { callModel, intakePrompt, models, planPrompt, reviewerOutput, reviewPrompt, ShapeError, type AiBinding, type Model } from './models';
 import { InferenceBudget } from './budget';
 import { isBoundedJpeg } from './images';
-import { explicitBriefChecks } from '../src/ai/briefConstraints';
-import { buildCloudSpec, checkBrief, normalizeSectionHeights, reconcileAttachmentBanks, reconcileEyePair, restoreConfirmedDimensions } from '../src/ai/compile';
+import { explicitBriefChecks, preservePreviousChecks } from '../src/ai/briefConstraints';
+import { buildCloudSpec, checkBrief, checkRevisionPlausibility, normalizeSectionHeights, reconcileAttachmentBanks, reconcileEyePair, restoreConfirmedDimensions, restoreUnrequestedBodyDimensions, reconcileExplicitChoices, reconcilePolygonCorners } from '../src/ai/compile';
 
 export { InferenceBudget };
 interface Env {
@@ -101,8 +101,11 @@ export default {
           delete decision.checks.maxReachToHeight;
           delete decision.checks.widestSection;
           delete decision.checks.embroideryCount;
+          delete decision.checks.eyeCount;
           delete decision.checks.pairedEyes;
+          delete decision.checks.hasSmile;
           delete decision.checks.roundEnds;
+          delete decision.checks.contrastUnderside;
         }
         const method = decision.method;
         if (method === 'question' || method === 'unsupported') {
@@ -110,22 +113,39 @@ export default {
             message: decision.message || 'Describe the essential construction or choose a supported panel assembly.',
             choices: decision.choices,grounding:decision.grounding}});
         }
-        decision.checks = explicitBriefChecks(data.context.request,decision.checks);
+        decision.checks = preservePreviousChecks(data.context.request,data.context.prior,
+          explicitBriefChecks(data.context.request,decision.checks));
         const context = { ...data.context, grounding: decision.grounding };
         const schema = planForMethod(method);
         let model = data.photos.length ? models.vision : models.complex;
-        let result = await callModel(env.AI,model,schema,planPrompt(context,undefined,method,decision.checks),data.photos,2100,reserve,observe);
+        let result = await callModel(env.AI,model,schema,planPrompt(context,undefined,method,decision.checks),data.photos,3800,reserve,observe);
         for (let attempt = 0; attempt <= 2; attempt++) {
           try {
             const restored = restoreConfirmedDimensions(result.proposal,context.locks,context.units);
             if (restored.length) result.changes = [...restored,...result.changes].slice(0,6);
+            const choices = reconcileExplicitChoices(result.proposal,decision.checks,context.locks,context.units);
+            if (choices.length) result.changes = [...choices,...result.changes].slice(0,6);
+            const preserved = restoreUnrequestedBodyDimensions(result.proposal,context.prior?.proposal,context.request,context.units);
+            if (preserved.length) result.changes = [...preserved,...result.changes].slice(0,6);
             if (normalizeSectionHeights(result.proposal))
               result.changes = ['Adjusted the section heights to the specified body height.', ...result.changes].slice(0,6);
+            checkRevisionPlausibility(result.proposal,context.prior?.proposal,context.request);
             checkBrief(result.proposal,decision.checks);
             buildCloudSpec({version:1,proposal:result.proposal,locks:context.locks,grounding:result.grounding},context.units,'prompt');
             break;
           } catch (error) {
             let finding = error instanceof Error ? error.message : 'The proposed geometry could not be developed.';
+            if (/requested face has .* polygon corners/.test(finding)) {
+              const adjustment = reconcilePolygonCorners(result.proposal,decision.checks);
+              if (adjustment) {
+                result.changes = [adjustment,...result.changes].slice(0,6);
+                try {
+                  checkBrief(result.proposal,decision.checks);
+                  buildCloudSpec({version:1,proposal:result.proposal,locks:context.locks,grounding:result.grounding},context.units,'prompt');
+                  break;
+                } catch (remaining) { finding = remaining instanceof Error ? remaining.message : finding; }
+              }
+            }
             if (/Place one visible eye on each side/.test(finding)) {
               const adjustment = reconcileEyePair(result.proposal,decision.checks);
               if (adjustment) {
@@ -152,7 +172,7 @@ export default {
             model = models.complex;
             result = await callModel(env.AI,model,schema,planPrompt(context,{
               proposal:result.proposal,findings:[finding],
-            },method,decision.checks),[],2100,reserve,observe);
+            },method,decision.checks),[],3800,reserve,observe);
           }
         }
         const ticket = await budget.issue(owner, await planHash(result.proposal),0,JSON.stringify(decision.checks));
@@ -174,7 +194,7 @@ export default {
       try {
         const correction = await callModel(env.AI, models.complex, planForMethod(data.proposal.shape.kind),
           planPrompt(data.context, { proposal: data.proposal, findings: result.findings },data.proposal.shape.kind,constraints),
-          [], 2100, reserve, observe);
+          [], 3800, reserve, observe);
         checkBrief(correction.proposal,constraints);
         replacement = correction.proposal;
       } catch {

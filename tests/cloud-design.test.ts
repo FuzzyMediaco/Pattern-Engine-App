@@ -173,6 +173,9 @@ test('a paired face must use visible, matching-height eyes on opposite sides of 
     {name:'right eye',sector:2,triangle:4,size:.5},
   ];
   assert.doesNotThrow(()=>checkBrief(design,{pairedEyes:true}));
+  design.shape.embroidery.forEach(eye=>eye.triangle=0);
+  assert.throws(()=>checkBrief(design,{pairedEyes:true}),/one visible eye on each side/);
+  design.shape.embroidery.forEach(eye=>eye.triangle=4);
   design.shape.embroidery[1].sector=1;
   assert.throws(()=>checkBrief(design,{pairedEyes:true}),/one visible eye on each side/);
 });
@@ -204,4 +207,70 @@ test('an explicit locked measurement is restored and described before drafting',
   assert.equal(design.dimensions.height,304.8);
   assert.match(changes[0],/Restored your confirmed height/);
   assert.deepEqual(exportBlockers(draftLocalPattern(make(design,304.8))),[]);
+});
+
+test('arm revisions preserve the existing body and reject unexplained extreme growth', async () => {
+  const {restoreUnrequestedBodyDimensions,checkRevisionPlausibility} = await import('../src/ai/compile');
+  const before: Proposal = structuredClone(surface);
+  const after: Proposal = structuredClone(before);
+  if (before.shape.kind !== 'surface' || after.shape.kind !== 'surface') throw Error('Expected a surface.');
+  after.dimensions.width *= 2.5;
+  after.dimensions.depth *= 2.5;
+  after.shape.limbs[0].reach *= 3;
+  const changes=restoreUnrequestedBodyDimensions(after,before,'Make the arms longer and keep the round body.','in');
+  assert.equal(after.dimensions.width,before.dimensions.width);
+  assert.equal(after.dimensions.depth,before.dimensions.depth);
+  assert.equal(changes.length,2);
+  assert.throws(()=>checkRevisionPlausibility(after,before,'Make the arms longer.'),/more than twice/);
+  assert.doesNotThrow(()=>checkRevisionPlausibility(after,before,'Make the arms 20 inches long.'));
+  after.dimensions.width *= 1.2;
+  assert.equal(restoreUnrequestedBodyDimensions(after,before,'Make the body rounder.','in').length,0);
+});
+
+test('explicit contrast and roundness repair preserve measurements the user confirmed', async () => {
+  const { reconcileExplicitChoices } = await import('../src/ai/compile');
+  const p: Proposal = structuredClone(surface);
+  if (p.shape.kind !== 'surface') throw Error('Expected surface');
+  p.shape.contrast = false;
+  const changes = reconcileExplicitChoices(p,{contrastUnderside:true,minWidthToHeight:.95},{},'in');
+  assert.equal(p.shape.contrast,true);
+  assert.equal(p.dimensions.width,304.8*.95);
+  assert.equal(changes.length,2);
+  const locked = structuredClone(surface);
+  reconcileExplicitChoices(locked,{minWidthToHeight:.95},{width:252},'in');
+  assert.equal(locked.dimensions.width,252);
+  assert.throws(()=>checkBrief(locked,{minWidthToHeight:.95}),/narrower/);
+});
+
+test('polygon simplification keeps the confirmed cover dimensions and reports the change', async () => {
+  const { reconcilePolygonCorners } = await import('../src/ai/compile');
+  const p = structuredClone(enclosure);
+  p.shape.contour = [[0,0],[.2,0],[.5,.2],[.8,0],[1,0],[1,1],[.8,1],[.5,.8],[.2,1],[0,1]];
+  const dims = structuredClone(p.dimensions);
+  assert.match(reconcilePolygonCorners(p,{corners:5}) ?? '',/5 corners/);
+  assert.equal(p.shape.contour.length,5);
+  assert.deepEqual(p.dimensions,dims);
+  assert.deepEqual(exportBlockers(draftLocalPattern(make(p))),[]);
+});
+
+test('unrequested arm proportions from a model are not imposed as requirements', async () => {
+  const { explicitBriefChecks } = await import('../src/ai/briefConstraints');
+  assert.deepEqual(explicitBriefChecks('A creature with four tapered roots',
+    {appendageCount:4,maxReachToHeight:.6}),{appendageCount:4});
+  assert.equal(explicitBriefChecks('Give it shorter arms',{maxReachToHeight:.6}).maxReachToHeight,undefined);
+  assert.equal(explicitBriefChecks('Give it short arms',{maxReachToHeight:.6}).maxReachToHeight,.6);
+  assert.deepEqual(explicitBriefChecks('Make its head less round',
+    {minWidthToHeight:.9,widestSection:{min:.2,max:.8},roundEnds:true}),{});
+});
+
+test('revisions retain the previous limbs and face unless the user changes them', async () => {
+  const { preservePreviousChecks } = await import('../src/ai/briefConstraints');
+  const design: Proposal = structuredClone(surface);
+  if (design.shape.kind !== 'surface') throw Error('Expected a surface fixture');
+  design.shape.embroidery = [{name:'left eye',sector:1,triangle:4,size:.5},{name:'right eye',sector:2,triangle:4,size:.5}];
+  const prior = {version:1 as const,proposal:design,locks:{height:304.8},grounding:{observations:[],uncertainties:[]}};
+  assert.deepEqual(preservePreviousChecks('Make the arms longer',prior,{}),
+    {appendageCount:8,eyeCount:2,pairedEyes:true,contrastUnderside:true});
+  assert.equal(preservePreviousChecks('Make six arms',prior,{}).appendageCount,undefined);
+  assert.equal(preservePreviousChecks('Remove the eyes',prior,{}).eyeCount,undefined);
 });

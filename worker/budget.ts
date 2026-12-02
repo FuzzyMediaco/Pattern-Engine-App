@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 
-export const dailyNeurons = 9_500;
+export const dailyNeurons = 50_000;
 // At $0.011 per 1,000 neurons this is at most $19.80 in model
 // overage per UTC month even if another application consumes the free grant.
 export const monthlyNeurons = 1_800_000;
