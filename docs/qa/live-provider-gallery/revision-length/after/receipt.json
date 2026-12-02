@@ -1,0 +1,115 @@
+{
+  "request": "Lengthen every arm by 25 mm. Keep the confirmed 12-inch height, head shape, face, cream undersides and upward curls.",
+  "stage": "length",
+  "provider": "anthropic",
+  "model": "claude-sonnet-5-5",
+  "outcome": "drafted",
+  "review": {
+    "model": "claude-sonnet-5-5",
+    "status": "passed",
+    "findings": [
+      "Each of the 8 arms has reach increased by exactly 25 mm (210→235, 230→255, 215→240, 235→260, 210→235, 230→255, 215→240, 235→260), and sewingEvidence centerlines match the new values.",
+      "Height stays locked at 304.8 mm, and the stations, head width and depth, face (two 22 mm eyes) and body rings are unchanged.",
+      "Cream undersides and upward curls (143 degrees, upright, curlAtTip) are preserved. The previews show eight arms with cream inner faces and upward-curled tips, and the arm count and placement are unchanged.",
+      "Arm diameters are unchanged (shoulder 78.36 mm, tip base 30.97 mm), so the longer arms are not spindly. The tapered, curled tips stay below the crown in the views."
+    ]
+  },
+  "print": {
+    "passed": true,
+    "issues": [],
+    "piecesMeasured": 42,
+    "calibration": [
+      {
+        "targetMm": 100.0,
+        "widthMm": 100.0,
+        "heightMm": 100.0,
+        "passed": true
+      },
+      {
+        "targetMm": 101.6,
+        "widthMm": 101.592,
+        "heightMm": 101.593,
+        "passed": true
+      }
+    ],
+    "pageCount": 4
+  },
+  "geometryChanged": true,
+  "baselineHeightMm": 304.8,
+  "heightMm": 304.8,
+  "armCount": 8,
+  "armProfilesChanged": 0,
+  "measuredArmLengthChanges": [
+    {
+      "piece": "limb-1-dorsal-left",
+      "stitchedBeforeMm": 209.874,
+      "stitchedAfterMm": 234.859,
+      "increaseMm": 24.985,
+      "returnFraction": 0.0858
+    },
+    {
+      "piece": "limb-2-dorsal-left",
+      "stitchedBeforeMm": 229.862,
+      "stitchedAfterMm": 254.847,
+      "increaseMm": 24.985,
+      "returnFraction": 0.0858
+    },
+    {
+      "piece": "limb-3-dorsal-left",
+      "stitchedBeforeMm": 214.871,
+      "stitchedAfterMm": 239.856,
+      "increaseMm": 24.985,
+      "returnFraction": 0.0858
+    },
+    {
+      "piece": "limb-4-dorsal-left",
+      "stitchedBeforeMm": 234.859,
+      "stitchedAfterMm": 259.844,
+      "increaseMm": 24.985,
+      "returnFraction": 0.0858
+    },
+    {
+      "piece": "limb-5-dorsal-left",
+      "stitchedBeforeMm": 209.874,
+      "stitchedAfterMm": 234.859,
+      "increaseMm": 24.985,
+      "returnFraction": 0.0858
+    },
+    {
+      "piece": "limb-6-dorsal-left",
+      "stitchedBeforeMm": 229.862,
+      "stitchedAfterMm": 254.847,
+      "increaseMm": 24.985,
+      "returnFraction": 0.0858
+    },
+    {
+      "piece": "limb-7-dorsal-left",
+      "stitchedBeforeMm": 214.871,
+      "stitchedAfterMm": 239.856,
+      "increaseMm": 24.985,
+      "returnFraction": 0.0858
+    },
+    {
+      "piece": "limb-8-dorsal-left",
+      "stitchedBeforeMm": 234.859,
+      "stitchedAfterMm": 259.844,
+      "increaseMm": 24.985,
+      "returnFraction": 0.0858
+    }
+  ],
+  "nominalArmChangesMm": [
+    25,
+    25,
+    25,
+    25,
+    25,
+    25,
+    25,
+    25
+  ],
+  "unchangedCurls": true,
+  "unchangedBodyAndFace": true,
+  "registeredArmQuarters": 32,
+  "bodyStationsChanged": false,
+  "bodyDimensionsChanged": false
+}

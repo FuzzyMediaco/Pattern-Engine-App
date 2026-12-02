@@ -25,6 +25,20 @@ jobs:
       - run: npm test
       - run: npm run lint
       - run: npm run build
+      - name: Verify local Worker guards
+        run: |
+          npx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/pattern-worker"
+          node scripts/check-cloud-worker.mjs "$RUNNER_TEMP/pattern-worker/index.js"
+          node scripts/cloud-worker-e2e.mjs
+          node scripts/external-provider-worker-e2e.mjs
+          node scripts/check-provider-gateway.mjs
+          node scripts/account-worker-e2e.mjs
+          node scripts/voice-worker-e2e.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pattern-engine-offline-html
+          path: dist/Pattern-Engine.html
+          retention-days: 30
 
   campaign:
     runs-on: ubuntu-latest
@@ -61,6 +75,16 @@ jobs:
           python scripts/component-preview-check.py dist/Pattern-Engine.html --out artifacts/component-lab/ui
           python scripts/production-browser-check.py dist/Pattern-Engine.html --out artifacts/production-lab/ui
           python scripts/generative-browser-check.py dist/Pattern-Engine.html --out artifacts/generative-lab --quick
+      - name: Check the integrated design workflow with fixed HTTP fixtures
+        run: |
+          npm run preview -- --port 3010 > "$RUNNER_TEMP/pattern-preview.log" 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          for check in $(seq 1 30); do
+            if curl -fsS http://localhost:3010/ >/dev/null; then break; fi
+            sleep 1
+          done
+          python scripts/cloud-design-browser-check.py http://localhost:3010/ --out artifacts/cloud-design
       - name: Verify the component designs at true scale in three paper formats
         run: |
           for paper in letter a4 a0; do
@@ -88,4 +112,5 @@ jobs:
             artifacts/component-lab
             artifacts/production-lab
             artifacts/generative-lab
+            artifacts/cloud-design
           retention-days: 30

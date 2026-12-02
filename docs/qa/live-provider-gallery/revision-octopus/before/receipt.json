@@ -1,0 +1,40 @@
+{
+  "brief": "Design an original 12-inch-tall, tan stuffed octopus with a rounded mantle, eight substantial tapered arms with curled tips, two embroidered eyes and contrasting undersides. Keep the height exact. Choose other measurements as estimates.",
+  "provider": "anthropic",
+  "model": "claude-sonnet-5-5",
+  "outcome": "drafted-visual-review-needs-work",
+  "review": {
+    "status": "needs-work",
+    "findings": [
+      "Arms: the request calls for eight substantial tapered arms. The arms are thin and sit low and splayed like spider legs, with roughly 25% tip taper. Increase root thickness (root ~0.8 to ~1.0+, shoulderMm 70 to ~100) and shorten reach toward ~160-200 mm so they read as stout and plush. Several arms in the top view look hook-shaped rather than gently curled.",
+      "Contrasting undersides: the preview shows the same tan on the mantle and arms, and the top view shows a slightly paler arm and bottom panel, but the contrast is weak. Increase the color difference of the underside fabric (e.g. a lighter cream or a darker tan) so it reads clearly. The rendering may mute it, so first confirm the underside piece is a separate fabric cut.",
+      "Mantle: the body reads as an egg or ovoid with visible 8-panel seams and a flat octagonal cap on top. The request was for a rounded mantle. Add rounding at the top station (the last station radius 0.3 produces a flat octagon) by adding an intermediate station near 0.92 with ~0.5 radius, or by reducing the final-station radius to ~0.15.",
+      "Eyes: two dark eyes are visible on the front, and they are small, high, and widely spaced on the mantle. Their 22 mm size is small relative to the ~300 mm body. They are acceptable, but could be enlarged to ~30 mm and moved lower, closer to mid-height, for a friendlier look. The visible eyes match the two embroidery marks.",
+      "Arm placement: in the top view the arms radiate unevenly, with one arm rising up the mantle at the upper left and others bunching on the right. Uneven spacing is partly intended by the varied reach and curl values, but the arm count of eight can't be confirmed since some are hidden. Even out the curl directions and reach to keep the stance balanced."
+    ],
+    "correction": "offered-but-not-revalidated",
+    "reviewCalls": 1
+  },
+  "print": {
+    "passed": true,
+    "issues": [],
+    "piecesMeasured": 26,
+    "calibration": [
+      {
+        "targetMm": 100.0,
+        "widthMm": 100.0,
+        "heightMm": 100.0,
+        "passed": true
+      },
+      {
+        "targetMm": 101.6,
+        "widthMm": 101.592,
+        "heightMm": 101.593,
+        "passed": true
+      }
+    ],
+    "pageCount": 2
+  },
+  "pieces": 26,
+  "physicallySewn": false
+}

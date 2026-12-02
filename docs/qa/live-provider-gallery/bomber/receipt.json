@@ -1,0 +1,42 @@
+{
+  "brief": "Draft an unlined olive waist-length separating-zip bomber jacket with a low collar, long sleeves and elasticized wrists and waist. Use the documented example reference block A and a 580 mm sample jacket length for a toile.",
+  "provider": "anthropic",
+  "model": "claude-sonnet-5-5",
+  "outcome": "drafted",
+  "review": {
+    "status": "passed",
+    "findings": [
+      "Front view shows an olive bomber with a center-front separating zipper, which has a dark pull line and runs from the low stand collar to the hem, matching the request. The zipper's 533 mm usable teeth are consistent with the 580 mm length.",
+      "The waist-length body ends in a gathered, ribbed-looking hem band with a dark contrast stitch line. This reads as elasticized waist, and the blousing above it is consistent with the 1020 mm hem sweep.",
+      "Both long sleeves taper to gathered cuffs with a dark edge line, which reads as elasticized wrists. Sleeve length and volume look proportionate to the body.",
+      "The collar is low and stands up slightly, in keeping with the 35 mm collar height. The back view shows it as a plain band with no extra features.",
+      "No pockets or lining are visible, as requested. The vertical panel seams are consistent with the 16 shell pieces, and the one contrast cut accounts for the dark trim lines. The faceted look comes from the render, not from a cutting defect.",
+      "The visual check cannot verify fit or true elastic width. The olive tone is estimated, and the length origin is unspecified."
+    ],
+    "correction": "none",
+    "reviewCalls": 1
+  },
+  "print": {
+    "passed": true,
+    "issues": [],
+    "piecesMeasured": 29,
+    "calibration": [
+      {
+        "targetMm": 100.0,
+        "widthMm": 100.0,
+        "heightMm": 100.0,
+        "passed": true
+      },
+      {
+        "targetMm": 101.6,
+        "widthMm": 101.592,
+        "heightMm": 101.593,
+        "passed": true
+      }
+    ],
+    "pageCount": 6
+  },
+  "pieces": 29,
+  "physicallySewn": false,
+  "briefDiscrepancies": []
+}

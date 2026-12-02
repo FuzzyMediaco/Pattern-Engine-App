@@ -1,0 +1,69 @@
+{
+  "brief": "Draft an unlined olive waist-length separating-zip bomber jacket with a low collar, long sleeves and elasticized wrists and waist. Use the documented example reference block A and a 580 mm sample jacket length for a toile.",
+  "provider": "anthropic",
+  "source": "external provider trial",
+  "outcome": "drafted",
+  "calls": [
+    {
+      "status": 200,
+      "requestedProvider": "anthropic",
+      "requestedStage": "plan",
+      "model": "claude-sonnet-5-5",
+      "stage": "plan",
+      "kind": "plan",
+      "verdict": null,
+      "message": null
+    },
+    {
+      "status": 200,
+      "requestedProvider": "anthropic",
+      "requestedStage": "review",
+      "model": "claude-sonnet-5-5",
+      "stage": "review",
+      "kind": null,
+      "verdict": "pass",
+      "message": null
+    }
+  ],
+  "humanVisualReview": "pending",
+  "physicallySewn": false,
+  "preflight": {
+    "httpStatus": 200,
+    "outcome": "ready"
+  },
+  "proposedShape": "garment",
+  "initialProposalHash": "58e7bc258fcd4f1141f306398f774cdad72c80b6b8acc6de1fa7ac7ea275954d",
+  "model": "claude-sonnet-5-5",
+  "review": {
+    "status": "passed",
+    "findings": [
+      "The olive bomber reads correctly in both views: a front separating zip with dark tape running the full center front, a low stand collar, long sleeves with gathered cuffs, and a gathered waistband at the hem. The color is a consistent olive.",
+      "The 580 mm length and 40 mm collar height give a waist-length body and a low collar, as requested. The zipper's 533 mm usable teeth fit the front opening, and the mirrored front and back panel counts look consistent.",
+      "The hem looks slightly blousy and the sleeves slightly wrinkled. This is most likely a rendering or draping effect from the gathered elastic bands, not a cutting defect, so no pattern change is needed. Fit and physical sewing cannot be verified from the images."
+    ],
+    "correction": "none",
+    "reviewCalls": 1
+  },
+  "print": {
+    "passed": true,
+    "issues": [],
+    "piecesMeasured": 29,
+    "calibration": [
+      {
+        "targetMm": 100.0,
+        "widthMm": 100.0,
+        "heightMm": 100.0,
+        "passed": true
+      },
+      {
+        "targetMm": 101.6,
+        "widthMm": 101.592,
+        "heightMm": 101.593,
+        "passed": true
+      }
+    ],
+    "pageCount": 6
+  },
+  "briefDiscrepancies": [],
+  "pieces": 29
+}

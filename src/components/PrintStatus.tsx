@@ -1,3 +1,4 @@
+import {providerNames} from '../ai/client';
 import type { UniversalPatternBundle } from '../types/pattern';
 
 export function PrintStatus({
@@ -10,10 +11,17 @@ export function PrintStatus({
   const garment =
     /cloth|garment|apparel/i.test(pattern.category) ||
     /skirt|coat|shirt|trousers|crewneck|hoodie|kimono/i.test(pattern.subSilhouette);
+  const cloud = pattern.draftSpec?.cloudDesign;
+  const review = cloud?.review;
+  const headline = blockers.length ? 'Printing needs a correction' :
+    !cloud ? 'Construction checked · Before you cut' :
+    review?.status === 'passed' ? 'Construction checked · Review the appearance' :
+    review?.status === 'needs-work' ? 'Construction checked · Visual issues to review' :
+    'Construction checked · Visual review unavailable';
   return (
     <details className="print-status" open={blockers.length > 0}>
       <summary>
-        {blockers.length ? 'Printing needs a correction' : 'Construction checked · Before you cut'}
+        {headline}
       </summary>
       {blockers.length > 0 ? (
         <>
@@ -30,6 +38,10 @@ export function PrintStatus({
             The software checked the drafted edges and their specified joins. Your fabric and
             printer can change the result.
           </p>
+          {cloud?.provider && <p>Design proposed by {providerNames[cloud.provider]}{cloud.model && ' (' + cloud.model + ')' }.</p>}
+          {review?.status === 'passed' && <p>AI reviewed the approximate assembly. Compare it with your request and make a sample before cutting final fabric.</p>}
+          {review?.findings.length ? <ul>{review.findings.map((finding,index) =>
+            <li key={index}>{finding}</li>)}</ul> : null}
           <p>
             Print the first page at 100%. Measure both sides of the 100 mm and 4 in squares with a
             ruler.

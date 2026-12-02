@@ -1,0 +1,55 @@
+{
+  "CARTOON": {
+    "passed": true,
+    "pageCount": 4,
+    "maxVectorOutlineDeltaMm": 0.125,
+    "maxVectorBoundsDeltaMm": 0.002,
+    "maxRasterBoundsDeltaMm": 0.121
+  },
+  "CARTOON-REPAIR": {
+    "passed": true,
+    "pageCount": 2,
+    "maxVectorOutlineDeltaMm": 0.125,
+    "maxVectorBoundsDeltaMm": 0.002,
+    "maxRasterBoundsDeltaMm": 0.14
+  },
+  "COVER-REPAIR": {
+    "passed": true,
+    "pageCount": 2,
+    "maxVectorOutlineDeltaMm": 0.125,
+    "maxVectorBoundsDeltaMm": 0.001,
+    "maxRasterBoundsDeltaMm": 0.05,
+    "corners": 10,
+    "base": "open"
+  },
+  "ENCLOSURE": {
+    "passed": true,
+    "pageCount": 3,
+    "maxVectorOutlineDeltaMm": 0.125,
+    "maxVectorBoundsDeltaMm": 0.001,
+    "maxRasterBoundsDeltaMm": 0.05,
+    "corners": 10,
+    "base": "filled"
+  },
+  "LONG": {
+    "passed": true,
+    "pageCount": 2,
+    "maxVectorOutlineDeltaMm": 0.125,
+    "maxVectorBoundsDeltaMm": 0.002,
+    "maxRasterBoundsDeltaMm": 0.121
+  },
+  "PHOTO-REPAIR": {
+    "passed": true,
+    "pageCount": 1,
+    "maxVectorOutlineDeltaMm": 0.125,
+    "maxVectorBoundsDeltaMm": 0.001,
+    "maxRasterBoundsDeltaMm": 0.153
+  },
+  "REALISTIC": {
+    "passed": true,
+    "pageCount": 2,
+    "maxVectorOutlineDeltaMm": 0.125,
+    "maxVectorBoundsDeltaMm": 0.001,
+    "maxRasterBoundsDeltaMm": 0.142
+  }
+}

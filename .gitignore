@@ -10,3 +10,7 @@ coverage/
 /artifacts/component-lab/
 /artifacts/pattern-engine-quality.zip
 __pycache__/
+
+.wrangler/
+.dev.vars
+.dev.vars.*

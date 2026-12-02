@@ -1,0 +1,24 @@
+# Hosted provider, garment and sewing-guide evidence
+
+December 2, 2026. These patterns came from the studio's actual design, review and export flows. The appearance reviews concern digital assemblies. The PDF measurements check digital scale. Physical fit, fabric behavior and construction remain unverified.
+
+| Hosted input | Actual studio and cutting sheet | Download | Digital result | Combined cost |
+| --- | --- | --- | --- | ---: |
+| OpenAI mixer cover with pocket | [Assembly](openai-cover/studio.webp) · [cutting sheet](openai-cover/cutting.webp) | [A0 PDF](openai-cover/pattern.pdf) · [SVG](openai-cover/pattern.svg) | Exact 380 × 270 × 240 mm cover and 160 × 110 mm pocket, 3 measured templates, 2 pages. Appearance review passed. | $0.019742 |
+| OpenAI voice, synthetic image, and written octopus brief | [Assembly](openai-voice-octopus/studio.webp) · [cutting sheet](openai-voice-octopus/cutting.webp) | [A0 PDF](openai-voice-octopus/pattern.pdf) · [SVG](openai-voice-octopus/pattern.svg) | 42 measured templates and eight four-quarter arms with confirmed height 304.8 mm. Front arm tips crowd the eyes. Appearance review required changes. | $0.035561 |
+| Claude bomber | [Assembly](claude-bomber/studio.webp) · [cutting sheet](claude-bomber/cutting.webp) | [A0 PDF](claude-bomber/pattern.pdf) · [SVG](claude-bomber/pattern.svg) | 29 measured templates, 6 pages. The reviewer recognized the front zipper, low stand collar and gathered cuffs and waistband. | $0.032088 |
+| Claude question about the bomber's first joined seam | [Actual guide](claude-sewing-guide/answer.webp) | [Question, answer and physical references](claude-sewing-guide/receipt.json) | Named shell1 and shell2, their first copies and seam S1. The studio sent the selected step and no photos. | $0.005106 |
+
+The multi-input run used a generated test voice plus the repository's hand-drawn reference photograph fixture. The studio required a deliberate click to send the recording to OpenAI and separate permission to send the reference for planning and review. Transcription changed “cream underside” to “green underside” and failed to preserve the spoken height. The written follow-up specified 12 inches and the correct colors before drafting. This establishes the voice and photograph transport, editable text, and checked pattern output. A voice-only accuracy claim would exceed the evidence. The voice cost $0.000525 for seven billed seconds. Model inference during the same run cost $0.035036. [Test clip](openai-voice-octopus/synthetic-brief.wav) · [Reference](../cloud-design/synthetic-reference.jpg) · [Exact transcript, submitted prompt and measured shafts](openai-voice-octopus/receipt.json) · [Provider usage](openai-voice-octopus/cloudflare-usage.json)
+
+An earlier OpenAI octopus attempt reached the geometry limit on the inside of an arm and was refused before print, at a cost of $0.062572. The voice-and-photo run cleared that geometric gate. The six earlier Claude projects, the passing hosted Claude octopus and its measured +25 mm conversational revision remain available for comparison. [Previous tested gallery](../live-provider-gallery/README.md)
+
+The voice, image and bomber cases used hosted commit `7746dc3bb218ca32ad7ab37b765b87a4b01ac8d8`. The OpenAI cover was a preceding funded-provider check. Each workflow ran alone on the same protected hosted ledger. Each case folder contains recorded budget deltas and selected token counts. At the end of these calls $1.412655 had settled, $6.237500 remained held from earlier tokenless rejections, and $42.349845 remained available. [Ledger after the final case](claude-sewing-guide/case-budget.json) · [Sewing-question token receipt](claude-sewing-guide/cloudflare-usage.json)
+
+## Interactive checks
+
+The offline test imports the original published bomber, bridal slip and blazer. It opens Construction and Worn drape views, selects a known sewing operation, matches both visible piece-and-copy identifiers to the recorded construction graph, and walks the registered seam using the keyboard. For each garment it exports the actual A0 sheets and sewing guide, measures true scale, checks cut paths against the published files, looks for the selected operation in the printed instructions, and resolves every tile-map PDF annotation to the printed destination. The bomber also exercises the paginated A4 map. [Reproducible browser and PDF checker](../../../scripts/verify-garment-studio.py) · [Garment construction and fit checks](../garment-fit/README.md)
+
+[Bomber before, construction and worn views](bomber-views.webp) · [Bridal slip before, construction and worn views](wedding-dress-views.webp)
+
+The original pre-change standalone was independently exercised on all three saved garments at 390 × 844 and 1440 × 960 in light and dark. These are browser viewport checks. Field sewing and a new physical Android test are separate.

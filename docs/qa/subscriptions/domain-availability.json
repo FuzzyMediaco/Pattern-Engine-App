@@ -1,0 +1,106 @@
+{
+  "observedUtc": "2026-12-02",
+  "sources": {
+    "registration": "Authoritative Verisign or Google Registry RDAP, checked for each exact domain. Cloudflare Registrar domain-check independently confirmed registrable standard tier for the four alternatives.",
+    "porkbun": "https://api.porkbun.com/api/json/v3/pricing/get",
+    "cloudflare": "https://developers.cloudflare.com/api/resources/registrar/methods/check/"
+  },
+  "porkbunAuthenticatedCheckout": false,
+  "purchased": false,
+  "domains": [
+    {
+      "name": "patternengine.com",
+      "source": "https://rdap.verisign.com/com/v1/domain/patternengine.com",
+      "code": 200,
+      "publicStatus": [
+        "client transfer prohibited"
+      ],
+      "events": [
+        {
+          "name": "registration",
+          "date": "2000-03-22T04:44:34Z"
+        },
+        {
+          "name": "expiration",
+          "date": "2027-03-22T03:44:34Z"
+        },
+        {
+          "name": "last changed",
+          "date": "2026-06-26T22:20:21Z"
+        }
+      ],
+      "cloudflareRegistrable": false,
+      "porkbunStandardUsdPerYear": null,
+      "porkbunSearch": "https://porkbun.com/checkout/search?q=patternengine.com",
+      "cloudflareLiveUsdPerYear": null
+    },
+    {
+      "name": "patternengine.app",
+      "source": "https://pubapi.registry.google/rdap/domain/patternengine.app",
+      "code": 404,
+      "publicStatus": [],
+      "events": [],
+      "cloudflareRegistrable": true,
+      "porkbunStandardUsdPerYear": {
+        "firstYear": "8.75",
+        "renewal": "14.93"
+      },
+      "porkbunSearch": "https://porkbun.com/checkout/search?q=patternengine.app",
+      "cloudflareLiveUsdPerYear": {
+        "firstYear": "8.20",
+        "renewal": "14.20"
+      }
+    },
+    {
+      "name": "patternenginestudio.com",
+      "source": "https://rdap.verisign.com/com/v1/domain/patternenginestudio.com",
+      "code": 404,
+      "publicStatus": [],
+      "events": [],
+      "cloudflareRegistrable": true,
+      "porkbunStandardUsdPerYear": {
+        "firstYear": "11.81",
+        "renewal": "11.81"
+      },
+      "porkbunSearch": "https://porkbun.com/checkout/search?q=patternenginestudio.com",
+      "cloudflareLiveUsdPerYear": {
+        "firstYear": "11.17",
+        "renewal": "11.17"
+      }
+    },
+    {
+      "name": "usepatternengine.com",
+      "source": "https://rdap.verisign.com/com/v1/domain/usepatternengine.com",
+      "code": 404,
+      "publicStatus": [],
+      "events": [],
+      "cloudflareRegistrable": true,
+      "porkbunStandardUsdPerYear": {
+        "firstYear": "11.81",
+        "renewal": "11.81"
+      },
+      "porkbunSearch": "https://porkbun.com/checkout/search?q=usepatternengine.com",
+      "cloudflareLiveUsdPerYear": {
+        "firstYear": "11.17",
+        "renewal": "11.17"
+      }
+    },
+    {
+      "name": "getpatternengine.com",
+      "source": "https://rdap.verisign.com/com/v1/domain/getpatternengine.com",
+      "code": 404,
+      "publicStatus": [],
+      "events": [],
+      "cloudflareRegistrable": true,
+      "porkbunStandardUsdPerYear": {
+        "firstYear": "11.81",
+        "renewal": "11.81"
+      },
+      "porkbunSearch": "https://porkbun.com/checkout/search?q=getpatternengine.com",
+      "cloudflareLiveUsdPerYear": {
+        "firstYear": "11.17",
+        "renewal": "11.17"
+      }
+    }
+  ]
+}

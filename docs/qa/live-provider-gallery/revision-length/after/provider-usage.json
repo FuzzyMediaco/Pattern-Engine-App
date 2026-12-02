@@ -1,0 +1,27 @@
+{
+  "calls": [
+    {
+      "timestamp": 1796247251924,
+      "stage": "plan",
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "resolvedModel": "claude-sonnet-5-5",
+      "inputTokens": 3807,
+      "outputTokens": 87,
+      "valid": true
+    },
+    {
+      "timestamp": 1796247257386,
+      "stage": "review",
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "resolvedModel": "claude-sonnet-5-5",
+      "inputTokens": 5962,
+      "outputTokens": 286,
+      "valid": true
+    }
+  ],
+  "inputTokens": 9769,
+  "outputTokens": 373,
+  "costMicroUsd": 23268
+}

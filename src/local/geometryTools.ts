@@ -438,7 +438,7 @@ export function resolvePrimaryColorHex(colorText?: string): string {
   return '#B8849C';
 }
 
-function inferMaterialFinish(fabricType: string, fabricZone: PatternPiece['fabricZone']): Piece3DMaterialFinish {
+export function inferMaterialFinish(fabricType: string, fabricZone: PatternPiece['fabricZone']): Piece3DMaterialFinish {
   const f = (fabricType || '').toLowerCase();
   if (fabricZone === 'Lining') return 'satin-silk';
   if (fabricZone === 'Interfacing') return 'felt-matte';

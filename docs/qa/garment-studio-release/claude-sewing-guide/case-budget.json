@@ -1,0 +1,13 @@
+{
+  "kind": "garment-guide",
+  "host": "https://pattern-engine-provider-trial.fuzzymedia.workers.dev",
+  "sourceCommit": "7746dc3bb218ca32ad7ab37b765b87a4b01ac8d8",
+  "priorSettledMicroUsd": 1407549,
+  "settledMicroUsd": 1412655,
+  "deltaMicroUsd": 5106,
+  "priorHeldMicroUsd": 6237500,
+  "heldMicroUsd": 6237500,
+  "availableMicroUsd": 42349845,
+  "limitMicroUsd": 50000000,
+  "workflowExitCode": 0
+}

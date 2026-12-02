@@ -1,0 +1,61 @@
+{
+  "stage": "photo",
+  "provider": "anthropic",
+  "request": "Make the octopus more like this reference. Preserve the confirmed height, the eight arms and the face. Use visible proportions and contrasting undersides.",
+  "baselineHeightMm": 304.8,
+  "outcome": "drafted",
+  "physicalSample": false,
+  "syntheticPhoto": "docs/qa/cloud-design/synthetic-reference.jpg",
+  "httpStatus": 200,
+  "kind": "plan",
+  "model": "claude-sonnet-5-5",
+  "geometryChanged": true,
+  "heightMm": 304.8,
+  "bodyStationsChanged": true,
+  "bodyDimensionsChanged": false,
+  "armCount": 8,
+  "armProfilesChanged": 8,
+  "review": {
+    "model": "claude-sonnet-5-5",
+    "status": "needs-work",
+    "findings": [
+      "Eyes: the front view shows one eye near the center-right of the mantle and the other at the far left edge, almost on the silhouette. The reference has two eyes symmetric about the centerline, mid-height, with a gap of about one eye-width-and-a-half to two. Move the sector 1 and sector 3 embroidery marks (triangle 7) to sit symmetrically about the front centerline, or re-sector them to the face-forward panels. The 28 mm eye width is acceptable.",
+      "Arm placement and length: the reference shows a wide dome mantle over a short fringe of arms with a rounded, wavy tip curl. Here the arms are short, stubby and clustered at the base, and the front arms are tucked under. Increase arm reach modestly, about 10-20 percent beyond the current 140-185 mm, and spread the arm sectors outward so the arms read as a wide skirt rather than a bundle. The 8 arms are present in the underside view, so keep the count.",
+      "Mantle proportion: the mantle is an egg or ovoid, taller than wide, and narrows to a point at the top with visible faceting. The reference head is a broad, nearly circular dome. Flatten the crown by raising the top stations (0.8 to 0.92 radius scale, e.g. 0.75 to 0.85 or more) and widen the upper-mid body to be rounder, while keeping height locked at 304.8 mm. This is a shape defect, not a rendering limitation.",
+      "Contrasting undersides: the underside view shows tan, contrasting arm undersides and a tan octagonal base, which matches the contrast request. The visible orange upper arm surfaces with tan edges look correct. No change is needed here.",
+      "Curl: the arm curls vary in direction and are mostly subtle. The reference has a consistent, soft curl at the tips. Make the curl more uniform, with alternating signs of similar magnitude of about 50 to 70 degrees, so the arms resemble the reference's scalloped U-shapes. The tip curl is only partly visible from these two views, so confidence is moderate."
+    ]
+  },
+  "print": {
+    "passed": true,
+    "issues": [],
+    "piecesMeasured": 26,
+    "calibration": [
+      {
+        "targetMm": 100.0,
+        "widthMm": 100.0,
+        "heightMm": 100.0,
+        "passed": true
+      },
+      {
+        "targetMm": 101.6,
+        "widthMm": 101.592,
+        "heightMm": 101.593,
+        "passed": true
+      }
+    ],
+    "pageCount": 2
+  },
+  "observationsAndUncertainties": {
+    "observations": [
+      "The reference shows a round, slightly oval mantle wider than tall, with short, thick, wavy arms curling in alternating directions.",
+      "Two small dark oval eyes sit fairly high and wide apart.",
+      "The reference is one flat tan, so the contrasting undersides come from the request."
+    ],
+    "uncertainties": [
+      "Width, depth, arm length and thickness are estimates, not measured; only the 304.8 mm height is confirmed.",
+      "The underside contrast color is not specified, so the contrast cloth choice is provisional.",
+      "The exact arm count is hidden by overlap in the reference; eight was confirmed by the user."
+    ]
+  }
+}

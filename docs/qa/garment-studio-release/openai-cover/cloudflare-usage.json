@@ -1,0 +1,37 @@
+{
+  "calls": [
+    {
+      "timestamp": 1796248037282,
+      "stage": "plan",
+      "provider": "openai",
+      "model": "gpt-6.2-sol",
+      "resolvedModel": "gpt-6.2-sol",
+      "inputTokens": 1526,
+      "outputTokens": 292,
+      "valid": true
+    },
+    {
+      "timestamp": 1796248042853,
+      "stage": "plan",
+      "provider": "openai",
+      "model": "gpt-6.2-sol",
+      "resolvedModel": "gpt-6.2-sol",
+      "inputTokens": 2513,
+      "outputTokens": 389,
+      "valid": true
+    },
+    {
+      "timestamp": 1796248047778,
+      "stage": "review",
+      "provider": "openai",
+      "model": "gpt-6.2-sol",
+      "resolvedModel": "gpt-6.2-sol",
+      "inputTokens": 1642,
+      "outputTokens": 157,
+      "valid": true
+    }
+  ],
+  "inputTokens": 5681,
+  "outputTokens": 838,
+  "costMicroUsd": 19742
+}

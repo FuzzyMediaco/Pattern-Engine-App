@@ -1,3 +1,4 @@
+import { savedDesignSchema } from "../ai/protocol";
 import { designIntentSchema } from './developable/compose';
 import { z } from 'zod';
 import { componentDesignSchema, componentSizesSchema } from './developable/design';
@@ -114,6 +115,7 @@ const constructionGraph = z.object({
             z.object({
               label,
               targetMm: length,
+              markLabel: label.optional(),
               comparison: z.enum(['exact', 'minimum']),
               terms: z
                 .array(
@@ -278,6 +280,7 @@ const check = z.object({
 });
 const spec = z.object({
   intent: designIntentSchema.optional(),
+  cloudDesign: savedDesignSchema.optional(),
   componentDesign: componentDesignSchema.optional(),
   componentSizes: componentSizesSchema.optional(),
   constructionId: safeKey.optional(),

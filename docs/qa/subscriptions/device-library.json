@@ -1,0 +1,11 @@
+{
+  "browser": "Chromium",
+  "sessionService": "synthetic local fixture",
+  "legacyOwnerLibraryPreserved": true,
+  "memberLibrariesSeparate": true,
+  "samePortableIdImportedAcrossAccounts": true,
+  "memberDeleteIsolated": true,
+  "sewingProgressIsolated": true,
+  "liveAccountSwitchClearedDraftAndGuide": true,
+  "projectStoredInCloud": false
+}

@@ -1,0 +1,37 @@
+{
+  "calls": [
+    {
+      "timestamp": 1796247156749,
+      "stage": "plan",
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "resolvedModel": "claude-sonnet-5-5",
+      "inputTokens": 2758,
+      "outputTokens": 348,
+      "valid": true
+    },
+    {
+      "timestamp": 1796247162696,
+      "stage": "plan",
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "resolvedModel": "claude-sonnet-5-5",
+      "inputTokens": 4750,
+      "outputTokens": 571,
+      "valid": true
+    },
+    {
+      "timestamp": 1796247169914,
+      "stage": "review",
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "resolvedModel": "claude-sonnet-5-5",
+      "inputTokens": 2874,
+      "outputTokens": 391,
+      "valid": true
+    }
+  ],
+  "inputTokens": 10382,
+  "outputTokens": 1310,
+  "costMicroUsd": 33864
+}

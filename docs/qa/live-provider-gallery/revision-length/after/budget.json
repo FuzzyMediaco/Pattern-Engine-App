@@ -1,0 +1,16 @@
+{
+  "case": "length-revision",
+  "authority": "Owner-only hosted Worker lifetime ledger before and after the one active studio workflow",
+  "model": "claude-sonnet-5-5",
+  "sourceSha256": "500fc09b4ddad4c26bae7ab6843850cd33660524ab308969d6a0093485d48600",
+  "priorSettledMicroUsd": 1234318,
+  "endSettledMicroUsd": 1257586,
+  "caseCostMicroUsd": 23268,
+  "priorHeldMicroUsd": 6237500,
+  "endHeldMicroUsd": 6237500,
+  "remainingMicroUsd": 42504914,
+  "limitMicroUsd": 50000000,
+  "pinned": true,
+  "frozen": false,
+  "outcome": "drafted"
+}

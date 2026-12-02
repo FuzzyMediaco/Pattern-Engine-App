@@ -1,0 +1,588 @@
+[
+  {
+    "id": "COVER",
+    "spec": {
+      "constructionId": "components",
+      "componentDesign": {
+        "version": 1,
+        "panels": [
+          {
+            "id": "face",
+            "label": "Top panel",
+            "quantity": 1,
+            "material": "Main",
+            "form": {
+              "kind": "panel",
+              "width": 380,
+              "height": 270,
+              "corner": 20
+            }
+          },
+          {
+            "id": "wall",
+            "label": "Sidewall",
+            "quantity": 1,
+            "material": "Main",
+            "form": {
+              "kind": "band",
+              "profile": "face",
+              "depth": 240
+            }
+          }
+        ],
+        "joins": [
+          {
+            "a": {
+              "panel": "wall",
+              "edge": "seamEnd",
+              "copy": 0
+            },
+            "b": {
+              "panel": "wall",
+              "edge": "seamStart",
+              "copy": 0
+            },
+            "mode": "match",
+            "orientation": "opposite"
+          },
+          {
+            "a": {
+              "panel": "face",
+              "edge": "top",
+              "copy": 0
+            },
+            "b": {
+              "panel": "wall",
+              "edge": "near-top",
+              "copy": 0
+            },
+            "mode": "match",
+            "orientation": "opposite"
+          },
+          {
+            "a": {
+              "panel": "face",
+              "edge": "topRight",
+              "copy": 0
+            },
+            "b": {
+              "panel": "wall",
+              "edge": "near-topRight",
+              "copy": 0
+            },
+            "mode": "match",
+            "orientation": "opposite"
+          },
+          {
+            "a": {
+              "panel": "face",
+              "edge": "right",
+              "copy": 0
+            },
+            "b": {
+              "panel": "wall",
+              "edge": "near-right",
+              "copy": 0
+            },
+            "mode": "match",
+            "orientation": "opposite"
+          },
+          {
+            "a": {
+              "panel": "face",
+              "edge": "bottomRight",
+              "copy": 0
+            },
+            "b": {
+              "panel": "wall",
+              "edge": "near-bottomRight",
+              "copy": 0
+            },
+            "mode": "match",
+            "orientation": "opposite"
+          },
+          {
+            "a": {
+              "panel": "face",
+              "edge": "bottom",
+              "copy": 0
+            },
+            "b": {
+              "panel": "wall",
+              "edge": "near-bottom",
+              "copy": 0
+            },
+            "mode": "match",
+            "orientation": "opposite"
+          },
+          {
+            "a": {
+              "panel": "face",
+              "edge": "bottomLeft",
+              "copy": 0
+            },
+            "b": {
+              "panel": "wall",
+              "edge": "near-bottomLeft",
+              "copy": 0
+            },
+            "mode": "match",
+            "orientation": "opposite"
+          },
+          {
+            "a": {
+              "panel": "face",
+              "edge": "left",
+              "copy": 0
+            },
+            "b": {
+              "panel": "wall",
+              "edge": "near-left",
+              "copy": 0
+            },
+            "mode": "match",
+            "orientation": "opposite"
+          },
+          {
+            "a": {
+              "panel": "face",
+              "edge": "topLeft",
+              "copy": 0
+            },
+            "b": {
+              "panel": "wall",
+              "edge": "near-topLeft",
+              "copy": 0
+            },
+            "mode": "match",
+            "orientation": "opposite"
+          }
+        ],
+        "finishes": [
+          {
+            "edge": {
+              "panel": "wall",
+              "edge": "far-top",
+              "copy": 0
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "edge": "far-topRight",
+              "copy": 0
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "edge": "far-right",
+              "copy": 0
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "edge": "far-bottomRight",
+              "copy": 0
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "edge": "far-bottom",
+              "copy": 0
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "edge": "far-bottomLeft",
+              "copy": 0
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "edge": "far-left",
+              "copy": 0
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "edge": "far-topLeft",
+              "copy": 0
+            },
+            "treatment": "open"
+          }
+        ]
+      },
+      "cloudDesign": {
+        "version": 1,
+        "locks": {
+          "height": 240,
+          "width": 380,
+          "depth": 270
+        },
+        "grounding": {
+          "observations": [],
+          "uncertainties": [
+            "Drafted to supplied cover dimensions. Try on the appliance."
+          ]
+        },
+        "proposal": {
+          "version": 1,
+          "name": "Canvas appliance cover",
+          "material": "canvas",
+          "color": "#537c70",
+          "dimensions": {
+            "height": 240,
+            "width": 380,
+            "depth": 270
+          },
+          "shape": {
+            "kind": "enclosure",
+            "silhouette": "rounded",
+            "corner": 20,
+            "contour": [],
+            "base": "open",
+            "gap": 70,
+            "reinforce": false
+          }
+        }
+      },
+      "objectName": "Canvas appliance cover",
+      "category": "Home & Accessories",
+      "subSilhouette": "Perimeter-fitted enclosure",
+      "primaryColor": "#537c70",
+      "scaleMm": {
+        "height": 240,
+        "width": 380,
+        "depth": 270
+      },
+      "unitSystem": "mm",
+      "targetDimensionsSummary": "240 mm high \u00d7 380 mm wide \u00d7 270 mm deep",
+      "baseSize": "Custom",
+      "seamAllowanceMm": 10,
+      "fabricType": "canvas",
+      "gradingStyle": "single-size",
+      "closures": [],
+      "sourceType": "prompt",
+      "additionalNotes": "Check the measurements and fit in sample fabric. The assembled view is a digital approximation."
+    }
+  },
+  {
+    "id": "POCKET",
+    "spec": {
+      "constructionId": "components",
+      "componentDesign": {
+        "version": 1,
+        "panels": [
+          {
+            "id": "face",
+            "label": "Top panel",
+            "quantity": 1,
+            "material": "Main",
+            "form": {
+              "kind": "panel",
+              "width": 380,
+              "height": 270,
+              "corner": 20
+            }
+          },
+          {
+            "id": "wall",
+            "label": "Sidewall",
+            "quantity": 1,
+            "material": "Main",
+            "form": {
+              "kind": "band",
+              "profile": "face",
+              "depth": 240
+            }
+          },
+          {
+            "id": "patch-pocket",
+            "label": "External patch pocket",
+            "quantity": 1,
+            "material": "Contrast",
+            "form": {
+              "kind": "panel",
+              "width": 160,
+              "height": 110,
+              "corner": 0
+            }
+          }
+        ],
+        "joins": [
+          {
+            "a": {
+              "panel": "wall",
+              "edge": "seamEnd",
+              "copy": 0
+            },
+            "b": {
+              "panel": "wall",
+              "edge": "seamStart",
+              "copy": 0
+            },
+            "mode": "match",
+            "orientation": "opposite"
+          },
+          {
+            "a": {
+              "panel": "face",
+              "edge": "top",
+              "copy": 0
+            },
+            "b": {
+              "panel": "wall",
+              "edge": "near-top",
+              "copy": 0
+            },
+            "mode": "match",
+            "orientation": "opposite"
+          },
+          {
+            "a": {
+              "panel": "face",
+              "edge": "topRight",
+              "copy": 0
+            },
+            "b": {
+              "panel": "wall",
+              "edge": "near-topRight",
+              "copy": 0
+            },
+            "mode": "match",
+            "orientation": "opposite"
+          },
+          {
+            "a": {
+              "panel": "face",
+              "edge": "right",
+              "copy": 0
+            },
+            "b": {
+              "panel": "wall",
+              "edge": "near-right",
+              "copy": 0
+            },
+            "mode": "match",
+            "orientation": "opposite"
+          },
+          {
+            "a": {
+              "panel": "face",
+              "edge": "bottomRight",
+              "copy": 0
+            },
+            "b": {
+              "panel": "wall",
+              "edge": "near-bottomRight",
+              "copy": 0
+            },
+            "mode": "match",
+            "orientation": "opposite"
+          },
+          {
+            "a": {
+              "panel": "face",
+              "edge": "bottom",
+              "copy": 0
+            },
+            "b": {
+              "panel": "wall",
+              "edge": "near-bottom",
+              "copy": 0
+            },
+            "mode": "match",
+            "orientation": "opposite"
+          },
+          {
+            "a": {
+              "panel": "face",
+              "edge": "bottomLeft",
+              "copy": 0
+            },
+            "b": {
+              "panel": "wall",
+              "edge": "near-bottomLeft",
+              "copy": 0
+            },
+            "mode": "match",
+            "orientation": "opposite"
+          },
+          {
+            "a": {
+              "panel": "face",
+              "edge": "left",
+              "copy": 0
+            },
+            "b": {
+              "panel": "wall",
+              "edge": "near-left",
+              "copy": 0
+            },
+            "mode": "match",
+            "orientation": "opposite"
+          },
+          {
+            "a": {
+              "panel": "face",
+              "edge": "topLeft",
+              "copy": 0
+            },
+            "b": {
+              "panel": "wall",
+              "edge": "near-topLeft",
+              "copy": 0
+            },
+            "mode": "match",
+            "orientation": "opposite"
+          }
+        ],
+        "finishes": [
+          {
+            "edge": {
+              "panel": "wall",
+              "edge": "far-top",
+              "copy": 0
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "edge": "far-topRight",
+              "copy": 0
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "edge": "far-right",
+              "copy": 0
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "edge": "far-bottomRight",
+              "copy": 0
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "edge": "far-bottom",
+              "copy": 0
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "edge": "far-bottomLeft",
+              "copy": 0
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "edge": "far-left",
+              "copy": 0
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "edge": "far-topLeft",
+              "copy": 0
+            },
+            "treatment": "open"
+          }
+        ],
+        "patchPocket": {
+          "panel": "patch-pocket",
+          "wall": "wall",
+          "profileEdge": "bottom",
+          "centerFraction": 0.56,
+          "topInsetMm": 30
+        }
+      },
+      "cloudDesign": {
+        "version": 1,
+        "locks": {
+          "height": 240,
+          "width": 380,
+          "depth": 270
+        },
+        "grounding": {
+          "observations": [],
+          "uncertainties": [
+            "Drafted to supplied cover dimensions. Try on the appliance."
+          ]
+        },
+        "proposal": {
+          "version": 1,
+          "name": "Canvas appliance cover",
+          "material": "canvas",
+          "color": "#537c70",
+          "dimensions": {
+            "height": 240,
+            "width": 380,
+            "depth": 270
+          },
+          "shape": {
+            "kind": "enclosure",
+            "silhouette": "rounded",
+            "corner": 20,
+            "contour": [],
+            "base": "open",
+            "gap": 70,
+            "reinforce": false,
+            "pocket": {
+              "widthMm": 160,
+              "heightMm": 110,
+              "centerFraction": 0.56,
+              "topInsetMm": 30,
+              "contrast": true
+            }
+          }
+        }
+      },
+      "objectName": "Canvas appliance cover",
+      "category": "Home & Accessories",
+      "subSilhouette": "Perimeter-fitted enclosure",
+      "primaryColor": "#537c70",
+      "scaleMm": {
+        "height": 240,
+        "width": 380,
+        "depth": 270
+      },
+      "unitSystem": "mm",
+      "targetDimensionsSummary": "240 mm high \u00d7 380 mm wide \u00d7 270 mm deep",
+      "baseSize": "Custom",
+      "seamAllowanceMm": 10,
+      "fabricType": "canvas",
+      "gradingStyle": "single-size",
+      "closures": [],
+      "sourceType": "prompt",
+      "additionalNotes": "Check the measurements and fit in sample fabric. The assembled view is a digital approximation."
+    }
+  }
+]

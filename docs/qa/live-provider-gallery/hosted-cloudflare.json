@@ -1,0 +1,211 @@
+{
+  "dateUtc": "2026-12-02",
+  "host": "pattern-engine-provider-trial.fuzzymedia.workers.dev",
+  "scope": "Private authenticated Anthropic trial; same persistent Durable Object and authorized $50 lifetime limit.",
+  "method": "Each browser run was isolated from other paid traffic. Compare provider token usage in Cloudflare observability with HTTPS budget snapshots immediately before and after. A plan request dispatches separate intake and construction prompts. A visual review includes two app-generated views; none of these runs submitted user photos.",
+  "pricingMicroUsdPerToken": {
+    "input": 2,
+    "output": 10
+  },
+  "sourceFingerprint": "500fc09b4ddad4c26bae7ab6843850cd33660524ab308969d6a0093485d48600",
+  "firstHostedReviewDiagnostic": "The planned and review POSTs, ~1.6 seconds apart in one Chromium session, had different Cloudflare edge address identifiers. The previous code also hashed JSON key insertion order. The revised ticket is bound to authenticated origin, provider, canonical geometry and measurement intent.",
+  "runs": [
+    {
+      "run": "hosted-upright-octopus",
+      "sourceCommit": "b0c6aa9cf06be6e6996292eec63453857a5cc743",
+      "cloudflareBuild": "b48fc3a3-d10c-493b-91cd-fb7544cb9956",
+      "workerVersion": "b71aed84-a76c-4895-8840-5cab7e67c89c",
+      "outcome": "export-blocked",
+      "httpStages": [
+        {
+          "stage": "plan",
+          "httpStatus": 200
+        },
+        {
+          "stage": "review",
+          "httpStatus": 409
+        }
+      ],
+      "events": [
+        {
+          "timestamp": 1796246798615,
+          "stage": "plan",
+          "provider": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "resolvedModel": "claude-sonnet-5-5",
+          "inputTokens": 2771,
+          "outputTokens": 412,
+          "valid": true
+        },
+        {
+          "timestamp": 1796246810519,
+          "stage": "plan",
+          "provider": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "resolvedModel": "claude-sonnet-5-5",
+          "inputTokens": 5465,
+          "outputTokens": 1397,
+          "valid": true
+        }
+      ],
+      "inputTokens": 8236,
+      "outputTokens": 1809,
+      "usageMicroUsd": 34562,
+      "priorSettledMicroUsd": 1118504,
+      "endSettledMicroUsd": 1153066,
+      "unchangedHeldMicroUsd": 6237500,
+      "remainingMicroUsd": 42609434
+    },
+    {
+      "run": "hosted-upright-octopus-r2",
+      "sourceCommit": "d49c3f9d6732424176891ce42d5ce19e509179ed",
+      "cloudflareBuild": "cf997672-8fb7-4212-867d-4ad60e2d43dd",
+      "workerVersion": "f9267b2c-8eb7-4133-8619-9eb93e11b8f3",
+      "outcome": "drafted",
+      "httpStages": [
+        {
+          "stage": "plan",
+          "httpStatus": 200
+        },
+        {
+          "stage": "review",
+          "httpStatus": 200
+        }
+      ],
+      "events": [
+        {
+          "timestamp": 1796247123182,
+          "stage": "plan",
+          "provider": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "resolvedModel": "claude-sonnet-5-5",
+          "inputTokens": 2771,
+          "outputTokens": 384,
+          "valid": true
+        },
+        {
+          "timestamp": 1796247133187,
+          "stage": "plan",
+          "provider": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "resolvedModel": "claude-sonnet-5-5",
+          "inputTokens": 5457,
+          "outputTokens": 1402,
+          "valid": true
+        },
+        {
+          "timestamp": 1796247139155,
+          "stage": "review",
+          "provider": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "resolvedModel": "claude-sonnet-5-5",
+          "inputTokens": 4866,
+          "outputTokens": 334,
+          "valid": true
+        }
+      ],
+      "inputTokens": 13094,
+      "outputTokens": 2120,
+      "usageMicroUsd": 47388,
+      "priorSettledMicroUsd": 1153066,
+      "endSettledMicroUsd": 1200454,
+      "unchangedHeldMicroUsd": 6237500,
+      "remainingMicroUsd": 42562046
+    },
+    {
+      "run": "hosted-mixer-cover",
+      "sourceCommit": "d49c3f9d6732424176891ce42d5ce19e509179ed",
+      "cloudflareBuild": "cf997672-8fb7-4212-867d-4ad60e2d43dd",
+      "workerVersion": "f9267b2c-8eb7-4133-8619-9eb93e11b8f3",
+      "outcome": "drafted",
+      "httpStages": [
+        {
+          "stage": "plan",
+          "httpStatus": 200
+        },
+        {
+          "stage": "review",
+          "httpStatus": 200
+        }
+      ],
+      "events": [
+        {
+          "timestamp": 1796247156749,
+          "stage": "plan",
+          "provider": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "resolvedModel": "claude-sonnet-5-5",
+          "inputTokens": 2758,
+          "outputTokens": 348,
+          "valid": true
+        },
+        {
+          "timestamp": 1796247162696,
+          "stage": "plan",
+          "provider": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "resolvedModel": "claude-sonnet-5-5",
+          "inputTokens": 4750,
+          "outputTokens": 571,
+          "valid": true
+        },
+        {
+          "timestamp": 1796247169914,
+          "stage": "review",
+          "provider": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "resolvedModel": "claude-sonnet-5-5",
+          "inputTokens": 2874,
+          "outputTokens": 391,
+          "valid": true
+        }
+      ],
+      "inputTokens": 10382,
+      "outputTokens": 1310,
+      "usageMicroUsd": 33864,
+      "priorSettledMicroUsd": 1200454,
+      "endSettledMicroUsd": 1234318,
+      "unchangedHeldMicroUsd": 6237500,
+      "remainingMicroUsd": 42528182
+    },
+    {
+      "sourceCommit": "d49c3f9d6732424176891ce42d5ce19e509179ed",
+      "cloudflareBuild": "cf997672-8fb7-4212-867d-4ad60e2d43dd",
+      "workerVersion": "f9267b2c-8eb7-4133-8619-9eb93e11b8f3",
+      "run": "hosted-longer-octopus",
+      "outcome": "drafted",
+      "planHttpStatus": 200,
+      "savedReviewStatus": "passed",
+      "events": [
+        {
+          "timestamp": 1796247251924,
+          "stage": "plan",
+          "provider": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "resolvedModel": "claude-sonnet-5-5",
+          "inputTokens": 3807,
+          "outputTokens": 87,
+          "valid": true
+        },
+        {
+          "timestamp": 1796247257386,
+          "stage": "review",
+          "provider": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "resolvedModel": "claude-sonnet-5-5",
+          "inputTokens": 5962,
+          "outputTokens": 286,
+          "valid": true
+        }
+      ],
+      "inputTokens": 9769,
+      "outputTokens": 373,
+      "usageMicroUsd": 23268,
+      "priorSettledMicroUsd": 1234318,
+      "endSettledMicroUsd": 1257586,
+      "unchangedHeldMicroUsd": 6237500,
+      "remainingMicroUsd": 42504914
+    }
+  ],
+  "physicallySewn": false
+}

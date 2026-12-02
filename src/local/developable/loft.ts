@@ -34,7 +34,7 @@ function check(loft: Loft) {
       throw Error('Cross-sections need to rise in order with at least 15 mm between them.');
 }
 
-function third(a: Point, b: Point, ra: number, rb: number, side: 1 | -1) {
+export function third(a: Point, b: Point, ra: number, rb: number, side: 1 | -1) {
   const d = distance(a, b);
   if (d < 0.1) throw Error('Two development vertices coincide.');
   const along = (ra*ra - rb*rb + d*d) / (2*d);

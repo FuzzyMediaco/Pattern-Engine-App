@@ -1,7 +1,14 @@
 import * as THREE from 'three';
+import {suggestUndersideColor} from '../local/contrastFabric';
+import {pieceFinish,swatchSize,textileAppearance,textileSwatch} from './textileSwatch';
+import {plushCamera} from './plushCamera';
+import { blazerAssembly } from './blazerAssembly';
+import {catalogAssembly} from './catalogAssembly';
+import { garmentAssembly } from './garmentAssembly';
+import {isRelaxedPose,type GarmentPoseInput} from './garmentPose';
 import { componentAssembly } from './componentAssembly';
 import { flatSewnForm } from './flatSewnForms';
-import { sewnDetails, sewnForm, type FabricPose } from './sewnForms';
+import { sewnDetails, sewnForm, fabricInstanceScale, type FabricPose } from './sewnForms';
 import type { PatternPiece, UniversalPatternBundle } from '../types/pattern';
 
 export function scaleForPattern(pieces: PatternPiece[]): number {
@@ -10,13 +17,15 @@ export function scaleForPattern(pieces: PatternPiece[]): number {
 
 function getAssemblyInstances(piece: PatternPiece): FabricPose[] {
   const spec3D = piece.assembly3D;
-  if (piece.geometry) return Array.from({ length: piece.cutQty }, (_, copy) => {
+  const unregistered = (copy:number):FabricPose => {
     const dx = ((copy % 4) - (Math.min(piece.cutQty, 4) - 1) / 2) * 0.46;
     const dy = Math.floor(copy / 4) * 0.42;
     return { position: new THREE.Vector3(dx, dy + 0.72, 0),
-      rotation: new THREE.Euler(0, piece.mirror && copy % 2 ? Math.PI : 0, 0),
+      rotation: new THREE.Euler(),
+      mirrorX: Boolean(piece.mirror && copy % 2),
       explode: new THREE.Vector3(dx * 0.5, dy * 0.35, 0.1 * (copy + 1)) };
-  });
+  };
+  if (piece.geometry) return Array.from({length:piece.cutQty},(_,copy)=>unregistered(copy));
   const instances: FabricPose[] = [];
   const radCount = THREE.MathUtils.clamp(Math.round(spec3D?.radialInstances || 1), 1, 32);
   const radRadius = spec3D?.radialRadius || 0;
@@ -39,7 +48,7 @@ function getAssemblyInstances(piece: PatternPiece): FabricPose[] {
   );
 
   if (radCount > 1) {
-    for (let r = 0; r < radCount; r++) {
+    for (let r = 0; r < Math.min(radCount,piece.cutQty); r++) {
       const angle = (r / radCount) * Math.PI * 2;
       const pos = new THREE.Vector3(
         basePos.x + Math.sin(angle) * radRadius,
@@ -56,13 +65,14 @@ function getAssemblyInstances(piece: PatternPiece): FabricPose[] {
     }
   } else {
     instances.push({ position: basePos, rotation: baseRot, explode: baseExplode });
-    if (mirrorDup) {
+    if (mirrorDup && piece.cutQty>1) {
       const mPos = new THREE.Vector3(-basePos.x || -0.22, basePos.y, basePos.z);
       const mRot = new THREE.Euler(baseRot.x, -baseRot.y, -baseRot.z);
       const mExp = new THREE.Vector3(-baseExplode.x || -0.45, baseExplode.y, baseExplode.z);
       instances.push({ position: mPos, rotation: mRot, explode: mExp });
     }
   }
+  for (let i=instances.length;i<piece.cutQty;i++) instances.push(unregistered(i));
   return instances;
 }
 
@@ -203,8 +213,13 @@ function buildSculptedPieceGeometry(
   return { geometry, seamLineGeometry };
 }
 
-export function buildAssemblyPiece(pattern: UniversalPatternBundle, piece: PatternPiece, unit: number) {
-  const sewn = componentAssembly(pattern, piece, unit) ?? sewnForm(pattern, piece, unit) ?? flatSewnForm(pattern, piece, unit);
+export function buildAssemblyPiece(pattern: UniversalPatternBundle, piece: PatternPiece, unit: number, pose:GarmentPoseInput = 'relaxed'): {
+  geometry: THREE.BufferGeometry;
+  seamLineGeometry: THREE.BufferGeometry;
+  instances: FabricPose[];
+  scale: THREE.Vector3;
+} {
+  const sewn = blazerAssembly(pattern, piece, unit, pose) ?? garmentAssembly(pattern, piece, unit, pose) ?? catalogAssembly(pattern,piece,unit) ?? componentAssembly(pattern, piece, unit) ?? sewnForm(pattern, piece, unit) ?? flatSewnForm(pattern, piece, unit);
   if (sewn) return sewn;
   const { x, y, z } = piece.assembly3D?.scale ?? { x: 1, y: 1, z: 1 };
   return {
@@ -215,9 +230,21 @@ export function buildAssemblyPiece(pattern: UniversalPatternBundle, piece: Patte
 }
 
 export function pieceColor(piece: PatternPiece, pattern: UniversalPatternBundle): string {
+  if (pattern.draftSpec?.constructionId === 'hi') {
+    const swatches: Record<string,string> = {'Belly contrast':'#e2dbcf','Mouth contrast':'#c68182','Tooth felt':'#eee5cc'};
+    if (piece.materialGroup && swatches[piece.materialGroup]) return swatches[piece.materialGroup];
+  }
+  const enclosure=pattern.draftSpec?.cloudDesign?.proposal.shape;
+  if (enclosure?.kind==='enclosure' && enclosure.pocket?.contrast &&
+      pattern.draftSpec?.componentDesign?.patchPocket?.panel===piece.pieceKey) {
+    if (enclosure.pocket.color) return enclosure.pocket.color;
+    const base=new THREE.Color(pattern.primaryColor);
+    const lightness=.2126*base.r+.7152*base.g+.0722*base.b;
+    return lightness>.4?'#4a4141':'#e4cfb0';
+  }
   let primaryColor=pattern.primaryColor;
-  if(pattern.draftSpec?.intent?.kind==='plush-shell'){
-    if(piece.fabricZone==='Contrast')return '#e8cba8';
+  if(pattern.draftSpec?.intent?.kind==='plush-shell' || pattern.draftSpec?.cloudDesign?.proposal.shape.kind==='surface'){
+    if(piece.fabricZone==='Contrast') return pattern.draftSpec.componentDesign?.undersideColor ?? suggestUndersideColor(primaryColor);
     const referencePalette:Record<string,string>={tan:'#bf8c60',beige:'#c9a17d',cream:'#d9bb95',orange:'#c97d50',gold:'#bf9752'};
     primaryColor=referencePalette[primaryColor.toLowerCase()] ?? primaryColor;
   }
@@ -239,6 +266,9 @@ function shadeTriangle(
   b: THREE.Vector3,
   c: THREE.Vector3,
   color: THREE.Color,
+  colorB = color,
+  colorC = color,
+  surface?: {uv:THREE.BufferAttribute | THREE.InterleavedBufferAttribute; first:number; grain:Uint8Array;contrast:number},
 ) {
   const dx1 = b.x - a.x,
     dy1 = b.y - a.y;
@@ -253,6 +283,16 @@ function shadeTriangle(
   const red = color.r * 255,
     green = color.g * 255,
     blue = color.b * 255;
+  const drB=(colorB.r-color.r)*255, drC=(colorC.r-color.r)*255;
+  const dgB=(colorB.g-color.g)*255, dgC=(colorC.g-color.g)*255;
+  const dbB=(colorB.b-color.b)*255, dbC=(colorC.b-color.b)*255;
+  const uv=surface?.uv, first=surface?.first ?? 0;
+  const tx=uv ? uv.getX(first)*swatchSize : 0, ty=uv ? uv.getY(first)*swatchSize : 0;
+  const ux=uv ? uv.getX(first+1)*swatchSize-tx : 0, uy=uv ? uv.getY(first+1)*swatchSize-ty : 0;
+  const vx=uv ? uv.getX(first+2)*swatchSize-tx : 0, vy=uv ? uv.getY(first+2)*swatchSize-ty : 0;
+  const texelsPerPixel=Math.max(Math.hypot(ux*dy2-vx*dy1,uy*dy2-vy*dy1),
+    Math.hypot(vx*dx1-ux*dx2,vy*dx1-uy*dx2))/Math.abs(determinant);
+  const contrast=surface ? surface.contrast*.58/Math.max(1,texelsPerPixel/2) : 0;
   for (let y = yMin; y <= yMax; y++) {
     for (let x = xMin; x <= xMax; x++) {
       const dx = x + 0.5 - a.x,
@@ -265,9 +305,15 @@ function shadeTriangle(
       if (depth < depths[index]) continue;
       depths[index] = depth;
       const pixel = index * 4;
-      image.data[pixel] = red;
-      image.data[pixel + 1] = green;
-      image.data[pixel + 2] = blue;
+      let shade=1;
+      if(surface && contrast>0){
+        const ix=Math.floor(tx+ux*u+vx*v)&(swatchSize-1);
+        const iy=Math.floor(ty+uy*u+vy*v)&(swatchSize-1);
+        shade+=(surface.grain[iy*swatchSize+ix]/255-.65)*contrast;
+      }
+      image.data[pixel] = (red+u*drB+v*drC)*shade;
+      image.data[pixel + 1] = (green+u*dgB+v*dgC)*shade;
+      image.data[pixel + 2] = (blue+u*dbB+v*dbC)*shade;
     }
   }
 }
@@ -313,12 +359,12 @@ function drawVisibleStitch(
   }
   ctx.lineWidth = detail ? 2.4 : 0.9;
   ctx.lineCap = 'round';
-  ctx.strokeStyle = detail ? '#543644' : 'rgba(65, 39, 49, 0.35)';
+  ctx.strokeStyle = detail ? geometry.userData.threadColor ?? '#34262b' : 'rgba(65, 39, 49, 0.22)';
   ctx.stroke();
 }
 
 /** Render the same fabric meshes and assembly transforms as the 3D studio on a plain 2D canvas. */
-export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex = 0): string | undefined {
+export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex = 0, pose:GarmentPoseInput = 'relaxed'): string | undefined {
   if (typeof document === 'undefined' || !pattern.pieces.length) return;
   const canvas = document.createElement('canvas');
   canvas.width = 640;
@@ -326,34 +372,63 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
+  const design = pattern.draftSpec?.componentDesign;
+  const smoothSurface = Boolean(pattern.draftSpec?.constructionId === 'hi' || design?.fill ||
+    (pattern.draftSpec?.constructionId === 'jaeger' && isRelaxedPose(pose)) ||
+    design?.panels.some(panel => panel.form.kind === 'developed-strip'));
   const pieceScale = scaleForPattern(pattern.pieces);
-  const view = new THREE.Matrix4().makeRotationFromEuler(
-    new THREE.Euler(pattern.draftSpec?.intent ? .52 : .24, -0.37 - (viewIndex * Math.PI) / 2, 0, 'XYZ'),
-  );
+  const shark=pattern.draftSpec?.constructionId==='hi';
+  const plush=design?.fill==='loose-fiber';
+  const garment=pattern.draftSpec?.constructionId==='jaeger' ||
+    design?.panels.some(panel=>panel.form.kind==='developed-strip');
+  const overview=plushCamera(design);
+  let elevation=plush ? overview.elevation : .24;
+  let azimuth=(plush?-overview.azimuth:-.37)-(viewIndex*Math.PI)/2;
+  if(shark && viewIndex===0) { elevation=.20; azimuth=-.30; }
+  // The second angle is also sent for visual review. A front/ventral
+  // inspection exposes paired fins, tooth rows and the contrast belly.
+  if(viewIndex===1 && (shark || plush)) {
+    elevation=shark ? -.85 : -.77;
+    azimuth=shark ? -1.04 : -1.00;
+  } else if(viewIndex===1 && garment) {
+    elevation=.14; azimuth=-2.78;
+  }
+  const view = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(elevation,azimuth,0,'XYZ'));
+  if(shark && viewIndex===1){
+    const axis=new THREE.Vector3(1,0,0).applyMatrix4(view);
+    view.premultiply(new THREE.Matrix4().makeRotationZ(-Math.atan2(axis.y,axis.x)));
+  }
   const light = new THREE.Vector3(-0.35, 0.55, 0.76).normalize();
   const extent = new THREE.Box3();
   const meshes: {
     points: THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
+    normals?: THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
+    uv?: THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
+    grain: Uint8Array;
+    contrast: number;
     transform: THREE.Matrix4;
     color: THREE.Color;
   }[] = [];
   const stitches: { geometry: THREE.BufferGeometry; transform: THREE.Matrix4; detail: boolean }[] = [];
   const point = new THREE.Vector3();
   for (const piece of pattern.pieces) {
-    const { geometry, seamLineGeometry, instances, scale } = buildAssemblyPiece(pattern, piece, pieceScale);
+    const { geometry, seamLineGeometry, instances, scale } = buildAssemblyPiece(pattern, piece, pieceScale, pose);
     const triangles = geometry.index ? geometry.toNonIndexed() : geometry;
     const points = triangles.getAttribute('position');
     const color = new THREE.Color(pieceColor(piece, pattern));
-    const details = sewnDetails(pattern, piece, pieceScale);
+    const finish=pieceFinish(pattern,piece);
+    const grain=textileSwatch(finish);
+    const contrast=textileAppearance[finish].contrast;
+    const details = sewnDetails(pattern, piece, pieceScale, pose);
     for (const [index, instance] of instances.entries()) {
       const rotation = new THREE.Quaternion().setFromEuler(instance.rotation);
-      const transform = new THREE.Matrix4().compose(instance.position, rotation, scale).premultiply(view);
+      const transform = new THREE.Matrix4().compose(instance.position, rotation, fabricInstanceScale(scale,instance)).premultiply(view);
       for (let i = 0; i < points.count; i++) {
         extent.expandByPoint(point.fromBufferAttribute(points, i).applyMatrix4(transform));
       }
-      meshes.push({ points, transform, color });
+      meshes.push({ points, transform, color, grain, contrast, uv:triangles.getAttribute('uv'), normals: smoothSurface ? triangles.getAttribute('normal') : undefined });
       stitches.push({ geometry: seamLineGeometry, transform, detail: false });
-      if (index === 0) {
+      if (index === 0 || instance.mirrorZ) {
         for (const line of details) stitches.push({ geometry: line, transform, detail: true });
       }
     }
@@ -375,6 +450,7 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
   const fit = Math.min((width * 0.77) / Math.max(size.x, 0.001), (height * 0.77) / Math.max(size.y, 0.001));
   const floor = height * 0.49 + (size.y * fit) / 2;
   ctx.save();
+  if(smoothSurface || elevation<0)ctx.globalAlpha=0;
   ctx.translate(width / 2, floor + 3);
   ctx.scale(Math.max(32, size.x * fit * 0.53), 12);
   const shadow = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
@@ -384,6 +460,44 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
   ctx.fillRect(-1, -1, 2, 2);
   ctx.restore();
 
+  const screenX = width / 2 - center.x * fit, screenY = height * .49 + center.y * fit;
+  // Project the same sewn triangles onto the support plane. Different arm
+  // curls, fin placements and garment hems cast different contact shadows.
+  if (smoothSurface && elevation>=0) {
+    const mask=document.createElement('canvas');
+    mask.width=width; mask.height=height;
+    const shadowCtx=mask.getContext('2d');
+    if(shadowCtx){
+      const inverseView=view.clone().invert();
+      let ground=Infinity;
+      for(const mesh of meshes){
+        const world=inverseView.clone().multiply(mesh.transform);
+        for(let j=0;j<mesh.points.count;j++)
+          ground=Math.min(ground,point.fromBufferAttribute(mesh.points,j).applyMatrix4(world).y);
+      }
+      shadowCtx.fillStyle='#73636a';
+      shadowCtx.beginPath();
+      const tri=Array.from({length:3},()=>new THREE.Vector3());
+      for(const mesh of meshes){
+        const world=inverseView.clone().multiply(mesh.transform);
+        for(let i=0;i<mesh.points.count;i+=3){
+          for(let j=0;j<3;j++){
+            const v=tri[j].fromBufferAttribute(mesh.points,i+j).applyMatrix4(world);
+            const rise=v.y-ground;
+            v.set(v.x+rise*.30,ground,v.z-rise*.20).applyMatrix4(view);
+            v.set(screenX+v.x*fit,screenY-v.y*fit,0);
+          }
+          const [a,b,c]=tri;
+          // Only upward projected winding contributes, so overlapping front
+          // and back triangles cannot cancel in the silhouette fill.
+          if((b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x)<=0) continue;
+          shadowCtx.moveTo(a.x,a.y);shadowCtx.lineTo(b.x,b.y);shadowCtx.lineTo(c.x,c.y);shadowCtx.closePath();
+        }
+      }
+      shadowCtx.fill();
+      ctx.save();ctx.globalAlpha=.28;ctx.filter='blur(3px)';ctx.drawImage(mask,0,0);ctx.restore();
+    }
+  }
   const pixels = ctx.getImageData(0, 0, width, height);
   const depths = new Float32Array(width * height).fill(-Infinity);
   const a = new THREE.Vector3(),
@@ -391,11 +505,11 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
     c = new THREE.Vector3();
   const normal = new THREE.Vector3(),
     side = new THREE.Vector3();
-  const tint = new THREE.Color();
-  const screenX = width / 2 - center.x * fit,
-    screenY = height * 0.49 + center.y * fit;
+  const tint = new THREE.Color(), tintB = new THREE.Color(), tintC = new THREE.Color();
+  const vertexNormal = new THREE.Vector3();
   const toScreen = (v: THREE.Vector3) => v.set(screenX + v.x * fit, screenY - v.y * fit, v.z);
-  for (const { points, transform, color } of meshes) {
+  for (const { points, normals, transform, color, uv, grain, contrast } of meshes) {
+    const normalMatrix = new THREE.Matrix3().getNormalMatrix(transform);
     for (let i = 0; i + 2 < points.count; i += 3) {
       a.fromBufferAttribute(points, i).applyMatrix4(transform);
       b.fromBufferAttribute(points, i + 1).applyMatrix4(transform);
@@ -408,7 +522,17 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
         .copy(color)
         .multiplyScalar(0.59 + Math.max(0, normal.dot(light)) * 0.62)
         .convertLinearToSRGB();
-      shadeTriangle(pixels, depths, toScreen(a), toScreen(b), toScreen(c), tint);
+      if (normals) {
+        const vertexTint = (i:number, out:THREE.Color) => {
+          vertexNormal.fromBufferAttribute(normals,i).applyNormalMatrix(normalMatrix);
+          if (vertexNormal.dot(normal)<0) vertexNormal.negate();
+          out.copy(color).multiplyScalar(.39+Math.max(0,vertexNormal.dot(light))*.85).convertLinearToSRGB();
+        };
+        vertexTint(i,tint); vertexTint(i+1,tintB); vertexTint(i+2,tintC);
+        shadeTriangle(pixels,depths,toScreen(a),toScreen(b),toScreen(c),tint,tintB,tintC,uv && {uv,first:i,grain,contrast});
+      } else {
+        shadeTriangle(pixels,depths,toScreen(a),toScreen(b),toScreen(c),tint);
+      }
     }
   }
   ctx.putImageData(pixels, 0, 0);

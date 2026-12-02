@@ -1,0 +1,57 @@
+{
+  "request": "Increase only the finished width of the front pocket by 30 mm. Keep the cover dimensions, pocket height and top inset.",
+  "stage": "pocket",
+  "provider": "anthropic",
+  "model": "claude-sonnet-5-5",
+  "outcome": "drafted",
+  "review": {
+    "model": "claude-sonnet-5-5",
+    "status": "needs-work",
+    "findings": [
+      "The request is to widen the front pocket by 30 mm while keeping height 110 mm and top inset 30 mm. The proposal, sewing evidence and transfer marks all show pocket width 190 mm (mouth edge 190, Pocket bottom 190). There is no evidence of a 30 mm increase, so the width change appears to be missing, or at least was not applied to the pocket field. Assuming the prior width was 160 mm, the target is 190 mm; if the prior width was already 190 mm, the target should be 220 mm.",
+      "The pocket appears as a contrast rectangle centered on the front wall, with proportions consistent with a wider-than-tall patch. The pocket's top inset, height and centering are plausible, and its sides are well clear of the rounded corners. The preview alone cannot confirm the exact millimetre width.",
+      "The cover envelope (380 x 270 x 240 mm) is locked and visually consistent: a rounded box with a flat top and an open bottom, so no height, width or depth edit is needed. The rounded-corner and top-seam rendering looks fine, and the shading is not a cutting defect."
+    ]
+  },
+  "print": {
+    "passed": true,
+    "issues": [],
+    "piecesMeasured": 3,
+    "calibration": [
+      {
+        "targetMm": 100.0,
+        "widthMm": 100.0,
+        "heightMm": 100.0,
+        "passed": true
+      },
+      {
+        "targetMm": 101.6,
+        "widthMm": 101.592,
+        "heightMm": 101.593,
+        "passed": true
+      }
+    ],
+    "pageCount": 2
+  },
+  "geometryChanged": true,
+  "baselineHeightMm": 240,
+  "heightMm": 240,
+  "armCount": 0,
+  "armProfilesChanged": 0,
+  "bodyStationsChanged": false,
+  "bodyDimensionsChanged": false,
+  "pocketBefore": {
+    "widthMm": 160,
+    "heightMm": 110,
+    "topInsetMm": 30,
+    "centerFraction": 0.5,
+    "contrast": true
+  },
+  "pocketAfter": {
+    "widthMm": 190,
+    "heightMm": 110,
+    "topInsetMm": 30,
+    "centerFraction": 0.5,
+    "contrast": true
+  }
+}

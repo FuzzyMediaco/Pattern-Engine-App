@@ -1,0 +1,14 @@
+{
+  "calls": [
+    {
+      "timestamp": 1796248849831,
+      "stage": "guide",
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "inputTokens": 893,
+      "outputTokens": 332,
+      "valid": true
+    }
+  ],
+  "costMicroUsd": 5106
+}

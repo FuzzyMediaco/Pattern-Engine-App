@@ -186,6 +186,21 @@ export function catalogAnnotation(piece: PatternPiece, classes: string[], segmen
   const bits = new svgPathProperties(catalogAnnotationPath(piece, classes, segments)).getParts();
   return [bits[0].start, ...bits.map((b) => b.end)];
 }
+
+// Hardware size shown on the sample hanger. The sewer fits actual buttons at finishing.
+export const catalogButtonDisplayDiameterMm = 20;
+
+/** Center marks printed by the native CAD engine, transformed into the same
+ * millimetre frame as the cutting and stitching paths. */
+export function catalogButtonCenters(piece: PatternPiece): Point2D[] {
+  if (!piece.catalogDrawing) return [];
+  const root=new DOMParser().parseFromString(piece.catalogDrawing.svg,'image/svg+xml').documentElement!;
+  return all(root,'use').filter(el=>/(?:#|-)button$/.test(el.getAttribute('xlink:href') || el.getAttribute('href') || ''))
+    .map(el=>{
+      const path=worldPath(el,'M '+el.getAttribute('x')+' '+el.getAttribute('y')+' l 1 0');
+      return new svgPathProperties(path).getPointAtLength(0);
+    }).sort((a,b)=>a.y-b.y);
+}
 function scopeDrawing(root: Element, prefix: string) {
   const ids = new Map<string, string>();
   const elements = all(root);

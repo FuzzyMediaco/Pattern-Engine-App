@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import { requireExportable } from './exportReadiness';
 import { techPackLayoutPanels } from './techPackLayout';
+import { copyLabel, guideOperation, seamWalk } from '../local/sewingGuide';
 import { stitchMarksPath } from './stitchMarks';
 import { loftCircumferenceLoss } from '../local/developable/loft';
 import { safePreviewUrl, sanitizeDiagramSvg } from '../local/librarySvg';
@@ -403,6 +404,9 @@ export async function exportPatternPdf(pattern: UniversalPatternBundle, format: 
   const pdf = new jsPDF({ unit: 'mm', format: [width, height], precision: 5, compress: true });
   pdf.setProperties({ title: pattern.title, subject: 'Actual-size sewing pattern', creator: 'Pattern Engine' });
   const paper = format === 'letter' ? 'US Letter' : format.toUpperCase();
+  const sheetPages = new Map<string,number>();
+  const mapLinks:{ code:string; page:number; x:number; y:number; size:number }[]=[];
+  const mapPages:number[]=[];
 
   function drawMap(
     x: number,
@@ -413,6 +417,8 @@ export async function exportPatternPdf(pattern: UniversalPatternBundle, format: 
     colStart = 0,
     colEnd = cols,
   ) {
+    const page=pdf.getCurrentPageInfo().pageNumber;
+    mapPages.push(page);
     pdf.setLineWidth(0.2);
     pdf.setDrawColor(98);
     pdf.setTextColor(47);
@@ -423,8 +429,10 @@ export async function exportPatternPdf(pattern: UniversalPatternBundle, format: 
           top = y + (r - rowStart) * cell,
           code = sheetRowLabel(r) + (c + 1);
         pdf.rect(left, top, cell, cell);
-        if (occupied.has(code))
+        if (occupied.has(code)) {
           pdf.text(code, left + cell / 2, top + cell * 0.57, { align: 'center' });
+          mapLinks.push({code,page,x:left,y:top,size:cell});
+        }
       }
   }
 
@@ -439,7 +447,7 @@ export async function exportPatternPdf(pattern: UniversalPatternBundle, format: 
     pdf.setFontSize(10);
     for (const message of [
       `${paper} · ${cols} × ${rows} tile grid · ${tiles.length} ${tiles.length === 1 ? 'sheet' : 'sheets'}`,
-      ...(tiles.length < rows * cols ? ['Blank grid cells have no pattern pieces and do not require a sheet.'] : []),
+      'Select a numbered tile in the PDF to jump to that sheet. Blank tiles require no paper.',
       'Print at 100% (actual size). Measure both calibration squares before cutting.',
       'Trim to the dashed page borders, overlap the printed area by 5 mm and align the crosses.',
       `Base size ${pattern.baseSize}. Seam allowance ${pattern.seamAllowanceMm} mm (${options.showSeamAllowance ? 'shown' : 'hidden'}).`,
@@ -475,6 +483,7 @@ export async function exportPatternPdf(pattern: UniversalPatternBundle, format: 
 
   for (const [index, { code, left, top, hasHeader, visible }] of tiles.entries()) {
     if (format !== 'a0' || index) pdf.addPage([width, height], 'portrait');
+    sheetPages.set(code,pdf.getCurrentPageInfo().pageNumber);
     const content = (hasHeader ? header : '') + visible.map(slot => slot.drawing).join('');
     const tile = parseSvg(svg([left, top, tileWidth, tileHeight], tileWidth, tileHeight, content));
     pdf.saveGraphicsState();
@@ -486,14 +495,26 @@ export async function exportPatternPdf(pattern: UniversalPatternBundle, format: 
     if(format==='a0' && index===0 && tiles.length>1){
       // A plotter map fits in the unoccupied header band of the first sheet.
       const cell=Math.min(12,94/rows,(width-365)/cols);
-      pdf.setFontSize(10);pdf.text('Plotter sheet map',margin+325,margin+14);
+      pdf.setFontSize(10);pdf.text('Plotter sheet map · Select a tile to jump',margin+325,margin+14);
       drawMap(margin+325,margin+20,cell);
     }
     registration(pdf, margin, margin, tileWidth, tileHeight);
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(8);
     pdf.text(`${paper}  ${code}  |  ${pattern.title}`, margin, margin - 4, { maxWidth: width - 2 * margin });
-    pdf.text('100% actual size · 5 mm overlap', margin, height - 5);
+    pdf.text(`Sheet ${index+1} of ${tiles.length}  |  100% actual size · 5 mm overlap`, margin, height - 5);
+    if (mapPages.length) {
+      const map = 'Tile map';
+      const x=width-margin-pdf.getTextWidth(map);
+      pdf.text(map,x,height-5);
+      pdf.link(x-1,height-9,width-margin-x+3,6,{pageNumber:mapPages[0]});
+    }
+  }
+  for (const {code,page,x,y,size} of mapLinks) {
+    const target=sheetPages.get(code);
+    if (target===undefined) continue;
+    pdf.setPage(page);
+    pdf.link(x,y,size,size,{pageNumber:target});
   }
   pdf.save(`${slugify(pattern.title)}-${format === 'a0' ? 'A0-plotter' : `tiled-${format}`}.pdf`);
 }
@@ -524,7 +545,7 @@ export async function exportTechPackPdf(pattern: UniversalPatternBundle) {
     }
     y += 2;
   }
-  async function drawDiagram(rawSvg: string, maxHeight: number) {
+  function prepareDiagram(rawSvg: string, maxHeight: number) {
     const drawing = sanitizeDiagramSvg(rawSvg);
     if (!drawing) return;
     const root = parseSvg(drawing);
@@ -534,9 +555,20 @@ export async function exportTechPackPdf(pattern: UniversalPatternBundle) {
     const w = view[2] * scale, h = view[3] * scale;
     root.setAttribute('width', String(w));
     root.setAttribute('height', String(h));
+    return {root, w, h};
+  }
+  async function drawPrepared(art: ReturnType<typeof prepareDiagram>) {
+    if (!art) return;
+    const {root, w, h} = art;
     space(h + 5);
     await svg2pdf(root, pdf, { x: margin, y, width: w, height: h, loadExternalStyleSheets: false });
     y += h + 5;
+  }
+  const drawDiagram = (svg: string, maxHeight: number) => drawPrepared(prepareDiagram(svg,maxHeight));
+  function heightOf(text: string, size: number, bold = false) {
+    pdf.setFont('helvetica',bold ? 'bold' : 'normal');
+    pdf.setFontSize(size);
+    return pdf.splitTextToSize(text,width).length * size * 0.44 + 2;
   }
   function heading(text: string) { space(18); y += 2; write(text, 13, true); }
 
@@ -610,11 +642,29 @@ export async function exportTechPackPdf(pattern: UniversalPatternBundle) {
     for(const item of panel.key)write(item,9);
   }
   for (const step of pattern.techPack.assemblySteps) {
-    space(step.diagramSvg ? 111 : 27);
-    heading(`Step ${step.stepNumber}. ${step.title}`);
-    if (step.piecesUsed.length) write(step.piecesUsed.join(', '), 9);
-    if (step.joinIds?.length) write('Seams: ' + [...new Set(step.joinIds)].join(', '), 9);
-    if (step.diagramSvg) await drawDiagram(step.diagramSvg, 78);
+    const title = `Step ${step.stepNumber}. ${step.title}`;
+    const operation = guideOperation(pattern, step);
+    const notes: string[] = [];
+    if (operation.pieces.length) notes.push(operation.pieces.map(copyLabel).join('  /  '));
+    else if (step.piecesUsed.length) notes.push(step.piecesUsed.join(', '));
+    for (const join of operation.joins) {
+      const walk = seamWalk(pattern, join);
+      if (!walk) { notes.push(join.id); continue; }
+      const {a, b} = walk;
+      const side = (s: typeof a) => s.piece.name + ' #' + s.copy + ' (' + Number(s.length.toFixed(1)) + ' mm)';
+      if (join.overlay === 'both' && a.piece===b.piece && a.copy===b.copy)
+        notes.push(join.id + ' · marked line on ' + side(a));
+      else notes.push(join.id + ' · ' + side(a) + ' to ' + side(b) + (join.mechanics && join.mechanics !== 'match' ? ' · '+join.mechanics : ''));
+    }
+    const art = step.diagramSvg ? prepareDiagram(step.diagramSvg, 61) : undefined;
+    // Reserve the actual wrapped text and figure, so a step's directions
+    // stay with its picture whenever the complete operation fits one page.
+    const total = 2 + heightOf(title,13,true) + notes.reduce((sum,text)=>sum+heightOf(text,9),0)
+      + (art ? art.h + 5 : 0) + heightOf(step.instruction,10);
+    space(Math.min(total, bottom - 20));
+    heading(title);
+    for (const note of notes) write(note,9);
+    await drawPrepared(art);
     write(step.instruction);
   }
   const pages = pdf.getNumberOfPages();

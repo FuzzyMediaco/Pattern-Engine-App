@@ -4,6 +4,67 @@
   "assets": {
     "directory": "./dist",
     "html_handling": "none",
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*"
+    ]
+  },
+  "main": "worker/index.ts",
+  "services": [
+    { "binding": "PRIVATE_DESIGN", "service": "pattern-engine-provider-trial" }
+  ],
+  "ai": {
+    "binding": "AI"
+  },
+  "vars": {
+    "AI_SPEND_CAP_ENABLED": "false",
+    "EXTERNAL_AI_TRIAL_ENABLED": "false",
+    "ACCOUNT_REQUIRED": "true"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "AI_BUDGET",
+        "class_name": "InferenceBudget"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "inference-budget-v1",
+      "new_sqlite_classes": [
+        "InferenceBudget"
+      ]
+    }
+  ],
+  "observability": {
+    "enabled": true
+  },
+  "env": {
+    "provider-trial": {
+      "name": "pattern-engine-provider-trial",
+      "workers_dev": true,
+      "services": [],
+      "vars": {
+        "AI_SPEND_CAP_ENABLED": "false"
+      },
+      "durable_objects": {
+        "bindings": [
+          {
+            "name": "AI_BUDGET",
+            "class_name": "InferenceBudget"
+          }
+        ]
+      },
+      "migrations": [
+        {
+          "tag": "inference-budget-v1",
+          "new_sqlite_classes": [
+            "InferenceBudget"
+          ]
+        }
+      ]
+    }
   }
 }

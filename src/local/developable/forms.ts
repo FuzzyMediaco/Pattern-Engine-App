@@ -1,3 +1,4 @@
+import { developStrip } from './panelStrip';
 import type { DartDef } from '../../types/pattern';
 import { developAppendage } from './appendage';
 import { fittedPanel } from './fit';
@@ -127,6 +128,16 @@ export function buildForm(form: ComponentForm, panels: ComponentPanel[] = [], lo
   dart?: DartDef;
 } {
   switch (form.kind) {
+    case 'developed-strip': {
+      const strip=developStrip(form.rows);
+      const groups=sampleGeometry(strip.geometry).ranges;
+      for (const group of form.groups ?? []) {
+        if (group.end>strip.boundary.length || group.start>=group.end || groups.has(group.id))
+          throw Error('Invalid seam interval on developed garment panel.');
+        groups.set(group.id,{start:group.start,end:group.end});
+      }
+      return {...strip,edgeGroups:groups};
+    }
     case 'panel': return { geometry: panel(form.width, form.height, form.corner) };
     case 'circle': return { geometry: ellipse(form.diameter, form.diameter) };
     case 'ellipse': return { geometry: ellipse(form.width, form.height) };

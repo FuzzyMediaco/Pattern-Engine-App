@@ -1,0 +1,61 @@
+import {z} from 'zod';
+import type {Proposal, SavedDesign} from '../src/ai/protocol';
+
+const axes=['height','width','depth'] as const;
+const limbFields=['reach','root','tip','curl','curlAtTip','curlPlane','shoulderMm','center'] as const;
+const shellFields=['stations','embroidery','contrast','undersideColor','gap'] as const;
+const coverFields=['contour','silhouette','corner','reinforce','pocket','base','gap'] as const;
+const garmentFields=['lengthMm','bustEaseMm','waistEaseMm','hipEaseMm','hemSweepMm','collarHeightMm','necklineDropMm'] as const;
+const foundationFields=['scalePercent','buttons','chestEasePercent','waistEasePercent','hipsEasePercent','lengthBonusPercent'] as const;
+export const correctionTargetSchema=z.object({
+  findingIndex:z.number().int().min(0).max(5),
+  field:z.enum([...axes,...limbFields,...shellFields,...coverFields,...garmentFields,...foundationFields,'limbCount','color']),
+  sector:z.number().int().min(-1).max(11).optional(),
+}).strict();
+type Target=z.infer<typeof correctionTargetSchema>;
+function includes<K extends string>(choices:readonly K[],field:string):field is K {return choices.some(v=>v===field);}
+
+function copy<T extends object,K extends keyof T>(destination:T,source:T,key:K) {
+  if (Object.hasOwn(source,key) && source[key]!==undefined) destination[key]=structuredClone(source[key]);
+}
+
+/** Apply only the measurements authorized by the reviewer to the exact design
+ * seen in its images. Each target names a real finding. All user locks, fabric,
+ * foundation/size block, unchanged limbs and attachment IDs remain intact. */
+export function correctedProposal(rendered:Proposal, candidate:Proposal, targets:Target[], findings:string[], locks:SavedDesign['locks']) {
+  const plan=structuredClone(rendered);
+  const dst=plan.shape,src=candidate.shape;
+  if(dst.kind!==src.kind) return;
+  for(const {field,sector,findingIndex} of targets) {
+    if(!findings[findingIndex]) continue;
+    if(includes(axes,field)) {
+      if(locks[field]===undefined) copy(plan.dimensions,candidate.dimensions,field);
+    } else if(field==='color') {
+      plan.color=candidate.color;
+    } else if(dst.kind==='surface' && src.kind==='surface') {
+      if(includes(limbFields,field)) {
+        for(const arm of dst.limbs) {
+          if(sector!==undefined && sector!==-1 && arm.sector!==sector) continue;
+          const matching=src.limbs.find(item=>item.sector===arm.sector);
+          if(matching) copy(arm,matching,field);
+        }
+      } else if(field==='limbCount' && dst.limbs.length!==src.limbs.length) {
+        dst.limbs=src.limbs.map(arm=>dst.limbs.find(old=>old.sector===arm.sector) ?? structuredClone(arm));
+      } else if(includes(shellFields,field)) {
+        copy(dst,src,field);
+        if(field==='contrast' && !dst.contrast) delete dst.undersideColor;
+      }
+    } else if(dst.kind==='enclosure' && src.kind==='enclosure' && includes(coverFields,field)) {
+      copy(dst,src,field);
+    } else if(dst.kind==='garment' && src.kind==='garment' && dst.block===src.block && dst.style===src.style && includes(garmentFields,field)) {
+      if(field==='lengthMm' && locks.height!==undefined)continue;
+      copy(dst,src,field);
+      if(field==='lengthMm')plan.dimensions.height=dst.lengthMm;
+    } else if(dst.kind==='catalog' && src.kind==='catalog' && includes(foundationFields,field)) {
+      const a=dst.selection,b=src.selection;
+      if(a.foundation==='hi' && b.foundation==='hi' && field==='scalePercent') copy(a,b,field);
+      if(a.foundation==='jaeger' && b.foundation==='jaeger' && a.referenceBlock===b.referenceBlock && field!=='scalePercent')copy(a,b,field);
+    }
+  }
+  if(JSON.stringify(rendered)!==JSON.stringify(plan))return plan;
+}

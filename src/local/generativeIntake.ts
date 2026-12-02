@@ -8,7 +8,7 @@ export const plushSubject = (text: string) =>
 const referenceWords = /\b(?:like (?:this|that|the (?:photo|reference))|photo|reference)\b/i;
 const paddedTop = /\b(?:padded|quilted) (?:top|face|panel)|(?:pad|quilt) (?:the |its )?top\b/i;
 const roundedCover = /\bfitted rounded cover\b/i;
-const changes = /\b(?:different|another|redo|revise|make it|change|longer|shorter|curled|curlier|narrower|wider|less round|rounder|elongated)\b/i;
+const changes = /\b(?:different|another|redo|revise|make it|change|longer|shorter|thicker|thinner|curled|curlier|narrower|wider|less round|rounder|elongated)\b/i;
 
 export function generativeKind(text: string, prior: ConfirmedDraftSpec | null | undefined, hasPhoto: boolean, matched?: string) {
   if (/\b(?:costume|animatronic|electronic|robotic|motorized|articulated|wearable)\b/i.test(text)) return;
@@ -29,8 +29,8 @@ function defaultPlush(subject: PlushIntent['subject'], height: number, heightCon
   const ocean = subject === 'octopus';
   return {
     version:1, kind:'plush-shell', subject, height, heightConfirmed,
-    bodyWidth:height * (ocean ? .9 : 1.12), bodyDepth:height * (ocean ? .85 : 2.45),
-    armReach:height * (ocean ? .65 : .55), curl:ocean ? 48 : 38, arms:ocean ? 8 : 4,
+    bodyWidth:Math.round(height * (ocean ? 1.22 : 1.12) * 1000) / 1000, bodyDepth:Math.round(height * (ocean ? 1.16 : 2.45) * 1000) / 1000,
+    armReach:height * (ocean ? 1.03 : .55), curl:ocean ? 133 : 38, arms:ocean ? 8 : 4,
     head:'rounded', contrast:true, proportion:'balanced',
   };
 }
@@ -96,6 +96,11 @@ export function planGenerativeTurn(
   const bodyDepth=namedLength(text,'(?:head|body) depth',units) ?? dims.depth;
   if(bodyWidth!==undefined) {intent.bodyWidth=bodyWidth;notes.push('body width '+formatLength(bodyWidth,units));}
   if(bodyDepth!==undefined) {intent.bodyDepth=bodyDepth;notes.push('body depth '+formatLength(bodyDepth,units));}
+  if(bodyWidth===undefined && /\b(?:wider|broader)\s+(?:body|head)\b|\b(?:body|head)\s+(?:wider|broader)\b/i.test(text)) {
+    intent.bodyWidth *= 1.15;
+    notes.push('a wider body');
+  }
+
   const count=/\b(\d+|four|five|six|seven|eight|nine|ten)\s+(?:arms?|tentacles?)\b/i.exec(text)?.[1];
   if(count&&kind==='octopus') {
     intent.arms=counts[count.toLowerCase()]??Number(count);
@@ -106,6 +111,11 @@ export function planGenerativeTurn(
   if(reach===undefined&&/\b(?:longer|shorter)\s+(?:curled\s+)?(?:arms?|limbs?|legs?|tentacles?)\b|\b(?:arms?|limbs?|legs?|tentacles?)\s+(?:longer|shorter)\b/i.test(text)){
     intent.armReach *= /\bshorter\b/i.test(text) ? .83 : 1.21;
     notes.push(intent.armReach < previous.armReach ? 'shorter limbs' : 'longer limbs');
+  }
+  if (/\b(?:thicker|thinner)\s+(?:arms?|limbs?|tentacles?)\b|\b(?:arms?|limbs?|tentacles?)\s+(?:thicker|thinner)\b/i.test(text)) {
+    const fullness = intent.armFullness ?? 1;
+    intent.armFullness = Math.max(.6, Math.min(1.6, fullness * (/\bthinner\b/i.test(text) ? .8 : 1.2)));
+    if (intent.armFullness !== fullness) notes.push(intent.armFullness > fullness ? 'fuller arm openings' : 'narrower arm openings');
   }
   if(/\b(?:curled|curlier|curl|curving)\b/i.test(text)){
     intent.curl = Math.min(160, Math.max(88,intent.curl+32));
@@ -126,39 +136,32 @@ export function planGenerativeTurn(
   }
 
   const reference=photo.count>0 && photo.readable && (referenceWords.test(text)||!!existing||!!legacy);
-  const useOctopusCues=reference && kind==='octopus' && photo.compatible;
-  if (reference && !useOctopusCues && !notes.length) {
+  if (reference && !notes.length) {
     return {
-      reply:'I kept the active design and its measurements. The outline is ambiguous. Crop to the subject or tell me which feature to use.',
-      choices:['Longer curled arms','Rounder head']};
-  }
-  if (useOctopusCues) {
-    if (!/\b(?:less round|elongated|oval)\b/i.test(text)) intent.head='rounded';
-    if (!/\b(?:without|no|remove)\s+(?:a )?(?:contrasting|contrast)\b/i.test(text)) intent.contrast=true;
-    if (!/\b(?:straight|straighter)\b/i.test(text)) intent.curl=Math.max(100,intent.curl);
-    notes.push('the reference’s rounded silhouette and separate underside as design cues');
+      reply:'I kept the active design and its measurements. The outline is ambiguous. Which feature should I change? Try longer arms, a rounder head, or a contrasting underside.',
+      choices:['Longer curled arms','Rounder head'],
+    };
   }
   if (!notes.length && (existing||legacy) && /\b(?:more (?:realistic|like)|actual octopus|different|another|redo|realistic)\b/i.test(text)) {
-    if(intent.proportion==='natural'){
-      intent.proportion='spread';intent.armReach*=1.16;intent.curl=Math.max(18,intent.curl-24);
-      notes.push('a wider reach and looser arm curves');
-    } else {
-      intent.proportion='natural';intent.head='oval';intent.armReach*=1.16;intent.curl=Math.min(145,intent.curl+38);
-      notes.push('an oval head and more varied, curled limbs');
-    }
+    return {
+      reply:'Which feature should change? You can ask for longer or thicker arms, a rounder head, or a different body width.',
+      choices:['Longer curled arms','Thicker arms','Rounder head'],
+    };
   }
   if((existing||legacy) && !notes.length && changes.test(text) && !reference) return {
     reply:'Which part should change? Try “longer curled arms”, “less round head”, or give the finished height you want.',
     choices:['Longer curled arms','Less round head'],
   };
   const title=kind==='octopus' ? 'Octopus plush' : 'Axolotl plush';
-  const referenceColor=useOctopusCues && (!prior || /^natural$/i.test(prior.primaryColor)) && /^(?:tan|beige|cream|orange|gold)$/i.test(photo.color ?? '') ? photo.color : undefined;
   const next=specWithIntent({...spec, objectName:existing && prior ? prior.objectName : title, category:'Soft toy',
     subSilhouette:kind==='octopus' ? 'Shaped head and individually attached tapered arms' : 'Low body, four tapered legs, and curved tail',
-    primaryColor:referenceColor ?? spec.primaryColor, fabricType:spec.fabricType==='Cotton twill' ? 'Fleece' : spec.fabricType,
+    primaryColor:spec.primaryColor, fabricType:spec.fabricType==='Cotton twill' ? 'Fleece' : spec.fabricType,
     sourceType:source},intent);
+  if (existing && notes.length && JSON.stringify(next.componentDesign) === JSON.stringify(prior?.componentDesign)) {
+    return { reply: 'That request did not change the cutting pieces. Try adjusting the body width, arm length or number of arms.', choices: ['Wider body', 'Thinner arms'] };
+  }
   const confirmation=intent.heightConfirmed ? ' Finished height '+formatLength(intent.height,units)+'.' : ' Enter the finished height before drafting.';
   return {spec:next,reply:notes.length ?
-    (useOctopusCues ? 'I kept the octopus project. The draft uses ' : 'The draft now uses ') + notes.join(', ')+'.'+confirmation :
+    'The draft now uses ' + notes.join(', ')+'.'+confirmation :
     title+' with '+(kind==='octopus' ? intent.arms+' individually sewn arms' : 'four legs and a separate tail')+' and a matched underside.'+confirmation};
 }

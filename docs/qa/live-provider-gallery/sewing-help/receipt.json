@@ -1,0 +1,84 @@
+{
+  "provider": "anthropic",
+  "model": "claude-sonnet-5-5",
+  "httpStatus": 200,
+  "question": "I am new to sewing. Which physical pieces and copies do I pick up for this step, which edges meet, and how do I align them before sewing?",
+  "step": {
+    "title": "Canvas Mixer Cover",
+    "stepNumber": 3,
+    "step": "Attach the external patch pocket",
+    "instruction": "Keep the sidewall flat, right side up. Transfer all three printed pocket placement lines. Lay the pocket right side up with the sides and bottom on their corresponding lines. Edgestitch (stitch visibly near the finished edge) down one side, across the bottom and up the other side. Backstitch (take a few stitches backward to secure the seam) each upper corner. Keep the 160 mm mouth free; test access before closing the wall.\n\nCheck placement on the outside before fastening the ends.",
+    "skill": 4,
+    "seamAllowanceMm": 10,
+    "pieces": [
+      {
+        "id": "wall",
+        "name": "Sidewall",
+        "cuts": 1
+      },
+      {
+        "id": "patch-pocket",
+        "name": "External patch pocket",
+        "cuts": 1
+      }
+    ],
+    "seams": [
+      {
+        "id": "Pocket right",
+        "a": {
+          "piece": "patch-pocket",
+          "copy": 1
+        },
+        "b": {
+          "piece": "wall",
+          "copy": 1
+        },
+        "orientation": "same",
+        "mechanics": "match",
+        "insertion": "Topstitch the folded pocket on the right side of the wall while the band is flat."
+      },
+      {
+        "id": "Pocket bottom",
+        "a": {
+          "piece": "patch-pocket",
+          "copy": 1
+        },
+        "b": {
+          "piece": "wall",
+          "copy": 1
+        },
+        "orientation": "same",
+        "mechanics": "match",
+        "insertion": "Topstitch the folded pocket on the right side of the wall while the band is flat."
+      },
+      {
+        "id": "Pocket left",
+        "a": {
+          "piece": "patch-pocket",
+          "copy": 1
+        },
+        "b": {
+          "piece": "wall",
+          "copy": 1
+        },
+        "orientation": "same",
+        "mechanics": "match",
+        "insertion": "Topstitch the folded pocket on the right side of the wall while the band is flat."
+      }
+    ]
+  },
+  "result": {
+    "answer": "Pick up two pieces: the Sidewall (id: wall, copy 1 of 1) and the External patch pocket (id: patch-pocket, copy 1 of 1). Lay the sidewall flat, right side up. Make sure all three printed pocket placement lines are transferred onto it. Place the pocket right side up on top of the wall, so both right sides face you. The edges that meet are: Pocket left (patch-pocket copy 1 to wall copy 1), Pocket bottom (patch-pocket copy 1 to wall copy 1) and Pocket right (patch-pocket copy 1 to wall copy 1). All three have the same orientation, so the pocket sits the same way up as the wall. Line up the pocket's left side, bottom and right side with their matching placement lines. Do not align the top: the 160 mm mouth stays open and free. Before stitching, look at the outside to check that each pocket edge sits on its line. Then fasten the ends. Smooth the cloth flat with your hand and do not stretch it. Stitch visibly near the finished edge down one side, across the bottom and up the other, backstitching at each upper corner. Afterwards, test the pocket opening before closing the wall. The step does not give a stitch length, the exact edgestitch distance from the edge, or the pinning method, so I can't specify those. The seam allowance is listed as 10 mm for the step, but the instruction doesn't say how it applies to the pocket edges.",
+    "seamIds": [
+      "Pocket left",
+      "Pocket bottom",
+      "Pocket right"
+    ],
+    "pieceIds": [
+      "wall",
+      "patch-pocket"
+    ]
+  },
+  "photosSent": 0,
+  "issues": []
+}

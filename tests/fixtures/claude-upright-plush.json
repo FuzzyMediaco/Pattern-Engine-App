@@ -1,0 +1,193 @@
+{
+  "version": 1,
+  "name": "Soft Tan Octopus",
+  "material": "minky",
+  "color": "#c8a57a",
+  "dimensions": {
+    "height": 305,
+    "width": 300,
+    "depth": 290
+  },
+  "shape": {
+    "kind": "surface",
+    "sides": 8,
+    "stations": [
+      [
+        0,
+        0.7,
+        0.7,
+        0,
+        0
+      ],
+      [
+        0.12,
+        0.88,
+        0.88,
+        0,
+        0
+      ],
+      [
+        0.3,
+        1,
+        1,
+        0,
+        0
+      ],
+      [
+        0.5,
+        0.97,
+        0.97,
+        0,
+        0
+      ],
+      [
+        0.7,
+        0.8,
+        0.8,
+        0,
+        0
+      ],
+      [
+        0.88,
+        0.55,
+        0.55,
+        0,
+        0
+      ],
+      [
+        1,
+        0.3,
+        0.3,
+        0,
+        0
+      ]
+    ],
+    "limbs": [
+      {
+        "name": "Arm 1",
+        "sector": 0,
+        "center": 0.5,
+        "root": 0.8,
+        "reach": 230,
+        "tip": 0.2,
+        "curl": 60,
+        "shoulderMm": 90,
+        "curlAtTip": true,
+        "curlPlane": "upright"
+      },
+      {
+        "name": "Arm 2",
+        "sector": 1,
+        "center": 0.5,
+        "root": 0.8,
+        "reach": 250,
+        "tip": 0.2,
+        "curl": 70,
+        "shoulderMm": 90,
+        "curlAtTip": true,
+        "curlPlane": "upright"
+      },
+      {
+        "name": "Arm 3",
+        "sector": 2,
+        "center": 0.5,
+        "root": 0.8,
+        "reach": 225,
+        "tip": 0.2,
+        "curl": 55,
+        "shoulderMm": 90,
+        "curlAtTip": true,
+        "curlPlane": "upright"
+      },
+      {
+        "name": "Arm 4",
+        "sector": 3,
+        "center": 0.5,
+        "root": 0.8,
+        "reach": 245,
+        "tip": 0.2,
+        "curl": 65,
+        "shoulderMm": 90,
+        "curlAtTip": true,
+        "curlPlane": "upright"
+      },
+      {
+        "name": "Arm 5",
+        "sector": 4,
+        "center": 0.5,
+        "root": 0.8,
+        "reach": 230,
+        "tip": 0.2,
+        "curl": 60,
+        "shoulderMm": 90,
+        "curlAtTip": true,
+        "curlPlane": "upright"
+      },
+      {
+        "name": "Arm 6",
+        "sector": 5,
+        "center": 0.5,
+        "root": 0.8,
+        "reach": 250,
+        "tip": 0.2,
+        "curl": 70,
+        "shoulderMm": 90,
+        "curlAtTip": true,
+        "curlPlane": "upright"
+      },
+      {
+        "name": "Arm 7",
+        "sector": 6,
+        "center": 0.5,
+        "root": 0.8,
+        "reach": 225,
+        "tip": 0.2,
+        "curl": 55,
+        "shoulderMm": 90,
+        "curlAtTip": true,
+        "curlPlane": "upright"
+      },
+      {
+        "name": "Arm 8",
+        "sector": 7,
+        "center": 0.5,
+        "root": 0.8,
+        "reach": 245,
+        "tip": 0.2,
+        "curl": 65,
+        "shoulderMm": 90,
+        "curlAtTip": true,
+        "curlPlane": "upright"
+      }
+    ],
+    "contrast": true,
+    "undersideColor": "#f5ecd7",
+    "gap": 85,
+    "embroidery": [
+      {
+        "name": "Left eye",
+        "style": "circle",
+        "sector": 0,
+        "triangle": 4,
+        "frontPosition": {
+          "lateral": -0.38,
+          "height": 0.58
+        },
+        "size": 0.5,
+        "widthMm": 22
+      },
+      {
+        "name": "Right eye",
+        "style": "circle",
+        "sector": 0,
+        "triangle": 4,
+        "frontPosition": {
+          "lateral": 0.38,
+          "height": 0.58
+        },
+        "size": 0.5,
+        "widthMm": 22
+      }
+    ]
+  }
+}

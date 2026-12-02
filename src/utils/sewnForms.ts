@@ -1,10 +1,23 @@
+import {catalogStitches} from './catalogAssembly';
+import {blazerStitches} from './blazerAssembly';
+import {enclosureStitches} from './composedAssembly';
+import {garmentStitches} from './garmentAssembly';
+import type {GarmentPoseInput} from './garmentPose';
+import { stuffedLoftPoint } from '../local/developable/stuffedLoft';
+import { embroideryOnLoft } from '../local/developable/embroidery';
 import * as THREE from 'three';
 import type { PatternPiece, UniversalPatternBundle } from '../types/pattern';
 
 export interface FabricPose {
+  mirrorZ?: boolean;
+  mirrorX?: boolean;
   position: THREE.Vector3;
   rotation: THREE.Euler;
   explode: THREE.Vector3;
+}
+
+export function fabricInstanceScale(scale: THREE.Vector3, instance: FabricPose) {
+  return new THREE.Vector3(instance.mirrorX ? -scale.x : scale.x,scale.y,instance.mirrorZ ? -scale.z : scale.z);
 }
 
 type Surface = (u: number, v: number) => THREE.Vector3;
@@ -230,8 +243,52 @@ export function sewnDetails(
   pattern: UniversalPatternBundle,
   piece: PatternPiece,
   unit: number,
+  pose:GarmentPoseInput = 'relaxed',
 ): THREE.BufferGeometry[] {
+  const stitches = catalogStitches(pattern,piece,unit);
+  if (stitches) return stitches;
+  const enclosure=enclosureStitches(pattern,piece,unit);
+  if (enclosure) return enclosure;
+  const blazer = blazerStitches(pattern,piece,unit,pose);
+  if (blazer) return blazer;
+  const garment = garmentStitches(pattern,piece,unit,pose);
+  if (garment) return garment;
   const spec = pattern.draftSpec;
+  const design = spec?.componentDesign;
+  const form = design?.panels.find(p=>p.id===piece.pieceKey)?.form;
+  const markings = design?.embroidery?.filter(d=>d.panel===piece.pieceKey) ?? [];
+  if (form?.kind === 'loft-sheet' && markings.length) {
+    const target = design?.lofts?.find(l=>l.id===form.target);
+    if (!target) return [];
+    return markings.map(mark => {
+      const {points,locate} = embroideryOnLoft(target,form.sector,mark.triangle,mark.size,mark.style,mark.anchor,mark.widthMm);
+      // The guide calls for filled embroidery. Show stitches within the same
+      // printed circular boundary; no independent decorative surface is added.
+      const center = points.slice(0,-1).reduce((sum,p)=>({x:sum.x+p.x/24,y:sum.y+p.y/24}),{x:0,y:0});
+      const spiral = mark.style === 'arc' ? points : Array.from({length:145},(_,i)=>{
+        const edge = points[i%24];
+        const fraction = i/144;
+        return {x:center.x+(edge.x-center.x)*fraction,y:center.y+(edge.y-center.y)*fraction};
+      });
+      return new THREE.BufferGeometry().setFromPoints(spiral.map(p=>{
+        const {ids,vertices,weights} = locate(p);
+        if (design?.fill === 'loose-fiber') {
+          const across = ids.reduce((sum,id,i)=>sum+weights[i]*(id%2),0);
+          const level = ids.reduce((sum,id,i)=>sum+weights[i]*Math.floor(id/2),0);
+          const point = new THREE.Vector3(...stuffedLoftPoint(target,form.sector,across,level));
+          const along = new THREE.Vector3(...stuffedLoftPoint(target,form.sector,across+.001,level)).sub(point);
+          const up = new THREE.Vector3(...stuffedLoftPoint(target,form.sector,across,level+.001)).sub(point);
+          return point.addScaledVector(up.cross(along).normalize(),.6).multiplyScalar(unit);
+        }
+        const normal = new THREE.Vector3(...vertices[2]).sub(new THREE.Vector3(...vertices[0]))
+          .cross(new THREE.Vector3(...vertices[1]).sub(new THREE.Vector3(...vertices[0]))).normalize();
+        const point = new THREE.Vector3(...vertices[0]).multiplyScalar(weights[0])
+          .addScaledVector(new THREE.Vector3(...vertices[1]),weights[1])
+          .addScaledVector(new THREE.Vector3(...vertices[2]),weights[2]);
+        return point.addScaledVector(normal,.4).multiplyScalar(unit);
+      }));
+    });
+  }
   if (spec?.constructionId !== 'octopus' || piece.pieceKey !== 'head-gore') return [];
   const underside = pattern.pieces.find((p) => p.pieceKey === 'base');
   if (!underside) return [];

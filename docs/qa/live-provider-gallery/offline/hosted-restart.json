@@ -1,0 +1,14 @@
+{
+  "origin": "https://pattern-engine-provider-trial.fuzzymedia.workers.dev/",
+  "swSha256": "65df5520c44775bb7c5d93b4b92ba76a297cbe2b835513b09e03463291109b60",
+  "downloadSha256": "a32ea29f842bf665fd0ba86971e00cd13027aefa9b5bdd4e3b5dbe333a620a64",
+  "cachedAssets": 20,
+  "offlineRestarts": 2,
+  "openedSavedProjectWithIdenticalGeometry": true,
+  "heightMm": 304.8,
+  "templates": 26,
+  "digitalPdfSvgPassed": true,
+  "browser": "Chromium Linux",
+  "androidInstallTested": false,
+  "pageErrors": []
+}

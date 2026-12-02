@@ -1,0 +1,159 @@
+{
+  "brief": "Make me a soft tan stuffed octopus, 12 inches from its flat base to the top of its broad, round head. Give it two embroidered eyes and eight thick squishy arms with tapered tips that curl upward toward the body so I can see their cream undersides. Keep the tips below the crown, and leave an opening big enough to turn and stuff it. Estimate the other measurements.",
+  "provider": "openai",
+  "source": "external provider trial",
+  "outcome": "drafted-visual-review-needs-work",
+  "calls": [
+    {
+      "status": 200,
+      "requestedProvider": "openai",
+      "requestedStage": "plan",
+      "model": "gpt-6.2-sol",
+      "stage": "plan",
+      "kind": "plan",
+      "verdict": null,
+      "message": null
+    },
+    {
+      "status": 200,
+      "requestedProvider": "openai",
+      "requestedStage": "review",
+      "model": "gpt-6.2-sol",
+      "stage": "review",
+      "kind": null,
+      "verdict": "revise",
+      "message": null
+    }
+  ],
+  "humanVisualReview": "pending",
+  "physicallySewn": false,
+  "preflight": {
+    "httpStatus": 200,
+    "outcome": "ready"
+  },
+  "voice": {
+    "httpStatus": 200,
+    "provider": "openai",
+    "model": "gpt-transcribe",
+    "spokenText": "Make a tan octopus plush with eight curled arms and a cream underside. Make the finished height twelve inches.",
+    "transcript": "Make an octopus splash with a extra large and a green underside. Make the finished as well inches."
+  },
+  "photo": {
+    "source": "docs/qa/cloud-design/synthetic-reference.jpg",
+    "permission": "explicitly selected OpenAI",
+    "verifiedImagesSent": 1
+  },
+  "submittedPrompt": "Make an octopus splash with a extra large and a green underside. Make the finished as well inches. Use the photograph as a shape reference. Make me a soft tan stuffed octopus, 12 inches from its flat base to the top of its broad, round head. Give it two embroidered eyes and eight thick squishy arms with tapered tips that curl upward toward the body so I can see their cream undersides. Keep the tips below the crown, and leave an opening big enough to turn and stuff it. Estimate the other measurements.",
+  "grounding": {
+    "observations": [
+      "The reference shows a broad, round head, paired dark dot eyes, and a wide silhouette with raised arm tips.",
+      "The finished base-to-crown height is locked at 304.8 mm (12 inches). The eight-arm count follows the brief, not the reference."
+    ],
+    "uncertainties": [
+      "The opening phrase says green, but the detailed brief and its clarification specify cream. This plan uses cream on the arm undersides.",
+      "The reference does not establish depth, seam placement, or scale. The 292 mm body width, 270 mm body depth, and roughly 610 mm overall arm span are estimates; the stuffed span will vary with the curls and fill."
+    ]
+  },
+  "proposedShape": "surface",
+  "initialProposalHash": "3d5e2b720dea113c523b6a95b70fadf574b6a2d1ab1649eec73ec495232e906e",
+  "model": "gpt-6.2-sol",
+  "review": {
+    "status": "needs-work",
+    "findings": [
+      "The front arm tips crowd the embroidered eyes, and the left tip partly hides its eye in the front preview. Reduce the rise of the two arms flanking the face enough to leave both eyes fully visible, while retaining the inward curl and exposed cream undersides.",
+      "The draft has a broad, rounded tan head, a flat base panel, and eight tapered arms. The estimated arm diameters of 79\u201386 mm at the shoulders and 31\u201333 mm at the start of the rounded tips support a thick, tapered shape. The 126\u2013137\u00b0 tip tangents confirm the inward turn, but the previews and measurements do not establish that every tip sits below the crown. Check tip heights against the locked 304.8 mm crown before cutting.",
+      "The cream contrast is clearly visible and follows the detailed brief, but the opening sentence asks for green. Confirm the underside color before cutting. The recorded 95 mm turning opening is a reasonable starting size for minky; its usability should be checked on a sewn sample.",
+      "The notes list an estimated body width and depth of 292 \u00d7 270 mm, but the assembled body rings reach 378.29 \u00d7 378.29 mm. Update the notes to distinguish the measured body dimensions from the unverified overall arm span."
+    ],
+    "correction": "requested-without-valid-replacement",
+    "reviewCalls": 1
+  },
+  "print": {
+    "passed": true,
+    "issues": [],
+    "piecesMeasured": 42,
+    "calibration": [
+      {
+        "targetMm": 100.0,
+        "widthMm": 100.0,
+        "heightMm": 100.0,
+        "passed": true
+      },
+      {
+        "targetMm": 101.6,
+        "widthMm": 101.592,
+        "heightMm": 101.593,
+        "passed": true
+      }
+    ],
+    "pageCount": 4
+  },
+  "briefDiscrepancies": [],
+  "exportedUprightArms": [
+    {
+      "piece": "limb-1-dorsal-left",
+      "shaftLengthMm": 277.895,
+      "returnTowardRootMm": 29.693,
+      "returnFraction": 0.1069,
+      "laidFlatRootWidthMm": 85.293,
+      "laidFlatTipWidthMm": 50.218
+    },
+    {
+      "piece": "limb-2-dorsal-left",
+      "shaftLengthMm": 264.907,
+      "returnTowardRootMm": 23.004,
+      "returnFraction": 0.0868,
+      "laidFlatRootWidthMm": 84.078,
+      "laidFlatTipWidthMm": 49.32
+    },
+    {
+      "piece": "limb-3-dorsal-left",
+      "shaftLengthMm": 286.883,
+      "returnTowardRootMm": 36.911,
+      "returnFraction": 0.1287,
+      "laidFlatRootWidthMm": 85.901,
+      "laidFlatTipWidthMm": 51.844
+    },
+    {
+      "piece": "limb-4-dorsal-left",
+      "shaftLengthMm": 271.902,
+      "returnTowardRootMm": 25.802,
+      "returnFraction": 0.0949,
+      "laidFlatRootWidthMm": 84.686,
+      "laidFlatTipWidthMm": 49.32
+    },
+    {
+      "piece": "limb-5-dorsal-left",
+      "shaftLengthMm": 281.888,
+      "returnTowardRootMm": 33.833,
+      "returnFraction": 0.12,
+      "laidFlatRootWidthMm": 85.293,
+      "laidFlatTipWidthMm": 50.941
+    },
+    {
+      "piece": "limb-6-dorsal-left",
+      "shaftLengthMm": 266.907,
+      "returnTowardRootMm": 23.177,
+      "returnFraction": 0.0868,
+      "laidFlatRootWidthMm": 84.078,
+      "laidFlatTipWidthMm": 49.32
+    },
+    {
+      "piece": "limb-7-dorsal-left",
+      "shaftLengthMm": 287.881,
+      "returnTowardRootMm": 38.27,
+      "returnFraction": 0.1329,
+      "laidFlatRootWidthMm": 85.901,
+      "laidFlatTipWidthMm": 52.025
+    },
+    {
+      "piece": "limb-8-dorsal-left",
+      "shaftLengthMm": 273.9,
+      "returnTowardRootMm": 27.086,
+      "returnFraction": 0.0989,
+      "laidFlatRootWidthMm": 84.686,
+      "laidFlatTipWidthMm": 49.496
+    }
+  ],
+  "pieces": 42
+}
