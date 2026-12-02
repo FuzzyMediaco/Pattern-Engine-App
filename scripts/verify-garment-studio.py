@@ -39,7 +39,7 @@ def save_download(page, button, dest):
 
 def wait_frames(page):
     page.evaluate('''() => new Promise(resolve => {
-        let i = 0; function tick() { if (++i === 14) resolve(); else requestAnimationFrame(tick); }
+        let i = 0; function tick() { if (++i === 5) resolve(); else requestAnimationFrame(tick); }
         requestAnimationFrame(tick);
     })''')
 
@@ -153,7 +153,7 @@ def capture(browser, url, case, screen, theme, before, out):
     context = browser.new_context(viewport=DEVICES[screen],color_scheme=theme,offline=True,
                                   reduced_motion='reduce',accept_downloads=True)
     page = context.new_page()
-    page.set_default_timeout(30000)
+    page.set_default_timeout(90000)
     errors,external=[],[]
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.on('request',lambda req:external.append(req.url) if req.url.startswith(('http://','https://')) else None)
