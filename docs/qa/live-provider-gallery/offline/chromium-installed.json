@@ -1,0 +1,12 @@
+{
+  "host": "https://pattern-engine-provider-trial.fuzzymedia.workers.dev/",
+  "device": "Chromium on Linux",
+  "manifestId": "https://pattern-engine-provider-trial.fuzzymedia.workers.dev/",
+  "manifestErrors": [],
+  "installedThroughBrowser": true,
+  "launchReturnedWindow": true,
+  "state": {
+    "badgeCount": 0,
+    "fileHandlers": []
+  }
+}

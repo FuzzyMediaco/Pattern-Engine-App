@@ -73,6 +73,22 @@
       "inputTokens": 1180,
       "outputTokens": 531,
       "inferenceUSD": 0.00767
+    },
+    "initial-upright-octopus": {
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "callCount": 5,
+      "inputTokens": 21442,
+      "outputTokens": 3634,
+      "inferenceUSD": 0.079224
+    },
+    "tailored-blazer-with-registered-hardware": {
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "callCount": 3,
+      "inputTokens": 11054,
+      "outputTokens": 1360,
+      "inferenceUSD": 0.035708
     }
   }
 }

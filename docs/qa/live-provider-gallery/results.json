@@ -75,21 +75,21 @@
     },
     {
       "id": "blazer",
-      "title": "Tailored Wool Two-Button Blazer - Block A Test",
+      "title": "Wool Two-Button Blazer Test Garment (Block A)",
       "provider": "anthropic",
       "model": "claude-sonnet-5-5",
       "uniqueCuttingShapes": 23,
       "fabricCuts": 39,
       "pages": 6,
       "shownPage": 2,
-      "visualReview": "needs-work",
+      "visualReview": "passed",
       "physicalSewTest": false,
-      "outcome": "drafted-visual-review-needs-work",
-      "projectSha256": "a9316162dd7720238b939d7cf176b1b8f059869eb6aea9795e845c24aecf98ec",
-      "pdfSha256": "e3d6a785c11edf32c91557ca3a3111f0a3737c5f3119f61515b9a4daa9dc0dd9",
-      "svgSha256": "ac0b62dbdca3a5c11962b7e7f76784f20a3679e226c42c4141a317b1252b6fca",
-      "studioSha256": "a4cb00deba0fc3b7ae364beef7b653fe0ec4a4c8e29dfe72b76a5b0cfdcbdc2f",
-      "sourceRun": "final-complex"
+      "outcome": "drafted",
+      "projectSha256": "6518c94b3d8a71cc3cb95fb9cc597704809ea673dc73cbc603b66d52a17be7f0",
+      "pdfSha256": "92e6c25a31a88ed60488ad5e034d5faeae778f330fce358cdc8a7e8fc264d62a",
+      "svgSha256": "02edd63efde3a9237e558f496df64a8168d14ea1845163a2c1eed64cdf43410f",
+      "studioSha256": "30606e02b3bbfa76961b4bb1c193cc26332c0649f7e269a03c24325d3832dfb0",
+      "sourceRun": "hardware-blazer-final"
     },
     {
       "id": "mixer-cover",
@@ -190,6 +190,26 @@
         "sourceRun": "final-pocket"
       },
       "request": "Increase only the finished width of the front pocket by 30 mm. Keep the cover dimensions, pocket height and top inset."
+    }
+  ],
+  "previous": [
+    {
+      "id": "previous-blazer",
+      "title": "Tailored Wool Two-Button Blazer - Block A Test",
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "uniqueCuttingShapes": 23,
+      "fabricCuts": 39,
+      "pages": 6,
+      "shownPage": 2,
+      "visualReview": "needs-work",
+      "physicalSewTest": false,
+      "outcome": "drafted-visual-review-needs-work",
+      "projectSha256": "a9316162dd7720238b939d7cf176b1b8f059869eb6aea9795e845c24aecf98ec",
+      "pdfSha256": "e3d6a785c11edf32c91557ca3a3111f0a3737c5f3119f61515b9a4daa9dc0dd9",
+      "svgSha256": "ac0b62dbdca3a5c11962b7e7f76784f20a3679e226c42c4141a317b1252b6fca",
+      "studioSha256": "a4cb00deba0fc3b7ae364beef7b653fe0ec4a4c8e29dfe72b76a5b0cfdcbdc2f",
+      "sourceRun": "final-complex"
     }
   ]
 }

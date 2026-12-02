@@ -1,0 +1,70 @@
+{
+  "source": "Digital recomputation of stored real Claude proposal. No new inference call. SVG paths checked against actual quarter panels.",
+  "heightMm": 304.8,
+  "printedQuarterRailMeasurements": [
+    {
+      "piece": "limb-1-dorsal-left",
+      "shaftLengthMm": 229.862,
+      "returnTowardRootMm": 19.714,
+      "returnFraction": 0.0858,
+      "laidFlatRootWidthMm": 65.117,
+      "laidFlatTipWidthMm": 47.302
+    },
+    {
+      "piece": "limb-2-dorsal-left",
+      "shaftLengthMm": 249.85,
+      "returnTowardRootMm": 21.429,
+      "returnFraction": 0.0858,
+      "laidFlatRootWidthMm": 68.389,
+      "laidFlatTipWidthMm": 47.302
+    },
+    {
+      "piece": "limb-3-dorsal-left",
+      "shaftLengthMm": 224.865,
+      "returnTowardRootMm": 19.286,
+      "returnFraction": 0.0858,
+      "laidFlatRootWidthMm": 65.117,
+      "laidFlatTipWidthMm": 47.302
+    },
+    {
+      "piece": "limb-4-dorsal-left",
+      "shaftLengthMm": 244.853,
+      "returnTowardRootMm": 21.0,
+      "returnFraction": 0.0858,
+      "laidFlatRootWidthMm": 68.389,
+      "laidFlatTipWidthMm": 47.302
+    },
+    {
+      "piece": "limb-5-dorsal-left",
+      "shaftLengthMm": 229.862,
+      "returnTowardRootMm": 19.714,
+      "returnFraction": 0.0858,
+      "laidFlatRootWidthMm": 65.117,
+      "laidFlatTipWidthMm": 47.302
+    },
+    {
+      "piece": "limb-6-dorsal-left",
+      "shaftLengthMm": 249.85,
+      "returnTowardRootMm": 21.429,
+      "returnFraction": 0.0858,
+      "laidFlatRootWidthMm": 68.389,
+      "laidFlatTipWidthMm": 47.302
+    },
+    {
+      "piece": "limb-7-dorsal-left",
+      "shaftLengthMm": 224.865,
+      "returnTowardRootMm": 19.286,
+      "returnFraction": 0.0858,
+      "laidFlatRootWidthMm": 65.117,
+      "laidFlatTipWidthMm": 47.302
+    },
+    {
+      "piece": "limb-8-dorsal-left",
+      "shaftLengthMm": 244.853,
+      "returnTowardRootMm": 21.0,
+      "returnFraction": 0.0858,
+      "laidFlatRootWidthMm": 68.389,
+      "laidFlatTipWidthMm": 47.302
+    }
+  ]
+}

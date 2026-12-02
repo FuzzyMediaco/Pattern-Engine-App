@@ -107,16 +107,25 @@ def check_brief(project, case):
             for field,value in expected.items() if actual.get(field)!=value]
 
 
-def preflight(context, origin, provider, passphrase):
-    # GET discloses status only. Never forward the owner pass through a redirect.
-    response = context.request.get(origin+'/api/design/status', headers={'Authorization':'Bearer '+passphrase},
-                                   max_redirects=0, timeout=20000)
-    result = {'httpStatus':response.status}
+def preflight(page, origin, provider, passphrase):
+    # Use the same HTTPS/proxy path as the studio. Never send the owner pass
+    # after an origin redirect, or put private request headers into diagnostics.
     try:
-        status = response.json()
-    except ValueError:
-        return {**result, 'outcome':'status-unavailable'}
-    if not response.ok or not isinstance(status,dict):
+        data = page.evaluate("""async ({origin, token}) => {
+            if (location.origin !== origin) return null;
+            const r = await fetch('/api/design/status', {
+                headers: {Authorization: 'Bearer ' + token},
+                credentials: 'omit', redirect: 'error', cache: 'no-store'
+            });
+            return {code: r.status, status: await r.json()};
+        }""", {'origin':origin,'token':passphrase})
+    except PlaywrightError:
+        return {'outcome':'status-unavailable'}
+    if not isinstance(data,dict):
+        return {'outcome':'status-unavailable'}
+    status=data.get('status')
+    result={'httpStatus':data.get('code')}
+    if result['httpStatus']!=200 or not isinstance(status,dict):
         return {**result,'outcome':'status-unavailable'}
     if not status.get('trialAvailable'):
         return {**result, 'outcome':'trial-unavailable'}
@@ -179,11 +188,11 @@ def run_case(browser, origin, provider, case, out, passphrase):
             verdict['calls'].append(call)
         page.on('response',receipt)
         try:
-            verdict['preflight']=preflight(ctx,origin,provider,passphrase)
+            page.goto(origin,wait_until='domcontentloaded')
+            verdict['preflight']=preflight(page,origin,provider,passphrase)
             if verdict['preflight']['outcome']!='ready':
                 verdict['outcome']=verdict['preflight']['outcome']
                 return verdict
-            page.goto(origin,wait_until='domcontentloaded')
             tools=page.locator('details.intake-tools')
             tools.locator('summary').first.click()
             page.get_by_label('Studio trial pass').fill(passphrase)

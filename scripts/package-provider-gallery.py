@@ -22,6 +22,26 @@ parser.add_argument(
     metavar=("BEFORE", "AFTER"),
     default=[],
 )
+parser.add_argument(
+    "--previous",
+    type=Path,
+    action="append",
+    default=[],
+    help="Preserve a superseded Studio run outside the primary gallery.",
+)
+parser.add_argument(
+    "--alias",
+    nargs=2,
+    action="append",
+    default=[],
+    metavar=("SOURCE", "NAME"),
+    help="Keep stable public links when the trial runner uses a new folder name.",
+)
+parser.add_argument(
+    "--costs",
+    type=Path,
+    help="Sanitized provider cost totals for individual trial runs.",
+)
 parser.add_argument("--out", type=Path, required=True)
 parser.add_argument("--delivery", type=Path, required=True)
 args = parser.parse_args()
@@ -241,16 +261,22 @@ def sample(src, folder):
     return record, page, view
 
 
+aliases = {Path(src).resolve(): name for src, name in args.alias}
+if any(
+    not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name) for name in aliases.values()
+):
+    raise ValueError("Gallery aliases must be safe directory names.")
 records, pages, views, attachments = [], [], [], []
 for src in args.sample:
-    if any(r["id"] == src.name for r in records):
+    name = aliases.get(src.resolve(), src.name)
+    if any(r["id"] == name for r in records):
         raise ValueError("Duplicate project gallery slug.")
-    folder = args.out / src.name
+    folder = args.out / name
     record, page, view = sample(src, folder)
     records.append(record)
     pages.append(page)
     views.append(view)
-    attachments.append((src, folder, src.name))
+    attachments.append((src, folder, name))
 revisions = []
 for before, after in args.revision:
     slug = "revision-" + (before.name if after.name == "revision" else after.name)
@@ -278,10 +304,43 @@ for before, after in args.revision:
             (after, folder / "after", slug + "/after"),
         ]
     )
+previous = []
+for src in args.previous:
+    name = "previous-" + aliases.get(src.resolve(), src.name)
+    if any(r["id"] == name for r in previous):
+        raise ValueError("Duplicate previous gallery project.")
+    folder = args.out / name
+    record, _, _ = sample(src, folder)
+    previous.append(record)
+    attachments.append((src, folder, name))
+costs = None
+if args.costs:
+    raw = read(args.costs)
+    costs = {
+        "currency": raw["currency"],
+        "method": raw["method"],
+        "trials": {
+            key: {
+                field: trial[field]
+                for field in (
+                    "provider",
+                    "model",
+                    "callCount",
+                    "inputTokens",
+                    "outputTokens",
+                    "inferenceUSD",
+                )
+            }
+            for key, trial in raw["trials"].items()
+        },
+    }
+    auth_safe(costs)
+    write(args.out / "costs.json", costs)
 result = {
     "method": "Actual named-provider Studio screenshots, cropped assembly view, measured original PDF and vector files. No physical sewing tests.",
     "samples": records,
     "revisions": revisions,
+    "previous": previous,
 }
 write(args.out / "results.json", result)
 pages[0].save(
@@ -307,7 +366,37 @@ with zipfile.ZipFile(
         ]:
             bundle.write(src / file, name + "/" + file)
         bundle.write(folder / "receipt.json", name + "/receipt.json")
+    rows = [
+        "# Pattern Engine actual assembly and cutting files",
+        "",
+        "Unzip this folder. To reopen a design, open the Pattern Engine Library, choose Import project, and select its pattern.json. Open Assembly in Studio to rotate the pieces. The project, SVG and PDF can all be used offline.",
+        "",
+        "Each PDF contains its registration and calibration marks. Print at 100% scale on the stated A0 paper and measure the test square. Studio can re-export the same project on A4 or Letter. These are digital trials. Make a toile or stuffed sample before using final fabric.",
+        "",
+        "| Featured design | Assembly screenshot | Actual cutting PDF | Model visual review |",
+        "| --- | --- | --- | --- |",
+    ]
+    for row in records:
+        name = row["id"]
+        rows.append(
+            f"| {row['title']} | [Studio]({name}/pattern-assembly.png) | [A0 PDF]({name}/pattern.pdf) | {row['visualReview']} |"
+        )
+    rows.extend(
+        [
+            "",
+            "Each case includes the original SVG and portable JSON, its complete print measurement report, a screenshot of export controls and the redacted model review. Revision folders contain the before and after projects. Superseded trials have the previous- prefix.",
+            "",
+            "See results.json for SHA-256 fingerprints of the unmodified files.",
+        ]
+    )
+    if costs:
+        rows.append(
+            "See costs.json for real provider tokens and the corresponding standard-rate charges in US dollars."
+        )
+    bundle.writestr("README.md", "\n".join(rows) + "\n")
     bundle.write(args.out / "results.json", "results.json")
+    if costs:
+        bundle.write(args.out / "costs.json", "costs.json")
 # The owner requested five objects; additional evaluated constructions have
 # their own gallery PDF pages, measured cutting files and README links.
 primary = list(zip(records, views))[:5]

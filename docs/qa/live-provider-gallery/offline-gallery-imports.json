@@ -1,0 +1,60 @@
+{
+  "browser": "Chromium",
+  "htmlSha256": "a32ea29f842bf665fd0ba86971e00cd13027aefa9b5bdd4e3b5dbe333a620a64",
+  "samples": [
+    {
+      "id": "octopus",
+      "projectSha256": "344777b65cbfb20ceaeb646f461abd7e4fdc715dce4f7e73e0747ba94518223e",
+      "shapes": 26,
+      "svgPathCount": 330,
+      "a0Pages": 2,
+      "openedAssembly": true,
+      "offline": true
+    },
+    {
+      "id": "bomber",
+      "projectSha256": "ba248217d7f1abe4a1f0f3dccf9a3d17eef3cbed59859a8035f4eff30dae681f",
+      "shapes": 29,
+      "svgPathCount": 188,
+      "a0Pages": 6,
+      "openedAssembly": true,
+      "offline": true
+    },
+    {
+      "id": "wedding-dress",
+      "projectSha256": "ad6d997142b6a6087a406efe8ddb153d1897fb7b46e95ce16570a473f61a0ee6",
+      "shapes": 14,
+      "svgPathCount": 111,
+      "a0Pages": 5,
+      "openedAssembly": true,
+      "offline": true
+    },
+    {
+      "id": "shark",
+      "projectSha256": "7b2474550a2656a51d86646414388c4df55e324a929621ea7b04a0f4cfcf97ea",
+      "shapes": 9,
+      "svgPathCount": 317,
+      "a0Pages": 3,
+      "openedAssembly": true,
+      "offline": true
+    },
+    {
+      "id": "blazer",
+      "projectSha256": "6518c94b3d8a71cc3cb95fb9cc597704809ea673dc73cbc603b66d52a17be7f0",
+      "shapes": 23,
+      "svgPathCount": 939,
+      "a0Pages": 6,
+      "openedAssembly": true,
+      "offline": true
+    },
+    {
+      "id": "mixer-cover",
+      "projectSha256": "86984a6107c88b4bff9220acaffbf64437ca90b33ff7aa3fb962dc05e037ade3",
+      "shapes": 3,
+      "svgPathCount": 56,
+      "a0Pages": 2,
+      "openedAssembly": true,
+      "offline": true
+    }
+  ]
+}

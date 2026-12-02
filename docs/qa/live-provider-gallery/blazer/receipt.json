@@ -2,15 +2,15 @@
   "brief": "Draft a tailored wool two-button blazer with a lapel, two-piece sleeves and welt pocket construction using the supported blazer foundation. Use its reference sample block A for a test garment and identify all assumed measurements.",
   "provider": "anthropic",
   "model": "claude-sonnet-5-5",
-  "outcome": "drafted-visual-review-needs-work",
+  "outcome": "drafted",
   "review": {
-    "status": "needs-work",
+    "status": "passed",
     "findings": [
-      "Both views show a charcoal jacket with long two-piece-looking sleeves, a notched lapel, a lighter lining or interfacing visible at the front opening, and a hem at hip length. This broadly matches the blazer request.",
-      "Visible buttons are not clear in either view. The front is open and shows a light interior, so the two-button count cannot be confirmed. The sewing evidence lists no closures, which is consistent with this, but it does not confirm buttons.",
-      "The two lower pockets look like flap or patch pockets with light edging. The request called for welt pockets, and the transfer marks list a breast welt and two patches. The pocket type cannot be verified from this low-resolution render.",
-      "The back view shows a lighter interior panel and vent-like speckled artifacts at the center front and lower hem. These look like rendering or z-fighting effects from overlapping lining and canvas layers, not cutting defects, so no pattern change is warranted.",
-      "The proportions look reasonable: shoulders, sleeve length and body length are plausible for a tailored jacket. The sleeve split into two pieces is not confirmed because seams are hard to see. Fit and ease cannot be judged visually and all measurements are assumed from block A."
+      "Front view shows a navy wool blazer with a notched lapel, two buttons on the front closure, a breast welt pocket on the wearer's left chest and long set-in sleeves, which matches the requested two-button tailored blazer.",
+      "The sewing evidence matches the request: two buttons (20 mm display diameter) at the front, a single welt breast pocket, a double welt inside pocket, and two lined hip patch pockets. Main, interfacing and lining groups are present. Hip pockets are not clearly visible in the preview, probably because of dark fabric and lighting, which is a rendering limitation rather than a cutting defect.",
+      "The back view shows a plain back with a center seam and long sleeves; the collar area looks open at the neck with a light facing visible, which is expected for a collar stand viewed from behind. Two-piece sleeve seams are only faintly visible because of the dark color.",
+      "Proportions look plausible for a blazer: the body is moderately fitted, the sleeves reach the hip and the hem sits at hip level. The light edges around the lapel and hem are rendering artifacts from the facing and lining showing through, not defects in the cut.",
+      "Every dimension is an assumed catalog value from reference block A, as the user disclosed, and no locks were set. The visual check cannot confirm fit or physical sewing."
     ],
     "correction": "none",
     "reviewCalls": 1
