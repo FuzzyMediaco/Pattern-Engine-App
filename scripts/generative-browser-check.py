@@ -5,7 +5,7 @@ import subprocess
 from pathlib import Path
 
 import fitz
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 from PIL import Image, ImageDraw
 
 
@@ -83,7 +83,7 @@ def run(browser, target, folder, viewport, theme, photo, detailed, block_workers
         textbox.focus()
         page.set_viewport_size({'width':width,'height':height-240})
         send_button=page.get_by_role('button',name='Send',exact=True)
-        page.wait_for_function('document.documentElement.hasAttribute("data-studio-keyboard")')
+        expect(page.locator('html')).to_have_attribute('data-studio-keyboard', '')
         assert send_button.bounding_box()['y']+44<=page.viewport_size['height']+2
         page.screenshot(path=folder/'composer-short.png')
         page.set_viewport_size({'width':width,'height':height})
