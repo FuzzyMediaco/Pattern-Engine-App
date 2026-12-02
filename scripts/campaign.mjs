@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
 import { build } from 'esbuild';
-import { briefs, bodies, cases, groupOf, makeSpec } from './campaign-specs.mjs';
+import { briefs as campaignBriefs, bodies, cases as campaignCases, groupOf, makeSpec } from './campaign-specs.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -15,10 +15,25 @@ const option = (key, fallback) => {
   return i < 0 ? fallback : args[i + 1];
 };
 const phase = option('phase', 'after');
+const paperFormat = option('paper', 'letter');
+if (!['letter', 'a4', 'a0'].includes(paperFormat)) throw new Error('Pick letter, a4 or a0.');
 const techPacksOnly = args.includes('--tech-packs-only');
 if (!['before', 'after'].includes(phase)) throw new Error('Use --phase before or --phase after.');
 const baseline = 'f0c3b8c71f8a9149797be3db1b2f3c087f34a818';
 const source = path.resolve(option('source', root));
+const fixtureFile = option('fixture-file');
+const fixtures = fixtureFile ? JSON.parse(fs.readFileSync(fixtureFile, 'utf8')) : undefined;
+if (fixtures && (!Array.isArray(fixtures) || !fixtures.length || fixtures.length > 100 ||
+    fixtures.some(f => !/^[A-Z][A-Z0-9-]{1,39}$/.test(f.id) || !f.spec?.constructionId || !f.spec?.objectName) ||
+    new Set(fixtures.map(f => f.id)).size !== fixtures.length))
+  throw new Error('The fixture file needs 1–100 unique case IDs and confirmed draft specifications.');
+if (fixtures && (!args.includes('--skip-sweep') || !option('reports') || !option('output')))
+  throw new Error('Supply --skip-sweep, --reports and --output when using an independent fixture file.');
+const briefs = fixtures ? fixtures.map(f => ({
+  id: f.id, object: f.spec.objectName, construction: f.spec.constructionId, fabric: f.spec.fabricType,
+})) : campaignBriefs;
+const cases = fixtures ? fixtures.map(f => ({ ...f, path: f.id, slot: 'primary' })) : campaignCases;
+
 const sourceFolder = path.join(source, 'src');
 const sourceTree = createHash('sha256');
 for (const name of fs.readdirSync(sourceFolder, { recursive: true }).sort()) {
@@ -56,7 +71,7 @@ const jobs = Number(option('jobs', '3'));
 if (!Number.isInteger(jobs) || jobs < 1 || jobs > 8)
   throw new Error('--jobs must be an integer from 1 to 8.');
 if (only.some((id) => !briefs.some((brief) => brief.id === id)))
-  throw new Error('--only requires known C01 through C50 IDs.');
+  throw new Error('--only requires known fixture IDs.');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'pattern-campaign-'));
 const json = (name, value) => fs.writeFileSync(name, JSON.stringify(value, null, 2) + '\n');
 const read = (name) => JSON.parse(fs.readFileSync(name, 'utf8'));
@@ -130,6 +145,7 @@ try {
       output,
       '--jobs',
       String(jobs),
+      '--paper', paperFormat,
       ...(techPacksOnly ? ['--tech-packs-only'] : []),
     ]);
   }
@@ -370,7 +386,7 @@ try {
       }
       return {
         id: brief.id,
-        group: groupOf(brief.id),
+        group: fixtures ? 'Supplemental' : groupOf(brief.id),
         object: brief.object,
         construction: brief.construction,
         level: cases.find((c) => c.id === brief.id).spec.proficiencyLevel,

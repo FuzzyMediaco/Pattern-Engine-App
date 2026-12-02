@@ -28,10 +28,10 @@ const groups: Record<string, string[]> = {
     'kimono',
     'glove',
   ],
-  'Custom pieces': ['panel'],
+  'Custom pieces': ['panel', 'components'],
 };
 
-const quizDesigns = [...recipeInfo, ...catalogDesigns].map((d) => ({
+const quizDesigns = [...recipeInfo, ...catalogDesigns, { id: 'components', name: 'Component design' }].map((d) => ({
   id: d.id,
   label: d.id === 'octoplushy' ? 'FreeSewing Octoplushy' : d.name,
 }));

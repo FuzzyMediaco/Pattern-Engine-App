@@ -72,12 +72,12 @@ export function exportBlockers(pattern: UniversalPatternBundle): string[] {
       if (!closedOutline(piece.pathD) || !closedOutline(piece.seamAllowancePathD))
         problems.add(`${piece.name} needs complete, closed stitch and cut lines.`);
       else if (
-        !matchesDraft(piece.pathD, piece.verticesMm, !!piece.catalogDrawing) ||
+        !piece.geometry && (!matchesDraft(piece.pathD, piece.verticesMm, !!piece.catalogDrawing) ||
         !matchesDraft(
           piece.seamAllowancePathD,
           piece.seamAllowanceVerticesMm || [],
           !!piece.catalogDrawing,
-        )
+        ))
       )
         problems.add(
           `${piece.name} has a print outline that differs from its measured construction.`,
@@ -88,8 +88,8 @@ export function exportBlockers(pattern: UniversalPatternBundle): string[] {
             `${piece.name}, size ${g.sizeLabel}, is missing a closed stitch or cut line.`,
           );
         else if (
-          !matchesDraft(g.pathD, g.points, false) ||
-          !matchesDraft(g.cutPathD!, g.cutPoints || [], false)
+          !g.geometry && (!matchesDraft(g.pathD, g.points, false) ||
+          !matchesDraft(g.cutPathD!, g.cutPoints || [], false))
         )
           problems.add(
             `${piece.name}, size ${g.sizeLabel}, has a print outline that differs from its measurements.`,

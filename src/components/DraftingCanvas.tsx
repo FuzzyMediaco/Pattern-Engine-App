@@ -52,6 +52,7 @@ interface Props {
   onSelectSavedPattern: (pattern: UniversalPatternBundle) => void;
   onCollapseStudio?: () => void;
   onChooseProject: () => void;
+  onEditDesign?: () => void;
   onPrinted: (patternId: string) => void;
   blockers: string[];
 }
@@ -71,6 +72,7 @@ export const DraftingCanvas: React.FC<Props> = ({
   onChooseProject,
   onPrinted,
   blockers,
+  onEditDesign,
 }) => {
   const [viewMode, setViewMode] = useState<StudioViewMode>('2d');
   const [preferMultiSize, setMultiSize] = useState(true);
@@ -246,6 +248,7 @@ export const DraftingCanvas: React.FC<Props> = ({
       {/* Canvas Control Bar */}
       <div className="canvas-tools px-3.5 py-2.5 border-b border-line bg-canvas flex flex-wrap items-center justify-between gap-2" data-expanded={moreTools}>
         <div className="flex flex-wrap items-center gap-1.5">
+          {onEditDesign && <button className="min-h-11 rounded-lg border border-edge px-3 text-xs" type="button" onClick={onEditDesign}>Edit component design</button>}
           {/* 2D / 3D / Split View Mode Switcher */}
           <div className="flex items-center p-0.5 bg-soft rounded-xl border border-line">
             <button
@@ -530,6 +533,16 @@ export const DraftingCanvas: React.FC<Props> = ({
                 {selectedPiece.cutQty}
                 {selectedPiece.cutOnFold ? ' on fold' : ''} · {selectedPiece.notches.length} notches
               </div>
+              {selectedPiece.geometry && (
+                <details className="text-xs">
+                  <summary className="min-h-11 cursor-pointer py-3">Inspect seam lengths</summary>
+                  <ul className="space-y-2">
+                    {pattern.validation.seamParityChecks.filter(seam => [seam.pieceA, seam.pieceB].includes(selectedPiece.name)).map(seam =>
+                      <li key={seam.edgeA}>{seam.edgeA} · {seam.lengthAMm} / {seam.lengthBMm} mm · {seam.status === 'pass' ? 'Matched' : 'Review seam'}</li>
+                    )}
+                  </ul>
+                </details>
+              )}
               <p className="text-xs text-muted leading-relaxed">
                 {selectedPiece.sewingNotes}
               </p>

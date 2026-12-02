@@ -132,8 +132,8 @@ globalThis.campaign = {
   svg() {
     return buildStandaloneSvg(current, cutOptions);
   },
-  print() {
-    return exportPatternPdf(current, 'letter', cutOptions);
+  print(format = 'letter') {
+    return exportPatternPdf(current, format, cutOptions);
   },
   techPack() {
     return exportTechPackPdf(current);

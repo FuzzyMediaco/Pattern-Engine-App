@@ -1,3 +1,6 @@
+import type { ComponentSizes, Design } from '../local/developable/design';
+import type { Geometry } from '../local/developable/geometry';
+
 export type UnitSystem = 'in' | 'cm' | 'mm';
 export type PaperFormat = 'letter' | 'a4' | 'a0';
 export type SourceType = 'image' | 'prompt' | 'quiz' | 'voice';
@@ -64,6 +67,7 @@ export interface IntakeMessage {
   role: 'user' | 'assistant';
   text: string;
   imagePreviewUrl?: string;
+  imagePreviewUrls?: string[];
   photoHint?: {color?: string; suggestions: string[]};
   identifiedObject?: IdentifiedObjectSpec;
   quickOptions?: string[];
@@ -75,6 +79,8 @@ export interface IntakeMessage {
 
 export interface ConfirmedDraftSpec {
   constructionId?: string;
+  componentDesign?: Design;
+  componentSizes?: ComponentSizes;
   measurements?: Record<string, number>;
   options?: Record<string, number | boolean | string>;
   features?: string[];
@@ -154,6 +160,7 @@ export interface DartDef {
 }
 
 export interface GradedContour {
+  geometry?: Geometry;
   grainlineStart?: Point2D;
   grainlineEnd?: Point2D;
   foldEdgeStart?: Point2D;
@@ -170,6 +177,7 @@ export interface GradedContour {
 }
 
 export interface PatternPiece {
+  geometry?: Geometry;
   materialGroup?: string;
   materialSpec?: string;
   constructionMarks?: ConstructionMark[];
@@ -321,6 +329,8 @@ export interface ConstructionJoin {
   step: string;
   orientation: 'same' | 'opposite';
   easeRatio: number;
+  toleranceMm?: number;
+  mechanics?: 'match' | 'gather' | 'ease' | 'stretch';
   insertion?: string;
   overlay?: 'b' | 'both';
   lane?: string;
@@ -347,7 +357,7 @@ export interface ConstructionMark {
 }
 export interface ConstructionSize {
   size: string;
-  brief: {constructionId?:string;options?:ConfirmedDraftSpec['options'];features?:string[];closures?:string[];dimensions:ConfirmedDraftSpec['scaleMm']; measurements:Record<string,number>; fabric:string; fabricWidthMm:number; seamAllowanceMm:number};
+  brief: {constructionId?:string;componentDesign?: Design;options?:ConfirmedDraftSpec['options'];features?:string[];closures?:string[];dimensions:ConfirmedDraftSpec['scaleMm']; measurements:Record<string,number>; fabric:string; fabricWidthMm:number; seamAllowanceMm:number};
   joins: ConstructionJoin[];
   finishes: ConstructionFinish[];
   measures: ConstructionMeasure[];

@@ -49,7 +49,8 @@ interface Props {
     text: string;
     imageBase64?: string;
     imageMimeType?: string;
-    imagePreviewUrl?: string;
+    imagePreviewUrls?: string[];
+    referencePhotos?: { base64: string; mimeType: string }[];
     sourceType?: 'voice' | 'image' | 'prompt';
   }) => Promise<void>;
   onRetryLastTurn: () => Promise<void>;
@@ -84,11 +85,8 @@ export const IntakeRail: React.FC<Props> = ({
 }) => {
   const [inputText, setInputText] = useState('');
   const [hasVoiceInput, setHasVoiceInput] = useState(false);
-  const [attachedImage, setAttachedImage] = useState<{
-    base64: string;
-    mimeType: string;
-    previewUrl: string;
-  } | null>(null);
+  const [attachedImages, setAttachedImages] = useState<{ base64: string; mimeType: string; previewUrl: string }[]>([]);
+  const [photoError, setPhotoError] = useState('');
   const [showVoiceBar, setShowVoiceBar] = useState(false);
 
   const streamRef = useRef<HTMLDivElement>(null);
@@ -117,42 +115,45 @@ export const IntakeRail: React.FC<Props> = ({
     clearTranscript,
   } = useLiveTranscription();
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = reader.result as string;
-      const commaIdx = dataUrl.indexOf(',');
-      if (commaIdx === -1) return;
-      const base64 = dataUrl.slice(commaIdx + 1);
-      setAttachedImage({
-        base64,
-        mimeType: file.type || 'image/jpeg',
-        previewUrl: dataUrl,
-      });
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = [...(e.currentTarget.files || [])].slice(0, 3);
+    e.currentTarget.value = '';
+    if (!files.length) return;
+    const allowed = files.filter(file => /^image\/(jpeg|png|webp|gif|avif|bmp)$/.test(file.type) && file.size <= 10 * 1024 * 1024);
+    setPhotoError(allowed.length < files.length ? 'Choose up to three supported photos of 10 MB each.' : '');
+    try {
+      const photos = await Promise.all(allowed.map(file => new Promise<{ base64: string; mimeType: string; previewUrl: string }>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const previewUrl = String(reader.result);
+          resolve({ base64: previewUrl.slice(previewUrl.indexOf(',') + 1), mimeType: file.type, previewUrl });
+        };
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      })));
+      setAttachedImages(images => [...images, ...photos].slice(0, 3));
+    } catch {
+      setPhotoError('A photo could not be read. Choose the file again.');
+    }
   };
 
   const handleSubmit = async (e?: React.FormEvent, overrideText?: string) => {
     if (e) e.preventDefault();
     const textToSend = (overrideText ?? inputText).trim();
-    if (!textToSend && !attachedImage) return;
+    if (!textToSend && !attachedImages.length) return;
     if (isSending || isDrafting) return;
 
-    const img = attachedImage;
+    const photos = attachedImages;
     setInputText('');
-    setAttachedImage(null);
+    setAttachedImages([]);
+    setPhotoError('');
     setHasVoiceInput(false);
 
     await onSendTurn({
       text: textToSend,
-      imageBase64: img?.base64,
-      imageMimeType: img?.mimeType,
-      imagePreviewUrl: img?.previewUrl,
-      sourceType: img ? 'image' : hasVoiceInput && !overrideText ? 'voice' : 'prompt',
+      referencePhotos: photos.length ? photos.map(({base64,mimeType}) => ({base64,mimeType})) : undefined,
+      imagePreviewUrls: photos.length ? photos.map(photo => photo.previewUrl) : undefined,
+      sourceType: photos.length ? 'image' : hasVoiceInput && !overrideText ? 'voice' : 'prompt',
     });
   };
 
@@ -259,7 +260,8 @@ export const IntakeRail: React.FC<Props> = ({
             type="button"
             onClick={() => {
               setInputText('');
-              setAttachedImage(null);
+              setAttachedImages([]);
+    setPhotoError('');
               setHasVoiceInput(false);
               stopListening();
               clearTranscript();
@@ -299,6 +301,7 @@ export const IntakeRail: React.FC<Props> = ({
       <input
         ref={fileInputRef}
         type="file"
+        multiple
         accept="image/*"
         className="hidden"
         onChange={handleFileChange}
@@ -415,13 +418,14 @@ export const IntakeRail: React.FC<Props> = ({
                   : 'bg-tinted border border-line text-ink'
               }`}
             >
-              {msg.imagePreviewUrl && (
+              {(msg.imagePreviewUrls ?? (msg.imagePreviewUrl ? [msg.imagePreviewUrl] : [])).map((url, index) => (
                 <img
-                  src={msg.imagePreviewUrl}
+                  key={index}
+                  src={url}
                   alt="Uploaded sewable object reference"
                   className="w-full max-h-48 object-cover rounded-xl mb-2 border border-black/10"
                 />
-              )}
+              ))}
               {msg.isError ? (
                 <div className="space-y-2">
                   <div className="flex items-start gap-2 text-xs text-urgent">
@@ -597,26 +601,14 @@ export const IntakeRail: React.FC<Props> = ({
         onSubmit={(e) => void handleSubmit(e)}
         className="p-3 border-t border-line bg-canvas space-y-2"
       >
-        {attachedImage && (
-          <div className="flex items-center gap-2.5 p-2 bg-paper border border-line rounded-xl">
-            <img
-              src={attachedImage.previewUrl}
-              alt="Attached preview"
-              className="w-11 h-11 object-cover rounded-lg border border-line"
-            />
-            <div className="flex-1 text-xs text-muted truncate">
-              Reference photo ready for outline and color sampling
-            </div>
-            <button
-              type="button"
-              onClick={() => setAttachedImage(null)}
-              aria-label="Remove attached photo"
-              className="p-1.5 text-muted hover:text-ink"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        )}
+        {attachedImages.length > 0 && <div className="flex flex-wrap items-center gap-2">
+          {attachedImages.map((image, index) => <div key={index} className="flex items-center rounded-lg border border-line">
+            <img className="h-11 w-11 rounded object-cover" src={image.previewUrl} alt={'Reference photo ' + (index + 1)} />
+            <button type="button" className="flex min-h-11 min-w-11 items-center justify-center" aria-label={'Remove photo ' + (index + 1)}
+              onClick={() => setAttachedImages(images => images.filter((_, i) => i !== index))}><X className="h-4 w-4" /></button>
+          </div>)}
+        </div>}
+        {photoError && <p role="alert" className="text-xs">{photoError}</p>}
 
         <div className="flex items-center gap-2">
           <input
@@ -628,7 +620,7 @@ export const IntakeRail: React.FC<Props> = ({
           />
           <button
             type="submit"
-            disabled={isSending || isDrafting || (!inputText.trim() && !attachedImage)}
+            disabled={isSending || isDrafting || (!inputText.trim() && !attachedImages.length)}
             aria-label="Send"
             className="min-h-[44px] min-w-[44px] px-3.5 flex items-center justify-center bg-action text-white rounded-xl hover:bg-action-hover disabled:opacity-40 transition-colors"
           >

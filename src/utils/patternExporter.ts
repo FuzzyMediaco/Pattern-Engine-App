@@ -270,7 +270,7 @@ export function pieceDrawing(piece: PatternPiece, options: PrintOptions): string
   const size = Math.max(1.5, Math.min(4, piece.widthMm * 1.6 / Math.max(piece.name.length, label.length)));
   result.push(`<g text-anchor="middle" fill="${ink}" font-family="sans-serif" font-size="${size}">
     <text x="${piece.widthMm / 2}" y="${piece.heightMm / 2}" font-weight="bold">${xml(piece.name)}</text>
-    <text x="${piece.widthMm / 2}" y="${piece.heightMm / 2 + size * 1.4}">${xml(label)}</text></g>`);
+    <text x="${piece.widthMm / 2}" y="${piece.heightMm / 2 + size * 1.4}">${xml(label)}</text>${piece.geometry ? `<text x="${piece.widthMm/2}" y="${piece.heightMm/2 + size * 2.8}">${xml(piece.pieceKey)} · ${piece.widthMm.toFixed(1)} × ${piece.heightMm.toFixed(1)} mm stitch</text>` : ''}</g>`);
   return result.join('');
 }
 

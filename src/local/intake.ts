@@ -1,3 +1,4 @@
+import { starterDesign } from './developable/starters';
 import { expandedDetails, matchExpanded } from './expandedInfo';
 import type {
   ConfirmedDraftSpec,
@@ -26,6 +27,7 @@ export interface IntakeParams {
   includeQuickOptions?: boolean;
   imageBase64?: string;
   imageMimeType?: string;
+  referencePhotos?: { base64: string; mimeType: string }[];
   previousSpec?: ConfirmedDraftSpec | null;
   sourceType?: SourceType;
 }
@@ -72,6 +74,8 @@ const matchers: [string, RegExp][] = [
 ];
 
 export function matchConstruction(text: string): string | undefined {
+  if (/\b(?:component (?:design|workbench)|tapered (?:fabric )?cover|stuffed ellipsoid|fitted rounded cover|single bound panel)\b/i.test(text))
+    return 'components';
   const exact = recipeInfo.find(
     (recipe) => recipe.name.toLowerCase() === text.trim().toLowerCase(),
   );
@@ -103,6 +107,11 @@ export function matchConstruction(text: string): string | undefined {
 }
 
 export function constructionInfo(id: string): Construction | undefined {
+  if (id === 'components') return {
+    id, name: 'Component design', category: 'Custom',
+    description: 'Join measured panels and developed surfaces by their stitch edges.',
+    fabric: 'Cotton twill', width: 240, height: 260, closure: [],
+  };
   const recipe = getRecipeInfo(id);
   if (recipe) {
     const [category, description, fabric, closure] = constructionDetails[id] || expandedDetails[id];
@@ -341,16 +350,41 @@ export function buildIntakeSpec(
   const catalog = getCatalogDesign(id);
   const target = catalog?.measurements.length
     ? 'Uses individual body measurements'
-    : id === 'panel'
-      ? 'Dimensions set per custom piece'
+    : id === 'components'
+      ? 'Dimensions set in the component workbench'
+      : id === 'panel'
+        ? 'Dimensions set per custom piece'
       : catalog
         ? `Pattern scale ${options.size ?? catalog.options.find((o) => o.key === 'size')?.value ?? 100}%`
         : `${formatLength(sizes.width, units)} wide × ${formatLength(sizes.height, units)} high${sizes.depth ? ` × ${formatLength(sizes.depth, units)} deep` : ''}`;
+  const componentDesign = id === 'components' ? structuredClone(prior?.componentDesign ?? starterDesign(
+    /stuffed ellipsoid/i.test(text) ? 'pod' : /fitted rounded cover/i.test(text) ? 'box' : /single bound panel/i.test(text) ? 'flat' : 'cover',
+  )) : undefined;
+  const wall = componentDesign?.panels.find(p => p.form.kind === 'frustum');
+  if (wall?.form.kind === 'frustum') {
+    const large = namedLength(text, 'large(?: opening)? diameter', units);
+    const small = namedLength(text, 'small(?: opening)? diameter', units);
+    const length = namedLength(text, 'axial length|finished length', units);
+    if (large !== undefined || small !== undefined || length !== undefined) {
+      wall.dimensionSource = 'supplied';
+      if (large !== undefined) wall.form.largeDiameter = large;
+      if (small !== undefined) {
+        wall.form.smallDiameter = small;
+        const cap = componentDesign!.panels.find(p => p.id === 'cap');
+        if (!prior && cap?.form.kind === 'circle') {
+          cap.form.diameter = small;
+          cap.dimensionSource = 'supplied';
+        }
+      }
+      if (length !== undefined) wall.form.axialLength = length;
+    }
+  }
   const multi = /\bmulti[- ]size|nested (?:sizes|grading)\b/i.test(text);
   const single = /\bsingle[- ]size|one size\b/i.test(text);
   return {
     ...prior,
     constructionId: id,
+    ...(componentDesign && { componentDesign }),
     objectName: prior?.objectName || title,
     category: def.category,
     subSilhouette: def.description,
@@ -389,16 +423,23 @@ export async function processLocalIntake(params: IntakeParams) {
   const rejected = params.rejectionCount + (negative ? 1 : 0);
   const previousTurn =
     params.history.at(-1)?.role === 'assistant' ? params.history.at(-1) : params.history.at(-2);
+  const photos = params.referencePhotos?.slice(0, 3) ??
+    (params.imageBase64 ? [{ base64: params.imageBase64, mimeType: params.imageMimeType || '' }] : []);
+  const hasPhoto = photos.length > 0;
   const pendingPhoto =
-    previousTurn?.role === 'assistant' && !params.imageBase64 ? previousTurn.photoHint : undefined;
+    previousTurn?.role === 'assistant' && !hasPhoto ? previousTurn.photoHint : undefined;
   let photoText = '';
   let photoOptions = pendingPhoto?.suggestions || [];
   let suggestedColor = pendingPhoto?.color;
-  if (params.imageBase64) {
-    const photo = await describeReferencePhoto(params.imageBase64, params.imageMimeType || '');
-    photoText = photo.description;
-    photoOptions = photo.suggestions;
-    suggestedColor = photo.color;
+  if (hasPhoto) {
+    const reports = [];
+    for (const photo of photos) reports.push(await describeReferencePhoto(photo.base64, photo.mimeType));
+    photoOptions = [...new Set(reports.flatMap(photo => photo.suggestions))].slice(0, 3);
+    const colors = [...new Set(reports.flatMap(photo => photo.color ? [photo.color] : []))];
+    suggestedColor = colors.length === 1 ? colors[0] : undefined;
+    photoText = reports.length === 1 ? reports[0].description :
+      (photoOptions.length ? 'The views suggest ' + photoOptions.join(', ') + '. ' : '') +
+      'Confirm the construction and supply real dimensions for the draft.';
   }
   // Discard rejected names before matching the replacement requested by a maker.
   const intendedText = text
@@ -426,7 +467,7 @@ export async function processLocalIntake(params: IntakeParams) {
     );
   if (
     !id &&
-    !params.imageBase64 &&
+    !hasPhoto &&
     !pendingPhoto &&
     previousSpec?.constructionId &&
     !negative &&
@@ -441,7 +482,7 @@ export async function processLocalIntake(params: IntakeParams) {
   const priorPhoto = previousSpec?.sourceType === 'image' && id === previousSpec.constructionId;
   const recentPhoto = Boolean(pendingPhoto);
   const source: SourceType =
-    params.imageBase64 || priorPhoto || recentPhoto ? 'image' : params.sourceType || 'prompt';
+    hasPhoto || priorPhoto || recentPhoto ? 'image' : params.sourceType || 'prompt';
   const shared = {
     isRejection: negative,
     triggerQuizFailsafe: rejected >= 2,
@@ -449,7 +490,7 @@ export async function processLocalIntake(params: IntakeParams) {
     identifiedObject: undefined,
     photoHint: undefined as IntakeMessage['photoHint'],
   };
-  if (!id || (params.imageBase64 && !text)) {
+  if (!id || (hasPhoto && !text)) {
     const alternatives = /\b(?:bag|purse|pack|backpack)\b/i.test(text)
       ? ['Boxed tote bag', 'Backpack', 'Zipper pouch', 'Custom pieces']
       : /\b(?:skirt|dress|garment)\b/i.test(text)
@@ -463,12 +504,12 @@ export async function processLocalIntake(params: IntakeParams) {
     return {
       ...shared,
       photoHint:
-        params.imageBase64 || (pendingPhoto && !negative && !afterNew)
+        hasPhoto || (pendingPhoto && !negative && !afterNew)
           ? { color: text.match(colorWords)?.[1] ?? suggestedColor, suggestions: photoOptions }
           : undefined,
       assistantReply: photoText
         ? reply
-        : `${reply} Choose a supported design or select Custom pieces in the quiz to draw measured shapes for another project.`,
+        : `${reply} Choose a supported design or open Component design to combine measured shapes for your project.`,
       quickOptions: opts ? (photoOptions.length ? photoOptions : alternatives) : [],
       readyToDraft: false,
       confirmedSpec: undefined,

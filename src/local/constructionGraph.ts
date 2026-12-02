@@ -1,3 +1,5 @@
+import { componentContour } from './developable/draft';
+import { geometryMatches, geometryPath, polygonPath } from './developable/geometry';
 import { materialGroup } from './materialLayout';
 import { containsPlacement } from './surfaceContainment';
 import type {
@@ -69,6 +71,7 @@ function sizePiece(piece: PatternPiece, label: string, base: string): PatternPie
   const shift = (p: Point2D | undefined) => p && { x: p.x - l, y: p.y - t };
   return {
     ...piece,
+    geometry: grade.geometry,
     verticesMm: normalized(grade.points, -l, -t),
     widthMm: r - l,
     heightMm: b - t,
@@ -113,7 +116,7 @@ export function drawingMarks(graph: ConstructionSize, pieces: PatternPiece[]) {
       Math.max(
         measureRef(join.a, byKey.get(join.a.piece)!),
         measureRef(join.b, byKey.get(join.b.piece)!),
-      ) > 100
+      ) > 100 || join.mechanics
     ) {
       mark(join.a, 'notch', join.id, 0.5);
       mark(join.b, 'notch', join.id, 0.5);
@@ -208,7 +211,7 @@ export function applyGraphDrawings(bundle: UniversalPatternBundle, graph: Constr
       target.constructionMarks = drawing;
       if (cut) {
         target.seamAllowanceVerticesMm = cut;
-        target.seamAllowancePathD = buildClosedPathD(cut);
+        target.seamAllowancePathD = p.geometry ? polygonPath(cut) : buildClosedPathD(cut);
       }
     }
     if (grade) {
@@ -216,7 +219,7 @@ export function applyGraphDrawings(bundle: UniversalPatternBundle, graph: Constr
       grade.constructionMarks = drawing.map((m) => ({ ...m, points: normalized(m.points, b.l, b.t) }));
       if (cut) {
         grade.cutPoints = normalized(cut, b.l, b.t);
-        grade.cutPathD = buildClosedPathD(grade.cutPoints);
+        grade.cutPathD = grade.geometry ? polygonPath(grade.cutPoints) : buildClosedPathD(grade.cutPoints);
       }
     }
   }
@@ -280,6 +283,7 @@ export function checkConstruction(bundle: UniversalPatternBundle): ConstructionR
       !!saved &&
         !!baseBrief &&
         saved.constructionId === baseBrief.constructionId &&
+        JSON.stringify(saved.componentDesign ?? null) === JSON.stringify(baseBrief.componentDesign ?? null) &&
         sameRecord(saved.scaleMm, baseBrief.dimensions) &&
         sameRecord(saved.measurements, baseBrief.measurements) &&
         sameRecord(saved.options, baseBrief.options) &&
@@ -289,7 +293,10 @@ export function checkConstruction(bundle: UniversalPatternBundle): ConstructionR
         saved.seamAllowanceMm === baseBrief.seamAllowanceMm &&
         Number(saved.options?.fabricWidthMm ?? 1400) === baseBrief.fabricWidthMm,
     );
-    for (const p of bundle.pieces)
+    for (const p of bundle.pieces) {
+      if (saved?.componentDesign)
+        check('geometry', 'One authoritative stitch outline: ' + p.name,
+          !!p.geometry && !p.catalogDrawing && p.gradedContours.every(grade => !!grade.geometry));
       if (!p.catalogDrawing) {
         const grades = p.gradedContours;
         check(
@@ -304,19 +311,20 @@ export function checkConstruction(bundle: UniversalPatternBundle): ConstructionR
           check(
             'geometry',
             'Printable contour matches the measured vertices: ' + p.name + ' ' + grade.sizeLabel,
-            grade.pathD === buildClosedPathD(grade.points) &&
+            (grade.geometry ? geometryMatches(grade.geometry, grade.points, grade.pathD) : grade.pathD === buildClosedPathD(grade.points)) &&
               !!grade.cutPoints &&
-              grade.cutPathD === buildClosedPathD(grade.cutPoints),
+              grade.cutPathD === (grade.geometry ? polygonPath(grade.cutPoints) : buildClosedPathD(grade.cutPoints)),
           );
         }
         check(
           'geometry',
           'Base printable outlines match construction: ' + p.name,
-          p.pathD === buildClosedPathD(p.verticesMm) &&
+          (p.geometry ? geometryMatches(p.geometry, p.verticesMm, p.pathD) : p.pathD === buildClosedPathD(p.verticesMm)) &&
             !!p.seamAllowanceVerticesMm &&
-            p.seamAllowancePathD === buildClosedPathD(p.seamAllowanceVerticesMm),
+            p.seamAllowancePathD === (p.geometry ? polygonPath(p.seamAllowanceVerticesMm) : buildClosedPathD(p.seamAllowanceVerticesMm)),
         );
       }
+    }
     const stepByTitle = new Map(bundle.techPack.assemblySteps.map((step) => [step.title, step]));
     const piecesKeys = new Set(bundle.pieces.map((p) => p.pieceKey));
     check(
@@ -336,10 +344,25 @@ export function checkConstruction(bundle: UniversalPatternBundle): ConstructionR
     );
     for (const sg of graph.sizes) {
       size = sg.size;
+      if (saved?.componentDesign && size !== bundle.baseSize)
+        check('grading', 'Editable component measurements match size ' + size,
+          JSON.stringify(saved.componentSizes?.find(item => item.label === size)?.design ?? null) ===
+            JSON.stringify(sg.brief.componentDesign ?? null));
       const local = gradePieces(bundle, size),
         byKey = new Map(local.map((p) => [p.pieceKey, p]));
       for (const reason of sg.blockers) check('topology', reason, false);
       check('geometry', 'Distinct nonempty surfaces', local.length > 0 && byKey.size === local.length);
+      const design = sg.brief.componentDesign;
+      if (design) {
+        check('topology', 'All components have a matching template', design.panels.length === local.length);
+        for (const panel of design.panels) {
+          const stored = byKey.get(panel.id);
+          const contour = componentContour(panel, design.panels);
+          check('geometry', panel.label + ' matches its component specification',
+            !!stored?.geometry && stored.cutQty === panel.quantity && stored.fabricZone === panel.material &&
+            stored.mirror === !!panel.mirror && geometryPath(contour.geometry) === stored.pathD);
+        }
+      }
       const coverage = new Map<string, [number, number][]>();
       const inserted = new Map<string, [number, number][]>();
       const record = (ref: ConstructionRef, map = coverage, lane = '') => {
@@ -391,8 +414,11 @@ export function checkConstruction(bundle: UniversalPatternBundle): ConstructionR
         const l = measure(a),
           r = measure(b),
           delta = Math.abs(l - r * join.easeRatio);
-        const easeKnown = join.easeRatio === 1 || Boolean(join.insertion?.trim());
-        check('seams', id, delta <= 1.5 + 1e-7 && easeKnown, delta, 1.5, 'mm maximum discrepancy');
+        const tolerance = join.toleranceMm ?? 1.5;
+        const easeKnown = (join.easeRatio === 1 || Boolean(join.insertion?.trim())) &&
+          (!join.mechanics || (join.mechanics === 'match') === (join.easeRatio === 1));
+        const passes = tolerance > 0 && tolerance <= 1.5 && delta <= tolerance + 1e-7 && easeKnown;
+        check('seams', id, passes, delta, tolerance, 'mm maximum discrepancy');
         if (size === bundle.baseSize)
           seamParityChecks.push({
             pieceA: byKey.get(a.piece)!.name,
@@ -402,7 +428,7 @@ export function checkConstruction(bundle: UniversalPatternBundle): ConstructionR
             edgeB: id,
             lengthBMm: round(r),
             deltaMm: round(delta),
-            status: delta <= 1.5 && easeKnown ? 'pass' : 'warn',
+            status: passes ? 'pass' : 'warn',
           });
         if (join.overlay !== 'both') record(a);
         if (!join.overlay) record(b);

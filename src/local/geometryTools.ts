@@ -45,20 +45,10 @@ export function normalizeVertices(rawPoints: Point2D[]): {
   heightMm: number;
   centroid: Point2D;
 } {
-  if (!rawPoints || rawPoints.length < 3) {
-    const fallback: Point2D[] = [
-      { x: 0, y: 0 },
-      { x: 120, y: 0 },
-      { x: 120, y: 160 },
-      { x: 0, y: 160 },
-    ];
-    return {
-      points: fallback,
-      widthMm: 120,
-      heightMm: 160,
-      centroid: { x: 60, y: 80 },
-    };
-  }
+  if (!rawPoints || rawPoints.length < 3 || rawPoints.some(({ x, y }) => !Number.isFinite(x) || !Number.isFinite(y)))
+    throw new Error('A sewing outline needs at least three finite vertices.');
+  if (Math.abs(computePolygonAreaSigned(rawPoints)) < 0.01)
+    throw new Error('The sewing outline does not enclose a usable area.');
 
   let minX = Infinity;
   let minY = Infinity;
@@ -237,7 +227,7 @@ export function finalizeAndValidatePatternPieces(
     if (!raw.pieceKey || uniqueKeys.has(raw.pieceKey)) issues.push(`Duplicate or missing piece key: ${raw.pieceKey}.`);
     uniqueKeys.add(raw.pieceKey);
     if (!raw.verticesMm || raw.verticesMm.length < 3 || raw.verticesMm.some(p => !Number.isFinite(p.x) || !Number.isFinite(p.y)) || Math.abs(computePolygonAreaSigned(raw.verticesMm)) < 1) {
-      issues.push(`${raw.name} has an invalid sewing outline.`);
+      throw new Error(`${raw.name} has an invalid sewing outline. Supply a closed outline with at least three finite vertices and a positive area.`);
     }
     const norm = normalizeVertices(raw.verticesMm);
     const minRawX = raw.verticesMm?.length ? Math.min(...raw.verticesMm.map((p) => p.x)) : 0;

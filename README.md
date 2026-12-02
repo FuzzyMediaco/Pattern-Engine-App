@@ -49,3 +49,7 @@ To roll back, open **Workers & Pages → pattern-engine → Deployments**, selec
 The [campaign report](docs/qa/CAMPAIGN-REPORT.md) covers 50 named briefs, two wearer profiles, the measured PDFs and comparisons against published construction conventions. The [reproduction guide](docs/qa/CAMPAIGN-METHOD.md) includes the offline harness. The [sew-test shortlist](docs/qa/SEW-TEST-SHORTLIST.md) identifies five physical samples to make first.
 
 A failed construction check blocks cutting-sheet and tech-pack exports. Project JSON remains available to repair or share the brief. Print at actual size, check both the 100 mm and 4 in calibration marks with a ruler, and sew a test version before cutting final garment fabric.
+
+## Component workbench
+
+Describe a **tapered cover** with its large diameter, small diameter and axial length, or choose **Component design** in the quiz. Build from measured panels, caps, tapered walls, fitted perimeter bands, ellipsoid gores and custom outlines. Connect named edges, choose how they should meet, and edit a finished project through **Edit component design**. Draft each size from its own measurements. The [component workbench gallery](docs/qa/component-gallery/README.md) shows the offline workflow and links to the print checks.

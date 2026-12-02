@@ -1,0 +1,1619 @@
+[
+  {
+    "id": "KIT-TAPERED",
+    "spec": {
+      "constructionId": "components",
+      "componentDesign": {
+        "version": 1,
+        "panels": [
+          {
+            "id": "wall",
+            "label": "Tapered wall",
+            "material": "Main",
+            "quantity": 1,
+            "form": {
+              "kind": "frustum",
+              "largeDiameter": 240,
+              "smallDiameter": 180,
+              "axialLength": 260
+            }
+          },
+          {
+            "id": "cap",
+            "label": "Round cap",
+            "material": "Contrast",
+            "quantity": 1,
+            "form": {
+              "kind": "circle",
+              "diameter": 180
+            }
+          }
+        ],
+        "joins": [
+          {
+            "a": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "seamEnd"
+            },
+            "b": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "seamStart"
+            },
+            "orientation": "opposite",
+            "mode": "match"
+          },
+          {
+            "a": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "smallRimA"
+            },
+            "b": {
+              "panel": "cap",
+              "copy": 0,
+              "edge": "firstHalf"
+            },
+            "orientation": "opposite",
+            "mode": "match"
+          },
+          {
+            "a": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "smallRimB"
+            },
+            "b": {
+              "panel": "cap",
+              "copy": 0,
+              "edge": "secondHalf"
+            },
+            "orientation": "opposite",
+            "mode": "match"
+          }
+        ],
+        "finishes": [
+          {
+            "edge": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "largeRimA"
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "largeRimB"
+            },
+            "treatment": "open"
+          }
+        ]
+      },
+      "objectName": "Two-material tapered fabric cover",
+      "category": "Custom",
+      "subSilhouette": "Join measured panels and developed surfaces by their stitch edges.",
+      "primaryColor": "Natural",
+      "targetDimensionsSummary": "Dimensions set in the component workbench",
+      "scaleMm": {
+        "width": 240,
+        "height": 260
+      },
+      "unitSystem": "mm",
+      "baseSize": "Custom",
+      "seamAllowanceMm": 10,
+      "fabricType": "Cotton twill",
+      "closures": [],
+      "gradingStyle": "single-size",
+      "sourceType": "prompt",
+      "proficiencyLevel": 1,
+      "additionalNotes": "tapered cover",
+      "features": [],
+      "measurements": {},
+      "options": {}
+    }
+  },
+  {
+    "id": "KIT-POD",
+    "spec": {
+      "constructionId": "components",
+      "componentDesign": {
+        "version": 1,
+        "panels": [
+          {
+            "id": "gore",
+            "label": "Shell gore",
+            "material": "Main",
+            "quantity": 6,
+            "form": {
+              "kind": "gore",
+              "diameter": 200,
+              "height": 280,
+              "panels": 6
+            }
+          }
+        ],
+        "finishes": [],
+        "joins": [
+          {
+            "a": {
+              "panel": "gore",
+              "copy": 0,
+              "edge": "right"
+            },
+            "b": {
+              "panel": "gore",
+              "copy": 1,
+              "edge": "left"
+            },
+            "orientation": "opposite",
+            "mode": "match"
+          },
+          {
+            "a": {
+              "panel": "gore",
+              "copy": 1,
+              "edge": "right"
+            },
+            "b": {
+              "panel": "gore",
+              "copy": 2,
+              "edge": "left"
+            },
+            "orientation": "opposite",
+            "mode": "match"
+          },
+          {
+            "a": {
+              "panel": "gore",
+              "copy": 2,
+              "edge": "right"
+            },
+            "b": {
+              "panel": "gore",
+              "copy": 3,
+              "edge": "left"
+            },
+            "orientation": "opposite",
+            "mode": "match"
+          },
+          {
+            "a": {
+              "panel": "gore",
+              "copy": 3,
+              "edge": "right"
+            },
+            "b": {
+              "panel": "gore",
+              "copy": 4,
+              "edge": "left"
+            },
+            "orientation": "opposite",
+            "mode": "match"
+          },
+          {
+            "a": {
+              "panel": "gore",
+              "copy": 4,
+              "edge": "right"
+            },
+            "b": {
+              "panel": "gore",
+              "copy": 5,
+              "edge": "left"
+            },
+            "orientation": "opposite",
+            "mode": "match"
+          },
+          {
+            "a": {
+              "panel": "gore",
+              "copy": 5,
+              "edge": "right"
+            },
+            "b": {
+              "panel": "gore",
+              "copy": 0,
+              "edge": "left"
+            },
+            "orientation": "opposite",
+            "mode": "match",
+            "turningGapMm": 75
+          }
+        ]
+      },
+      "objectName": "Six-gore ellipsoid with turning opening",
+      "category": "Custom",
+      "subSilhouette": "Join measured panels and developed surfaces by their stitch edges.",
+      "primaryColor": "Natural",
+      "targetDimensionsSummary": "Dimensions set in the component workbench",
+      "scaleMm": {
+        "width": 240,
+        "height": 260
+      },
+      "unitSystem": "mm",
+      "baseSize": "Custom",
+      "seamAllowanceMm": 10,
+      "fabricType": "Minky plush",
+      "closures": [],
+      "gradingStyle": "single-size",
+      "sourceType": "prompt",
+      "proficiencyLevel": 4,
+      "additionalNotes": "stuffed ellipsoid",
+      "features": [],
+      "measurements": {},
+      "options": {}
+    }
+  },
+  {
+    "id": "KIT-CONTOUR",
+    "spec": {
+      "constructionId": "components",
+      "componentDesign": {
+        "version": 1,
+        "panels": [
+          {
+            "id": "profile",
+            "label": "Rounded face",
+            "quantity": 1,
+            "material": "Contrast",
+            "form": {
+              "kind": "outline",
+              "geometry": {
+                "version": 1,
+                "start": {
+                  "x": 0,
+                  "y": 30
+                },
+                "edges": [
+                  {
+                    "kind": "quadratic",
+                    "control": {
+                      "x": 75,
+                      "y": -30
+                    },
+                    "to": {
+                      "x": 172,
+                      "y": 24
+                    },
+                    "id": "top"
+                  },
+                  {
+                    "kind": "cubic",
+                    "control1": {
+                      "x": 255,
+                      "y": 60
+                    },
+                    "control2": {
+                      "x": 221,
+                      "y": 140
+                    },
+                    "to": {
+                      "x": 183,
+                      "y": 148
+                    },
+                    "id": "right"
+                  },
+                  {
+                    "kind": "line",
+                    "to": {
+                      "x": 0,
+                      "y": 148
+                    },
+                    "id": "bottom"
+                  },
+                  {
+                    "kind": "line",
+                    "to": {
+                      "x": 0,
+                      "y": 30
+                    },
+                    "id": "left"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "wall",
+            "label": "Fitted wall",
+            "quantity": 1,
+            "material": "Main",
+            "form": {
+              "kind": "band",
+              "profile": "profile",
+              "depth": 70
+            }
+          }
+        ],
+        "joins": [
+          {
+            "a": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "seamEnd"
+            },
+            "b": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "seamStart"
+            },
+            "orientation": "opposite",
+            "mode": "match"
+          },
+          {
+            "a": {
+              "panel": "profile",
+              "copy": 0,
+              "edge": "top"
+            },
+            "b": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "near-top"
+            },
+            "orientation": "opposite",
+            "mode": "match"
+          },
+          {
+            "a": {
+              "panel": "profile",
+              "copy": 0,
+              "edge": "right"
+            },
+            "b": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "near-right"
+            },
+            "orientation": "opposite",
+            "mode": "match"
+          },
+          {
+            "a": {
+              "panel": "profile",
+              "copy": 0,
+              "edge": "bottom"
+            },
+            "b": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "near-bottom"
+            },
+            "orientation": "opposite",
+            "mode": "match"
+          },
+          {
+            "a": {
+              "panel": "profile",
+              "copy": 0,
+              "edge": "left"
+            },
+            "b": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "near-left"
+            },
+            "orientation": "opposite",
+            "mode": "match"
+          }
+        ],
+        "finishes": [
+          {
+            "edge": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "far-top"
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "far-right"
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "far-bottom"
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "far-left"
+            },
+            "treatment": "open"
+          }
+        ]
+      },
+      "objectName": "Curved-sided fitted cover from a custom outline",
+      "category": "Custom",
+      "subSilhouette": "Join measured panels and developed surfaces by their stitch edges.",
+      "primaryColor": "Natural",
+      "targetDimensionsSummary": "Dimensions set in the component workbench",
+      "scaleMm": {
+        "width": 240,
+        "height": 260
+      },
+      "unitSystem": "mm",
+      "baseSize": "Custom",
+      "seamAllowanceMm": 10,
+      "fabricType": "Cotton twill",
+      "closures": [],
+      "gradingStyle": "single-size",
+      "sourceType": "prompt",
+      "proficiencyLevel": 1,
+      "additionalNotes": "component design",
+      "features": [],
+      "measurements": {},
+      "options": {}
+    }
+  },
+  {
+    "id": "KIT-ROUNDED",
+    "spec": {
+      "constructionId": "components",
+      "componentDesign": {
+        "version": 1,
+        "panels": [
+          {
+            "id": "profile",
+            "label": "Rounded face",
+            "quantity": 1,
+            "material": "Main",
+            "form": {
+              "kind": "panel",
+              "width": 220,
+              "height": 160,
+              "corner": 12
+            }
+          },
+          {
+            "id": "wall",
+            "label": "Fitted wall",
+            "quantity": 1,
+            "material": "Main",
+            "form": {
+              "kind": "band",
+              "profile": "profile",
+              "depth": 70
+            }
+          }
+        ],
+        "joins": [
+          {
+            "a": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "seamEnd"
+            },
+            "b": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "seamStart"
+            },
+            "orientation": "opposite",
+            "mode": "match"
+          },
+          {
+            "a": {
+              "panel": "profile",
+              "copy": 0,
+              "edge": "top"
+            },
+            "b": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "near-top"
+            },
+            "orientation": "opposite",
+            "mode": "match"
+          },
+          {
+            "a": {
+              "panel": "profile",
+              "copy": 0,
+              "edge": "topRight"
+            },
+            "b": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "near-topRight"
+            },
+            "orientation": "opposite",
+            "mode": "match"
+          },
+          {
+            "a": {
+              "panel": "profile",
+              "copy": 0,
+              "edge": "right"
+            },
+            "b": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "near-right"
+            },
+            "orientation": "opposite",
+            "mode": "match"
+          },
+          {
+            "a": {
+              "panel": "profile",
+              "copy": 0,
+              "edge": "bottomRight"
+            },
+            "b": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "near-bottomRight"
+            },
+            "orientation": "opposite",
+            "mode": "match"
+          },
+          {
+            "a": {
+              "panel": "profile",
+              "copy": 0,
+              "edge": "bottom"
+            },
+            "b": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "near-bottom"
+            },
+            "orientation": "opposite",
+            "mode": "match"
+          },
+          {
+            "a": {
+              "panel": "profile",
+              "copy": 0,
+              "edge": "bottomLeft"
+            },
+            "b": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "near-bottomLeft"
+            },
+            "orientation": "opposite",
+            "mode": "match"
+          },
+          {
+            "a": {
+              "panel": "profile",
+              "copy": 0,
+              "edge": "left"
+            },
+            "b": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "near-left"
+            },
+            "orientation": "opposite",
+            "mode": "match"
+          },
+          {
+            "a": {
+              "panel": "profile",
+              "copy": 0,
+              "edge": "topLeft"
+            },
+            "b": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "near-topLeft"
+            },
+            "orientation": "opposite",
+            "mode": "match"
+          }
+        ],
+        "finishes": [
+          {
+            "edge": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "far-top"
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "far-topRight"
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "far-right"
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "far-bottomRight"
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "far-bottom"
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "far-bottomLeft"
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "far-left"
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "far-topLeft"
+            },
+            "treatment": "open"
+          }
+        ]
+      },
+      "objectName": "Fitted rounded cover",
+      "category": "Custom",
+      "subSilhouette": "Join measured panels and developed surfaces by their stitch edges.",
+      "primaryColor": "Natural",
+      "targetDimensionsSummary": "Dimensions set in the component workbench",
+      "scaleMm": {
+        "width": 240,
+        "height": 260
+      },
+      "unitSystem": "mm",
+      "baseSize": "Custom",
+      "seamAllowanceMm": 10,
+      "fabricType": "Cotton twill",
+      "closures": [],
+      "gradingStyle": "single-size",
+      "sourceType": "prompt",
+      "proficiencyLevel": 7,
+      "additionalNotes": "fitted rounded cover",
+      "features": [],
+      "measurements": {},
+      "options": {}
+    }
+  },
+  {
+    "id": "KIT-CONE",
+    "spec": {
+      "constructionId": "components",
+      "componentDesign": {
+        "version": 1,
+        "panels": [
+          {
+            "id": "wall",
+            "label": "Tapered wall",
+            "material": "Main",
+            "quantity": 1,
+            "form": {
+              "kind": "frustum",
+              "largeDiameter": 180,
+              "smallDiameter": 0,
+              "axialLength": 245
+            }
+          }
+        ],
+        "joins": [
+          {
+            "a": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "seamEnd"
+            },
+            "b": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "seamStart"
+            },
+            "orientation": "opposite",
+            "mode": "match"
+          }
+        ],
+        "finishes": [
+          {
+            "edge": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "largeRimA"
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "largeRimB"
+            },
+            "treatment": "open"
+          }
+        ]
+      },
+      "objectName": "Open-based pointed cone",
+      "category": "Custom",
+      "subSilhouette": "Join measured panels and developed surfaces by their stitch edges.",
+      "primaryColor": "Natural",
+      "targetDimensionsSummary": "Dimensions set in the component workbench",
+      "scaleMm": {
+        "width": 240,
+        "height": 260
+      },
+      "unitSystem": "mm",
+      "baseSize": "Custom",
+      "seamAllowanceMm": 10,
+      "fabricType": "Cotton twill",
+      "closures": [],
+      "gradingStyle": "single-size",
+      "sourceType": "prompt",
+      "proficiencyLevel": 1,
+      "additionalNotes": "component design",
+      "features": [],
+      "measurements": {},
+      "options": {}
+    }
+  },
+  {
+    "id": "KIT-PADDED",
+    "spec": {
+      "constructionId": "components",
+      "componentDesign": {
+        "version": 1,
+        "panels": [
+          {
+            "id": "panel",
+            "label": "Flat panel",
+            "material": "Main",
+            "quantity": 1,
+            "form": {
+              "kind": "panel",
+              "width": 220,
+              "height": 160,
+              "corner": 12
+            }
+          },
+          {
+            "id": "pad",
+            "label": "Padded backing",
+            "material": "Interfacing",
+            "quantity": 1,
+            "form": {
+              "kind": "panel",
+              "width": 220,
+              "height": 160,
+              "corner": 12
+            }
+          }
+        ],
+        "joins": [
+          {
+            "a": {
+              "panel": "pad",
+              "copy": 0,
+              "edge": "top"
+            },
+            "b": {
+              "panel": "panel",
+              "copy": 0,
+              "edge": "top"
+            },
+            "orientation": "same",
+            "mode": "match",
+            "overlay": true
+          },
+          {
+            "a": {
+              "panel": "pad",
+              "copy": 0,
+              "edge": "topRight"
+            },
+            "b": {
+              "panel": "panel",
+              "copy": 0,
+              "edge": "topRight"
+            },
+            "orientation": "same",
+            "mode": "match",
+            "overlay": true
+          },
+          {
+            "a": {
+              "panel": "pad",
+              "copy": 0,
+              "edge": "right"
+            },
+            "b": {
+              "panel": "panel",
+              "copy": 0,
+              "edge": "right"
+            },
+            "orientation": "same",
+            "mode": "match",
+            "overlay": true
+          },
+          {
+            "a": {
+              "panel": "pad",
+              "copy": 0,
+              "edge": "bottomRight"
+            },
+            "b": {
+              "panel": "panel",
+              "copy": 0,
+              "edge": "bottomRight"
+            },
+            "orientation": "same",
+            "mode": "match",
+            "overlay": true
+          },
+          {
+            "a": {
+              "panel": "pad",
+              "copy": 0,
+              "edge": "bottom"
+            },
+            "b": {
+              "panel": "panel",
+              "copy": 0,
+              "edge": "bottom"
+            },
+            "orientation": "same",
+            "mode": "match",
+            "overlay": true
+          },
+          {
+            "a": {
+              "panel": "pad",
+              "copy": 0,
+              "edge": "bottomLeft"
+            },
+            "b": {
+              "panel": "panel",
+              "copy": 0,
+              "edge": "bottomLeft"
+            },
+            "orientation": "same",
+            "mode": "match",
+            "overlay": true
+          },
+          {
+            "a": {
+              "panel": "pad",
+              "copy": 0,
+              "edge": "left"
+            },
+            "b": {
+              "panel": "panel",
+              "copy": 0,
+              "edge": "left"
+            },
+            "orientation": "same",
+            "mode": "match",
+            "overlay": true
+          },
+          {
+            "a": {
+              "panel": "pad",
+              "copy": 0,
+              "edge": "topLeft"
+            },
+            "b": {
+              "panel": "panel",
+              "copy": 0,
+              "edge": "topLeft"
+            },
+            "orientation": "same",
+            "mode": "match",
+            "overlay": true
+          }
+        ],
+        "finishes": [
+          {
+            "edge": {
+              "panel": "panel",
+              "copy": 0,
+              "edge": "top"
+            },
+            "treatment": "finish"
+          },
+          {
+            "edge": {
+              "panel": "panel",
+              "copy": 0,
+              "edge": "topRight"
+            },
+            "treatment": "finish"
+          },
+          {
+            "edge": {
+              "panel": "panel",
+              "copy": 0,
+              "edge": "right"
+            },
+            "treatment": "finish"
+          },
+          {
+            "edge": {
+              "panel": "panel",
+              "copy": 0,
+              "edge": "bottomRight"
+            },
+            "treatment": "finish"
+          },
+          {
+            "edge": {
+              "panel": "panel",
+              "copy": 0,
+              "edge": "bottom"
+            },
+            "treatment": "finish"
+          },
+          {
+            "edge": {
+              "panel": "panel",
+              "copy": 0,
+              "edge": "bottomLeft"
+            },
+            "treatment": "finish"
+          },
+          {
+            "edge": {
+              "panel": "panel",
+              "copy": 0,
+              "edge": "left"
+            },
+            "treatment": "finish"
+          },
+          {
+            "edge": {
+              "panel": "panel",
+              "copy": 0,
+              "edge": "topLeft"
+            },
+            "treatment": "finish"
+          }
+        ]
+      },
+      "objectName": "Curved padded panel with backing",
+      "category": "Custom",
+      "subSilhouette": "Join measured panels and developed surfaces by their stitch edges.",
+      "primaryColor": "Natural",
+      "targetDimensionsSummary": "Dimensions set in the component workbench",
+      "scaleMm": {
+        "width": 240,
+        "height": 260
+      },
+      "unitSystem": "mm",
+      "baseSize": "Custom",
+      "seamAllowanceMm": 10,
+      "fabricType": "Cotton twill",
+      "closures": [],
+      "gradingStyle": "single-size",
+      "sourceType": "prompt",
+      "proficiencyLevel": 1,
+      "additionalNotes": "component design",
+      "features": [],
+      "measurements": {},
+      "options": {}
+    }
+  },
+  {
+    "id": "KIT-SIZED",
+    "spec": {
+      "constructionId": "components",
+      "componentDesign": {
+        "version": 1,
+        "panels": [
+          {
+            "id": "profile",
+            "label": "Rounded face",
+            "quantity": 1,
+            "material": "Main",
+            "form": {
+              "kind": "panel",
+              "width": 220,
+              "height": 160,
+              "corner": 12
+            }
+          },
+          {
+            "id": "wall",
+            "label": "Fitted wall",
+            "quantity": 1,
+            "material": "Main",
+            "form": {
+              "kind": "band",
+              "profile": "profile",
+              "depth": 70
+            }
+          }
+        ],
+        "joins": [
+          {
+            "a": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "seamEnd"
+            },
+            "b": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "seamStart"
+            },
+            "orientation": "opposite",
+            "mode": "match"
+          },
+          {
+            "a": {
+              "panel": "profile",
+              "copy": 0,
+              "edge": "top"
+            },
+            "b": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "near-top"
+            },
+            "orientation": "opposite",
+            "mode": "match"
+          },
+          {
+            "a": {
+              "panel": "profile",
+              "copy": 0,
+              "edge": "topRight"
+            },
+            "b": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "near-topRight"
+            },
+            "orientation": "opposite",
+            "mode": "match"
+          },
+          {
+            "a": {
+              "panel": "profile",
+              "copy": 0,
+              "edge": "right"
+            },
+            "b": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "near-right"
+            },
+            "orientation": "opposite",
+            "mode": "match"
+          },
+          {
+            "a": {
+              "panel": "profile",
+              "copy": 0,
+              "edge": "bottomRight"
+            },
+            "b": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "near-bottomRight"
+            },
+            "orientation": "opposite",
+            "mode": "match"
+          },
+          {
+            "a": {
+              "panel": "profile",
+              "copy": 0,
+              "edge": "bottom"
+            },
+            "b": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "near-bottom"
+            },
+            "orientation": "opposite",
+            "mode": "match"
+          },
+          {
+            "a": {
+              "panel": "profile",
+              "copy": 0,
+              "edge": "bottomLeft"
+            },
+            "b": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "near-bottomLeft"
+            },
+            "orientation": "opposite",
+            "mode": "match"
+          },
+          {
+            "a": {
+              "panel": "profile",
+              "copy": 0,
+              "edge": "left"
+            },
+            "b": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "near-left"
+            },
+            "orientation": "opposite",
+            "mode": "match"
+          },
+          {
+            "a": {
+              "panel": "profile",
+              "copy": 0,
+              "edge": "topLeft"
+            },
+            "b": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "near-topLeft"
+            },
+            "orientation": "opposite",
+            "mode": "match"
+          }
+        ],
+        "finishes": [
+          {
+            "edge": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "far-top"
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "far-topRight"
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "far-right"
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "far-bottomRight"
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "far-bottom"
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "far-bottomLeft"
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "far-left"
+            },
+            "treatment": "open"
+          },
+          {
+            "edge": {
+              "panel": "wall",
+              "copy": 0,
+              "edge": "far-topLeft"
+            },
+            "treatment": "open"
+          }
+        ]
+      },
+      "objectName": "Fitted cover with two measured sizes",
+      "category": "Custom",
+      "subSilhouette": "Join measured panels and developed surfaces by their stitch edges.",
+      "primaryColor": "Natural",
+      "targetDimensionsSummary": "Dimensions set in the component workbench",
+      "scaleMm": {
+        "width": 240,
+        "height": 260
+      },
+      "unitSystem": "mm",
+      "baseSize": "Custom",
+      "seamAllowanceMm": 10,
+      "fabricType": "Cotton twill",
+      "closures": [],
+      "gradingStyle": "multi-size",
+      "sourceType": "prompt",
+      "proficiencyLevel": 7,
+      "additionalNotes": "fitted rounded cover",
+      "features": [],
+      "measurements": {},
+      "options": {},
+      "componentSizes": [
+        {
+          "label": "Wide",
+          "design": {
+            "version": 1,
+            "panels": [
+              {
+                "id": "profile",
+                "label": "Rounded face",
+                "quantity": 1,
+                "material": "Main",
+                "form": {
+                  "kind": "panel",
+                  "width": 300,
+                  "height": 230,
+                  "corner": 24
+                }
+              },
+              {
+                "id": "wall",
+                "label": "Fitted wall",
+                "quantity": 1,
+                "material": "Main",
+                "form": {
+                  "kind": "band",
+                  "profile": "profile",
+                  "depth": 70
+                }
+              }
+            ],
+            "joins": [
+              {
+                "a": {
+                  "panel": "wall",
+                  "copy": 0,
+                  "edge": "seamEnd"
+                },
+                "b": {
+                  "panel": "wall",
+                  "copy": 0,
+                  "edge": "seamStart"
+                },
+                "orientation": "opposite",
+                "mode": "match"
+              },
+              {
+                "a": {
+                  "panel": "profile",
+                  "copy": 0,
+                  "edge": "top"
+                },
+                "b": {
+                  "panel": "wall",
+                  "copy": 0,
+                  "edge": "near-top"
+                },
+                "orientation": "opposite",
+                "mode": "match"
+              },
+              {
+                "a": {
+                  "panel": "profile",
+                  "copy": 0,
+                  "edge": "topRight"
+                },
+                "b": {
+                  "panel": "wall",
+                  "copy": 0,
+                  "edge": "near-topRight"
+                },
+                "orientation": "opposite",
+                "mode": "match"
+              },
+              {
+                "a": {
+                  "panel": "profile",
+                  "copy": 0,
+                  "edge": "right"
+                },
+                "b": {
+                  "panel": "wall",
+                  "copy": 0,
+                  "edge": "near-right"
+                },
+                "orientation": "opposite",
+                "mode": "match"
+              },
+              {
+                "a": {
+                  "panel": "profile",
+                  "copy": 0,
+                  "edge": "bottomRight"
+                },
+                "b": {
+                  "panel": "wall",
+                  "copy": 0,
+                  "edge": "near-bottomRight"
+                },
+                "orientation": "opposite",
+                "mode": "match"
+              },
+              {
+                "a": {
+                  "panel": "profile",
+                  "copy": 0,
+                  "edge": "bottom"
+                },
+                "b": {
+                  "panel": "wall",
+                  "copy": 0,
+                  "edge": "near-bottom"
+                },
+                "orientation": "opposite",
+                "mode": "match"
+              },
+              {
+                "a": {
+                  "panel": "profile",
+                  "copy": 0,
+                  "edge": "bottomLeft"
+                },
+                "b": {
+                  "panel": "wall",
+                  "copy": 0,
+                  "edge": "near-bottomLeft"
+                },
+                "orientation": "opposite",
+                "mode": "match"
+              },
+              {
+                "a": {
+                  "panel": "profile",
+                  "copy": 0,
+                  "edge": "left"
+                },
+                "b": {
+                  "panel": "wall",
+                  "copy": 0,
+                  "edge": "near-left"
+                },
+                "orientation": "opposite",
+                "mode": "match"
+              },
+              {
+                "a": {
+                  "panel": "profile",
+                  "copy": 0,
+                  "edge": "topLeft"
+                },
+                "b": {
+                  "panel": "wall",
+                  "copy": 0,
+                  "edge": "near-topLeft"
+                },
+                "orientation": "opposite",
+                "mode": "match"
+              }
+            ],
+            "finishes": [
+              {
+                "edge": {
+                  "panel": "wall",
+                  "copy": 0,
+                  "edge": "far-top"
+                },
+                "treatment": "open"
+              },
+              {
+                "edge": {
+                  "panel": "wall",
+                  "copy": 0,
+                  "edge": "far-topRight"
+                },
+                "treatment": "open"
+              },
+              {
+                "edge": {
+                  "panel": "wall",
+                  "copy": 0,
+                  "edge": "far-right"
+                },
+                "treatment": "open"
+              },
+              {
+                "edge": {
+                  "panel": "wall",
+                  "copy": 0,
+                  "edge": "far-bottomRight"
+                },
+                "treatment": "open"
+              },
+              {
+                "edge": {
+                  "panel": "wall",
+                  "copy": 0,
+                  "edge": "far-bottom"
+                },
+                "treatment": "open"
+              },
+              {
+                "edge": {
+                  "panel": "wall",
+                  "copy": 0,
+                  "edge": "far-bottomLeft"
+                },
+                "treatment": "open"
+              },
+              {
+                "edge": {
+                  "panel": "wall",
+                  "copy": 0,
+                  "edge": "far-left"
+                },
+                "treatment": "open"
+              },
+              {
+                "edge": {
+                  "panel": "wall",
+                  "copy": 0,
+                  "edge": "far-topLeft"
+                },
+                "treatment": "open"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "KIT-FLAT",
+    "spec": {
+      "constructionId": "components",
+      "componentDesign": {
+        "version": 1,
+        "panels": [
+          {
+            "id": "panel",
+            "label": "Flat panel",
+            "material": "Main",
+            "quantity": 1,
+            "form": {
+              "kind": "panel",
+              "width": 220,
+              "height": 160,
+              "corner": 12
+            }
+          }
+        ],
+        "joins": [],
+        "finishes": [
+          {
+            "edge": {
+              "panel": "panel",
+              "copy": 0,
+              "edge": "top"
+            },
+            "treatment": "finish"
+          },
+          {
+            "edge": {
+              "panel": "panel",
+              "copy": 0,
+              "edge": "topRight"
+            },
+            "treatment": "finish"
+          },
+          {
+            "edge": {
+              "panel": "panel",
+              "copy": 0,
+              "edge": "right"
+            },
+            "treatment": "finish"
+          },
+          {
+            "edge": {
+              "panel": "panel",
+              "copy": 0,
+              "edge": "bottomRight"
+            },
+            "treatment": "finish"
+          },
+          {
+            "edge": {
+              "panel": "panel",
+              "copy": 0,
+              "edge": "bottom"
+            },
+            "treatment": "finish"
+          },
+          {
+            "edge": {
+              "panel": "panel",
+              "copy": 0,
+              "edge": "bottomLeft"
+            },
+            "treatment": "finish"
+          },
+          {
+            "edge": {
+              "panel": "panel",
+              "copy": 0,
+              "edge": "left"
+            },
+            "treatment": "finish"
+          },
+          {
+            "edge": {
+              "panel": "panel",
+              "copy": 0,
+              "edge": "topLeft"
+            },
+            "treatment": "finish"
+          }
+        ]
+      },
+      "objectName": "Rounded flat bound panel",
+      "category": "Custom",
+      "subSilhouette": "Join measured panels and developed surfaces by their stitch edges.",
+      "primaryColor": "Natural",
+      "targetDimensionsSummary": "Dimensions set in the component workbench",
+      "scaleMm": {
+        "width": 240,
+        "height": 260
+      },
+      "unitSystem": "mm",
+      "baseSize": "Custom",
+      "seamAllowanceMm": 10,
+      "fabricType": "Cotton twill",
+      "closures": [],
+      "gradingStyle": "single-size",
+      "sourceType": "prompt",
+      "proficiencyLevel": 10,
+      "additionalNotes": "single bound panel",
+      "features": [],
+      "measurements": {},
+      "options": {}
+    }
+  }
+]

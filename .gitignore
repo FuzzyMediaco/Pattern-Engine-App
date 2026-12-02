@@ -7,5 +7,6 @@ coverage/
 .env*
 !.env.example
 /artifacts/campaign/
+/artifacts/component-lab/
 /artifacts/pattern-engine-quality.zip
 __pycache__/

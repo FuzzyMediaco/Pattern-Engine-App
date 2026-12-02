@@ -48,13 +48,22 @@ jobs:
           git worktree add --detach "$RUNNER_TEMP/engine-before" f0c3b8c71f8a9149797be3db1b2f3c087f34a818
           npm ci --prefix "$RUNNER_TEMP/engine-before"
           python -m pip install -r scripts/requirements-campaign.txt
-          python -m playwright install --with-deps chromium
+          python -m playwright install --with-deps chromium firefox
       - name: Verify independent PDF inspection
         run: python -m unittest discover -s tests -p 'test_*.py'
       - name: Generate the original and current patterns in offline browser contexts
         run: |
           npm run campaign -- --phase before --source "$RUNNER_TEMP/engine-before"
           npm run campaign -- --strict
+      - name: Smoke-test the standalone component editor offline
+        run: |
+          npm run build
+          python scripts/component-preview-check.py dist/Pattern-Engine.html --out artifacts/component-lab/ui
+      - name: Verify the component designs at true scale in three paper formats
+        run: |
+          for paper in letter a4 a0; do
+            npm run campaign -- --fixture-file docs/qa/component-lab-fixtures.json --paper "$paper" --skip-sweep --strict --output "artifacts/component-lab/$paper" --reports "artifacts/component-lab/$paper/reports"
+          done
       - name: Score both sets of pattern exports
         run: |
           python scripts/score-campaign.py artifacts/campaign --strict
@@ -68,4 +77,5 @@ jobs:
             docs/qa/campaign-*.json
             docs/qa/reference-scores.json
             artifacts/pattern-engine-quality.zip
+            artifacts/component-lab
           retention-days: 30

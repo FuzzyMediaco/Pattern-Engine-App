@@ -98,7 +98,7 @@ test('every listed construction has a complete, navigable quiz', () => {
       visited.add(confirmed.constructionId!);
     }
   }
-  assert.deepEqual(visited, new Set([...recipeInfo,...catalogDesigns].map(d=>d.id)));
+  assert.deepEqual(visited, new Set([...recipeInfo,...catalogDesigns, { id: 'components' }].map(d=>d.id)));
 });
 
 test('a change to an authored project preserves its panels and seam plan', async () => {

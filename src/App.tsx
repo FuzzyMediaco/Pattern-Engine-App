@@ -32,7 +32,8 @@ type IntakeTurn = {
   text: string;
   imageBase64?: string;
   imageMimeType?: string;
-  imagePreviewUrl?: string;
+  imagePreviewUrls?: string[];
+  referencePhotos?: { base64: string; mimeType: string }[];
   sourceType?: SourceType;
 };
 
@@ -182,8 +183,8 @@ function PatternEngineStudio() {
           {
             id: crypto.randomUUID(),
             role: 'user' as const,
-            text: params.text || 'Use this reference photo.',
-            imagePreviewUrl: params.imagePreviewUrl,
+            text: params.text || 'Use these reference photos.',
+            imagePreviewUrls: params.imagePreviewUrls,
             timestamp: new Date().toISOString(),
           },
         ];
@@ -200,6 +201,7 @@ function PatternEngineStudio() {
         previousSpec: pendingSpec ?? activePattern?.draftSpec,
         imageBase64: params.imageBase64,
         imageMimeType: params.imageMimeType,
+        referencePhotos: params.referencePhotos,
         sourceType: params.sourceType,
       });
       if (session.current !== turnSession) return;
@@ -393,6 +395,11 @@ function PatternEngineStudio() {
                   paperFormat={paperFormat}
                   onChooseProject={() => setIsQuizOpen(true)}
                   onPrinted={setPrintedPattern}
+                  onEditDesign={activePattern?.draftSpec?.componentDesign ? () => {
+                    setPendingSpec(structuredClone(activePattern.draftSpec!));
+                    setDraftError(null);
+                    setMobilePane('intake');
+                  } : undefined}
                   blockers={printBlockers}
                   selectedPieceKey={selectedPieceKey}
                   onSelectPieceKey={setSelectedPieceKey}
