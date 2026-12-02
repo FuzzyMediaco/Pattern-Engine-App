@@ -43,18 +43,17 @@ function shell(intent: PlushIntent): Loft {
   };
 }
 
-function attachLimb(design: Design, host: Design['joins'][number], sector: number, label: string, reach: number, curl: number, mouth: number, contrast: boolean) {
+export function attachLimb(design: Design, host: Design['joins'][number], sector: number, label: string, reach: number, curl: number, mouth: number, contrast: boolean, taper = Math.max(11, mouth * .32), center = .5) {
   const name = 'limb-' + (sector + 1);
   const top = name + '-top', under = name + '-under';
-  const tipWidth = Math.max(11, mouth * .32);
-  const form = { kind: 'swept-appendage' as const, reach, mouth, tipWidth, curlDegrees: curl };
+  const form = { kind: 'swept-appendage' as const, reach, mouth, tipWidth: taper, curlDegrees: curl };
   design.panels.push(
     { id: top, label: label + ' upper', quantity: 1, material: 'Main', form },
     { id: under, label: label + ' underside', quantity: 1, material: contrast ? 'Contrast' : 'Main',
       form: { ...form, curlDegrees: -curl } },
   );
   const window = (e: Endpoint, part: 'before' | 'opening' | 'after'): Endpoint => ({
-    ...e, window: { part, center: .5, spanMm: mouth },
+    ...e, window: { part, center: e === host.a ? center : 1 - center, spanMm: mouth },
   });
   // Leave a reinforced join on either side of the aperture. Each cloth half
   // attaches to a different bank of the same opening and retains both marks.

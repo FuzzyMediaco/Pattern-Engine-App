@@ -1,4 +1,5 @@
 import { pt, type Edge, type Geometry } from './geometry';
+import { loftRing, type Loft, type Point3 } from './loft';
 
 export interface Appendage {
   kind: 'swept-appendage';
@@ -9,6 +10,16 @@ export interface Appendage {
 }
 
 export const flankStations = 24;
+
+export function appendageAnchor(target: Loft, sector: number, center: number) {
+  const base = loftRing(target,0);
+  const a = base[sector], b = base[(sector+1)%base.length];
+  const bank = Math.hypot(b[0]-a[0],b[2]-a[2]);
+  const across: Point3 = [(b[0]-a[0])/bank,0,(b[2]-a[2])/bank];
+  const outward: Point3 = [across[2],0,-across[0]];
+  const origin: Point3 = [a[0]+(b[0]-a[0])*center,a[1],a[2]+(b[2]-a[2])*center];
+  return {bank,across,outward,origin};
+}
 
 export function appendageStation(form: Appendage, t: number) {
   const total = form.curlDegrees * Math.PI / 180;

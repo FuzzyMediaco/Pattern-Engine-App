@@ -1,0 +1,82 @@
+import { planReplySchema, reviewReplySchema, type Axis, type Context, type DesignRequest, type SavedDesign, type VisionImage } from './protocol';
+import type { ConfirmedDraftSpec, IntakeMessage, UnitSystem } from '../types/pattern';
+
+export const canUseCloud = () => !import.meta.env.VITE_PORTABLE && /^https?:$/.test(window.location.protocol);
+
+export async function cloudStatus(signal: AbortSignal) {
+  if (!canUseCloud()) return false;
+  try {
+    const response = await fetch('/api/design/status', { cache: 'no-store', signal });
+    return response.ok && (await response.json()).enabled === true;
+  } catch { return false; }
+}
+
+async function send(data: DesignRequest, signal: AbortSignal) {
+  if (!canUseCloud()) throw Error('Cloud AI needs the hosted studio.');
+  const response = await fetch('/api/design', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, cache: 'no-store',
+    body: JSON.stringify(data), signal: AbortSignal.any([signal, AbortSignal.timeout(90_000)]),
+  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok) throw Error(typeof result?.error === 'string' ? result.error : 'Cloud AI is unavailable.');
+  return result;
+}
+
+export async function sendPlan(data: Extract<DesignRequest, {stage: 'plan'}>, signal: AbortSignal) {
+  return planReplySchema.parse(await send(data, signal));
+}
+
+export async function sendReview(data: Extract<DesignRequest, {stage: 'review'}>, signal: AbortSignal) {
+  return reviewReplySchema.parse(await send(data, signal));
+}
+
+// Only explicit physical quantities can lock or override a dimension. An
+// image or the model's own text cannot create confirmed measurements.
+export function readLocks(text: string, previous?: ConfirmedDraftSpec): SavedDesign['locks'] {
+  const locks: SavedDesign['locks'] = {...previous?.cloudDesign?.locks};
+  if (previous?.intent?.kind === 'plush-shell' && previous.intent.heightConfirmed) locks.height = previous.intent.height;
+  const expressions = [
+    { pattern: /(\d+(?:\.\d+)?)\s*-?\s*(mm|millimeters?|cm|centimeters?|inches|inch|in\b|[”″"])\s*(?:-?\s*)(height|tall|high|width|wide|depth|deep)\b/ig, a: 3, q: 1, u: 2 },
+    { pattern: /\b(height|tall|high|width|wide|depth|deep)\s*(?:(?:is|of|to|at)\s+|[:=]\s*)?(\d+(?:\.\d+)?)\s*-?\s*(mm\b|millimeters?\b|cm\b|centimeters?\b|inches\b|inch\b|in\b|[”″"])/ig, a: 1, q: 2, u: 3 },
+  ];
+  for (const {pattern,a,q,u} of expressions) for (const match of text.matchAll(pattern)) {
+    const label = match[a].toLowerCase();
+    const key: Axis = /height|tall|high/.test(label) ? 'height' : /width|wide/.test(label) ? 'width' : 'depth';
+    const scale = /^(mm|milli)/i.test(match[u]) ? 1 : /^(cm|centi)/i.test(match[u]) ? 10 : 25.4;
+    const mm = Math.round(Number(match[q])*scale*1000)/1000;
+    if (mm < 20 || mm > 1800) throw Error('The confirmed ' + key + ' must be between 20 and 1,800 mm for the supported cloud shapes.');
+    locks[key] = mm;
+  }
+  return locks;
+}
+
+export function designContext(text: string, units: UnitSystem, history: IntakeMessage[], previous?: ConfirmedDraftSpec,
+  earlier?: Context): Context {
+  const locks = { ...earlier?.locks, ...readLocks(text, previous) };
+  const recent = history.filter(m => !m.isError && m.text.trim());
+  return {
+    request: text, units, locks, prior: previous?.cloudDesign,
+    current: previous && !previous.cloudDesign ? {name:previous.objectName.slice(0,80),
+      description:previous.subSilhouette.slice(0,600),material:previous.fabricType.slice(0,80),
+      dimensions:Object.fromEntries(Object.entries(previous.scaleMm).filter(([,mm])=>mm>=20&&mm<=1800)),
+    } : undefined,
+    grounding: earlier?.grounding,
+    history: recent.slice(-7,-1).map(({role,text}) => ({role,text:text.slice(0,600)})),
+  };
+}
+
+export async function resizeReference(url: string): Promise<VisionImage> {
+  const image = new Image();
+  image.src = url;
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  const scale = Math.min(1,512/Math.max(image.width,image.height));
+  canvas.width = Math.max(1,Math.round(image.width*scale));
+  canvas.height = Math.max(1,Math.round(image.height*scale));
+  const context = canvas.getContext('2d');
+  if (!context) throw Error('Unable to prepare this reference or preview.');
+  context.fillStyle = '#ffffff';
+  context.fillRect(0,0,canvas.width,canvas.height);
+  context.drawImage(image,0,0,canvas.width,canvas.height);
+  return { mimeType: 'image/jpeg', base64: canvas.toDataURL('image/jpeg',.82).split(',')[1] };
+}

@@ -216,7 +216,7 @@ export function buildAssemblyPiece(pattern: UniversalPatternBundle, piece: Patte
 
 export function pieceColor(piece: PatternPiece, pattern: UniversalPatternBundle): string {
   let primaryColor=pattern.primaryColor;
-  if(pattern.draftSpec?.intent?.kind==='plush-shell'){
+  if(pattern.draftSpec?.intent?.kind==='plush-shell' || pattern.draftSpec?.cloudDesign?.proposal.shape.kind==='surface'){
     if(piece.fabricZone==='Contrast')return '#e8cba8';
     const referencePalette:Record<string,string>={tan:'#bf8c60',beige:'#c9a17d',cream:'#d9bb95',orange:'#c97d50',gold:'#bf9752'};
     primaryColor=referencePalette[primaryColor.toLowerCase()] ?? primaryColor;
@@ -328,7 +328,7 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
 
   const pieceScale = scaleForPattern(pattern.pieces);
   const view = new THREE.Matrix4().makeRotationFromEuler(
-    new THREE.Euler(pattern.draftSpec?.intent ? .52 : .24, -0.37 - (viewIndex * Math.PI) / 2, 0, 'XYZ'),
+    new THREE.Euler(pattern.draftSpec?.intent || pattern.draftSpec?.cloudDesign ? .52 : .24, -0.37 - (viewIndex * Math.PI) / 2, 0, 'XYZ'),
   );
   const light = new THREE.Vector3(-0.35, 0.55, 0.76).normalize();
   const extent = new THREE.Box3();

@@ -25,7 +25,7 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
-          navigateFallbackDenylist: [/\/Pattern-Engine\.html$/],
+          navigateFallbackDenylist: [/^\/api\//, /\/Pattern-Engine\.html$/],
           maximumFileSizeToCacheInBytes: 16 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
           globIgnores: ['Pattern-Engine.html'],
@@ -33,6 +33,7 @@ export default defineConfig(({ mode }) => {
       }),
     ],
     base: './',
+    define: { "import.meta.env.VITE_PORTABLE": JSON.stringify(portable) },
     worker: { format: 'es' },
     build: portable ? {
       assetsInlineLimit: () => true,

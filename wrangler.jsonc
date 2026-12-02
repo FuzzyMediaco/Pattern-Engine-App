@@ -4,6 +4,36 @@
   "assets": {
     "directory": "./dist",
     "html_handling": "none",
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*"
+    ]
+  },
+  "main": "worker/index.ts",
+  "ai": {
+    "binding": "AI"
+  },
+  "vars": {
+    "AI_FREE_PLAN_CONFIRMED": "false"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "AI_BUDGET",
+        "class_name": "InferenceBudget"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "inference-budget-v1",
+      "new_sqlite_classes": [
+        "InferenceBudget"
+      ]
+    }
+  ],
+  "observability": {
+    "enabled": true
   }
 }

@@ -1,3 +1,4 @@
+import { savedDesignSchema } from "../ai/protocol";
 import { designIntentSchema } from './developable/compose';
 import { z } from 'zod';
 import { componentDesignSchema, componentSizesSchema } from './developable/design';
@@ -278,6 +279,7 @@ const check = z.object({
 });
 const spec = z.object({
   intent: designIntentSchema.optional(),
+  cloudDesign: savedDesignSchema.optional(),
   componentDesign: componentDesignSchema.optional(),
   componentSizes: componentSizesSchema.optional(),
   constructionId: safeKey.optional(),

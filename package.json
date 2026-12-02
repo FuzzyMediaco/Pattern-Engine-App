@@ -8,7 +8,7 @@
     "start": "vite preview --host 0.0.0.0 --port 3000",
     "build": "vite build && node scripts/build-offline.mjs",
     "preview": "vite preview --host 0.0.0.0 --port 3000",
-    "lint": "tsc --noEmit",
+    "lint": "tsc --noEmit && tsc -p tsconfig.worker.json",
     "test": "tsx --test tests/*.test.*",
     "campaign": "node scripts/campaign.mjs"
   },
@@ -45,6 +45,7 @@
     "zod": "^4.1.0"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261201.1",
     "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",
@@ -52,6 +53,7 @@
     "@types/three": "^0.185.0",
     "@vitejs/plugin-react": "^6.1.1",
     "esbuild": "^0.27.0",
+    "miniflare": "5.20261127.0-beta",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",

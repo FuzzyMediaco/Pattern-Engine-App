@@ -1,0 +1,108 @@
+import { z } from 'zod';
+
+const short = z.string().trim().min(1).max(80);
+const detail = z.string().trim().min(1).max(600);
+const mm = z.number().min(20).max(1800);
+const axis = z.enum(['height', 'width', 'depth']);
+const material = z.enum(['fleece', 'minky', 'felt', 'cotton', 'canvas', 'denim', 'linen']);
+const station = z.tuple([z.number().min(0).max(1), z.number().min(.05).max(1), z.number().min(.05).max(1),
+  z.number().min(-.5).max(.5), z.number().min(-.5).max(.5)]);
+const limb = z.object({
+  name: short, sector: z.number().int().min(0).max(11),
+  center: z.number().min(.25).max(.75), root: z.number().min(0).max(1),
+  reach: z.number().min(55).max(850), tip: z.number().min(.15).max(.85),
+  curl: z.number().min(-155).max(155),
+}).strict();
+const point = z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]);
+
+export const designShapeSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('surface'), sides: z.number().int().min(6).max(12),
+    stations: z.array(station).min(3).max(9), limbs: z.array(limb).max(12),
+    contrast: z.boolean(), gap: z.number().min(55).max(180),
+  }).strict(),
+  z.object({
+    kind: z.literal('enclosure'), silhouette: z.enum(['rounded', 'ellipse', 'polygon']),
+    corner: z.number().min(0).max(250), contour: z.array(point).max(12),
+    base: z.enum(['open', 'filled']), reinforce: z.boolean(), gap: z.number().min(55).max(200),
+  }).strict(),
+]);
+export const proposalSchema = z.object({
+  version: z.literal(1), name: short, material, color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  dimensions: z.object({ height: mm, width: mm, depth: mm }).strict(), shape: designShapeSchema,
+}).strict();
+export type Proposal = z.infer<typeof proposalSchema>;
+export type Axis = z.infer<typeof axis>;
+
+const grounding = z.object({
+  observations: z.array(detail).max(6), uncertainties: z.array(detail).max(6),
+}).strict();
+const reviewState = z.object({
+  model: short, status: z.enum(['passed', 'needs-work', 'unavailable']), findings: z.array(detail).max(6),
+}).strict();
+const matches = z.object({ height: mm.optional(), width: mm.optional(), depth: mm.optional() }).strict();
+export const savedDesignSchema = z.object({
+  version: z.literal(1), proposal: proposalSchema, locks: matches,
+  grounding, review: reviewState.optional(),
+}).strict();
+export type SavedDesign = z.infer<typeof savedDesignSchema>;
+
+export const planResponseSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('plan'), proposal: proposalSchema, grounding, changes: z.array(detail).min(1).max(6) }).strict(),
+  z.object({ kind: z.literal('question'), message: detail, choices: z.array(short).max(3), grounding }).strict(),
+  z.object({ kind: z.literal('unsupported'), message: detail, choices: z.array(short).max(3), grounding }).strict(),
+]);
+export const reviewResponseSchema = z.object({
+  verdict: z.enum(['pass', 'revise', 'uncertain']),
+  findings: z.array(detail).min(1).max(6),
+}).strict();
+
+const image = z.object({
+  mimeType: z.literal('image/jpeg'),
+  base64: z.string().min(20).max(180_000).regex(/^[A-Za-z0-9+/]+={0,2}$/),
+}).strict();
+const designContext = z.object({
+  request: z.string().trim().max(1500), prior: savedDesignSchema.optional(),
+  locks: matches, units: z.enum(['mm', 'cm', 'in']),
+  current: z.object({ name: short, description: detail, material: short, dimensions: matches }).strict().optional(),
+  history: z.array(z.object({ role: z.enum(['user', 'assistant']), text: detail }).strict()).max(6),
+  grounding: grounding.optional(),
+}).strict();
+export const designRequestSchema = z.discriminatedUnion('stage', [
+  z.object({
+    stage: z.literal('plan'), context: designContext, photoConsent: z.boolean(), photos: z.array(image).max(3),
+  }).strict(),
+  z.object({
+    stage: z.literal('review'), ticket: z.uuid(), context: designContext, proposal: proposalSchema,
+    renders: z.array(image).min(1).max(2), photoConsent: z.boolean(), photos: z.array(image).max(3),
+  }).strict(),
+]);
+export type DesignRequest = z.infer<typeof designRequestSchema>;
+export type Context = z.infer<typeof designContext>;
+export type VisionImage = z.infer<typeof image>;
+export type ProviderUsage = { model: string; inputTokens?: number; outputTokens?: number; resolvedModel?: string; reportedNeurons?: number };
+
+export const planReplySchema = z.object({
+  stage: z.literal('plan'), result: planResponseSchema, model: short,
+  ticket: z.uuid().optional(),
+}).strict();
+export const reviewReplySchema = z.object({
+  stage: z.literal('review'), result: reviewResponseSchema, model: short,
+  replacement: proposalSchema.optional(),
+  ticket: z.uuid().optional(),
+}).strict();
+
+/** Evaluate feasibility separately so the planning model has to specify
+ * geometry after the intake model identifies a supported method. */
+export const intakeDecisionSchema = z.object({
+  method: z.enum(['surface','enclosure','question','unsupported']),
+  message: z.string().trim().max(600), choices: z.array(short).max(3), grounding,
+}).strict();
+
+const plan = planResponseSchema.options[0];
+const selectedPlan = {
+  surface: plan.extend({ proposal: proposalSchema.extend({shape:designShapeSchema.options[0]}) }),
+  enclosure: plan.extend({ proposal: proposalSchema.extend({shape:designShapeSchema.options[1]}) }),
+};
+export const planForMethod = (method: keyof typeof selectedPlan): z.ZodType<z.infer<typeof plan>> =>
+  selectedPlan[method];
