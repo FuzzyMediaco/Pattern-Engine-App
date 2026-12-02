@@ -35,11 +35,22 @@ with sync_playwright() as engine:
             if state.get('optional'):data['required']=False
             return route.fulfill(json=data)
         if endpoint in ('signup','login'):
-            if body['password']!='test-only-password':
+            is_owner=body['email']==owner and (body.get('ownerClaim')=='fixture-claim' or state.get('owner_created'))
+            required=state.get('owner_password','test-only-password') if is_owner else 'test-only-password'
+            if body['password']!=required:
                 return route.fulfill(status=401,json={'error':'The email or password is incorrect.'})
-            state['account']=account(body['email'],'owner' if body.get('ownerClaim')=='fixture-claim' else 'member')
+            if is_owner:state['owner_created']=True
+            state['account']=account(body['email'],'owner' if is_owner else 'member')
             return route.fulfill(json=session())
         if endpoint=='logout':state['account']=None;return route.fulfill(json=session())
+        if endpoint=='password':
+            assert state['account']['email']==owner
+            if body['currentPassword']!='test-only-password':
+                return route.fulfill(status=400,json={'error':'The current password is incorrect.'})
+            assert body['newPassword']=='test-owner-new-password'
+            state['owner_password']=body['newPassword']
+            state['account']=None
+            return route.fulfill(json=session())
         if endpoint=='admin':
             return route.fulfill(json=dashboard([state['member']] if 'email=' in route.request.url else [state['account'],state['member']]))
         if endpoint=='admin/complimentary':
@@ -138,6 +149,26 @@ with sync_playwright() as engine:
     dialog.get_by_role('button',name='Grant complimentary access for '+member).click()
     expect(dialog.get_by_role('button',name='Remove complimentary access for '+member)).to_be_visible()
     if args.out:page.screenshot(path=str(args.out/'owner-desktop-light.png'))
+    dialog.get_by_text('Change password',exact=True).click()
+    dialog.get_by_label('Current password',exact=True).fill('wrong-password')
+    dialog.get_by_label('New password',exact=True).fill('test-owner-new-password')
+    dialog.get_by_label('Confirm new password',exact=True).fill('another-password')
+    dialog.get_by_role('button',name='Update password').click()
+    expect(dialog.get_by_role('alert')).to_have_text('The new passwords do not match.')
+    dialog.get_by_label('Confirm new password',exact=True).fill('test-owner-new-password')
+    dialog.get_by_role('button',name='Update password').click()
+    expect(dialog.get_by_role('alert')).to_have_text('The current password is incorrect.')
+    dialog.get_by_label('Current password',exact=True).fill('test-only-password')
+    dialog.get_by_role('button',name='Update password').click()
+    expect(page.get_by_role('status')).to_have_text('Password updated. Sign in with your new password.')
+    page.get_by_role('textbox',name='Email',exact=True).fill(owner)
+    page.get_by_label('Password',exact=True).fill('test-only-password')
+    page.get_by_role('button',name='Sign in',exact=True).click()
+    expect(page.get_by_role('alert')).to_have_text('The email or password is incorrect.')
+    page.get_by_label('Password',exact=True).fill('test-owner-new-password')
+    page.get_by_role('button',name='Sign in',exact=True).click()
+    menu.click()
+    expect(dialog.get_by_role('button',name='Owner dashboard')).to_be_visible()
     dialog.get_by_role('button',name='Sign out').click()
     state['checkout']=True
     page.get_by_role('textbox',name='Email',exact=True).fill(member)
@@ -171,4 +202,4 @@ with sync_playwright() as engine:
     expect(page.get_by_role('heading',name='Sign in to your studio')).to_be_visible()
     expect(menu).to_have_count(0)
     browser.close()
-    print('Verified member signup, login, signed-in access, disconnect/reconnect, failed session checks, cross-tab logout, both provider catalogs, checkout safeguards and owner member controls.')
+    print('Verified signup, login, password change, signed-in access, disconnect/reconnect, failed session checks, cross-tab logout, both provider catalogs, checkout safeguards and owner member controls.')

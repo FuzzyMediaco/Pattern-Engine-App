@@ -79,7 +79,7 @@ export async function productionProviderStatus(request: Request, service: Fetche
 }
 
 const sessionName = '__Host-pe_studio';
-const postAccountRoutes = new Set(['login','signup','logout','admin/complimentary','checkout','portal']);
+const postAccountRoutes = new Set(['login','signup','logout','password','admin/complimentary','checkout','portal']);
 const getAccountRoutes = new Set(['session','admin']);
 
 function forwardSession(request: Request, headers: Headers) {
@@ -133,7 +133,7 @@ export async function commercialGateway(request: Request, service: Fetcher | und
     forwardSession(request,headers);
     headers.set('x-pattern-engine-studio-origin',url.origin);
     if (write) headers.set('origin',providerOrigin);
-    if ((route==='login' || route==='signup') && request.headers.has('cf-connecting-ip'))
+    if (['login','signup','password'].includes(route) && request.headers.has('cf-connecting-ip'))
       headers.set('cf-connecting-ip',request.headers.get('cf-connecting-ip')!);
     if (route==='admin' && !write) for (const key of ['cursor','email']) {
       const value=url.searchParams.get(key);
@@ -157,10 +157,11 @@ export async function commercialGateway(request: Request, service: Fetcher | und
     const output=new Headers({'Content-Type':'application/json','Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff'});
     // Reissue only the registered host-only HttpOnly session and known TTL.
     // Nothing from the backend can set another cookie or choose a Domain.
-    if (r.ok && write && ['login','signup','logout'].includes(route)) {
+    if (r.ok && write && ['login','signup','logout','password'].includes(route)) {
       const setter=r.headers.get('set-cookie')||'';
       const token=/^__Host-pe_studio=([0-9a-f]{64}|);/.exec(setter);
-      if (token && ((route==='logout')===(token[1]==='')))
+      const clear=route==='logout' || route==='password';
+      if (token && (clear===(token[1]==='')))
         output.set('Set-Cookie',sessionName+'='+token[1]+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+(token[1]?'2592000':'0'));
     }
     return new Response(r.body,{status:r.status,headers:output});

@@ -30,7 +30,7 @@ export async function accountRequest<T>(path:string,body?:object,signal?:AbortSi
   if(!json)throw Error('The account service is unavailable. Please try again.');
   const data=await res.json();
   if(!res.ok)throw Error(typeof data.error==='string'?data.error:'The account request could not be completed.');
-  if (['session','login','signup','logout'].includes(path)) {
+  if (['session','login','signup','logout','password'].includes(path)) {
     const parsed=sessionResponse.safeParse(data);
     if(!parsed.success)throw Error('The account service could not confirm your session. Please try again.');
     return parsed.data as T;
@@ -38,7 +38,7 @@ export async function accountRequest<T>(path:string,body?:object,signal?:AbortSi
   return data as T;
 }
 
-type StudioAccountContext={session:StudioSession;apply:(session:StudioSession)=>void};
+type StudioAccountContext={session:StudioSession;apply:(session:StudioSession,notice?:string)=>void};
 const AccountContext=createContext<StudioAccountContext>({session:signedOut,apply:()=>{}});
 export function useStudioAccount(){return useContext(AccountContext).session;}
 export function useAccountControls(){return useContext(AccountContext);}
@@ -48,7 +48,7 @@ function Wordmark(){
     <img className="account-wordmark" src={wordmark} alt="Pattern Engine" width="195" height="42"/></picture>;
 }
 
-function Credentials({apply}:{apply:(session:StudioSession)=>void}){
+function Credentials({apply,notice}:{apply:(session:StudioSession)=>void;notice:string}){
   const [mode,setMode]=useState<'login'|'signup'>('login');
   const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[claim,setClaim]=useState('');
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -70,6 +70,7 @@ function Credentials({apply}:{apply:(session:StudioSession)=>void}){
     <Wordmark/>
     <h1 id="account-title">{signup?'Create your studio account':'Sign in to your studio'}</h1>
     <p className="account-muted">{signup?'Draft patterns for free. Add a provider plan when you want online design help.':'Open your workspace to draft, revise and print a sewing pattern.'}</p>
+    {notice&&!signup&&<p role="status">{notice}</p>}
     <form className="account-form" onSubmit={submit}>
       <label>Email<input required inputMode="email" type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)}/></label>
       <label>Password<input required type="password" minLength={10} maxLength={128} autoComplete={signup?'new-password':'current-password'} value={password} onChange={e=>setPassword(e.target.value)}/>
@@ -84,14 +85,16 @@ function Credentials({apply}:{apply:(session:StudioSession)=>void}){
 
 export function AccountGate({children}:{children:ReactNode}){
   const [session,setSession]=useState<StudioSession|null>(null);
+  const [notice,setNotice]=useState('');
   const [error,setError]=useState(''),[version,setVersion]=useState(0);
   const revision=useRef(0), lastSession=useRef<StudioSession|null>(null);
   const onWebsite=['https:','http:'].includes(location.protocol);
 
-  function apply(next:StudioSession){
+  function apply(next:StudioSession,nextNotice=''){
     revision.current++;
     lastSession.current=next;
     setSession(navigator.onLine?next:null);
+    setNotice(nextNotice);
     setError(navigator.onLine?'':'Reconnect to the internet to open your studio.');
     window.dispatchEvent(new Event('studio-account-changed'));
     try {localStorage.setItem(sessionSignal,crypto.randomUUID());} catch { /* Focus and periodic checks also verify the session. */ }
@@ -152,5 +155,5 @@ export function AccountGate({children}:{children:ReactNode}){
     {error&&<><p role="alert">{error}</p><button className="account-primary" onClick={()=>{setError('');setVersion(v=>v+1);}}>Retry</button></>}</section></main>;
   return <AccountContext.Provider value={{session,apply}}>{session.account
     ? <Fragment key={session.account.email+'/'+(session.workspaceId??'')}>{children}</Fragment>
-    : <Credentials apply={apply}/>}</AccountContext.Provider>;
+    : <Credentials apply={apply} notice={notice}/>}</AccountContext.Provider>;
 }
