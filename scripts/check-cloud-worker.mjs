@@ -41,7 +41,9 @@ try {
   const ticket = await entity.issue('second device','shape fingerprint');
   assert.equal(await entity.claim(ticket,'wrong device','shape fingerprint'),null);
   assert.equal(await entity.claim(ticket,'second device','other shape'),null);
-  assert.equal(await entity.claim(ticket,'second device','shape fingerprint'),0);
+  const claim = await entity.claim(ticket,'second device','shape fingerprint');
+  assert.equal(await claim.round,0);
+  assert.equal(await claim.checks,'{}');
   assert.equal(await entity.claim(ticket,'second device','shape fingerprint'),null);
 } finally { await guarded.dispose(); }
 

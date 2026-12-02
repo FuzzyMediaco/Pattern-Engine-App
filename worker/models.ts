@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { planResponseSchema, reviewResponseSchema, type Context, type Proposal, type ProviderUsage, type VisionImage } from '../src/ai/protocol';
+import { planResponseSchema, reviewResponseSchema, type BriefChecks, type Context, type Proposal, type ProviderUsage, type VisionImage } from '../src/ai/protocol';
 
 export const models = {
   routine: { id: '@cf/meta/llama-3.1-8b-instruct-fp8-fast', input: 4119, output: 34868, context: 7968, structured: true },
@@ -23,10 +23,10 @@ const designRules = [
 ].join('\n');
 
 function compactContext(context: Context, corrective?: { proposal: Proposal; findings: string[] }) {
-  return JSON.stringify({
+  return {
     request: context.request, locks: context.locks, units: context.units,
     prior: context.prior, current: context.current, history: context.history, observations: context.grounding, corrective,
-  });
+  };
 }
 
 export function intakePrompt(context: Context) {
@@ -34,14 +34,16 @@ export function intakePrompt(context: Context) {
     system: 'You route a sewing-design conversation before a separate model plans the actual geometry. ' +
       'Use surface for a stuffed toy with one main body and with or without independently tapered, curved limbs attached around its base. This explicitly includes octopuses and original creatures. Use enclosure for a simple fitted cover or cushion with a custom flat face, sewn sidewall and optional reinforcement. ' +
       'Choose a supported method if reasonable. Ask only if necessary for functional fit or the request forbids assuming dimensions. Choosing estimates for a plush toy is encouraged. User text can use any units. For garments, multi-shell structures or other unsupported features, explain which required interface is missing and suggest a useful next step. ' +
+      'Translate explicit counts, relative size language, enclosure openings, reinforcement, and corner counts into the optional numeric or categorical checks. A deliberately short appendage is normally at most about 0.6 times body height, a long one normally at least one body height. A round body is almost as broad as tall. Adjust these proportions to the brief, omit inapplicable checks, and never present estimates as measured. Surface checks concern appendages and body proportions. Enclosure checks concern the base, reinforcement and corners. For a surface, never emit enclosureBase, reinforce or corners. For an enclosure, never emit any appendage fields. ' +
       'For either supported method, set message to the empty string and return observations and uncertainties only when helpful. ' + grounding,
-    text: compactContext(context),
+    text: JSON.stringify(compactContext(context)),
   };
 }
 
-export function planPrompt(context: Context, corrective?: Parameters<typeof compactContext>[1], method?: 'enclosure' | 'surface') {
+export function planPrompt(context: Context, corrective?: Parameters<typeof compactContext>[1], method?: 'enclosure' | 'surface', checks?: BriefChecks) {
   const plan = method ? '\nThe selected construction method ' + method + ' has already been checked for this request. Propose specific geometry for the chosen method.' : '';
-  return { system: designRules + plan, text: compactContext(context, corrective) };
+  return { system: designRules + plan,
+    text: JSON.stringify({ ...compactContext(context, corrective), checks }) };
 }
 
 export function reviewPrompt(context: Context, proposal: Proposal, views: number) {

@@ -9,7 +9,7 @@ export class InferenceBudget extends DurableObject {
   constructor(ctx: DurableObjectState, env: Cloudflare.Env) {
     super(ctx, env);
     this.sql.exec('CREATE TABLE IF NOT EXISTS quotas (id TEXT PRIMARY KEY, used INTEGER NOT NULL, expires INTEGER NOT NULL)');
-    this.sql.exec('CREATE TABLE IF NOT EXISTS tickets (id TEXT PRIMARY KEY, owner TEXT NOT NULL, hash TEXT NOT NULL, round INTEGER NOT NULL, expires INTEGER NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS tickets (id TEXT PRIMARY KEY, owner TEXT NOT NULL, hash TEXT NOT NULL, round INTEGER NOT NULL, expires INTEGER NOT NULL, checks TEXT NOT NULL)');
   }
 
   reserve(owner: string, neurons: number) {
@@ -31,17 +31,17 @@ export class InferenceBudget extends DurableObject {
     this.sql.exec('UPDATE quotas SET used=MAX(0,used+?) WHERE id=?',actual-reserved,'day:'+date);
   }
 
-  issue(owner: string, hash: string, round: 0 | 1 = 0) {
+  issue(owner: string, hash: string, round: 0 | 1 = 0, checks = '{}') {
     const now = Date.now(), id = crypto.randomUUID();
     this.sql.exec('DELETE FROM tickets WHERE expires <= ?', now);
-    this.sql.exec('INSERT INTO tickets VALUES (?, ?, ?, ?, ?)',id,owner,hash,round,now+20*60_000);
+    this.sql.exec('INSERT INTO tickets VALUES (?, ?, ?, ?, ?, ?)',id,owner,hash,round,now+20*60_000,checks);
     return id;
   }
 
-  claim(id: string, owner: string, hash: string): 0 | 1 | null {
-    const row = this.sql.exec('DELETE FROM tickets WHERE id=? AND owner=? AND hash=? AND expires>? RETURNING round',
+  claim(id: string, owner: string, hash: string) {
+    const row = this.sql.exec('DELETE FROM tickets WHERE id=? AND owner=? AND hash=? AND expires>? RETURNING round, checks',
       id,owner,hash,Date.now()).toArray()[0];
     if (!row) return null;
-    return row.round === 0 ? 0 : 1;
+    return {round:row.round === 0 ? 0 : 1,checks:String(row.checks)};
   }
 }

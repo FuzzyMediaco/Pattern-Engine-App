@@ -9,7 +9,7 @@ import { type Loft } from '../local/developable/loft';
 import { loftDesign } from '../local/developable/loftDesign';
 import { formatLength } from '../local/intakeDimensions';
 import { hasCrossingBoundary } from '../local/offsetBoundaries';
-import type { Axis, Proposal, SavedDesign } from './protocol';
+import type { Axis, BriefChecks, Proposal, SavedDesign } from './protocol';
 
 const port = (panel: string, edge: string): Endpoint => ({ panel, edge, copy: 0 });
 const seam = (a: Endpoint, b: Endpoint): Design['joins'][number] => ({ a, b, mode: 'match', orientation: 'opposite' });
@@ -227,4 +227,30 @@ export function describeCloudRevision(previous: Proposal, next: Proposal, units:
   }
   if ((b.kind === 'surface' || b.base === 'filled') && a.gap !== b.gap) changes.push('Changed the planned turning gap to '+formatLength(b.gap,units)+'.');
   return changes;
+}
+
+/** Check measurable design intent independently of whether the sewing graph
+ * is valid. An otherwise printable plan can still miss its brief. */
+export function checkBrief(plan: Proposal, checks: BriefChecks) {
+  const {height,width} = plan.dimensions;
+  const shape = plan.shape;
+  if (checks.minWidthToHeight !== undefined && width/height < checks.minWidthToHeight)
+    throw Error('The proposed body is narrower than the interpreted brief. Its width must be at least '+checks.minWidthToHeight+' times its height.');
+  if (shape.kind === 'surface') {
+    if (checks.appendageCount !== undefined && shape.limbs.length !== checks.appendageCount)
+      throw Error('The brief needs '+checks.appendageCount+' appendages.');
+    for (const limb of shape.limbs) {
+      if (checks.maxReachToHeight !== undefined && limb.reach/height > checks.maxReachToHeight)
+        throw Error(limb.name+' is too long for the brief. Keep its centerline to '+Math.floor(checks.maxReachToHeight*height)+' mm or less.');
+      if (checks.minReachToHeight !== undefined && limb.reach/height < checks.minReachToHeight)
+        throw Error(limb.name+' is too short for the brief. Give it a centerline of at least '+Math.ceil(checks.minReachToHeight*height)+' mm.');
+    }
+  } else {
+    if (checks.enclosureBase !== undefined && shape.base !== checks.enclosureBase)
+      throw Error(checks.enclosureBase === 'open' ? 'The brief calls for an open base.' : 'The brief calls for a filled base.');
+    if (checks.reinforce !== undefined && shape.reinforce !== checks.reinforce)
+      throw Error(checks.reinforce ? 'The brief calls for reinforcement.' : 'The brief omits reinforcement.');
+    if (checks.corners !== undefined && (shape.silhouette !== 'polygon' || shape.contour.length !== checks.corners))
+      throw Error('The requested face has '+checks.corners+' polygon corners.');
+  }
 }

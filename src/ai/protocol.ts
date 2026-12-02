@@ -92,11 +92,22 @@ export const reviewReplySchema = z.object({
   ticket: z.uuid().optional(),
 }).strict();
 
+const briefChecksSchema = z.object({
+  appendageCount: z.number().int().min(0).max(12).optional(),
+  maxReachToHeight: z.number().min(.1).max(5).optional(),
+  minReachToHeight: z.number().min(.1).max(5).optional(),
+  minWidthToHeight: z.number().min(.1).max(5).optional(),
+  enclosureBase: z.enum(['open','filled']).optional(),
+  reinforce: z.boolean().optional(),
+  corners: z.number().int().min(3).max(12).optional(),
+}).strict();
+export type BriefChecks = z.infer<typeof briefChecksSchema>;
+
 /** Evaluate feasibility separately so the planning model has to specify
  * geometry after the intake model identifies a supported method. */
 export const intakeDecisionSchema = z.object({
   method: z.enum(['surface','enclosure','question','unsupported']),
-  message: z.string().trim().max(600), choices: z.array(short).max(3), grounding,
+  message: z.string().trim().max(600), choices: z.array(short).max(3), grounding, checks: briefChecksSchema,
 }).strict();
 
 const plan = planResponseSchema.options[0];

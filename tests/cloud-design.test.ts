@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DOMImplementation, DOMParser, XMLSerializer } from '@xmldom/xmldom';
-import { buildCloudSpec, geometrySignature } from '../src/ai/compile';
+import { buildCloudSpec, checkBrief, geometrySignature } from '../src/ai/compile';
 import { readLocks } from '../src/ai/client';
 import { designRequestSchema, planResponseSchema, proposalSchema, type Proposal } from '../src/ai/protocol';
 import { draftLocalPattern } from '../src/local/construction';
@@ -118,4 +118,11 @@ test('inference receipt still requires a valid local schema and reconciles meter
     models.routine,planResponseSchema,{system:'test',text:'test'},[],2100,reserve,()=>{}),ShapeError);
   assert.equal(designRequestSchema.safeParse({stage:'plan',context:{request:'a',history:[],locks:{},units:'in'},
     photoConsent:true,photos:[{mimeType:'image/jpeg',base64:'https://outbound.invalid/image'}]}).success,false);
+});
+
+test('a printable design must still meet independently measured brief constraints', () => {
+  assert.throws(()=>checkBrief(surface,{maxReachToHeight:.6}),/too long for the brief/);
+  assert.throws(()=>checkBrief(surface,{appendageCount:7}),/needs 7 appendages/);
+  assert.throws(()=>checkBrief(enclosure,{enclosureBase:'open'}),/open base/);
+  assert.doesNotThrow(()=>checkBrief(surface,{appendageCount:8,maxReachToHeight:.8,minWidthToHeight:.8}));
 });

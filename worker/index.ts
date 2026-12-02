@@ -1,8 +1,8 @@
 import { designRequestSchema, intakeDecisionSchema, planForMethod, type Proposal } from '../src/ai/protocol';
-import { callModel, intakePrompt, models, planPrompt, reviewerOutput, reviewPrompt, ShapeError, type AiBinding } from './models';
+import { callModel, intakePrompt, models, planPrompt, reviewerOutput, reviewPrompt, ShapeError, type AiBinding, type Model } from './models';
 import { InferenceBudget } from './budget';
 import { isBoundedJpeg } from './images';
-import { buildCloudSpec } from '../src/ai/compile';
+import { buildCloudSpec, checkBrief } from '../src/ai/compile';
 
 export { InferenceBudget };
 interface Env {
@@ -84,8 +84,22 @@ export default {
 
       if (data.stage === 'plan') {
         if (!data.context.request && !data.photos.length) throw new RequestError(400, 'Describe the design or add a reference.');
-        const intakeModel = data.photos.length ? models.vision : models.routine;
-        const decision = await callModel(env.AI,intakeModel,intakeDecisionSchema,intakePrompt(data.context),data.photos,380,reserve,observe);
+        let intakeModel: Model = data.photos.length ? models.vision : models.routine;
+        const prompt = intakePrompt(data.context);
+        const incompatible = (decision: typeof intakeDecisionSchema._output) => {
+          const checks = decision.checks;
+          return decision.method === 'surface'
+            ? checks.enclosureBase !== undefined || checks.reinforce !== undefined || checks.corners !== undefined
+            : decision.method === 'enclosure' &&
+                (checks.appendageCount !== undefined || checks.minReachToHeight !== undefined || checks.maxReachToHeight !== undefined);
+        };
+        let decision = await callModel(env.AI,intakeModel,intakeDecisionSchema,prompt,data.photos,380,reserve,observe);
+        if (incompatible(decision) && !data.photos.length) {
+          intakeModel = models.complex;
+          decision = await callModel(env.AI,intakeModel,intakeDecisionSchema,prompt,[],380,reserve,observe);
+        }
+        if (incompatible(decision))
+          throw new RequestError(422,'The model returned checks for a different construction. State the shell or cover features you want to keep.');
         const method = decision.method;
         if (method === 'question' || method === 'unsupported') {
           return json({stage:'plan',model:intakeModel.id,result:{kind:method,
@@ -95,28 +109,32 @@ export default {
         const context = { ...data.context, grounding: decision.grounding };
         const schema = planForMethod(method);
         let model = data.photos.length ? models.vision : models.complex;
-        let result = await callModel(env.AI,model,schema,planPrompt(context,undefined,method),data.photos,2100,reserve,observe);
+        let result = await callModel(env.AI,model,schema,planPrompt(context,undefined,method,decision.checks),data.photos,2100,reserve,observe);
         try {
+          checkBrief(result.proposal,decision.checks);
           buildCloudSpec({version:1,proposal:result.proposal,locks:context.locks,grounding:result.grounding},context.units,'prompt');
         } catch (error) {
           const finding = error instanceof Error ? error.message : 'The proposed geometry could not be developed.';
           model = models.complex;
           result = await callModel(env.AI,model,schema,planPrompt(context,{
             proposal:result.proposal,findings:[finding],
-          },method),[],2100,reserve,observe);
+          },method,decision.checks),[],2100,reserve,observe);
           try {
+            checkBrief(result.proposal,decision.checks);
             buildCloudSpec({version:1,proposal:result.proposal,locks:context.locks,grounding:result.grounding},context.units,'prompt');
           } catch (repairError) {
             throw new RequestError(422, repairError instanceof Error ? repairError.message :
               'The proposal needs different measurements or a supported sewing interface.');
           }
         }
-        const ticket = await budget.issue(owner, await planHash(result.proposal));
+        const ticket = await budget.issue(owner, await planHash(result.proposal),0,JSON.stringify(decision.checks));
         return json({ stage:'plan', model: model.id, result, ticket });
       }
 
-      const round = await budget.claim(data.ticket, owner, await planHash(data.proposal));
-      if (round === null) throw new RequestError(409, 'This design review has expired or already run.');
+      const phase = await budget.claim(data.ticket, owner, await planHash(data.proposal));
+      if (phase === null) throw new RequestError(409, 'This design review has expired or already run.');
+      const {round, checks} = phase;
+      const constraints = JSON.parse(checks);
       const model = models.vision;
       const result = await callModel(env.AI, model, reviewerOutput, reviewPrompt(data.context, data.proposal, data.renders.length),
         [...data.renders, ...data.photos], 500, reserve, observe);
@@ -127,13 +145,14 @@ export default {
       let replacement: Proposal | undefined;
       try {
         const correction = await callModel(env.AI, models.complex, planForMethod(data.proposal.shape.kind),
-          planPrompt(data.context, { proposal: data.proposal, findings: result.findings },data.proposal.shape.kind),
+          planPrompt(data.context, { proposal: data.proposal, findings: result.findings },data.proposal.shape.kind,constraints),
           [], 2100, reserve, observe);
+        checkBrief(correction.proposal,constraints);
         replacement = correction.proposal;
       } catch {
         console.log(JSON.stringify({ event: 'design-correction-unavailable' }));
       }
-      const ticket = replacement ? await budget.issue(owner, await planHash(replacement), 1) : undefined;
+      const ticket = replacement ? await budget.issue(owner, await planHash(replacement),1,checks) : undefined;
       return json({ stage:'review', result, model: model.id, replacement, ticket });
     } catch (error) {
       if (error instanceof RequestError) return json({ error: error.message }, error.status);

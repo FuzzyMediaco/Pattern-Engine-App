@@ -1,0 +1,12 @@
+realistic {"status":"drafted","height":304.8,"pieces":26,"attachments":16,"turningGapMm":82.55,"maximumSeamDeltaMm":0}
+cartoon {"status":"drafted","height":304.8,"pieces":28,"attachments":16,"turningGapMm":80,"maximumSeamDeltaMm":0}
+long {"status":"drafted","height":304.8,"pieces":26,"attachments":16,"turningGapMm":82.55,"maximumSeamDeltaMm":0}
+photoNormalized {"status":"rejected","reason":"Arm 1 needs more stitching room next to its attachment. Move it toward the center or widen the bottom section."}
+fantasy {"status":"rejected","reason":"root1 needs more stitching room next to its attachment. Move it toward the center or widen the bottom section."}
+enclosure {"status":"drafted","height":304.8,"pieces":4,"attachments":0,"turningGapMm":80,"maximumSeamDeltaMm":0}
+photoRepair {"status":"drafted","height":304.8,"pieces":26,"attachments":16,"turningGapMm":75,"maximumSeamDeltaMm":0}
+fantasyRepair {"status":"rejected","reason":"root1 needs more stitching room next to its attachment. Move it toward the center or widen the bottom section."}
+coverRepair {"status":"drafted","height":304.8,"pieces":3,"attachments":0,"maximumSeamDeltaMm":0}
+cartoonReview {"status":"no-plan"}
+cartoonIntake {"status":"no-plan"}
+cartoonRepair {"status":"drafted","height":304.8,"pieces":28,"attachments":16,"turningGapMm":80,"maximumSeamDeltaMm":0}
