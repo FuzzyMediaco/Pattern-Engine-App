@@ -1,18 +1,15 @@
 import type { UniversalPatternBundle } from '../types/pattern';
 import type { StudioSession } from '../ai/plans';
 
-// undefined preserves the existing owner/standalone library. null refuses a
-// member library whose server-issued identity is absent or malformed.
+// The owner retains the original library. Members use a server-issued workspace ID.
 export type LibraryWorkspace = string | undefined | null;
 export function libraryWorkspace(
   session: Pick<StudioSession, 'workspaceId' | 'legacyWorkspace' | 'account'>,
 ): LibraryWorkspace {
-  if (session.account?.role === 'owner') return undefined;
-  if (session.workspaceId === undefined && !session.legacyWorkspace && !session.account)
-    return undefined;
+  if (!session.account) return null;
+  if (session.account.role === 'owner') return undefined;
   const id = session.workspaceId;
   if (typeof id !== 'string' || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id)) return null;
-  if (session.account === null && session.legacyWorkspace === true) return undefined;
   return id.toLowerCase();
 }
 function libraryName(workspace: LibraryWorkspace) {

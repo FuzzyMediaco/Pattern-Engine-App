@@ -443,7 +443,7 @@ with zipfile.ZipFile(
     rows = [
         "# Pattern Engine actual assembly and cutting files",
         "",
-        "Unzip this folder. To reopen a design, open the Pattern Engine Library, choose Import project, and select its pattern.json. Open Assembly in Studio to rotate the pieces. The project, SVG and PDF can all be used offline.",
+        "Unzip this folder. Sign in to the Pattern Engine website, open Library, choose Import project and select pattern.json. Open Assembly to rotate the pieces. You can view and print the exported PDF and SVG on your device.",
         "",
         "Each PDF contains its registration and calibration marks. Print at 100% scale on the stated A0 paper and measure the test square. Studio can re-export the same project on A4 or Letter. These are digital trials. Make a toile or stuffed sample before using final fabric.",
         "",

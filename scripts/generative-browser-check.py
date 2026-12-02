@@ -1,8 +1,10 @@
-"""Exercise actual design revisions, offline exports, mobile controls, and a blocked Worker."""
+"""Exercise actual design revisions, hosted exports, mobile controls, and a blocked Worker."""
 import argparse
 import json
 import subprocess
 from pathlib import Path
+
+from hosted_studio_fixture import open_studio
 
 import fitz
 from playwright.sync_api import expect, sync_playwright
@@ -66,15 +68,14 @@ def run(browser, target, folder, viewport, theme, photo, detailed, block_workers
     width, height = viewport
     folder.mkdir(exist_ok=True, parents=True)
     ctx = browser.new_context(viewport={'width':width,'height':height},color_scheme=theme,
-                              reduced_motion='reduce', accept_downloads=True, offline=True)
+                              reduced_motion='reduce', accept_downloads=True, service_workers='block')
     if block_workers:
         ctx.add_init_script("window.Worker = class { constructor() { throw new DOMException('Worker refused for this test', 'SecurityError'); } };")
     page = ctx.new_page()
     page.set_default_timeout(20000)
-    external, errors = [], []
-    page.on('request',lambda r: external.append(r.url) if r.url.startswith(('http://','https://')) else None)
+    errors = []
     page.on('pageerror',lambda error: errors.append(str(error)))
-    page.goto(target,wait_until='domcontentloaded')
+    external = open_studio(page, target)
     nav=page.get_by_role('navigation',name='Mobile navigation' if width<768 else 'Main navigation')
     textbox=page.get_by_role('textbox',name='Project description')
     textbox.wait_for()
@@ -158,7 +159,7 @@ def run(browser, target, folder, viewport, theme, photo, detailed, block_workers
         page.get_by_text('needs its own engineered structure',exact=False).wait_for()
         assert not page.get_by_role('button',name='Preview pattern',exact=True).count()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
-    assert not page.evaluate('navigator.onLine')
+    assert page.evaluate('navigator.onLine')
     assert not external,external
     assert not errors,errors
     ctx.close()
@@ -173,12 +174,12 @@ def run(browser, target, folder, viewport, theme, photo, detailed, block_workers
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('html',type=Path)
+    parser.add_argument('url', help='Local studio website URL')
     parser.add_argument('--photo',type=Path)
     parser.add_argument('--out',type=Path,required=True)
     parser.add_argument('--quick',action='store_true')
     args=parser.parse_args()
-    target=args.html.resolve(strict=True).as_uri()
+    target=args.url
     if not args.photo:
         # Original synthetic screenshot with an intentionally ambiguous subject.
         args.out.mkdir(exist_ok=True,parents=True)
@@ -199,5 +200,5 @@ if __name__=='__main__':
             matrix += [(390,844,'light',False),(1440,900,'light',False),(1440,900,'dark',False)]
         for w,h,theme,detailed in matrix:
             run(browser,target,args.out/(str(w)+'-'+theme),(w,h),theme,args.photo,detailed,True)
-            print(str(w)+'px '+theme+' passed the offline conversation and exports',flush=True)
+            print(str(w)+'px '+theme+' passed the signed-in conversation and exports',flush=True)
         browser.close()

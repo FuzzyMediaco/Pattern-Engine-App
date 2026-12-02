@@ -3,11 +3,12 @@ import argparse
 from pathlib import Path
 import wave
 from playwright.sync_api import sync_playwright, expect
+from hosted_studio_fixture import open_studio
 
 parser=argparse.ArgumentParser()
 parser.add_argument('base_url')
 parser.add_argument('--audio',required=True,type=Path)
-parser.add_argument('--chromium',default='/usr/bin/chromium')
+parser.add_argument('--chromium',type=Path,help='Use the provided browser executable')
 args=parser.parse_args()
 token='voice-only-test-pass-never-sent-outside-this-test'
 photo=Path('docs/qa/cloud-design/synthetic-reference.jpg')
@@ -36,7 +37,7 @@ with sync_playwright() as playwright:
         route.fulfill(json={'stage':'plan','model':'fixture-model','result':{'kind':'question','message':'What arm length would you like?',
             'choices':[],'grounding':{'observations':[],'uncertainties':[]}}})
     page.route('**/api/design/status',status);page.route('**/api/design/transcribe',audio);page.route('**/api/design',design)
-    page.goto(args.base_url)
+    unexpected=open_studio(page,args.base_url)
     tools=page.locator('details.intake-tools')
     tools.locator('summary').first.click()
     page.get_by_label('Studio trial pass').fill(token)
@@ -65,5 +66,6 @@ with sync_playwright() as playwright:
         page.wait_for_function('() => document.body.innerText.includes("What arm length would you like?")')
         assert net==['audio','design']
         net.clear()
+    assert not unexpected,unexpected
     browser.close()
-print('Browser decoded a real file, obtained separate audio/photo consent and supplied editable text to both design services.')
+print('After sign-in, the browser decoded the file, obtained separate audio and photo consent, and supplied editable text to both test services.')

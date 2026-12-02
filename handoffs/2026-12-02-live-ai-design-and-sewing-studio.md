@@ -1,5 +1,7 @@
 # Live Claude design, sewing and paid-provider release handoff
 
+This handoff records the earlier private provider trial. The hosted website now requires an authenticated account, and the private backend is reached through the production Worker’s service binding. See the [current operations guide](../docs/ops/provider-trial-cutover.md).
+
 December 2, 2026. Canonical repository [FuzzyMediaco/Pattern-Engine-App](https://github.com/FuzzyMediaco/Pattern-Engine-App). Use the [release PR](https://github.com/FuzzyMediaco/Pattern-Engine-App/pull/4) on `codex/cloud-generative-design`. PR #2 is merged. Prior work and real Android Downloads results are recorded in the [previous handoff](2026-12-02-dual-provider-studio-and-pattern-gallery.md). Implementation checkpoint `c85304e` follows `35cd96a`.
 
 ## Owner's objectives and release conditions

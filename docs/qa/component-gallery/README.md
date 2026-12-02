@@ -1,6 +1,6 @@
 # Component drafting gallery
 
-The workbench demonstration starts with a measured 280 mm to 170 mm tapered wall with 240 mm axial length and a separate round cap. The standalone edition was also exercised without a network.
+The workbench demonstration starts with a measured 280 mm to 170 mm tapered wall with 240 mm axial length and a separate round cap. The original screenshots are from the earlier release. The current reproduction checks run against the signed-in website.
 
 | Stage | Desktop light | Desktop dark | Phone light | Phone dark |
 | --- | --- | --- | --- | --- |
@@ -17,7 +17,8 @@ npm ci
 python3 -m pip install -r scripts/requirements-campaign.txt
 python3 -m playwright install chromium firefox
 npm run build
-python3 scripts/component-preview-check.py dist/Pattern-Engine.html --out artifacts/component-lab/ui
+# Start npm run preview in a second terminal before the browser check.
+python3 scripts/component-preview-check.py http://localhost:3000/ --out artifacts/component-lab/ui
 for paper in letter a4 a0; do
   npm run campaign -- --fixture-file docs/qa/component-lab-fixtures.json --paper "$paper" \
     --skip-sweep --strict --output "artifacts/component-lab/$paper" \

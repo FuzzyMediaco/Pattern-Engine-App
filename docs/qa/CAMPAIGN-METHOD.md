@@ -1,4 +1,6 @@
-# Reproducing the offline campaign
+# Reproducing the drafting campaign
+
+This isolated engineering fixture exercises the geometry and print engines with networking disabled. The user-facing studio requires the website and a verified account session.
 
 The 50 fixed briefs span six categories and 31 construction families. Bodies A and B have independent measurements. Lengths are in millimetres and shoulder slope is in degrees. Each of the first 18 briefs is drafted twice, once per body. Each phase runs 68 cases. The report identifies every repeated construction by its ID. Some rows are variants of one design, such as three circle ratios or three tote configurations.
 

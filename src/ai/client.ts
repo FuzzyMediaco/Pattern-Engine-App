@@ -1,7 +1,7 @@
 import { designProviderSchema, type DesignProvider, planReplySchema, guideReplySchema, reviewReplySchema, type Axis, type Context, type DesignRequest, type SavedDesign, type VisionImage } from './protocol';
 import type { ConfirmedDraftSpec, IntakeMessage, UnitSystem } from '../types/pattern';
 
-export const canUseCloud = () => !import.meta.env.VITE_PORTABLE && /^https?:$/.test(window.location.protocol);
+export const canUseCloud = () => /^https?:$/.test(window.location.protocol);
 
 export const providerNames: Record<DesignProvider, string> = {
   anthropic: 'Anthropic', openai: 'OpenAI', cloudflare: 'Cloudflare',
@@ -14,10 +14,10 @@ export interface CloudStatus {
   transcriptionAvailable?:boolean;
   legacyCloudflare?: boolean;
 }
-export const offlineStatus: CloudStatus = {providers: [], pausedProviders: [], trialAvailable: false};
+export const unavailableCloudStatus: CloudStatus = {providers: [], pausedProviders: [], trialAvailable: false};
 
 export async function cloudStatus(signal: AbortSignal, trialPass?: string): Promise<CloudStatus> {
-  if (!canUseCloud()) return offlineStatus;
+  if (!canUseCloud()) return unavailableCloudStatus;
   const response = await fetch('/api/design/status', {
     cache: 'no-store', redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
     headers: trialPass ? {Authorization: 'Bearer ' + trialPass} : {},

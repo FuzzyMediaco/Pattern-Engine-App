@@ -4,8 +4,9 @@
 .account-wordmark{width:180px;height:auto;margin-bottom:36px;display:block}
 .account-entry h1,.account-dialog h2{font-family:var(--font-display);font-weight:650;line-height:1.15;letter-spacing:-.035em}
 .account-entry h1{font-size:clamp(1.9rem,5vw,2.35rem);margin:0 0 12px}
-.account-muted,.account-members span,.account-offers span,.account-dialog-heading p,.account-offline{color:var(--mauve-muted)}
+.account-muted,.account-members span,.account-offers span,.account-dialog-heading p{color:var(--mauve-muted)}
 .account-entry-card>p,.account-plans>p{line-height:1.5}
+.account-entry-card>p[role=alert]{margin-bottom:16px}
 .account-form{display:grid;gap:17px;margin:26px 0 15px}
 .account-form label,.account-search label{display:grid;gap:6px;font-size:.88rem;font-weight:600}
 .account-form input,.account-search input{width:100%;min-height:44px;padding:9px 12px;border:1px solid var(--mauve-border);border-radius:8px;color:var(--mauve-ink);background:var(--mauve-surface);font-size:1rem;font-weight:400}
@@ -16,9 +17,8 @@
 .account-primary{background:var(--mauve-accent-deep);color:#fff}
 .account-secondary,.account-launch{background:var(--mauve-surface);color:var(--mauve-ink);border:1px solid var(--mauve-border)}
 .account-dialog button:disabled,.account-entry button:disabled{cursor:default;opacity:.6}
-.account-link,.account-offline{display:inline-block;text-decoration:underline;text-underline-offset:.2em;cursor:pointer}
+.account-link{display:inline-block;text-decoration:underline;text-underline-offset:.2em;cursor:pointer}
 .account-link{color:var(--mauve-accent-deep);font-weight:600}
-.account-offline{display:block;width:fit-content;margin-top:24px;font-size:.82rem}
 .account-error{color:var(--mauve-ink);border-inline-start:3px solid var(--mauve-accent);padding-inline-start:10px;font-size:.9rem}
 .account-launch{display:inline-flex;align-items:center;gap:6px;border-radius:8px;padding:6px 10px;font-size:.8rem;min-height:34px}
 .account-dialog{position:fixed;margin:auto;padding:24px;width:min(590px,calc(100vw - 28px));max-height:90dvh;overflow:auto;overscroll-behavior:contain;border:1px solid var(--mauve-border);border-radius:16px;background:var(--mauve-surface);box-shadow:0 24px 90px #271c243b}

@@ -17,7 +17,7 @@ The voice, image and bomber cases used hosted commit `7746dc3bb218ca32ad7ab37b76
 
 ## Interactive checks
 
-The offline test imports the original published bomber, bridal slip and blazer. It opens Construction and Worn drape views, selects a known sewing operation, matches both visible piece-and-copy identifiers to the recorded construction graph, and walks the registered seam using the keyboard. For each garment it exports the actual A0 sheets and sewing guide, measures true scale, checks cut paths against the published files, looks for the selected operation in the printed instructions, and resolves every tile-map PDF annotation to the printed destination. The bomber also exercises the paginated A4 map. [Reproducible browser and PDF checker](../../../scripts/verify-garment-studio.py) · [Garment construction and fit checks](../garment-fit/README.md)
+The signed-in website test imports the original published bomber, bridal slip and blazer. It opens Construction and Worn drape views, selects a known sewing operation, matches both visible piece-and-copy identifiers to the recorded construction graph, and walks the registered seam using the keyboard. For each garment it exports the actual A0 sheets and sewing guide, measures true scale, checks cut paths against the published files, looks for the selected operation in the printed instructions, and resolves every tile-map PDF annotation to the printed destination. The bomber also exercises the paginated A4 map. [Reproducible browser and PDF checker](../../../scripts/verify-garment-studio.py) · [Garment construction and fit checks](../garment-fit/README.md)
 
 [Bomber before, construction and worn views](bomber-views.webp) · [Bridal slip before, construction and worn views](wedding-dress-views.webp)
 

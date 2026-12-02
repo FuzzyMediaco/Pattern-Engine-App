@@ -1,18 +1,17 @@
-"""Exercise the real component editor in the standalone studio with network access disabled."""
+"""Exercise the real component editor in the authenticated website."""
 
 import argparse
 from pathlib import Path
+
+from hosted_studio_fixture import open_studio
 
 from playwright.sync_api import sync_playwright
 
 
 def check(page, target, out, width, theme):
     errors = []
-    requests = []
     page.on('pageerror', lambda error: errors.append(str(error)))
-    page.on('request', lambda request: requests.append(request.url)
-            if request.url.startswith(('https://', 'http://')) else None)
-    page.goto(target, wait_until='domcontentloaded')
+    requests = open_studio(page, target)
     page.get_by_role('textbox', name='Project description').fill(
         'Tapered cover large diameter 28 cm small diameter 17 cm axial length 24 cm'
     )
@@ -53,18 +52,18 @@ def check(page, target, out, width, theme):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('html', type=Path, help='Path to the built Pattern-Engine.html')
+    parser.add_argument('url', help='Local studio website URL')
     parser.add_argument('--out', required=True, type=Path)
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    target = args.html.resolve(strict=True).as_uri()
+    target = args.url
     with sync_playwright() as playwright:
         browser = playwright.firefox.launch()
         for width, height in [(390, 844), (1440, 900)]:
             for theme in ['light', 'dark']:
-                context = browser.new_context(offline=True, viewport={'width': width, 'height': height},
+                context = browser.new_context(service_workers='block', viewport={'width': width, 'height': height},
                                               color_scheme=theme, accept_downloads=True)
                 check(context.new_page(), target, args.out, width, theme)
                 context.close()
-                print(f'{width}px {theme}: draft, physical download and edit/undo passed offline', flush=True)
+                print(f'{width}px {theme}: draft, physical download and edit/undo passed', flush=True)
         browser.close()
