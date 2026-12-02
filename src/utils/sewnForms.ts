@@ -1,4 +1,5 @@
 import {catalogStitches} from './catalogAssembly';
+import {blazerStitches} from './blazerAssembly';
 import {garmentStitches} from './garmentAssembly';
 import { stuffedLoftPoint } from '../local/developable/stuffedLoft';
 import { embroideryOnLoft } from '../local/developable/embroidery';
@@ -244,6 +245,8 @@ export function sewnDetails(
 ): THREE.BufferGeometry[] {
   const stitches = catalogStitches(pattern,piece,unit);
   if (stitches) return stitches;
+  const blazer = blazerStitches(pattern,piece,unit);
+  if (blazer) return blazer;
   const garment = garmentStitches(pattern,piece,unit,relaxedElastic);
   if (garment) return garment;
   const spec = pattern.draftSpec;

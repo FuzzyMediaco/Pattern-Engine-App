@@ -4,6 +4,7 @@ import {suggestUndersideColor} from '../local/contrastFabric';
 import { attachPatchPocket } from '../local/developable/patchPocket';
 import { garmentDesign } from '../local/developable/garments';
 import { blocks } from './garmentPlan';
+import { applySilhouette } from './plushSilhouette';
 import { limbFootprint, footprintsOverlap, packCurlDirections } from './appendageLayout';
 import {locateFrontPosition,measureFacePosition} from '../local/developable/facePlacement';
 import { embroideryOnLoft } from '../local/developable/embroidery';
@@ -288,9 +289,10 @@ export function describeCloudRevision(previous: Proposal, next: Proposal, units:
 
 /** Check measurable design intent independently of whether the sewing graph
  * is valid. An otherwise printable plan can still miss its brief. */
-export function checkBrief(plan: Proposal, checks: BriefChecks) {
+export function checkBrief(plan: Proposal, checks: BriefChecks, locks:SavedDesign['locks']={}) {
   const {height,width} = plan.dimensions;
   const shape = plan.shape;
+  applySilhouette(plan,checks,locks,surfaceLoft,false);
   if (checks.minWidthToHeight !== undefined && width/height + 1e-9 < checks.minWidthToHeight)
     throw Error('The proposed body is narrower than the interpreted brief. Its width must be at least '+checks.minWidthToHeight+' times its height.');
   if (shape.kind === 'surface') {
@@ -507,6 +509,14 @@ export function checkRevisionPlausibility(plan: Proposal, prior: Proposal | unde
     if (previous && limb.reach > previous.reach*2 + 1e-7)
       throw Error(limb.name+' grew to more than twice its previous length without a requested measurement. Use a moderate change or ask for the desired length.');
   }
+}
+
+export function reconcilePlushSilhouette(plan:Proposal, checks:BriefChecks,locks:SavedDesign['locks'],request:string) {
+  if(plan.shape.kind!=='surface'||!(checks.broadRoundBody||checks.thickLimbs||checks.inwardLimbTips))return [];
+  const candidate=structuredClone(plan);
+  const changes=applySilhouette(candidate,checks,locks,surfaceLoft,true,request);
+  if(changes.length){plan.shape=candidate.shape;plan.dimensions=candidate.dimensions;}
+  return changes;
 }
 
 /** Apply explicit design choices and widen only an unconfirmed body width. */

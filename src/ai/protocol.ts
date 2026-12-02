@@ -127,6 +127,7 @@ const briefChecksSchema = z.object({
   pairedEyes: z.boolean().optional(),
   hasSmile: z.boolean().optional(),
   roundEnds: z.boolean().optional(),
+  broadRoundBody:z.boolean().optional(), thickLimbs:z.boolean().optional(), inwardLimbTips:z.boolean().optional(),
   contrastUnderside: z.boolean().optional(),
   externalPocket:z.boolean().optional(),
   enclosureBase: z.enum(['open','filled']).optional(),

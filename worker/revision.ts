@@ -2,7 +2,7 @@ import { z } from 'zod';
 import {suggestUndersideColor} from '../src/local/contrastFabric';
 import {measureFacePosition} from '../src/local/developable/facePlacement';
 import {embroideryOnLoft} from '../src/local/developable/embroidery';
-import { checkBrief, checkRevisionPlausibility, reconcileEyePair, buildCloudSpec, restoreUnrequestedBodyDimensions } from '../src/ai/compile';
+import { checkBrief, reconcilePlushSilhouette, checkRevisionPlausibility, reconcileEyePair, buildCloudSpec, restoreUnrequestedBodyDimensions } from '../src/ai/compile';
 import { explicitBriefChecks, preservePreviousChecks } from '../src/ai/briefConstraints';
 import { planResponseSchema, proposalSchema, type BriefChecks, type Context, type Proposal } from '../src/ai/protocol';
 
@@ -273,14 +273,18 @@ export async function planRevision(context: Context, infer: (prompt:ModelPrompt)
         }
       }
     }
+    const committed={...prior.locks,...context.locks};
+    // Preserve every previous body dimension on a limb-only edit. A new
+    // explicit request for both breadth and a round body may change the shape.
+    registration.push(...reconcilePlushSilhouette(proposal,checks,committed,context.request));
     checkRevisionPlausibility(proposal,prior.proposal,context.request);
     let faceFinding:string|undefined;
-    try { checkBrief(proposal,checks); }
+    try { checkBrief(proposal,checks,committed); }
     catch (error) {
       if (!(error instanceof Error) || !error.message.startsWith('Place one visible eye on each side')) throw error;
       if (/\b(?:align|symmetric|symmetrical|matched|matching|evenly|symmetry)\b/i.test(context.request)) {
         faceFinding=reconcileEyePair(proposal,checks);
-        checkBrief(proposal,checks);
+        checkBrief(proposal,checks,committed);
       } else {
         // An unrelated edit to an older asymmetric face should retain that
         // choice. Announce the inherited discrepancy rather than moving it.
@@ -288,7 +292,7 @@ export async function planRevision(context: Context, infer: (prompt:ModelPrompt)
         try {checkBrief(prior.proposal,{pairedEyes:true});}
         catch {faceFinding='The existing eye placement is asymmetric. Ask to align the pair to change its placement.';}
         if (!faceFinding) throw error;
-        checkBrief(proposal,{...checks,pairedEyes:false});
+        checkBrief(proposal,{...checks,pairedEyes:false},committed);
       }
     }
     const locks = {...prior.locks,...context.locks};

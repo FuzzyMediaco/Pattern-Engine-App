@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {DOMImplementation,DOMParser,XMLSerializer} from '@xmldom/xmldom';
 import {buildCloudSpec} from '../src/ai/compile';
+import {sewingEvidence} from '../src/ai/sewingEvidence';
 import {proposalSchema} from '../src/ai/protocol';
 import {draftLocalPattern} from '../src/local/construction';
 import {measureRef} from '../src/local/constructionGraph';
@@ -49,6 +50,17 @@ test('a mixed-material eight-limb upright design walks every root quarter and re
   assert.deepEqual(exportBlockers(bundle),[]);
   assert.equal(bundle.pieces.length,42);
   const design=spec.componentDesign!;
+  const shape=sewingEvidence(bundle)!.stuffedShape!;
+  assert.equal(shape.limbs.length,8);
+  assert.equal(shape.rings.at(-1)!.aboveBaseMm,304.8);
+  for (const limb of shape.limbs) {
+    assert.equal(limb.tipTangentDegreesFromOutward,70);
+    assert.equal(limb.plane,'upright');
+    const form=design.panels.find(p=>p.id===limb.representativePiece)!.form;
+    if(form.kind!=='swept-appendage')throw Error('Expected an actual quarter');
+    // Four sewn quarter-circle ends form a circumference at the tip base.
+    assert.ok(Math.abs(4*walked(form,'tip')/Math.PI-limb.tipBaseRoundDiameterMm* Math.PI/2)<.15);
+  }
   const attachments=design.joins.filter(j=>j.a.window?.part.endsWith('quarter'));
   assert.equal(attachments.length,32);
   for(const j of attachments){

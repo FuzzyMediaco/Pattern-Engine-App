@@ -1,0 +1,40 @@
+{
+  "brief": "Draft a tailored wool two-button blazer with a lapel, two-piece sleeves and welt pocket construction using the supported blazer foundation. Use its reference sample block A for a test garment and identify all assumed measurements.",
+  "provider": "anthropic",
+  "model": "claude-sonnet-5-5",
+  "outcome": "drafted",
+  "review": {
+    "status": "passed",
+    "findings": [
+      "Front view shows a navy wool blazer with a notched lapel, two buttons on the front closure, a breast welt pocket on the wearer's left chest and long set-in sleeves, which matches the requested two-button tailored blazer.",
+      "The sewing evidence matches the request: two buttons (20 mm display diameter) at the front, a single welt breast pocket, a double welt inside pocket, and two lined hip patch pockets. Main, interfacing and lining groups are present. Hip pockets are not clearly visible in the preview, probably because of dark fabric and lighting, which is a rendering limitation rather than a cutting defect.",
+      "The back view shows a plain back with a center seam and long sleeves; the collar area looks open at the neck with a light facing visible, which is expected for a collar stand viewed from behind. Two-piece sleeve seams are only faintly visible because of the dark color.",
+      "Proportions look plausible for a blazer: the body is moderately fitted, the sleeves reach the hip and the hem sits at hip level. The light edges around the lapel and hem are rendering artifacts from the facing and lining showing through, not defects in the cut.",
+      "Every dimension is an assumed catalog value from reference block A, as the user disclosed, and no locks were set. The visual check cannot confirm fit or physical sewing."
+    ],
+    "correction": "none",
+    "reviewCalls": 1
+  },
+  "print": {
+    "passed": true,
+    "issues": [],
+    "piecesMeasured": 23,
+    "calibration": [
+      {
+        "targetMm": 100.0,
+        "widthMm": 100.0,
+        "heightMm": 100.0,
+        "passed": true
+      },
+      {
+        "targetMm": 101.6,
+        "widthMm": 101.592,
+        "heightMm": 101.593,
+        "passed": true
+      }
+    ],
+    "pageCount": 6
+  },
+  "physicallySewn": false,
+  "briefDiscrepancies": []
+}

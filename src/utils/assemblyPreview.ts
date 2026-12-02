@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {suggestUndersideColor} from '../local/contrastFabric';
 import {pieceFinish,swatchSize,textileAppearance,textileSwatch} from './textileSwatch';
+import {plushCamera} from './plushCamera';
 import { blazerAssembly } from './blazerAssembly';
 import {catalogAssembly} from './catalogAssembly';
 import { garmentAssembly } from './garmentAssembly';
@@ -354,7 +355,7 @@ function drawVisibleStitch(
   }
   ctx.lineWidth = detail ? 2.4 : 0.9;
   ctx.lineCap = 'round';
-  ctx.strokeStyle = detail ? '#34262b' : 'rgba(65, 39, 49, 0.22)';
+  ctx.strokeStyle = detail ? geometry.userData.threadColor ?? '#34262b' : 'rgba(65, 39, 49, 0.22)';
   ctx.stroke();
 }
 
@@ -374,8 +375,9 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
   const plush=design?.fill==='loose-fiber';
   const garment=pattern.draftSpec?.constructionId==='jaeger' ||
     design?.panels.some(panel=>panel.form.kind==='developed-strip');
-  let elevation=plush ? .35 : .24;
-  let azimuth=-.37-(viewIndex*Math.PI)/2;
+  const overview=plushCamera(design);
+  let elevation=plush ? overview.elevation : .24;
+  let azimuth=(plush?-overview.azimuth:-.37)-(viewIndex*Math.PI)/2;
   if(shark && viewIndex===0) { elevation=.20; azimuth=-.30; }
   // The second angle is also sent for visual review. A front/ventral
   // inspection exposes paired fins, tooth rows and the contrast belly.

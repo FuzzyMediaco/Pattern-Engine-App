@@ -2,10 +2,24 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {correctedProposal} from '../worker/reviewCorrection';
+import {reviewPrompt} from '../worker/models';
 import {planRevision} from '../worker/revision';
 import {proposalSchema, type Context} from '../src/ai/protocol';
 
 const load=()=>proposalSchema.parse(JSON.parse(readFileSync('tests/fixtures/claude-octopus-crossing.json','utf8')));
+test('a reviewer can independently check the requested 30 mm pocket change against its actual prior design',()=>{
+  const previous=proposalSchema.parse({version:1,name:'Mixer cover',material:'canvas',color:'#606080',
+    dimensions:{width:380,depth:270,height:240},shape:{kind:'enclosure',silhouette:'rounded',corner:24,
+      contour:[],base:'open',reinforce:false,gap:80,pocket:{widthMm:160,heightMm:110,topInsetMm:30,centerFraction:.5,contrast:true}}});
+  const context:Context={request:'Widen the pocket by 30 mm',units:'mm',locks:previous.dimensions,history:[],
+    prior:{version:1,proposal:previous,locks:previous.dimensions,grounding:{observations:[],uncertainties:[]}}};
+  const revised=structuredClone(previous);
+  if(revised.shape.kind!=='enclosure') throw Error();
+  revised.shape.pocket!.widthMm+=30;
+  const payload=JSON.parse(reviewPrompt(context,revised,2).text);
+  assert.equal(payload.proposal.shape.pocket.widthMm - payload.previousDesign.shape.pocket.widthMm,30);
+  assert.deepEqual(payload.previousDesign.dimensions,payload.proposal.dimensions);
+});
 test('automated visual correction updates just reviewer-named dimensions on the rendered piece and protects the existing body',()=>{
   const rendered=load(),next=structuredClone(rendered);
   if(next.shape.kind!=='surface'||rendered.shape.kind!=='surface')throw Error();

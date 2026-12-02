@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { catalogAnnotation } from '../local/catalogDrawing';
+import { catalogAnnotation, catalogButtonCenters, catalogButtonDisplayDiameterMm } from '../local/catalogDrawing';
 import type { ConstructionRef, PatternPiece, Point2D, UniversalPatternBundle } from '../types/pattern';
 import type { FabricPose } from './sewnForms';
 
@@ -43,7 +43,23 @@ function placements(pattern:UniversalPatternBundle) {
   const shoulderOuter=end(shoulder.a,front), shoulderNeck=end(shoulder.a,front,true);
   const fBox=bounds(front), bBox=bounds(back);
   // Arc distances at the actual waist seams place front, side and back in order.
-  const frontArc=f.x-fBox.left+5, sideArc=r.x-s.x, backArc=b.x-bBox.left;
+  const buttonCenters=catalogButtonCenters(front);
+  const centerFront=buttonCenters[0]?.x ?? fBox.left-5;
+  const centerBackSeam=refs('shell centre-back seam above vent');
+  const centerBack=centerBackSeam ? end(centerBackSeam.a,back,true).x : bBox.left;
+  const centerRef=centerBackSeam?.a;
+  const centerCurve=centerRef?.kind==='rim'
+    ? [end(centerRef,back),...back.verticesMm.slice(Math.ceil(centerRef.start),Math.floor(centerRef.end)+1),end(centerRef,back,true)]
+      .sort((a,b)=>a.y-b.y) : [];
+  const centerAt=(y:number)=>{
+    if (!centerCurve.length) return centerBack;
+    const i=centerCurve.findIndex(point=>point.y>=y);
+    if (i<0) return centerCurve.at(-1)!.x;
+    if (i===0) return centerCurve[0].x;
+    const a=centerCurve[i-1],b=centerCurve[i];
+    return a.x+(b.x-a.x)*(y-a.y)/(b.y-a.y);
+  };
+  const frontArc=f.x-centerFront, sideArc=r.x-s.x, backArc=b.x-centerBack;
   const halfCirc=frontArc+sideArc+backArc;
   if(halfCirc<100 || !sizes.shoulderToShoulder) return;
   const shoulderWidth=sizes.shoulderToShoulder;
@@ -77,7 +93,7 @@ function placements(pattern:UniversalPatternBundle) {
         x+=1.83*distance*nx; y+=1.83*distance*ny; raised=distance*.29;
       }
     }
-    const point=body(x-fBox.left+5,y,layer);
+    const point=body(x-centerFront,y,layer);
     point.z+=raised;
     return point;
   };
@@ -92,7 +108,7 @@ function placements(pattern:UniversalPatternBundle) {
   for(const [name,inset] of [['Side',0],['Side lining',-6]] as const)
     maps.set(name,p=>body(frontArc+p.x-s.x,p.y-s.y+f.y,inset));
   for(const [name,inset] of [['Back',0],['Back lining',-6]] as const)
-    maps.set(name,p=>body(frontArc+sideArc+b.x-p.x,p.y-b.y+f.y,inset));
+    maps.set(name,p=>body(frontArc+sideArc+backArc*(b.x-p.x)/(b.x-centerAt(p.y)),p.y-b.y+f.y,inset));
   for(const [child,parent,id] of [['Front canvas','Front','left front canvas shoulder basting'],
     ['Chest Piece','Front canvas','left chest shield shoulder basting']] as const) {
     const seam=refs(id), a=get(child), t=get(parent), parentMap=maps.get(parent);
@@ -176,10 +192,24 @@ function placements(pattern:UniversalPatternBundle) {
   if(patch && pocket && pocketLining) {
     const placement=end(patch.b,front),bb=bounds(pocket),liningBox=bounds(pocketLining);
     const turnover=Math.max(0,(bb.bottom-bb.top-liningBox.bottom+liningBox.top)/2);
-    for(const [name,box,fold] of [['Pocket',bb,turnover],['Pocket Lining',liningBox,0]] as const)
-      maps.set(name,p=>frontMap({x:placement.x+p.x-box.left,y:placement.y+Math.abs(p.y-box.top-fold)},name==='Pocket'?5:3,false));
+    maps.set('Pocket',p=>frontMap({x:placement.x+p.x-bb.left,y:placement.y+Math.abs(p.y-bb.top-turnover)},5,false));
+    maps.set('Pocket Lining',p=>frontMap({x:placement.x+p.x-liningBox.left,y:placement.y+turnover+p.y-liningBox.top},2,false));
   }
-  for(const [name,id,inset] of [['Chest Pocket Welt','Breast welt lower lip',4],['Chest Pocket Bag','Breast bag upper lip',-8],
+  const welt=get('Chest Pocket Welt'), lip=refs('Breast welt lower lip'), folded=refs('Breast welt folded return');
+  if (welt && lip?.b.kind==='line' && folded) {
+    // Both long cut edges stitch into one sloping opening, and the welt folds
+    // halfway between those edges. Keep both lips on the registered seam.
+    const start=end(lip.a,welt), finish=end(lip.a,welt,true);
+    const backEdge=end(folded.a,welt);
+    const intoHost=align([start,finish],[end(lip.b,front),end(lip.b,front,true)]);
+    const depth=Math.abs(backEdge.y-start.y);
+    maps.set(welt.name,p=>{
+      const across=Math.abs(p.y-start.y);
+      const rise=Math.min(across,depth-across);
+      return frontMap(intoHost({x:p.x,y:start.y-rise}),4+.08*rise,false);
+    });
+  }
+  for(const [name,id,inset] of [['Chest Pocket Bag','Breast bag upper lip',-8],
     ['Inner Pocket Bag','Inside bag end at slit 1',-9],['Inner Pocket Welt','Inside welt 1 lip',-7]] as const) {
     const piece=get(name),seam=refs(id); if(!piece||!seam||seam.b.kind!=='line') continue;
     const anchor=end(seam.b,front),bb=bounds(piece);
@@ -189,6 +219,46 @@ function placements(pattern:UniversalPatternBundle) {
 }
 
 const cache=new WeakMap<UniversalPatternBundle,ReturnType<typeof placements>>();
+/** Hanger-view hardware is a nominal 20 mm button. Position and spacing are
+ * taken from the printed center marks; select the actual button at fitting. */
+export function blazerStitches(pattern:UniversalPatternBundle,piece:PatternPiece,unit:number) {
+  if (pattern.draftSpec?.constructionId!=='jaeger' || !['Front','Chest Pocket Welt'].includes(piece.name)) return;
+  if (!cache.has(pattern)) cache.set(pattern,placements(pattern));
+  const mount=cache.get(pattern)?.get(piece.name);
+  if (!mount) return [];
+  if (piece.name==='Chest Pocket Welt') {
+    const joins=pattern.constructionGraph?.sizes[0]?.joins;
+    const first=joins?.find(j=>j.id==='Breast welt lower lip'),second=joins?.find(j=>j.id==='Breast welt folded return');
+    if (!first || !second) return [];
+    const a=end(first.a,piece),b=end(first.a,piece,true),y=(a.y+end(second.a,piece).y)/2;
+    const crease=Array.from({length:25},(_,i)=>mount({x:a.x+(b.x-a.x)*i/24,y}).add(new THREE.Vector3(0,0,.8)).multiplyScalar(unit));
+    const line=new THREE.BufferGeometry().setFromPoints(crease);
+    // The folded top edge catches a narrow highlight in both preview engines.
+    line.userData.threadColor=new THREE.Color(pattern.primaryColor).lerp(new THREE.Color('#c1b3ad'),.2).getStyle();
+    return [line];
+  }
+  return catalogButtonCenters(piece).flatMap(mark=>{
+    const radius=catalogButtonDisplayDiameterMm/2;
+    const anchor=mount(mark);
+    const x=mount({x:mark.x+1,y:mark.y}).sub(anchor).normalize();
+    const up=mount({x:mark.x,y:mark.y-1}).sub(anchor);
+    up.addScaledVector(x,-up.dot(x)).normalize();
+    const normal=x.clone().cross(up).normalize();
+    const point=(a:number,b:number,lift:number)=>anchor.clone().addScaledVector(x,a).addScaledVector(up,b)
+      .addScaledVector(normal,lift).multiplyScalar(unit);
+    const line=(samples:THREE.Vector3[],color:string)=>{
+      const shape=new THREE.BufferGeometry().setFromPoints(samples);
+      shape.userData.threadColor=color;
+      return shape;
+    };
+    const fill=Array.from({length:145},(_,i)=>{
+      const t=i/144,turn=t*2*Math.PI*8;
+      return point(radius*t*Math.cos(turn),radius*t*Math.sin(turn),3.5+1.2*(1-t*t));
+    });
+    const rim=Array.from({length:41},(_,i)=>point(radius*Math.cos(i*Math.PI/20),radius*Math.sin(i*Math.PI/20),4.5));
+    return [line(fill,'#51443b'),line(rim,'#a08b75'),line([point(-2,-2,5),point(2,2,5)],'#221c1a')];
+  });
+}
 /** Preposition real Jaeger pieces for inspection. The seam graph supplies
  * attachment landmarks. This approximate pose does not predict cloth drape. */
 export function blazerAssembly(pattern:UniversalPatternBundle,piece:PatternPiece,unit:number) {
@@ -242,7 +312,8 @@ export function blazerAssembly(pattern:UniversalPatternBundle,piece:PatternPiece
   const seamLineGeometry=new THREE.BufferGeometry().setFromPoints([...points,points[0]].map(p=>position(p).multiplyScalar(unit)));
   const instances:FabricPose[]=Array.from({length:piece.cutQty},(_,index)=>({
     // The two inner welts form the two lips of one pocket on the left facing.
-    position:new THREE.Vector3(0,piece.name==='Inner Pocket Welt' && index===1 ? -(bb.bottom-bb.top)*unit : 0,0),
+    position:new THREE.Vector3(0,piece.name==='Inner Pocket Welt' && index===1 ? -(bb.bottom-bb.top)*unit : 0,
+      piece.name==='Front' && index===0 ? 2.5*unit : 0),
     rotation:new THREE.Euler(),mirrorX:piece.mirror&&piece.name!=='Inner Pocket Welt'&&index%2===1,
     explode:new THREE.Vector3(index%2===0?.14:-.14,.02,piece.fabricZone==='Main'?.12:-.12),
   }));

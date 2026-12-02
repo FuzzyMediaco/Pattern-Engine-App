@@ -46,6 +46,20 @@ test('explicit units establish exact locks and feedback retains them', () => {
   assert.throws(()=>make(surface,300),/changed the confirmed height/);
 });
 
+test('opposite exterior endpoints establish precise axes without locking component distances', () => {
+  const brief = 'Make me a soft tan stuffed octopus, 12 inches from its flat base to the top of its broad, round head.';
+  assert.deepEqual(readLocks(brief), {height:304.8});
+  assert.deepEqual(readLocks('Specify 12 inches base-to-crown.'), {height:304.8});
+  assert.deepEqual(readLocks('From its crown to its base is 12″. Left edge to right edge: 28 cm. Front to back 185 mm.'), {height:304.8,width:280,depth:185});
+  assert.deepEqual(readLocks('Make the pocket 6 inches from left to right. Give each arm 4 inches from base to top.'), {});
+  assert.deepEqual(readLocks('Measure 8 inches from bottom to top of the pocket.'), {});
+  assert.deepEqual(readLocks('The tip is 4 inches from its base to the eye. Leave 30 mm from the base to the seam.'), {});
+  assert.deepEqual(readLocks('About 10 inches from its base to the top.'), {});
+  assert.deepEqual(readLocks('Between 8 and 12 inches from its base to its crown.'), {});
+  assert.deepEqual(readLocks('Its body should measure 10–12 inches from its base to its crown.'), {});
+  assert.deepEqual(readLocks('Make each strap 4 inches from left to right.',make(surface,304.8)), {height:304.8});
+});
+
 test('cross-section and arm data changes cutting geometry, seam measurements, SVG and assembled meshes', () => {
   const revised = structuredClone(surface);
   revised.shape.stations[1][1]=.97;

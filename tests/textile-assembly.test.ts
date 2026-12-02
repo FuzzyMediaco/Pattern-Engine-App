@@ -70,12 +70,21 @@ test('upright cut quarters meet at all four sewn rails, both root banks, and a c
   const {buildCloudSpec}=await import('../src/ai/compile');
   const {proposalSchema}=await import('../src/ai/protocol');
   const {loftRing}=await import('../src/local/developable/loft');
+  const {plushCamera}=await import('../src/utils/plushCamera');
   const proposal=proposalSchema.parse(JSON.parse(readFileSync('tests/fixtures/claude-octopus-crossing.json','utf8')));
   if(proposal.shape.kind!=='surface')throw Error();
   proposal.shape.limbs.forEach(arm=>Object.assign(arm,{curlPlane:'upright',curl:65}));
   const graph=buildCloudSpec({version:1,proposal,locks:{height:304.8},grounding:{observations:[],uncertainties:[]}},'mm','prompt');
   const pattern=draftLocalPattern(graph),design=graph.componentDesign!;
   assert.equal(pattern.validation.passed,true);
+  const ring=loftRing(design.lofts![0],0);
+  const overview=plushCamera(design);
+  for(let i=0;i<ring.length;i++) {
+    const a=ring[i],b=ring[(i+1)%ring.length];
+    const outward=Math.atan2(b[2]-a[2],a[0]-b[0]);
+    const clearance=Math.abs(Math.atan2(Math.sin(outward-overview.azimuth),Math.cos(outward-overview.azimuth)));
+    assert.ok(clearance>18*Math.PI/180,'The first view should see between the eight sewn arm attachments.');
+  }
   const cuts=pattern.pieces.filter(p=>p.pieceKey.startsWith('limb-1-'));
   assert.equal(cuts.length,4);
   const [dl,dr,vl,vr]=['dorsal-left','dorsal-right','ventral-left','ventral-right'].map(id=>{

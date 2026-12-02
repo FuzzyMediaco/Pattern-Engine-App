@@ -1,3 +1,5 @@
+import {SilhouetteConflict} from '../src/ai/plushSilhouette';
+import {reconcilePlushSilhouette} from '../src/ai/compile';
 import {checkStepAnswer,stepAnswerSchema} from '../src/ai/sewingStep';
 import { correctedProposal } from './reviewCorrection';
 import {trialOpening} from './trialTransfer';
@@ -188,18 +190,22 @@ export default {
             if (preserved.length) result.changes = [...preserved,...result.changes].slice(0,6);
             if (normalizeSectionHeights(result.proposal))
               result.changes = ['Adjusted the section heights to the specified body height.', ...result.changes].slice(0,6);
+            const silhouette=reconcilePlushSilhouette(result.proposal,decision.checks,context.locks,context.request);
+            if(silhouette.length)result.changes=[...silhouette,...result.changes].slice(0,6);
             checkRevisionPlausibility(result.proposal,context.prior?.proposal,context.request);
-            checkBrief(result.proposal,decision.checks);
+            checkBrief(result.proposal,decision.checks,context.locks);
             buildCloudSpec({...context.prior,version:1,proposal:result.proposal,locks:context.locks,grounding:result.grounding},context.units,'prompt');
             break;
           } catch (error) {
+            if(error instanceof SilhouetteConflict)return json({stage:'plan',model:modelName(model),
+              result:{kind:'question',message:error.message,choices:[],grounding:result.grounding}});
             let finding = error instanceof Error ? error.message : 'The proposed geometry could not be developed.';
             if (/requested face has .* polygon corners/.test(finding)) {
               const adjustment = reconcilePolygonCorners(result.proposal,decision.checks);
               if (adjustment) {
                 result.changes = [adjustment,...result.changes].slice(0,6);
                 try {
-                  checkBrief(result.proposal,decision.checks);
+                  checkBrief(result.proposal,decision.checks,context.locks);
                   buildCloudSpec({...context.prior,version:1,proposal:result.proposal,locks:context.locks,grounding:result.grounding},context.units,'prompt');
                   break;
                 } catch (remaining) { finding = remaining instanceof Error ? remaining.message : finding; }
@@ -211,7 +217,7 @@ export default {
                 result.changes = [adjustment,...result.changes].slice(0,6);
                 // Run all other geometry checks against the adjusted plan.
                 try {
-                  checkBrief(result.proposal,decision.checks);
+                  checkBrief(result.proposal,decision.checks,context.locks);
                   buildCloudSpec({...context.prior,version:1,proposal:result.proposal,locks:context.locks,grounding:result.grounding},context.units,'prompt');
                   break;
                 } catch (remaining) {
@@ -273,7 +279,7 @@ export default {
         if (!edited) throw Error('The review found no applicable change in the cutting proposal.');
         if (sampleFitQuestion(edited,data.context)) throw Error('The corrected fit block needs confirmation.');
         checkRevisionPlausibility(edited,data.proposal,result.findings.join(' '));
-        checkBrief(edited,constraints);
+        checkBrief(edited,constraints,data.context.locks);
         buildCloudSpec({...data.context.prior,version:1,proposal:edited,locks:data.context.locks,grounding:correction.grounding},data.context.units,'prompt');
         replacement = edited;
       } catch {

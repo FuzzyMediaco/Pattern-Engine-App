@@ -59,8 +59,7 @@
             "InferenceBudget"
           ]
         }
-      ],
-      "keep_vars": true
+      ]
     }
   }
 }

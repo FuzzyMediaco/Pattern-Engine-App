@@ -40,6 +40,14 @@ export function explicitBriefChecks(text: string, checks: BriefChecks): BriefChe
     result.contrastUnderside = !/\b(?:without|no|remove)\b[^.!?]{0,20}\b(?:contrasting|contrast)\b/i.test(text);
   if (/\b(?:patch|external|exterior|outside|front)[- ]+pocket\b/i.test(text))
     result.externalPocket=!/\b(?:without|no|remove|omit)\b[^.!?]{0,24}\bpocket\b/i.test(text);
+  const mixed=/\b(?:some|only|one|front|rear|hind|left|right)\s+(?:pair(?: of)?\s+)?(?:arms?|legs?|limbs?|tentacles?)\b/i.test(text);
+  const bodyClause=text.split(/[.!?;]/).some(line=>/\b(?:head|body|shell|mantle|torso)\b/i.test(line) &&
+    /\b(?:round|spherical)\b/i.test(line) && /\b(?:broad|wide|squat)\b/i.test(line));
+  if(bodyClause&&!lessRound)result.broadRoundBody=true;
+  if(lessRound)delete result.broadRoundBody;
+  if(!mixed && /\b(?:thick|plump|chunky|stout|chubby)\b[^.!?]{0,26}\b(?:arms?|legs?|limbs?|tentacles?)\b/i.test(text))result.thickLimbs=true;
+  if(!mixed && /\b(?:upward|upwards|upright|upturned|up)\b/i.test(text) && /\b(?:toward(?:s)?|back to)\s+(?:the |its |their )?(?:body|torso|shell|center|centre)\b/i.test(text))result.inwardLimbTips=true;
+  if(mixed){delete result.thickLimbs;delete result.inwardLimbTips;}
   return result;
 }
 

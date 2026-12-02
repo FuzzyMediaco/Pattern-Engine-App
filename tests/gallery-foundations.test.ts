@@ -5,6 +5,8 @@ import { catalogPlanSchema, catalogCloudSpec } from '../src/ai/catalogPlan';
 import { savedDesignSchema } from '../src/ai/protocol';
 import { draftLocalPattern } from '../src/local/construction';
 import { exportBlockers } from '../src/utils/exportReadiness';
+import { blazerAssembly, blazerStitches } from '../src/utils/blazerAssembly';
+import { sewingEvidence } from '../src/ai/sewingEvidence';
 
 Object.assign(globalThis, {DOMParser, XMLSerializer, document: {implementation:new DOMImplementation()}});
 function spec(selection: unknown) {
@@ -41,4 +43,40 @@ test('the blazer uses its named reference body, and changing ease changes cuttin
   assert.deepEqual(exportBlockers(after), []);
   assert.notEqual(before.pieces.find(p=>p.name==='Front')!.pathD,after.pieces.find(p=>p.name==='Front')!.pathD);
   assert.throws(()=>catalogCloudSpec({...first.cloudDesign!,locks:{height:550}},'mm','prompt'),/exact finished dimensions/);
+});
+
+test('the blazer closes its curved centre back and registers hardware and the doubled welt to the print', () => {
+  const shape={foundation:'jaeger',referenceBlock:'A',buttons:'2',chestEasePercent:8,
+    waistEasePercent:15,hipsEasePercent:12,lengthBonusPercent:15};
+  const draft=draftLocalPattern(spec(shape));
+  const piece=(name:string)=>draft.pieces.find(p=>p.name===name)!;
+  const seams=draft.constructionGraph!.sizes[0].joins;
+  const evidence=sewingEvidence(draft)!;
+  const closure=evidence.closures?.find(c=>c.kind==='buttons');
+  assert.ok(closure && closure.kind==='buttons');
+  // Independently read from the two transformed uses on the real A-block cutting sheet.
+  assert.deepEqual(closure.printedCentersMm,[[38.5,369.65],[38.5,478.44]]);
+  assert.equal(closure.count,2);
+  const hardware=blazerStitches(draft,piece('Front'),1)!;
+  const rings=hardware.filter(g=>g.userData.threadColor==='#a08b75');
+  assert.equal(rings.length,2);
+  const center=rings.map(ring=>{
+    const a=ring.getAttribute('position');
+    return [0,1].map(axis=>Array.from({length:a.count-1},(_,i)=>axis?a.getY(i):a.getX(i)).reduce((total,v)=>total+v,0)/(a.count-1));
+  });
+  for (const [x] of center) assert.ok(Math.abs(x)<.1,'buttons meet at center front');
+  assert.ok(Math.abs(center[0][1]-center[1][1]-108.79)<.7);
+  assert.deepEqual(evidence.pockets?.map(p=>p.construction),['single welt','double welt','lined patch','lined patch']);
+  const welt=piece('Chest Pocket Welt'), mesh=blazerAssembly(draft,welt,1)!;
+  const boundary=mesh.seamLineGeometry.getAttribute('position');
+  const xyz=(i:number)=>[boundary.getX(i),boundary.getY(i),boundary.getZ(i)];
+  for(const [i,j] of [[0,2],[3,5]]) {
+    assert.ok(Math.hypot(...xyz(i).map((v,k)=>v-xyz(j)[k]))<.2,'welt lips meet at the registered seam after folding');
+  }
+  assert.ok(xyz(1)[1]-xyz(0)[1]>13,'the folded edge rises approximately half the printed cutting width');
+  const centerBack=seams.find(s=>s.id==='shell centre-back seam above vent')!.a;
+  assert.ok(centerBack.kind==='rim');
+  const back=blazerAssembly(draft,piece('Back'),1)!.seamLineGeometry.getAttribute('position');
+  for(let i=Math.ceil(centerBack.start);i<=Math.floor(centerBack.end);i++)
+    assert.ok(Math.abs(back.getX(i))<.01,'the two physical copies coincide along the curved seam');
 });

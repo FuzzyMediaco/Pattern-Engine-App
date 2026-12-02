@@ -16,6 +16,7 @@ import {
 import { buildAssemblyPiece, scaleForPattern, pieceColor } from '../utils/assemblyPreview';
 import { sewnDetails, fabricInstanceScale } from '../utils/sewnForms';
 import {pieceFinish, swatchSize, textileAppearance, textileSwatch} from '../utils/textileSwatch';
+import {plushCamera} from '../utils/plushCamera';
 import type { Piece3DMaterialFinish, UniversalPatternBundle } from '../types/pattern';
 
 interface Object3DViewerProps {
@@ -332,9 +333,16 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
           seamLine.visible = showSeamRef.current;
           mesh.add(seamLine);
           if ((index === 0 || mirrorZ) && details.length) {
-            const thread = new THREE.LineBasicMaterial({ color: '#442E3A' });
-            disposableMats.push(thread);
-            for (const line of details) mesh.add(new THREE.Line(line, thread));
+            const threads=new Map<string,THREE.LineBasicMaterial>();
+            for (const line of details) {
+              const color:string=line.userData.threadColor ?? '#442E3A';
+              let thread=threads.get(color);
+              if (!thread) {
+                thread=new THREE.LineBasicMaterial({color});
+                threads.set(color,thread); disposableMats.push(thread);
+              }
+              mesh.add(new THREE.Line(line,thread));
+            }
           }
 
           modelGroup.add(mesh);
@@ -384,7 +392,9 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         const horizontal = Math.atan(Math.tan(vertical) * camera.aspect);
         return Math.max(0.6, radius * 1.1 / Math.sin(Math.min(vertical, horizontal)));
       };
-      const homeDirection = stuffed ? new THREE.Vector3(.34,.36,.94).normalize() : new THREE.Vector3(garment ? .24 : .55,garment ? .14 : .36,.91).normalize();
+      const {azimuth,elevation}=plushCamera(pattern.draftSpec?.componentDesign);
+      const homeDirection = stuffed ? new THREE.Vector3(Math.sin(azimuth),Math.tan(elevation),Math.cos(azimuth)).normalize()
+        : new THREE.Vector3(garment ? .24 : .55,garment ? .14 : .36,.91).normalize();
       // A flat arrangement of stuffed arms takes only a fraction of its
       // bounding sphere. Fit the sewn vertices in the home camera frame.
       const right = new THREE.Vector3().crossVectors(camera.up,homeDirection).normalize();

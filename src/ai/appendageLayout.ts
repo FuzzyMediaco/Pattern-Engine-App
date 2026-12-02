@@ -41,8 +41,8 @@ function uprightEnvelope(form:Appendage,bodyHeight:number,label:string) {
 /** Use the full unfilled stitch-line envelope as a conservative planar layout.
  * Stuffing contracts the transverse span; it gives no permission to pass through
  * another flat skin, change the cut width, or move an attachment. */
-export function limbFootprint(loft: Loft, limb: Limb, allowance: number) {
-  const {bank,across,outward,origin}=appendageAnchor(loft,limb.sector,limb.center);
+export function limbSizing(loft: Loft, limb: Limb, allowance: number) {
+  const {bank}=appendageAnchor(loft,limb.sector,limb.center);
   const setback=Math.max(12,allowance+4);
   const maxRoot=Math.min(160,2*(Math.min(limb.center,1-limb.center)*bank-setback));
   const upright=limb.curlPlane==='upright';
@@ -56,6 +56,13 @@ export function limbFootprint(loft: Loft, limb: Limb, allowance: number) {
   const tip=safeTip+limb.tip*(Math.min(120,mouth-2)-safeTip);
   const profile={shoulderMm:limb.shoulderMm,curlAtTip:limb.curlAtTip,curlPlane:limb.curlPlane};
   const form:Appendage={kind:'swept-appendage',reach:limb.reach,mouth,tipWidth:tip,curlDegrees:upright?Math.abs(limb.curl):limb.curl,...profile};
+  return {maxRoot,safeRoot,safeTip,mouth,tip,profile,form};
+}
+
+export function limbFootprint(loft: Loft, limb: Limb, allowance: number) {
+  const {across,outward,origin}=appendageAnchor(loft,limb.sector,limb.center);
+  const {form,mouth,tip,profile}=limbSizing(loft,limb,allowance);
+  const upright=limb.curlPlane==='upright';
   const {geometry}=developAppendage(form);
   const points=upright?uprightEnvelope(form,loft.stations.at(-1)!.height-loft.stations[0].height,limb.name):sampleGeometry(geometry).points;
   const outline=points.map(p=>({
