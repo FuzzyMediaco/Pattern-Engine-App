@@ -1,3 +1,4 @@
+import {digest,reviewOwner,reviewHash} from './reviewTicket';
 import {SilhouetteConflict} from '../src/ai/plushSilhouette';
 import {reconcilePlushSilhouette} from '../src/ai/compile';
 import {checkStepAnswer,stepAnswerSchema} from '../src/ai/sewingStep';
@@ -63,12 +64,6 @@ async function parseBody(request: Request) {
   return checked.data;
 }
 
-async function hash(value: string) {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,'0')).join('');
-}
-const planHash = (proposal: Proposal) => hash(JSON.stringify(proposal));
-
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -109,7 +104,7 @@ export default {
         throw new RequestError(503,(provider === 'openai' ? 'OpenAI' : 'Anthropic') + ' is paused for billing. Choose another design service to continue.');
       // Worker IP is a rate key. The quota database receives a daily pseudonym only.
       const address = request.headers.get('CF-Connecting-IP') ?? 'unknown';
-      const owner = await hash(new Date().toISOString().slice(0,10) + ':' + address);
+      const owner = await digest(new Date().toISOString().slice(0,10) + ':' + address);
       const budget = env.AI_BUDGET.getByName('pattern-engine-inference');
       const reserve = async (neurons: number) => {
         if (request.signal.aborted) throw new RequestError(408, 'The design request was canceled.');
@@ -140,7 +135,7 @@ export default {
       const modelName = (model:Model) => provider==='cloudflare' ? model.id : externalModels[provider];
       // Bind tickets to the original provider and origin of the review, even
       // if two services produce byte-for-byte identical construction plans.
-      const ticketOwner = provider + ':' + owner;
+      const ticketOwner = await reviewOwner(url.origin,provider,owner,trialAccess ? env.EXTERNAL_AI_TRIAL_TOKEN : undefined);
 
       if (data.stage==='guide') {
         const result=await run(models.routine,stepAnswerSchema,{
@@ -157,7 +152,7 @@ export default {
           const revision = await planRevision(data.context,prompt=>run(models.complex,revisionPatchSchema,prompt,[],3000));
           if (revision) {
             const {result,checks} = revision;
-            const ticket = result.kind==='plan' ? await budget.issue(ticketOwner,await planHash(result.proposal),0,JSON.stringify(checks)) : undefined;
+            const ticket = result.kind==='plan' ? await budget.issue(ticketOwner,await reviewHash(result.proposal,data.context.locks),0,JSON.stringify(checks)) : undefined;
             return json({stage:'plan',model:modelName(models.complex),result,ticket});
           }
         }
@@ -249,11 +244,11 @@ export default {
             },method,decision.checks),[],3800);
           }
         }
-        const ticket = await budget.issue(ticketOwner, await planHash(result.proposal),0,JSON.stringify(decision.checks));
+        const ticket = await budget.issue(ticketOwner, await reviewHash(result.proposal,data.context.locks),0,JSON.stringify(decision.checks));
         return json({ stage:'plan', model: modelName(model), result, ticket });
       }
 
-      const phase = await budget.claim(data.ticket, ticketOwner, await planHash(data.proposal));
+      const phase = await budget.claim(data.ticket, ticketOwner, await reviewHash(data.proposal,data.context.locks));
       if (phase === null) throw new RequestError(409, 'This design review has expired or already run.');
       const {round, checks} = phase;
       const constraints = JSON.parse(checks);
@@ -285,7 +280,7 @@ export default {
       } catch {
         console.log(JSON.stringify({ event: 'design-correction-unavailable' }));
       }
-      const ticket = replacement ? await budget.issue(ticketOwner, await planHash(replacement),1,checks) : undefined;
+      const ticket = replacement ? await budget.issue(ticketOwner, await reviewHash(replacement,data.context.locks),1,checks) : undefined;
       return json({ stage:'review', result, model: modelName(model), replacement, ticket });
     } catch (error) {
       if (error instanceof RequestError || error instanceof ExternalTrialError || error instanceof ExternalProviderError) return json({ error: error.message }, error.status);

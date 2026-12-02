@@ -54,8 +54,8 @@ const runtime = new Miniflare(convertV4MiniflareOptions({
 const endpoint = 'http://localhost/api/design';
 const authorized = {Authorization:'Bearer '+ownerPass};
 const planBody = provider => ({stage:'plan',provider,context,photos:[photo],photoConsent:true});
-async function send(body, status, auth = authorized) {
-  const response = await runtime.dispatchFetch(endpoint,{method:'POST',headers:{origin:'http://localhost','content-type':'application/json',...auth},body:JSON.stringify(body)});
+async function send(body, status, auth = authorized, url = endpoint) {
+  const response = await runtime.dispatchFetch(url,{method:'POST',headers:{origin:new URL(url).origin,'content-type':'application/json',...auth},body:JSON.stringify(body)});
   const result = await response.json();
   assert.equal(response.status,status,JSON.stringify(result));
   return result;
@@ -75,15 +75,19 @@ try {
 
   for (const provider of Object.keys(modelIds)) {
     wrongHeight = provider === 'anthropic';
-    const plan = await send(planBody(provider),200);
+    const plan = await send(planBody(provider),200,{...authorized,'CF-Connecting-IP':'192.0.2.3'});
     assert.equal(plan.model,modelIds[provider]);
     assert.equal(plan.result.proposal.dimensions.height,304.8);
     assert.equal(plan.result.proposal.shape.limbs.length,8);
     const review = {...planBody(provider), stage:'review', proposal:plan.result.proposal,ticket:plan.ticket,renders:[photo]};
     const beforeReview = calls.length;
     await send({...review,provider:provider === 'openai' ? 'anthropic' : 'openai'},409);
+    await send({...review,context:{...context,locks:{}}},409);
+    await send({...review,proposal:{...review.proposal,color:'#fedcba'}},409);
+    await send(review,403,{});
+    await send(review,409,authorized,'http://127.0.0.1/api/design');
     assert.equal(calls.length,beforeReview);
-    const reviewed = await send(review,200);
+    const reviewed = await send(review,200,{...authorized,'CF-Connecting-IP':'203.0.113.7'});
     assert.equal(reviewed.result.verdict,'uncertain');
     await send(review,409);
     const actual = calls.filter(call=>call.provider===provider);

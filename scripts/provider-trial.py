@@ -216,6 +216,10 @@ def run_case(browser, origin, provider, case, out, passphrase):
                 page.screenshot(path=folder/'outcome.png')
                 return verdict
             proposal=draft['result']['proposal']
+            # Retain just the model's construction for debugging even when a later
+            # review blocks export. Review tickets, owner credentials and photo
+            # data never belong in the saved evidence.
+            (folder/'planned-proposal.json').write_text(json.dumps(proposal,indent=2)+'\n')
             verdict['proposedShape']=proposal['shape']['kind']
             verdict['initialProposalHash']=identity(proposal)
             step='opening confirmed design'
