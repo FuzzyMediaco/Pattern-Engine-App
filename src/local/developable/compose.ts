@@ -12,6 +12,7 @@ export const designIntentSchema = z.discriminatedUnion('kind', [
     bodyDepth: z.number().min(125).max(1400), head: z.enum(['rounded', 'elongated', 'oval']),
     armReach: z.number().min(65).max(700), curl: z.number().min(0).max(165),
     arms: z.number().int().min(4).max(10), contrast: z.boolean(),
+    armFullness: z.number().min(.6).max(1.6).optional(),
     proportion: z.enum(['balanced', 'natural', 'spread']),
     heightConfirmed: z.boolean(),
   }).strict(),
@@ -31,7 +32,7 @@ function shell(intent: PlushIntent): Loft {
   const tall = intent.subject === 'octopus';
   const profile = intent.head === 'elongated'
     ? [.75, .86, .96, 1, .91, .64, .1]
-    : intent.head === 'oval' ? [.82, .95, 1, .98, .81, .55, .1] : [.77, .94, 1, .96, .86, .66, .1];
+    : intent.head === 'oval' ? [.82, .95, 1, .98, .81, .55, .1] : tall ? [.84, .94, 1, 1, .94, .76, .1] : [.77, .94, 1, .96, .86, .66, .1];
   const sides = tall ? Math.max(7, intent.arms) : 10;
   return {
     id: 'body', sides,
@@ -47,6 +48,7 @@ export function attachLimb(design: Design, host: Design['joins'][number], sector
   const name = 'limb-' + (sector + 1);
   const top = name + '-top', under = name + '-under';
   const form = { kind: 'swept-appendage' as const, reach, mouth, tipWidth: taper, curlDegrees: curl };
+
   design.panels.push(
     { id: top, label: label + ' upper', quantity: 1, material: 'Main', form },
     { id: under, label: label + ' underside', quantity: 1, material: contrast ? 'Contrast' : 'Main',
@@ -87,13 +89,13 @@ function stuffedDesign(intent: PlushIntent): Design {
     if (!label) return [host];
     const a = bottom[i], b = bottom[(i + 1) % loft.sides];
     const available = Math.hypot(a[0]-b[0], a[2]-b[2]);
-    const mouth = Math.min(available-26, intent.height * (tall ? .147 : .18));
+    const mouth = Math.min(available-26, intent.height * (tall ? .23 * (intent.armFullness ?? 1) : .18));
     if (mouth < 17) throw Error('The body is too narrow at a limb join. Increase the body dimensions or choose fewer arms.');
     const tail = label === 'Tail';
     const factor = tall ? (intent.proportion === 'balanced' ? .95 + .03 * Math.cos(i * Math.PI / 2) :
       .91 + .16 * Math.cos(i * Math.PI / 4)) : tail ? 1.8 : i % 2 ? .83 : 1;
-    const turning = (i % 2 ? 1 : -1) * intent.curl * (tall ? 1 - .12 * (i % 3) : tail ? .7 : .4);
-    return attachLimb(result, host, i, label, intent.armReach * factor, turning, mouth, intent.contrast);
+    const turning = (tall ? 1 : (i % 2 ? 1 : -1)) * intent.curl * (tall ? 1 - .06 * (i % 3) : tail ? .7 : .4);
+    return attachLimb(result, host, i, label, intent.armReach * factor, turning, mouth, intent.contrast, Math.max(11,mouth*(tall ? .45 : .32)));
   });
   result.joins = [...result.joins.filter(j => j.a.edge!=='bottom'), ...limbs];
   return result;

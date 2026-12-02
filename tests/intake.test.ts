@@ -181,10 +181,10 @@ test('photo confirmation carries only the last photo hint and honors a typed ove
 test('a single toy dimension preserves the proposed silhouette only for a new draft', async () => {
   const result = (await intake('an octopus 400 mm tall')).confirmedSpec!;
   assert.equal(result.scaleMm.height, 400);
-  assert.equal(result.scaleMm.width, 360);
+  assert.equal(result.scaleMm.width, 460);
   const custom = (await intake('an octopus 300 mm wide and 400 mm tall')).confirmedSpec!;
   assert.equal(custom.scaleMm.width, 300);
   assert.equal(custom.scaleMm.height, 400);
   const edited = (await intake('height 500 mm', custom)).confirmedSpec!;
-  assert.deepEqual(edited.scaleMm, { width: 300, depth: 340, height: 500 });
+  assert.deepEqual(edited.scaleMm, { width: 300, depth: 440, height: 500 });
 });

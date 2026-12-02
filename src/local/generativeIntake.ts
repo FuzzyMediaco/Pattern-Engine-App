@@ -8,7 +8,7 @@ export const plushSubject = (text: string) =>
 const referenceWords = /\b(?:like (?:this|that|the (?:photo|reference))|photo|reference)\b/i;
 const paddedTop = /\b(?:padded|quilted) (?:top|face|panel)|(?:pad|quilt) (?:the |its )?top\b/i;
 const roundedCover = /\bfitted rounded cover\b/i;
-const changes = /\b(?:different|another|redo|revise|make it|change|longer|shorter|curled|curlier|narrower|wider|less round|rounder|elongated)\b/i;
+const changes = /\b(?:different|another|redo|revise|make it|change|longer|shorter|thicker|thinner|curled|curlier|narrower|wider|less round|rounder|elongated)\b/i;
 
 export function generativeKind(text: string, prior: ConfirmedDraftSpec | null | undefined, hasPhoto: boolean, matched?: string) {
   if (/\b(?:costume|animatronic|electronic|robotic|motorized|articulated|wearable)\b/i.test(text)) return;
@@ -29,8 +29,8 @@ function defaultPlush(subject: PlushIntent['subject'], height: number, heightCon
   const ocean = subject === 'octopus';
   return {
     version:1, kind:'plush-shell', subject, height, heightConfirmed,
-    bodyWidth:height * (ocean ? .9 : 1.12), bodyDepth:height * (ocean ? .85 : 2.45),
-    armReach:height * (ocean ? .65 : .55), curl:ocean ? 48 : 38, arms:ocean ? 8 : 4,
+    bodyWidth:Math.round(height * (ocean ? 1.15 : 1.12) * 1000) / 1000, bodyDepth:Math.round(height * (ocean ? 1.10 : 2.45) * 1000) / 1000,
+    armReach:height * (ocean ? .76 : .55), curl:ocean ? 60 : 38, arms:ocean ? 8 : 4,
     head:'rounded', contrast:true, proportion:'balanced',
   };
 }
@@ -107,6 +107,11 @@ export function planGenerativeTurn(
     intent.armReach *= /\bshorter\b/i.test(text) ? .83 : 1.21;
     notes.push(intent.armReach < previous.armReach ? 'shorter limbs' : 'longer limbs');
   }
+  if (/\b(?:thicker|thinner)\s+(?:arms?|limbs?|tentacles?)\b|\b(?:arms?|limbs?|tentacles?)\s+(?:thicker|thinner)\b/i.test(text)) {
+    const fullness = intent.armFullness ?? 1;
+    intent.armFullness = Math.max(.6, Math.min(1.6, fullness * (/\bthinner\b/i.test(text) ? .8 : 1.2)));
+    if (intent.armFullness !== fullness) notes.push(intent.armFullness > fullness ? 'fuller arm openings' : 'narrower arm openings');
+  }
   if(/\b(?:curled|curlier|curl|curving)\b/i.test(text)){
     intent.curl = Math.min(160, Math.max(88,intent.curl+32));
     if(intent.curl!==previous.curl)notes.push('more curl at the tips');
@@ -157,6 +162,9 @@ export function planGenerativeTurn(
     subSilhouette:kind==='octopus' ? 'Shaped head and individually attached tapered arms' : 'Low body, four tapered legs, and curved tail',
     primaryColor:referenceColor ?? spec.primaryColor, fabricType:spec.fabricType==='Cotton twill' ? 'Fleece' : spec.fabricType,
     sourceType:source},intent);
+  if (existing && notes.length && JSON.stringify(next.componentDesign) === JSON.stringify(prior?.componentDesign)) {
+    return { reply: 'That request did not change the cutting pieces. Try adjusting the body width, arm length or number of arms.', choices: ['Wider body', 'Thinner arms'] };
+  }
   const confirmation=intent.heightConfirmed ? ' Finished height '+formatLength(intent.height,units)+'.' : ' Enter the finished height before drafting.';
   return {spec:next,reply:notes.length ?
     (useOctopusCues ? 'I kept the octopus project. The draft uses ' : 'The draft now uses ') + notes.join(', ')+'.'+confirmation :

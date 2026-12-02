@@ -30,7 +30,7 @@ function buffer(points: THREE.Vector3[], faces: number[]) {
   return shape;
 }
 
-function limb(form: Appendage, target: Loft, sector: number, under: boolean, unit: number, attachment: number, volumetric: boolean) {
+function limb(form: Appendage, target: Loft, sector: number, under: boolean, unit: number, attachment: number) {
   const anchor = appendageAnchor(target,sector,attachment);
   const across = new THREE.Vector3(...anchor.across), out = new THREE.Vector3(...anchor.outward);
   const middle = new THREE.Vector3(...anchor.origin);
@@ -43,19 +43,19 @@ function limb(form: Appendage, target: Loft, sector: number, under: boolean, uni
     const soften=Math.sin(t*Math.PI)**.65;
     for(let j=0;j<=columns;j++){
       const acrossBody=j/columns*2-1;
-      if (volumetric && soften > .001) {
-        // Each cloth half takes the same cross-section arc length as its flat
-        // width. The two flanks share a seam and the root stays on its join.
-        const angle = Math.PI/2 * soften;
-        const r = section.halfWidth/angle;
-        const span = r*Math.sin(angle*acrossBody);
-        const puff = r*(Math.cos(angle*acrossBody)-Math.cos(angle));
-        points.push(vector(section.center.x+span*section.normal.x, section.center.y+span*section.normal.y, under ? -puff : puff));
+      if (soften > .001) {
+        // The skin's flat width determines the length of this circular arc.
+        // Both skins meet at the side seams and flatten at the attachment.
+        const angle = Math.PI / 2 * soften;
+        const radius = section.halfWidth / angle;
+        const span = radius * Math.sin(angle * acrossBody);
+        const puff = radius * (Math.cos(angle * acrossBody) - Math.cos(angle));
+        points.push(vector(section.center.x + span * section.normal.x,
+          section.center.y + span * section.normal.y, under ? 0 : 2 * puff));
       } else {
-        const local=section.point(acrossBody);
-        const lift=section.halfWidth * soften * .23;
-        const puff=section.halfWidth * soften * (1-acrossBody**2) * (under?-.22:.7);
-        points.push(vector(local.x,local.y,lift+puff));
+        const local = section.point(acrossBody);
+        points.push(vector(local.x, local.y, 0));
+
       }
     }
     if(i===0)continue;
@@ -138,7 +138,7 @@ export function composedAssembly(pattern: UniversalPatternBundle, piece: Pattern
     if(!Number.isInteger(sector)||sector<0||sector>=target.sides)return;
     const center = root.a.window!.center;
     model=limb(under?{...selected,curlDegrees:-selected.curlDegrees}:selected,target,sector,under,unit,
-      under ? 1-center : center, Boolean(pattern.draftSpec?.cloudDesign));
+      under ? 1-center : center);
   }
   return model ? viewModel(model) : undefined;
 }
