@@ -1,3 +1,4 @@
+import { formatDesignSummary } from './local/generativeIntake';
 import React, { useMemo, useEffect, useRef, useState } from 'react';
 import { FolderOpen, Layers, MessageSquare, PanelRightOpen, Scissors } from 'lucide-react';
 import wordmark from '../brand/pattern-engine/wordmark-horizontal.svg?inline';
@@ -43,7 +44,6 @@ function PatternEngineStudio() {
   const [mobilePane, setMobilePane] = useState<MobilePane>('intake');
   const [isStudioOpen, setIsStudioOpen] = useState(true);
   const [unitSystem, setUnitSystem] = useState<UnitSystem>('in');
-  const [printedPattern, setPrintedPattern] = useState<string | null>(null);
   const [paperFormat, setPaperFormat] = useState<PaperFormat>('letter');
   const [proficiencyLevel, setProficiencyLevel] = useState(4);
   const [showQuickOptions, setShowQuickOptions] = useState(true);
@@ -55,10 +55,13 @@ function PatternEngineStudio() {
   const [isQuizOpen, setIsQuizOpen] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [isDrafting, setIsDrafting] = useState(false);
+  const [draftStage, setDraftStage] = useState('');
   const [draftError, setDraftError] = useState<string | null>(null);
   const [activePattern, setActivePattern] = useState<UniversalPatternBundle | null>(null);
   const [savedPatterns, setSavedPatterns] = useState<UniversalPatternBundle[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [designHistory,setDesignHistory] = useState<{spec:ConfirmedDraftSpec;pattern:UniversalPatternBundle|null}[]>([]);
+  const lastDesign = useRef<ConfirmedDraftSpec | null>(null);
   const [lastTurnPayload, setLastTurnPayload] = useState<IntakeTurn | null>(null);
   const printBlockers = useMemo(() => activePattern ? exportBlockers(activePattern) : [], [activePattern]);
   const job = useRef<AbortController | null>(null);
@@ -85,6 +88,30 @@ function PatternEngineStudio() {
     };
   }, []);
 
+  useEffect(()=>{
+    const viewport=window.visualViewport;
+    const root=document.documentElement;
+    let resting=viewport?.height ?? window.innerHeight;
+    const resize=()=>{
+      const height=viewport?.height ?? window.innerHeight;
+      const focused=document.activeElement?.matches('input:not([type=range]):not([type=checkbox]),textarea') ?? false;
+      if(!focused) resting=height;
+      root.style.setProperty('--studio-viewport', Math.round(height)+'px');
+      root.toggleAttribute('data-studio-keyboard',focused && resting-height>96);
+    };
+    resize();
+    viewport?.addEventListener('resize',resize);
+    window.addEventListener('resize',resize);
+    document.addEventListener('focusin',resize);
+    return ()=>{
+      viewport?.removeEventListener('resize',resize);
+      window.removeEventListener('resize',resize);
+      document.removeEventListener('focusin',resize);
+      root.style.removeProperty('--studio-viewport');
+      root.removeAttribute('data-studio-keyboard');
+    };
+  },[]);
+
   async function persist(pattern: UniversalPatternBundle, announce: boolean) {
     try {
       await savePattern(pattern);
@@ -107,15 +134,17 @@ function PatternEngineStudio() {
     setRejectionCount(0);
     setShowQuizFailsafe(false);
     setPendingSpec(null);
-    setPrintedPattern(null);
     setDraftError(null);
     setLastTurnPayload(null);
+    lastDesign.current=null;
+    setDesignHistory([]);
     setSelectedPieceKey(null);
   }
 
   function loadPattern(pattern: UniversalPatternBundle) {
     clearSession();
     setActivePattern(pattern);
+    lastDesign.current=pattern.draftSpec ?? null;
     setUnitSystem(pattern.unitSystem);
     setProficiencyLevel(pattern.proficiencyLevel);
     setActiveTab('studio');
@@ -128,6 +157,7 @@ function PatternEngineStudio() {
     const controller = new AbortController();
     job.current = controller;
     setIsDrafting(true);
+    setDraftStage('Calculating and checking pieces…');
     setDraftError(null);
     try {
       let pattern = await runDraftJob(
@@ -135,6 +165,7 @@ function PatternEngineStudio() {
           ? { type: 'draft', spec: { ...spec, proficiencyLevel } }
           : { type: 'guide', pattern: activePattern!, level: proficiencyLevel },
         controller.signal,
+        setDraftStage,
       );
       if (spec) {
         pattern = { ...pattern, draftSpec: pattern.draftSpec ?? { ...spec, proficiencyLevel } };
@@ -146,21 +177,18 @@ function PatternEngineStudio() {
       }
       controller.signal.throwIfAborted();
       setActivePattern(pattern);
+      lastDesign.current=pattern.draftSpec ?? null;
       setSelectedPieceKey(null);
       setPendingSpec(null);
       setIsStudioOpen(true);
-      if (spec) {
-        setPrintedPattern(null);
-        setMobilePane('canvas');
-      }
-      showToast(spec ? 'Drafted ' + pattern.title : 'Updated sewing instructions.');
+      if (spec) setMobilePane('canvas');
+      if (!spec) showToast('Updated sewing instructions.');
       await persist(pattern, false);
     } catch (error) {
       if (!controller.signal.aborted) {
         const message =
           error instanceof Error ? error.message : 'Unable to draft these measurements.';
         setDraftError(message);
-        showToast(message);
         setMobilePane('intake');
       }
     } finally {
@@ -174,6 +202,7 @@ function PatternEngineStudio() {
   async function handleSendTurn(params: IntakeTurn, retry = false) {
     if (isSending || isDrafting) return;
     const turnSession = session.current;
+    const currentDesign=pendingSpec ?? lastDesign.current ?? activePattern?.draftSpec;
     setLastTurnPayload(params);
     setDraftError(null);
     const history = retry
@@ -198,7 +227,7 @@ function PatternEngineStudio() {
         unitSystem,
         proficiencyLevel,
         includeQuickOptions: showQuickOptions,
-        previousSpec: pendingSpec ?? activePattern?.draftSpec,
+        previousSpec: currentDesign,
         imageBase64: params.imageBase64,
         imageMimeType: params.imageMimeType,
         referencePhotos: params.referencePhotos,
@@ -219,6 +248,12 @@ function PatternEngineStudio() {
       ]);
       setRejectionCount((n) => n + (result.isRejection ? 1 : 0));
       setShowQuizFailsafe(result.triggerQuizFailsafe);
+      if (result.confirmedSpec) {
+        if(currentDesign?.componentDesign && result.confirmedSpec.intent &&
+            JSON.stringify(result.confirmedSpec.componentDesign)!==JSON.stringify(currentDesign.componentDesign))
+          setDesignHistory(items=>[...items.slice(-11),{spec:currentDesign,pattern:activePattern}]);
+        lastDesign.current=result.confirmedSpec;
+      }
       setPendingSpec(result.confirmedSpec ?? null);
     } catch (error) {
       if (session.current !== turnSession) return;
@@ -247,7 +282,8 @@ function PatternEngineStudio() {
         if (!spec) return null;
         const dimensions = getRecipeInfo(spec.constructionId)?.dimensions;
         const summary = dimensions?.map(axis => formatLength(spec.scaleMm[axis] ?? 0, unit) + ' ' + axis).join(' × ');
-        return { ...spec, unitSystem:unit, targetDimensionsSummary:summary || spec.targetDimensionsSummary };
+        return { ...spec, unitSystem:unit, targetDimensionsSummary:spec.intent ?
+          formatDesignSummary(spec.intent,unit) : summary || spec.targetDimensionsSummary };
       });
     },
     proficiencyLevel,
@@ -257,10 +293,28 @@ function PatternEngineStudio() {
     rejectionCount,
     showQuizFailsafe,
     pendingSpec,
-    onSpecChange: setPendingSpec,
+    onSpecChange: (spec:ConfirmedDraftSpec) => {
+      // A hand-edited seam graph owns its geometry. High-level regeneration
+      // resumes only on an explicitly started new design.
+      const next=spec.intent && spec.intent===pendingSpec?.intent && spec.componentDesign!==pendingSpec.componentDesign
+        ? {...spec,intent:undefined} : spec;
+      lastDesign.current=next;
+      setPendingSpec(next);
+    },
+    onUndoDesign: designHistory.length && !isDrafting && !isSending ? () => {
+      const earlier=designHistory.at(-1)!;
+      setDesignHistory(items=>items.slice(0,-1));
+      setPendingSpec(earlier.spec);
+      lastDesign.current=earlier.spec;
+      setActivePattern(earlier.pattern);
+      setSelectedPieceKey(null);
+      setDraftError(null);
+    } : undefined,
     draftError,
     isSending,
     isDrafting,
+    draftStage,
+    onCancelDraft: () => job.current?.abort(),
     activePattern,
     onRedraftAtLevel: () => void generate(),
     isStudioOpen,
@@ -355,19 +409,15 @@ function PatternEngineStudio() {
               Offline app
             </a>
           )}
+          <OfflineIndicator />
           <PWAInstallButton />
         </div>
       </header>
 
       <div className="studio-context">
         <div><p className="studio-context-label">{activeTab === 'library' ? 'On this device' : activeTab === 'techpack' ? 'Construction guide' : 'Sewing workspace'}</p>
-        <h1>{activeTab==='library'?'Pattern library':activeTab==='techpack'?'Sewing instructions':pendingSpec?'Prepare your pattern':activePattern?activePattern.title:'Drafting studio'}</h1></div>
-        {activeTab==='studio' && <ol aria-label="Project progress" className="studio-progress">
-          {['Project','Measurements','Preview','Print'].map((name,index)=>{
-            const stage=pendingSpec?1:activePattern?(printedPattern===activePattern.id?3:2):0;
-            return <li key={name} aria-current={index===stage?'step':undefined} data-complete={index<stage}>{name}</li>;
-          })}
-        </ol>}
+        <h1>{activeTab==='library'?'Pattern library':activeTab==='techpack'?'Sewing instructions':pendingSpec?.objectName ?? activePattern?.title ?? 'Drafting studio'}</h1></div>
+
       </div>
       {/* Main Content */}
       <main id="main-content" className="studio-main relative z-10 flex-1 max-w-[1440px] w-full mx-auto px-4 md:px-6 py-4 pb-20 md:pb-6">
@@ -376,7 +426,7 @@ function PatternEngineStudio() {
           {isStudioOpen ? (
             <div className="studio-split grid grid-cols-1 md:grid-cols-12 gap-4 md:h-[calc(100vh-7.5rem)]">
               <div
-                className={`md:col-span-5 lg:col-span-4 h-[calc(100vh-9.5rem)] md:h-full ${
+                className={`studio-intake-column md:col-span-5 lg:col-span-4 md:h-full ${
                   mobilePane === 'intake' ? 'block' : 'hidden md:block'
                 }`}
               >
@@ -391,10 +441,9 @@ function PatternEngineStudio() {
                 <DraftingCanvas
                   pattern={activePattern}
                   isDrafting={isDrafting}
-                  draftStageText="Calculating pieces, seam lengths and assembly diagrams on this device…"
+                  draftStageText={draftStage}
                   paperFormat={paperFormat}
                   onChooseProject={() => setIsQuizOpen(true)}
-                  onPrinted={setPrintedPattern}
                   onEditDesign={activePattern?.draftSpec?.componentDesign ? () => {
                     setPendingSpec(structuredClone(activePattern.draftSpec!));
                     setDraftError(null);
@@ -415,7 +464,7 @@ function PatternEngineStudio() {
               </div>
             </div>
           ) : (
-            <div className="max-w-3xl mx-auto w-full h-[calc(100vh-9.5rem)] md:h-[calc(100vh-7.5rem)]">
+            <div className="studio-intake-column max-w-3xl mx-auto w-full md:h-[calc(100vh-7.5rem)]">
               <IntakeRail {...intakeProps} />
             </div>
           )}
@@ -451,7 +500,7 @@ function PatternEngineStudio() {
       </main>
 
       {/* Mobile Bottom Thumb Bar (<= 15% sticky height cap) */}
-      <nav aria-label="Mobile navigation" className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-paper/95 border-t border-line grid grid-cols-4 h-14">
+      <nav aria-label="Mobile navigation" className="studio-mobile-nav md:hidden fixed bottom-0 left-0 right-0 z-30 bg-paper/95 border-t border-line grid grid-cols-4 h-14">
         <button
           type="button"
           aria-current={activeTab === 'studio' && mobilePane === 'intake' ? 'page' : undefined}
@@ -521,6 +570,7 @@ function PatternEngineStudio() {
         onClose={() => setIsQuizOpen(false)}
         onComplete={(spec) => {
           setPendingSpec(spec);
+          lastDesign.current=spec;
           setDraftError(null);
           setShowQuizFailsafe(false);
           setRejectionCount(0);
@@ -530,10 +580,8 @@ function PatternEngineStudio() {
         }}
       />
 
-      <OfflineIndicator />
-
       {toastMessage && (
-        <div role="status" className="fixed bottom-16 md:bottom-5 right-4 z-50 bg-fixed-plum text-white border border-accent/40 text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg max-w-sm">
+        <div role="status" className="studio-toast fixed top-14 md:top-auto md:bottom-5 right-4 z-50 bg-fixed-plum text-white text-xs font-medium px-4 py-2.5 rounded-lg max-w-sm">
           {toastMessage}
         </div>
       )}

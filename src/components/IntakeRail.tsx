@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   Camera,
-  Check,
   ClipboardList,
   ImagePlus,
   Loader2,
@@ -15,6 +14,8 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { DesignParameters } from './DesignParameters';
+import { ReferenceCrop } from './ReferenceCrop';
 import { SkillControl } from './SkillControl';
 import ConstructionMeasurements from './ConstructionMeasurements';
 import { useLiveTranscription } from '../hooks/useLiveTranscription';
@@ -40,6 +41,9 @@ interface Props {
   draftError?: string | null;
   isSending: boolean;
   isDrafting: boolean;
+  draftStage?: string;
+  onCancelDraft?: () => void;
+  onUndoDesign?: () => void;
   activePattern?: UniversalPatternBundle | null;
   onRedraftAtLevel?: () => void;
   isStudioOpen?: boolean;
@@ -73,6 +77,9 @@ export const IntakeRail: React.FC<Props> = ({
   draftError,
   isSending,
   isDrafting,
+  draftStage,
+  onCancelDraft,
+  onUndoDesign,
   activePattern,
   onRedraftAtLevel,
   isStudioOpen = true,
@@ -86,6 +93,7 @@ export const IntakeRail: React.FC<Props> = ({
   const [inputText, setInputText] = useState('');
   const [hasVoiceInput, setHasVoiceInput] = useState(false);
   const [attachedImages, setAttachedImages] = useState<{ base64: string; mimeType: string; previewUrl: string }[]>([]);
+  const [cropIndex,setCropIndex]=useState<number|null>(null);
   const [photoError, setPhotoError] = useState('');
   const [showVoiceBar, setShowVoiceBar] = useState(false);
 
@@ -177,9 +185,11 @@ export const IntakeRail: React.FC<Props> = ({
   };
 
   return (
-    <div className="flex flex-col h-full bg-paper/95 border border-line rounded-2xl overflow-hidden shadow-xs">
+    <div className="intake-rail flex flex-col h-full bg-paper overflow-hidden">
       {/* Top-Left Compact Tool Icon Bar */}
-      <div className="intake-toolbar px-3 py-2 border-b border-line bg-canvas flex flex-wrap items-center justify-between gap-2">
+      <details className="intake-tools">
+        <summary>Project tools</summary>
+        <div className="intake-toolbar">
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -215,15 +225,7 @@ export const IntakeRail: React.FC<Props> = ({
             <Camera className="w-4 h-4" />
           </button>
 
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            title="Upload Reference Image"
-            aria-label="Upload Reference Image"
-            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl border border-line bg-paper text-ink hover:border-accent hover:text-berry transition-colors"
-          >
-            <ImagePlus className="w-4 h-4" />
-          </button>
+
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -295,7 +297,12 @@ export const IntakeRail: React.FC<Props> = ({
             </button>
           )}
         </div>
-      </div>
+        <button type="button" onClick={onToggleQuickOptions} className="studio-quiet">
+          <Sparkles size={14} /> Suggestions: {showQuickOptions ? 'On' : 'Off'}
+        </button>
+        </div>
+        <SkillControl level={proficiencyLevel} onChange={onProficiencyLevelChange} applied={activePattern?.proficiencyLevel} onApply={activePattern ? onRedraftAtLevel : undefined} busy={isDrafting || isSending} />
+      </details>
 
       {/* Hidden File & Camera Inputs */}
       <input
@@ -370,9 +377,8 @@ export const IntakeRail: React.FC<Props> = ({
         </div>
       )}
 
-      {!pendingSpec && <SkillControl level={proficiencyLevel} onChange={onProficiencyLevelChange} applied={activePattern?.proficiencyLevel} onApply={activePattern ? onRedraftAtLevel : undefined} busy={isDrafting || isSending} />}
       {/* Conversation Stream */}
-      <div ref={streamRef} className="flex-1 overflow-y-auto p-4 space-y-4">
+      <div ref={streamRef} className="intake-stream flex-1 min-h-0 overflow-y-auto space-y-3">
         {messages.length === 0 && (
           <div className="intake-welcome">
             <h3 className="text-sm font-display font-semibold text-ink">
@@ -407,23 +413,17 @@ export const IntakeRail: React.FC<Props> = ({
           <div
             key={msg.id}
             ref={index === messages.length - 1 ? latestTurnRef : undefined}
-            className={`space-y-2 ${msg.role === 'user' ? 'ml-6' : 'mr-2'}`}
+            className={'intake-turn '+(msg.role==='user' ? 'intake-user' : 'intake-assistant')}
           >
             <div
-              className={`rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
-                msg.role === 'user'
-                  ? 'bg-fixed-plum text-white shadow-xs'
-                  : msg.isError
-                  ? 'bg-soft/85 border border-edge text-ink'
-                  : 'bg-tinted border border-line text-ink'
-              }`}
+              className="intake-message"
             >
               {(msg.imagePreviewUrls ?? (msg.imagePreviewUrl ? [msg.imagePreviewUrl] : [])).map((url, index) => (
                 <img
                   key={index}
                   src={url}
                   alt="Uploaded sewable object reference"
-                  className="w-full max-h-48 object-cover rounded-xl mb-2 border border-black/10"
+                  className="intake-reference"
                 />
               ))}
               {msg.isError ? (
@@ -515,78 +515,38 @@ export const IntakeRail: React.FC<Props> = ({
           </button>
         )}
 
-        {/* Ready-to-Draft Confirmation Card */}
         {pendingSpec && (
-          <div ref={specCardRef} className="p-3.5 rounded-2xl border border-edge bg-tinted space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-ink">
-                Measurements for {pendingSpec.objectName}
-              </span>
-              <span className="text-xs font-mono tabular-nums text-muted">
-                {pendingSpec.seamAllowanceMm} mm seam
-              </span>
-            </div>
-            <div className="text-xs text-muted">
-              {pendingSpec.subSilhouette} · {pendingSpec.targetDimensionsSummary} ·{' '}
-              {pendingSpec.fabricType}
-            </div>
-            <label className="block text-xs font-medium text-ink">Project name
-              <input value={pendingSpec.objectName} maxLength={100}
-                onChange={e => onSpecChange({ ...pendingSpec, objectName: e.target.value })}
-                className="mt-1 block w-full rounded-lg border border-edge bg-paper px-2.5 py-2 text-sm" />
-            </label>
-            {pendingSpec.sourceType === 'image' && (
-              <label className="block space-y-1 text-xs text-muted">
-                <span>Preview fabric color</span>
-                <input
-                  type="text" value={pendingSpec.primaryColor} maxLength={60}
-                  onChange={e => onSpecChange({...pendingSpec,primaryColor:e.target.value})}
-                  className="block min-h-9 w-full rounded-lg border border-edge bg-paper px-2 text-ink"
-                />
-              </label>
-            )}
-            <ConstructionMeasurements spec={pendingSpec} onChange={onSpecChange} />
-            <label className="studio-field-label">Fabric
-              <input className="studio-input" value={pendingSpec.fabricType} maxLength={250}
-                onChange={e=>onSpecChange({...pendingSpec,fabricType:e.target.value})} />
-            </label>
-            <SkillControl level={proficiencyLevel} onChange={onProficiencyLevelChange} />
-            {draftError && (
-              <div className="p-2.5 rounded-xl border border-edge bg-soft text-xs text-urgent flex items-start gap-2">
-                <AlertCircle className="w-3.5 h-3.5 text-urgent shrink-0 mt-0.5" />
-                <span>{draftError}</span>
+          <div ref={specCardRef} className="intake-spec">
+            <p className="font-semibold">{pendingSpec.objectName}</p>
+            <p className="text-sm text-muted">{pendingSpec.targetDimensionsSummary}</p>
+            <details key={pendingSpec.intent?.kind ?? pendingSpec.constructionId} className="intake-measurements"
+              open={!pendingSpec.intent || (pendingSpec.intent.kind==='plush-shell' && !pendingSpec.intent.heightConfirmed) ? true : undefined}>
+              <summary>Measurements and fabric</summary>
+              <div className="space-y-3">
+                {pendingSpec.intent ? <DesignParameters spec={pendingSpec} onChange={onSpecChange} />
+                  : <ConstructionMeasurements spec={pendingSpec} onChange={onSpecChange} />}
+                {pendingSpec.intent && <details className="intake-measurements">
+                  <summary>Advanced component editing</summary>
+                  <ConstructionMeasurements spec={pendingSpec} onChange={onSpecChange} />
+                </details>}
+                <label className="studio-field-label">Project name
+                  <input className="studio-input" value={pendingSpec.objectName} maxLength={100}
+                    onChange={e=>onSpecChange({...pendingSpec,objectName:e.target.value})}/>
+                </label>
+                <label className="studio-field-label">Fabric
+                  <input className="studio-input" value={pendingSpec.fabricType} maxLength={250}
+                    onChange={e=>onSpecChange({...pendingSpec,fabricType:e.target.value})}/>
+                </label>
+                {pendingSpec.sourceType==='image' && <label className="studio-field-label">Preview fabric color
+                  <input className="studio-input" value={pendingSpec.primaryColor} maxLength={60}
+                    onChange={e=>onSpecChange({...pendingSpec,primaryColor:e.target.value})}/>
+                </label>}
               </div>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                const invalid = specCardRef.current?.querySelector<HTMLInputElement>('input:invalid, select:invalid');
-                if (invalid) {invalid.focus();invalid.reportValidity();return;}
-                void onDraftFromSpec(pendingSpec);
-              }}
-              disabled={isDrafting}
-              className="w-full min-h-[42px] px-4 py-2 text-xs font-medium bg-action text-white rounded-xl hover:bg-action-hover transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
-            >
-              {isDrafting ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Drafting Pattern...</span>
-                </>
-              ) : (
-                <>
-                  {draftError ? (
-                    <RotateCcw className="w-3.5 h-3.5" />
-                  ) : (
-                    <Check className="w-3.5 h-3.5" />
-                  )}
-                  <span>
-                    {draftError ? 'Retry Pattern Generation' : 'Preview pattern'}
-                  </span>
-                </>
-              )}
-            </button>
+            </details>
           </div>
         )}
+
+        {!pendingSpec && onUndoDesign && <button type="button" className="studio-quiet" onClick={onUndoDesign}>Undo design change</button>}
 
         {isSending && (
           <div className="flex items-center gap-2 text-xs text-muted px-1">
@@ -596,27 +556,45 @@ export const IntakeRail: React.FC<Props> = ({
         )}
       </div>
 
-      {/* Bottom Multimodal Composer */}
+      {pendingSpec && <div className="intake-action">
+        {draftError && <p className="text-sm text-urgent" role="alert">{draftError}</p>}
+        {isDrafting ? <div className="flex items-center justify-between gap-2">
+          <p className="text-sm" role="status">{draftStage}</p>
+          <button type="button" className="studio-quiet" onClick={onCancelDraft}>Cancel</button>
+        </div> : <div className="flex items-center gap-2">
+          <button type="button" className="studio-primary flex-1" disabled={isSending || (pendingSpec.intent?.kind==='plush-shell' && !pendingSpec.intent.heightConfirmed)}
+            onClick={()=>{
+              const invalid=specCardRef.current?.querySelector<HTMLInputElement>('input:invalid, select:invalid');
+              if(invalid){invalid.closest('details')?.setAttribute('open','');invalid.focus();invalid.reportValidity();return;}
+              void onDraftFromSpec(pendingSpec);
+            }}>Preview pattern</button>
+          {onUndoDesign && <button type="button" className="studio-quiet" onClick={onUndoDesign}>Undo design change</button>}
+        </div>}
+      </div>}
       <form
         onSubmit={(e) => void handleSubmit(e)}
-        className="p-3 border-t border-line bg-canvas space-y-2"
+        className="intake-composer"
       >
         {attachedImages.length > 0 && <div className="flex flex-wrap items-center gap-2">
           {attachedImages.map((image, index) => <div key={index} className="flex items-center rounded-lg border border-line">
-            <img className="h-11 w-11 rounded object-cover" src={image.previewUrl} alt={'Reference photo ' + (index + 1)} />
+            <button type="button" aria-label={'Crop photo '+(index+1)} onClick={()=>setCropIndex(index)} title="Crop photo">
+              <img className="h-11 w-11 rounded object-cover" src={image.previewUrl} alt={'Reference photo ' + (index + 1)} />
+            </button>
             <button type="button" className="flex min-h-11 min-w-11 items-center justify-center" aria-label={'Remove photo ' + (index + 1)}
               onClick={() => setAttachedImages(images => images.filter((_, i) => i !== index))}><X className="h-4 w-4" /></button>
           </div>)}
         </div>}
         {photoError && <p role="alert" className="text-xs">{photoError}</p>}
 
-        <div className="flex items-center gap-2">
+        <div className="intake-entry">
+          <button type="button" className="studio-quiet" onClick={()=>fileInputRef.current?.click()}
+            aria-label="Upload Reference Image" title="Add photo"><ImagePlus size={19}/></button>
           <input
             type="text"
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
-            aria-label="Project description" placeholder="Describe your project and its dimensions…"
-            className="flex-1 min-h-[44px] px-3.5 py-2 text-sm bg-paper border border-line rounded-xl text-ink placeholder:text-muted focus:outline-none focus:border-accent"
+            aria-label="Project description" placeholder={activePattern ? "Ask for a change…" : "Describe what to sew…"}
+            className="min-w-0 flex-1 min-h-[44px] px-3.5 py-2 text-sm bg-paper border border-line rounded-xl text-ink placeholder:text-muted focus:outline-none focus:border-accent"
           />
           <button
             type="submit"
@@ -628,23 +606,13 @@ export const IntakeRail: React.FC<Props> = ({
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted px-0.5">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={onToggleQuickOptions}
-              className={`inline-flex items-center gap-1 transition-colors ${
-                showQuickOptions ? 'text-berry font-medium' : 'text-muted'
-              }`}
-              title="Show or hide suggested quick-reply buttons on assistant responses"
-            >
-              <Sparkles className="w-3 h-3" />
-              <span>Suggestions: {showQuickOptions ? 'On' : 'Off'}</span>
-            </button>
-          </div>
-          <span>Photo + text</span>
-        </div>
       </form>
+      {cropIndex!==null && attachedImages[cropIndex] && <ReferenceCrop src={attachedImages[cropIndex].previewUrl}
+        onClose={()=>setCropIndex(null)} onApply={previewUrl=>{
+          setAttachedImages(images=>images.map((item,i)=>i===cropIndex ?
+            { previewUrl,mimeType:'image/jpeg',base64:previewUrl.split(',')[1] } : item));
+          setCropIndex(null);
+        }} />}
     </div>
   );
 };

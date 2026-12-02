@@ -60,6 +60,7 @@ jobs:
           npm run build
           python scripts/component-preview-check.py dist/Pattern-Engine.html --out artifacts/component-lab/ui
           python scripts/production-browser-check.py dist/Pattern-Engine.html --out artifacts/production-lab/ui
+          python scripts/generative-browser-check.py dist/Pattern-Engine.html --out artifacts/generative-lab --quick
       - name: Verify the component designs at true scale in three paper formats
         run: |
           for paper in letter a4 a0; do
@@ -86,4 +87,5 @@ jobs:
             artifacts/pattern-engine-quality.zip
             artifacts/component-lab
             artifacts/production-lab
+            artifacts/generative-lab
           retention-days: 30

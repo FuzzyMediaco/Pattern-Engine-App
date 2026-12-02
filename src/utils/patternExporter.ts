@@ -560,6 +560,13 @@ export async function exportTechPackPdf(pattern: UniversalPatternBundle) {
   if (picture && pattern.finishedPreviewCaption) write(pattern.finishedPreviewCaption, 9);
 
   const design = pattern.draftSpec?.componentDesign;
+  const intent = pattern.draftSpec?.intent;
+  if (intent?.kind==='plush-shell') {
+    heading('Finished target and fabric layers');
+    write('Target height '+intent.height+' mm after stuffing. The opened base and top cap define this design height. Check actual height and shape in a lightly stuffed sample before committing final fabric.',9);
+    write(intent.contrast ? 'The underside uses the contrasting fabric. The arm skins have distinct mirrored templates. Place their printed sides up on the right sides of their fabrics.' :
+      'Cut both the upper and underside skins from the same fabric. Place each mirror-shaped template printed side up.',9);
+  }
   if (design?.fit) {
     heading('Measurements and ease');
     const sizes = [{ label: pattern.baseSize, design }, ...(pattern.draftSpec?.componentSizes ?? [])];

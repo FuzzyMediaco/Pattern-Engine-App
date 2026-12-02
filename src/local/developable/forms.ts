@@ -1,4 +1,5 @@
 import type { DartDef } from '../../types/pattern';
+import { developAppendage } from './appendage';
 import { fittedPanel } from './fit';
 import { loftCap, unfoldLoft, type Loft } from './loft';
 import type { ComponentForm, ComponentPanel } from './design.ts';
@@ -133,6 +134,13 @@ export function buildForm(form: ComponentForm, panels: ComponentPanel[] = [], lo
     case 'gore': return gore(form.diameter, form.height, form.panels);
     case 'fitted-panel': return fittedPanel(form);
     case 'outline': return { geometry: form.geometry };
+    case 'swept-appendage': {
+      const { geometry, groups, note } = developAppendage(form);
+      const { ranges } = sampleGeometry(geometry);
+      const all = [...ranges.values()];
+      return { geometry, note, edgeGroups: new Map(groups.map(([id, start, end]) =>
+        [id, { start: all[start].start, end: all[end - 1].end }])) };
+    }
     case 'band': return { geometry: perimeterBand(form, panels) };
     case 'loft-sheet':
     case 'loft-cap': {

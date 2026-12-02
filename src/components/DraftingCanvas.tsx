@@ -53,7 +53,6 @@ interface Props {
   onCollapseStudio?: () => void;
   onChooseProject: () => void;
   onEditDesign?: () => void;
-  onPrinted: (patternId: string) => void;
   blockers: string[];
 }
 
@@ -70,7 +69,6 @@ export const DraftingCanvas: React.FC<Props> = ({
   onSelectSavedPattern,
   onCollapseStudio,
   onChooseProject,
-  onPrinted,
   blockers,
   onEditDesign,
 }) => {
@@ -235,7 +233,6 @@ export const DraftingCanvas: React.FC<Props> = ({
     setPrintError('');
     try {
       await exportPatternPdf(pattern, paperFormat, { multiSize, showSeamAllowance });
-      onPrinted(pattern.id);
     } catch (error) {
       setPrintError(error instanceof Error ? error.message : 'Unable to create the PDF.');
     } finally {
@@ -244,11 +241,11 @@ export const DraftingCanvas: React.FC<Props> = ({
   };
 
   return (
-    <div className="flex flex-col h-full bg-paper border border-line rounded-2xl overflow-hidden shadow-xs">
+    <div className="cutting-workspace flex flex-col h-full bg-paper border border-line rounded-xl overflow-hidden">
       {/* Canvas Control Bar */}
       <div className="canvas-tools px-3.5 py-2.5 border-b border-line bg-canvas flex flex-wrap items-center justify-between gap-2" data-expanded={moreTools}>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {onEditDesign && <button className="min-h-11 rounded-lg border border-edge px-3 text-xs" type="button" onClick={onEditDesign}>Edit component design</button>}
+        <div className="canvas-view-tools flex flex-wrap items-center gap-1.5">
+          {onEditDesign && <button className="min-h-11 rounded-lg border border-edge px-3 text-xs" type="button" onClick={onEditDesign} aria-label="Edit component design"><span className="md:hidden">Edit</span><span className="hidden md:inline">Edit component design</span></button>}
           {/* 2D / 3D / Split View Mode Switcher */}
           <div className="flex items-center p-0.5 bg-soft rounded-xl border border-line">
             <button
@@ -275,7 +272,7 @@ export const DraftingCanvas: React.FC<Props> = ({
               }`}
             >
               <Scissors className="w-3 h-3" />
-              <span>Pattern pieces</span>
+              <span className="md:hidden">Pieces</span><span className="hidden md:inline">Pattern pieces</span>
             </button>
             <button
               aria-pressed={viewMode === '3d'}
@@ -470,7 +467,7 @@ export const DraftingCanvas: React.FC<Props> = ({
 
         {/* Right Finished Preview + Piece & Seam Parity Inspector */}
         <div className="xl:col-span-4 p-4 bg-canvas overflow-y-auto space-y-4">
-          {previewUrl && (
+          {previewUrl && viewMode !== '3d' && (
             <section className="space-y-2 pb-3 border-b border-line">
               <div className="flex items-center justify-between gap-2">
                 <h4 className="text-xs font-semibold text-ink flex items-center gap-1.5">

@@ -301,7 +301,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         disposableGeos.push(geometry, seamLineGeometry);
 
         const texInfo = createTextileTexture(
-          pieceColor(piece, pattern.primaryColor),
+          pieceColor(piece, pattern),
           spec3D?.materialFinish,
           maxAniso
         );
@@ -338,7 +338,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
           mesh.userData = {
             pieceKey: piece.pieceKey,
             pieceName: piece.name,
-            baseColorHex: pieceColor(piece, pattern.primaryColor),
+            baseColorHex: pieceColor(piece, pattern),
           };
 
           const seamLine = new THREE.Line(seamLineGeometry, seamMat);

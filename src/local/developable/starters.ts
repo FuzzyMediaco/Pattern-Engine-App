@@ -6,6 +6,7 @@ import { pt } from './geometry';
 export const formNames: Record<ComponentForm['kind'], string> = {
   panel: 'Flat or rounded panel', circle: 'Circular cap', ellipse: 'Elliptical panel',
   frustum: 'Cylinder or tapered tube', band: 'Wall fitted to a panel perimeter', gore: 'Ellipsoid gores', outline: 'Custom outline',
+  'swept-appendage': 'Curved tapered limb',
   'loft-sheet': 'Developed side panel', 'loft-cap': 'Developed cross-section cap', 'fitted-panel': 'Shaped panel with waist dart',
 };
 
@@ -15,6 +16,7 @@ export function defaultForm(kind: ComponentForm['kind']): ComponentForm {
     case 'ellipse': return { kind, width: 220, height: 160 };
     case 'circle': return { kind, diameter: 180 };
     case 'frustum': return { kind, largeDiameter: 240, smallDiameter: 180, axialLength: 260 };
+    case 'swept-appendage': return {kind,reach:175,mouth:40,tipWidth:13,curlDegrees:55};
     case 'gore': return { kind, diameter: 200, height: 280, panels: 6 };
     case 'fitted-panel': return {kind,finishedWaist:195,finishedHip:252,hem:252,length:620,hipDrop:190,dartIntake:28,dartDepth:100,opening:200};
     case 'loft-sheet': return { kind, target: 'body', sector: 0 };

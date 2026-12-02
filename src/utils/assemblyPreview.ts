@@ -214,7 +214,13 @@ export function buildAssemblyPiece(pattern: UniversalPatternBundle, piece: Patte
   };
 }
 
-export function pieceColor(piece: PatternPiece, primaryColor: string): string {
+export function pieceColor(piece: PatternPiece, pattern: UniversalPatternBundle): string {
+  let primaryColor=pattern.primaryColor;
+  if(pattern.draftSpec?.intent?.kind==='plush-shell'){
+    if(piece.fabricZone==='Contrast')return '#e8cba8';
+    const referencePalette:Record<string,string>={tan:'#bf8c60',beige:'#c9a17d',cream:'#d9bb95',orange:'#c97d50',gold:'#bf9752'};
+    primaryColor=referencePalette[primaryColor.toLowerCase()] ?? primaryColor;
+  }
   for (const candidate of [piece.assembly3D?.colorHex, primaryColor]) {
     const color = candidate?.trim().toLowerCase();
     if (color && (/^#(?:[\da-f]{3}|[\da-f]{6})$/.test(color) || Object.hasOwn(THREE.Color.NAMES, color))) {
@@ -322,7 +328,7 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
 
   const pieceScale = scaleForPattern(pattern.pieces);
   const view = new THREE.Matrix4().makeRotationFromEuler(
-    new THREE.Euler(0.24, -0.37 - (viewIndex * Math.PI) / 2, 0, 'XYZ'),
+    new THREE.Euler(pattern.draftSpec?.intent ? .52 : .24, -0.37 - (viewIndex * Math.PI) / 2, 0, 'XYZ'),
   );
   const light = new THREE.Vector3(-0.35, 0.55, 0.76).normalize();
   const extent = new THREE.Box3();
@@ -337,7 +343,7 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
     const { geometry, seamLineGeometry, instances, scale } = buildAssemblyPiece(pattern, piece, pieceScale);
     const triangles = geometry.index ? geometry.toNonIndexed() : geometry;
     const points = triangles.getAttribute('position');
-    const color = new THREE.Color(pieceColor(piece, pattern.primaryColor));
+    const color = new THREE.Color(pieceColor(piece, pattern));
     const details = sewnDetails(pattern, piece, pieceScale);
     for (const [index, instance] of instances.entries()) {
       const rotation = new THREE.Quaternion().setFromEuler(instance.rotation);

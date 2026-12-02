@@ -4,7 +4,7 @@ import argparse
 from pathlib import Path
 
 import fitz
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 
 def draft(page, description):
@@ -31,7 +31,7 @@ def verify(page, target, out, label, width):
     study = page.get_by_role('region', name='Fabric study')
     study.get_by_text('Largest simulated edge stretch', exact=False).wait_for()
     study.get_by_role('button', name='Play drape', exact=True).click()
-    page.wait_for_function("Number(document.querySelector('section[aria-label=\"Fabric study\"] input[type=range]').value)>0")
+    expect(study.get_by_label('Time', exact=True)).not_to_have_value('0')
     study.get_by_label('Fabric stiffness').select_option('supple')
     study.get_by_text('Largest simulated edge stretch', exact=False).wait_for()
     page.screenshot(path=out / f'{label}-fabric.png')
