@@ -20,7 +20,8 @@
   "vars": {
     "AI_SPEND_CAP_ENABLED": "false",
     "EXTERNAL_AI_TRIAL_ENABLED": "false",
-    "ACCOUNT_REQUIRED": "true"
+    "ACCOUNT_REQUIRED": "true",
+    "STUDIO_CUSTOM_ORIGIN": "https://patternengine.app"
   },
   "durable_objects": {
     "bindings": [
@@ -47,7 +48,8 @@
       "workers_dev": true,
       "services": [],
       "vars": {
-        "AI_SPEND_CAP_ENABLED": "false"
+        "AI_SPEND_CAP_ENABLED": "false",
+        "STUDIO_CUSTOM_ORIGIN": "https://patternengine.app"
       },
       "durable_objects": {
         "bindings": [
