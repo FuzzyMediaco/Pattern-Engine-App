@@ -3,6 +3,7 @@ import type { PatternPiece, UniversalPatternBundle } from '../types/pattern';
 import type { Design } from '../local/developable/design';
 import { appendageAnchor, appendageStation, flankStations, type Appendage } from '../local/developable/appendage';
 import { type Loft } from '../local/developable/loft';
+import { stuffedLoftPoint } from '../local/developable/stuffedLoft';
 import { loftSurfaces } from '../local/developable/loftAssembly';
 import type { FabricPose } from './sewnForms';
 
@@ -35,49 +36,44 @@ function limb(form: Appendage, target: Loft, sector: number, under: boolean, uni
   const across = new THREE.Vector3(...anchor.across), out = new THREE.Vector3(...anchor.outward);
   const middle = new THREE.Vector3(...anchor.origin);
   const points:THREE.Vector3[]=[], faces:number[]=[];
-  const columns=8;
+  const columns=16;
   const vector=(x:number,y:number,z:number)=>middle.clone().addScaledVector(out,x).addScaledVector(across,y).add(new THREE.Vector3(0,z,0)).multiplyScalar(unit);
-  for(let i=0;i<=flankStations;i++){
-    const t=i/flankStations;
+  const tipSlices = 8;
+  const lastRow = flankStations+tipSlices;
+  const texCoords: number[] = [];
+  for(let row=0;row<=lastRow;row++){
+    const t=Math.min(1,row/flankStations);
     const section=appendageStation(form,t);
-    const soften=Math.sin(t*Math.PI)**.65;
+    const tipAngle=(Math.max(0,row-flankStations)/tipSlices)*Math.PI/2;
+    const halfWidth = section.halfWidth*Math.cos(tipAngle);
+    const forward=section.halfWidth*Math.sin(tipAngle);
+    const x=section.center.x+section.normal.y*forward;
+    const y=section.center.y-section.normal.x*forward;
+    // Cross-sections measure the actual skin from flank to flank. Both halves
+    // curve through equal arcs; the root flattens against the marked bank and
+    // the semicircular cut tip closes progressively into the stuffed nose.
+    const angle = Math.PI/2*Math.min(1,t*form.reach/section.halfWidth);
     for(let j=0;j<=columns;j++){
       const acrossBody=j/columns*2-1;
-      if (soften > .001) {
-        // The skin's flat width determines the length of this circular arc.
-        // Both skins meet at the side seams and flatten at the attachment.
-        const angle = Math.PI / 2 * soften;
-        const radius = section.halfWidth / angle;
-        const span = radius * Math.sin(angle * acrossBody);
-        const puff = radius * (Math.cos(angle * acrossBody) - Math.cos(angle));
-        points.push(vector(section.center.x + span * section.normal.x,
-          section.center.y + span * section.normal.y, under ? 0 : 2 * puff));
-      } else {
-        const local = section.point(acrossBody);
-        points.push(vector(local.x, local.y, 0));
-
-      }
+      const radius=angle>1e-7 ? halfWidth/angle : 0;
+      const span=angle>1e-7 ? radius*Math.sin(angle*acrossBody) : halfWidth*acrossBody;
+      const puff=radius*(Math.cos(angle*acrossBody)-Math.cos(angle));
+      const restingHeight=radius*(1-Math.cos(angle));
+      points.push(vector(x+span*section.normal.x,y+span*section.normal.y,restingHeight+(under?-puff:puff)));
+      texCoords.push(j/columns,row/lastRow);
     }
-    if(i===0)continue;
+    if(row===0)continue;
     for(let j=0;j<columns;j++){
-      const edge=(i-1)*(columns+1)+j, next=edge+columns+1;
+      const edge=(row-1)*(columns+1)+j, next=edge+columns+1;
       faces.push(edge,edge+1,next,edge+1,next+1,next);
     }
   }
-  const tip=appendageStation(form,1);
-  const tipIndex=points.length;
-  const center=vector(tip.center.x,tip.center.y,0);
-  points.push(center);
-  const angle=form.curlDegrees * Math.PI / 180;
-  for(let i=0;i<=12;i++){
-    const theta=angle-Math.PI/2+i*Math.PI/12;
-    points.push(vector(tip.center.x+tip.halfWidth*Math.cos(theta),tip.center.y+tip.halfWidth*Math.sin(theta),0));
-    if(i)faces.push(tipIndex,tipIndex+i,tipIndex+i+1);
-  }
   if(under)for(let i=0;i<faces.length;i+=3)[faces[i],faces[i+2]]=[faces[i+2],faces[i]];
-  const edge=Array.from({length:flankStations+1},(_,i)=>points[i*(columns+1)]);
-  edge.push(...points.slice(tipIndex+2),...Array.from({length:flankStations+1},(_,i)=>points[(flankStations-i)*(columns+1)+columns]),edge[0]);
-  return {geometry:buffer(points,faces),edge,explode:out.multiplyScalar(.35).add(new THREE.Vector3(0,under?-.07:.07,0))};
+  const edge=Array.from({length:lastRow+1},(_,i)=>points[i*(columns+1)]);
+  edge.push(...Array.from({length:lastRow+1},(_,i)=>points[(lastRow-i)*(columns+1)+columns]),edge[0]);
+  const geometry=buffer(points,faces);
+  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(texCoords,2));
+  return {geometry,edge,explode:out.multiplyScalar(.35).add(new THREE.Vector3(0,under?-.07:.07,0))};
 }
 
 function fittedCover(pattern:UniversalPatternBundle,piece:PatternPiece,unit:number) {
@@ -125,7 +121,29 @@ export function composedAssembly(pattern: UniversalPatternBundle, piece: Pattern
   const face=faces.find(f=>f.key===piece.pieceKey);
   const selected=design.panels.find(p=>p.id===piece.pieceKey)?.form;
   let model:ReturnType<typeof limb>|undefined;
-  if(face){
+  if (face && selected?.kind === 'loft-sheet' && design.fill === 'loose-fiber') {
+    const columns = 12, divisions = 4, rows = (target.stations.length-1)*divisions;
+    const points: THREE.Vector3[] = [], triangles: number[] = [], uv: number[] = [];
+    const stride=columns+1;
+    for (let row=0; row<=rows; row++) {
+      for (let col=0; col<=columns; col++) {
+        points.push(new THREE.Vector3(...stuffedLoftPoint(target,selected.sector,col/columns,row/divisions)).multiplyScalar(unit));
+        uv.push(col/columns,row/rows);
+        if (row<rows && col<columns) {
+          const i=row*stride+col;
+          triangles.push(i,i+stride,i+1,i+1,i+stride,i+stride+1);
+        }
+      }
+    }
+    const edge: THREE.Vector3[] = [];
+    for(let col=0; col<=columns; col++) edge.push(points[col]);
+    for(let row=1; row<=rows; row++) edge.push(points[row*stride+columns]);
+    for(let col=columns-1; col>=0; col--) edge.push(points[rows*stride+col]);
+    for(let row=rows-1; row>=0; row--) edge.push(points[row*stride]);
+    const geometry=buffer(points,triangles);
+    geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    model={geometry,edge,explode:points[Math.floor(points.length/2)].clone().normalize().multiplyScalar(.3)};
+  } else if(face){
     const points=face.vertices.map(p=>new THREE.Vector3(...p).multiplyScalar(unit));
     const center=points.reduce((sum,p)=>sum.add(p),new THREE.Vector3()).divideScalar(points.length);
     model={geometry:buffer(points,face.indices),edge:face.outline.map(i=>points[i]),explode:center.normalize().multiplyScalar(.3)};

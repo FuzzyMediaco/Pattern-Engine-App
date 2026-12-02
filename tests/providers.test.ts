@@ -1,0 +1,132 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { z } from 'zod';
+import { intakeDecisionSchema, planForMethod } from '../src/ai/protocol';
+import { callExternalModel, externalModels } from '../worker/providers';
+import { providerSchema } from '../worker/providerSchema';
+
+const shape = z.object({method:z.enum(['question','unsupported']),message:z.string().min(4),width:z.number().min(20).optional()}).strict();
+const photo = {mimeType:'image/jpeg' as const,base64:'synthetic'};
+const prompt = {system:'Use measurements.',text:'Make it like this.'};
+const decision = {method:'question',message:'How wide?'};
+
+for (const provider of ['openai','anthropic'] as const) test(provider+' sends a strict image-and-text contract and accounts for the usage', async () => {
+  const order: string[] = [];
+  const answer = provider==='openai' ? {...decision,width:null} : decision;
+  const block = JSON.stringify(answer);
+  const model = externalModels[provider];
+  const result = await callExternalModel({provider,key:'fixture-only',reserve:async(id,limit)=>{
+    assert.equal(id,model); assert.equal(limit,1900);order.push('reserve');
+    return async(input,output)=>{assert.equal(input,101);assert.equal(output,20);order.push('settle');};
+  }, observe:(usage,valid)=>{assert.equal(valid,true);assert.equal(usage.model,model);order.push('validate');},
+  fetcher:async(url,init)=>{
+    order.push('http');
+    const body=JSON.parse(String(init?.body));
+    const headers=new Headers(init?.headers);
+    assert.equal(init?.redirect,'manual');
+    assert.equal(body.model,model);
+    if (provider==='openai') {
+      assert.equal(String(url),'https://api.openai.com/v1/responses');
+      assert.equal(headers.get('authorization'),'Bearer fixture-only');
+      assert.equal(body.store,false);
+      assert.deepEqual(body.prompt_cache_options,{mode:'explicit'});
+      assert.ok(body.text.format.strict);
+      assert.equal(body.input[0].content[1].image_url,'data:image/jpeg;base64,synthetic');
+      assert.deepEqual(body.text.format.schema.required,['method','message','width']);
+      assert.equal(body.text.format.schema.properties.width.anyOf[1].type,'null');
+      return Response.json({model,status:'completed',usage:{input_tokens:101,output_tokens:20},
+        output:[{type:'reasoning'},{type:'message',content:[{type:'output_text',text:block}]}]});
+    }
+    assert.equal(String(url),'https://api.anthropic.com/v1/messages');
+    assert.equal(headers.get('x-api-key'),'fixture-only');
+    assert.equal(headers.get('anthropic-version'),'2023-06-01');
+    assert.equal(body.output_config.format.type,'json_schema');
+    assert.deepEqual(body.output_config.format.schema.required,['method','message']);
+    assert.equal(body.messages[0].content[0].source.data,'synthetic');
+    return Response.json({model,stop_reason:'end_turn',usage:{input_tokens:91,cache_read_input_tokens:10,output_tokens:20},
+      content:[{type:'thinking'},{type:'text',text:block}]});
+  }},shape,prompt,[photo],1900);
+  assert.deepEqual(result,decision);
+  assert.deepEqual(order,['reserve','http','settle','validate']);
+});
+
+test('provider grammar supports coordinates and optional fields but validation retains sewing constraints',()=>{
+  const strict = providerSchema(planForMethod('surface'),'openai').wire;
+  const stations = strict.properties!.proposal.properties!.shape.properties!.stations;
+  assert.deepEqual((stations.items as typeof strict).items,{type:'number'});
+  const intake = providerSchema(intakeDecisionSchema,'openai');
+  const checks = {eyeCount:null,random:null};
+  const response = {method:'surface',choices:[],message:'',grounding:{uncertainties:[],observations:[]},checks};
+  assert.deepEqual((intake.decode(response) as typeof response).checks,{random:null});
+  assert.equal(intakeDecisionSchema.safeParse(intake.decode(response)).success,false);
+});
+
+test('billing or provider refusal cannot become a plan or trigger a second provider',async()=>{
+  let calls=0,settled=0;
+  const fakeFetch: typeof fetch = async()=>{
+    calls++;
+    return Response.json({status:'incomplete',model:'gpt-6.2-sol',usage:{input_tokens:9,output_tokens:7},
+      output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(decision)}]}]});
+  };
+  await assert.rejects(callExternalModel({key:'fixture',provider:'openai',fetcher:fakeFetch,
+    observe:()=>{},reserve:async()=>{throw Error('budget');}},shape,prompt,[],100),/budget/);
+  assert.equal(calls,0);
+  await assert.rejects(callExternalModel({key:'fixture',provider:'openai',fetcher:fakeFetch,
+    observe:()=>{},reserve:async()=>async()=>{settled++;}},shape,prompt,[],100),/incomplete/);
+  assert.equal(calls,1);assert.equal(settled,1);
+});
+
+test('malformed or refused Anthropic output keeps unconfirmed cost reserved',async()=>{
+  let settled=false;
+  await assert.rejects(callExternalModel({key:'fixture',provider:'anthropic',reserve:async()=>async()=>{settled=true;},
+    observe:()=>{},fetcher:async()=>Response.json({model:'claude-sonnet-5-5',stop_reason:'refusal',content:[]})},shape,prompt,[],100),/incomplete/);
+  assert.equal(settled,false);
+});
+
+test('tagged component selections retain both strict construction alternatives',()=>{
+  const proposal = z.object({choice:z.discriminatedUnion('part',[
+    z.object({part:z.literal('strap'),length:z.number()}),
+    z.object({part:z.literal('hood'),ease:z.number().optional()}),
+  ])});
+  const prepared = providerSchema(proposal,'openai');
+  const alternatives = prepared.wire.properties!.choice.anyOf!;
+  assert.equal(alternatives.length,2);
+  assert.deepEqual(alternatives.map(choice=>choice.properties!.part.enum),[['strap'],['hood']]);
+  assert.deepEqual(prepared.decode({choice:{part:'hood',ease:null}}),{choice:{part:'hood'}});
+});
+
+test('a garment plan cannot present a model-selected fit block as the wearer’s measurements',async()=>{
+  const {sampleFitQuestion}=await import('../worker/models');
+  const plan = {version:1,name:'Sample slip',color:'#ffffff',material:'cotton',
+    dimensions:{height:1390,width:460,depth:290},shape:{kind:'garment',style:'bridal-slip',block:'A',
+    lengthMm:1390,bustEaseMm:50,waistEaseMm:30,hipEaseMm:55,hemSweepMm:1850}} as const;
+  const context = {request:'A fitted wedding dress.',history:[],locks:{},units:'mm'} as const;
+  const ask=(request:string)=>sampleFitQuestion(plan,{...context,history:[],request});
+  assert.match(ask(context.request)!,/Which sample body/);
+  assert.match(ask('Use sample block B')!,/Which sample body/);
+  assert.match(ask('Do not use a sample body')!,/Which sample body/);
+  assert.equal(ask('Use reference body A'),undefined);
+  assert.equal(ask('Make a bridal toile'),undefined);
+});
+
+test('provider billing failures report the upstream limit without forwarding private API errors',async()=>{
+  const invoke = callExternalModel({key:'fixture',provider:'anthropic',
+    reserve:async()=>async()=>{throw Error('an error response has no usage receipt');},observe:()=>{},
+    fetcher:async()=>new Response('private provider error payload',{status:429}),
+  },shape,prompt,[],1900);
+  await assert.rejects(invoke,error=>error instanceof Error && error.message.includes('billing limit') && !error.message.includes('private'));
+});
+
+test('Claude enum capitalization repairs preserve free text and never select an ambiguous construction',()=>{
+  const schema=z.object({group:z.discriminatedUnion('kind',[
+    z.object({kind:z.literal('bridal-slip'),fabric:z.enum(['satin','cotton']),name:z.string()}),
+    z.object({kind:z.literal('bomber'),fabric:z.enum(['twill','cotton']),name:z.string()}),
+  ])});
+  const reply={group:{kind:'Bridal-Slip',fabric:'Satin',name:'LEAVE My Label Alone'}};
+  const claude=providerSchema(schema,'anthropic');
+  assert.deepEqual(schema.parse(claude.decode(reply)),{group:{kind:'bridal-slip',fabric:'satin',name:'LEAVE My Label Alone'}});
+  assert.equal(schema.safeParse(providerSchema(schema,'openai').decode(reply)).success,false);
+  assert.equal(schema.safeParse(claude.decode({group:{...reply.group,fabric:'unknown'}})).success,false);
+  const ambiguous=z.object({style:z.enum(['Twill','twill'])});
+  assert.equal(ambiguous.safeParse(providerSchema(ambiguous,'anthropic').decode({style:'TWILL'})).success,false);
+});

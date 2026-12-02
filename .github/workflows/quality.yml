@@ -30,6 +30,12 @@ jobs:
           npx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/pattern-worker"
           node scripts/check-cloud-worker.mjs "$RUNNER_TEMP/pattern-worker/index.js"
           node scripts/cloud-worker-e2e.mjs
+          node scripts/external-provider-worker-e2e.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pattern-engine-offline-html
+          path: dist/Pattern-Engine.html
+          retention-days: 30
 
   campaign:
     runs-on: ubuntu-latest

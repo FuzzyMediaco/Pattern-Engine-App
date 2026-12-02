@@ -1,7 +1,10 @@
 import * as THREE from 'three';
+import { blazerAssembly } from './blazerAssembly';
+import {catalogAssembly} from './catalogAssembly';
+import { garmentAssembly } from './garmentAssembly';
 import { componentAssembly } from './componentAssembly';
 import { flatSewnForm } from './flatSewnForms';
-import { sewnDetails, sewnForm, type FabricPose } from './sewnForms';
+import { sewnDetails, sewnForm, fabricInstanceScale, type FabricPose } from './sewnForms';
 import type { PatternPiece, UniversalPatternBundle } from '../types/pattern';
 
 export function scaleForPattern(pieces: PatternPiece[]): number {
@@ -203,8 +206,13 @@ function buildSculptedPieceGeometry(
   return { geometry, seamLineGeometry };
 }
 
-export function buildAssemblyPiece(pattern: UniversalPatternBundle, piece: PatternPiece, unit: number) {
-  const sewn = componentAssembly(pattern, piece, unit) ?? sewnForm(pattern, piece, unit) ?? flatSewnForm(pattern, piece, unit);
+export function buildAssemblyPiece(pattern: UniversalPatternBundle, piece: PatternPiece, unit: number): {
+  geometry: THREE.BufferGeometry;
+  seamLineGeometry: THREE.BufferGeometry;
+  instances: FabricPose[];
+  scale: THREE.Vector3;
+} {
+  const sewn = blazerAssembly(pattern, piece, unit) ?? garmentAssembly(pattern, piece, unit) ?? catalogAssembly(pattern,piece,unit) ?? componentAssembly(pattern, piece, unit) ?? sewnForm(pattern, piece, unit) ?? flatSewnForm(pattern, piece, unit);
   if (sewn) return sewn;
   const { x, y, z } = piece.assembly3D?.scale ?? { x: 1, y: 1, z: 1 };
   return {
@@ -215,6 +223,10 @@ export function buildAssemblyPiece(pattern: UniversalPatternBundle, piece: Patte
 }
 
 export function pieceColor(piece: PatternPiece, pattern: UniversalPatternBundle): string {
+  if (pattern.draftSpec?.constructionId === 'hi') {
+    const swatches: Record<string,string> = {'Belly contrast':'#e2dbcf','Mouth contrast':'#c68182','Tooth felt':'#eee5cc'};
+    if (piece.materialGroup && swatches[piece.materialGroup]) return swatches[piece.materialGroup];
+  }
   let primaryColor=pattern.primaryColor;
   if(pattern.draftSpec?.intent?.kind==='plush-shell' || pattern.draftSpec?.cloudDesign?.proposal.shape.kind==='surface'){
     if(piece.fabricZone==='Contrast')return '#e8cba8';
@@ -239,6 +251,8 @@ function shadeTriangle(
   b: THREE.Vector3,
   c: THREE.Vector3,
   color: THREE.Color,
+  colorB = color,
+  colorC = color,
 ) {
   const dx1 = b.x - a.x,
     dy1 = b.y - a.y;
@@ -253,6 +267,9 @@ function shadeTriangle(
   const red = color.r * 255,
     green = color.g * 255,
     blue = color.b * 255;
+  const drB=(colorB.r-color.r)*255, drC=(colorC.r-color.r)*255;
+  const dgB=(colorB.g-color.g)*255, dgC=(colorC.g-color.g)*255;
+  const dbB=(colorB.b-color.b)*255, dbC=(colorC.b-color.b)*255;
   for (let y = yMin; y <= yMax; y++) {
     for (let x = xMin; x <= xMax; x++) {
       const dx = x + 0.5 - a.x,
@@ -265,9 +282,9 @@ function shadeTriangle(
       if (depth < depths[index]) continue;
       depths[index] = depth;
       const pixel = index * 4;
-      image.data[pixel] = red;
-      image.data[pixel + 1] = green;
-      image.data[pixel + 2] = blue;
+      image.data[pixel] = red+u*drB+v*drC;
+      image.data[pixel + 1] = green+u*dgB+v*dgC;
+      image.data[pixel + 2] = blue+u*dbB+v*dbC;
     }
   }
 }
@@ -313,7 +330,7 @@ function drawVisibleStitch(
   }
   ctx.lineWidth = detail ? 2.4 : 0.9;
   ctx.lineCap = 'round';
-  ctx.strokeStyle = detail ? '#543644' : 'rgba(65, 39, 49, 0.35)';
+  ctx.strokeStyle = detail ? '#34262b' : 'rgba(65, 39, 49, 0.22)';
   ctx.stroke();
 }
 
@@ -326,14 +343,17 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
+  const design = pattern.draftSpec?.componentDesign;
+  const smoothSurface = Boolean(pattern.draftSpec?.constructionId === 'hi' || design?.fill || design?.panels.some(panel => panel.form.kind === 'developed-strip'));
   const pieceScale = scaleForPattern(pattern.pieces);
   const view = new THREE.Matrix4().makeRotationFromEuler(
-    new THREE.Euler(pattern.draftSpec?.intent || pattern.draftSpec?.cloudDesign ? .52 : .24, -0.37 - (viewIndex * Math.PI) / 2, 0, 'XYZ'),
+    new THREE.Euler(pattern.draftSpec?.intent?.kind === 'plush-shell' || pattern.draftSpec?.cloudDesign?.proposal.shape.kind === 'surface' ? .52 : .24, -0.37 - (viewIndex * Math.PI) / 2, 0, 'XYZ'),
   );
   const light = new THREE.Vector3(-0.35, 0.55, 0.76).normalize();
   const extent = new THREE.Box3();
   const meshes: {
     points: THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
+    normals?: THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
     transform: THREE.Matrix4;
     color: THREE.Color;
   }[] = [];
@@ -347,13 +367,13 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
     const details = sewnDetails(pattern, piece, pieceScale);
     for (const [index, instance] of instances.entries()) {
       const rotation = new THREE.Quaternion().setFromEuler(instance.rotation);
-      const transform = new THREE.Matrix4().compose(instance.position, rotation, scale).premultiply(view);
+      const transform = new THREE.Matrix4().compose(instance.position, rotation, fabricInstanceScale(scale,instance)).premultiply(view);
       for (let i = 0; i < points.count; i++) {
         extent.expandByPoint(point.fromBufferAttribute(points, i).applyMatrix4(transform));
       }
-      meshes.push({ points, transform, color });
+      meshes.push({ points, transform, color, normals: smoothSurface ? triangles.getAttribute('normal') : undefined });
       stitches.push({ geometry: seamLineGeometry, transform, detail: false });
-      if (index === 0) {
+      if (index === 0 || instance.mirrorZ) {
         for (const line of details) stitches.push({ geometry: line, transform, detail: true });
       }
     }
@@ -391,11 +411,13 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
     c = new THREE.Vector3();
   const normal = new THREE.Vector3(),
     side = new THREE.Vector3();
-  const tint = new THREE.Color();
+  const tint = new THREE.Color(), tintB = new THREE.Color(), tintC = new THREE.Color();
+  const vertexNormal = new THREE.Vector3();
   const screenX = width / 2 - center.x * fit,
     screenY = height * 0.49 + center.y * fit;
   const toScreen = (v: THREE.Vector3) => v.set(screenX + v.x * fit, screenY - v.y * fit, v.z);
-  for (const { points, transform, color } of meshes) {
+  for (const { points, normals, transform, color } of meshes) {
+    const normalMatrix = new THREE.Matrix3().getNormalMatrix(transform);
     for (let i = 0; i + 2 < points.count; i += 3) {
       a.fromBufferAttribute(points, i).applyMatrix4(transform);
       b.fromBufferAttribute(points, i + 1).applyMatrix4(transform);
@@ -408,7 +430,17 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
         .copy(color)
         .multiplyScalar(0.59 + Math.max(0, normal.dot(light)) * 0.62)
         .convertLinearToSRGB();
-      shadeTriangle(pixels, depths, toScreen(a), toScreen(b), toScreen(c), tint);
+      if (normals) {
+        const vertexTint = (i:number, out:THREE.Color) => {
+          vertexNormal.fromBufferAttribute(normals,i).applyNormalMatrix(normalMatrix);
+          if (vertexNormal.dot(normal)<0) vertexNormal.negate();
+          out.copy(color).multiplyScalar(.51+Math.max(0,vertexNormal.dot(light))*.68).convertLinearToSRGB();
+        };
+        vertexTint(i,tint); vertexTint(i+1,tintB); vertexTint(i+2,tintC);
+        shadeTriangle(pixels,depths,toScreen(a),toScreen(b),toScreen(c),tint,tintB,tintC);
+      } else {
+        shadeTriangle(pixels,depths,toScreen(a),toScreen(b),toScreen(c),tint);
+      }
     }
   }
   ctx.putImageData(pixels, 0, 0);

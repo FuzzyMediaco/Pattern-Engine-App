@@ -15,7 +15,8 @@
     "binding": "AI"
   },
   "vars": {
-    "AI_SPEND_CAP_ENABLED": "false"
+    "AI_SPEND_CAP_ENABLED": "false",
+    "EXTERNAL_AI_TRIAL_ENABLED": "false"
   },
   "durable_objects": {
     "bindings": [

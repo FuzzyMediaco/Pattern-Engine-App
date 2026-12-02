@@ -1,4 +1,4 @@
-import { pt, type Edge, type Geometry } from './geometry';
+import { pt, type Edge, type Geometry, type Point } from './geometry';
 import { loftRing, type Loft, type Point3 } from './loft';
 
 export interface Appendage {
@@ -7,6 +7,8 @@ export interface Appendage {
   mouth: number;
   curlDegrees: number;
   tipWidth: number;
+  shoulderMm?: number;
+  curlAtTip?: boolean;
 }
 
 export const flankStations = 24;
@@ -23,13 +25,38 @@ export function appendageAnchor(target: Loft, sector: number, center: number) {
 
 export function appendageStation(form: Appendage, t: number) {
   const total = form.curlDegrees * Math.PI / 180;
-  const angle = total * t;
-  const curvature = total / form.reach;
-  const center = curvature
-    ? pt(Math.sin(angle) / curvature, (1 - Math.cos(angle)) / curvature)
-    : pt(form.reach * t, 0);
-  const normal = pt(-Math.sin(angle), Math.cos(angle));
-  const halfWidth = (form.tipWidth + (form.mouth - form.tipWidth) * (1 - t) ** .82) / 2;
+  // Integrate the unit tangent along the true centerline. A tip-biased
+  // sweep spends more of the cutting length in a broad base before curling.
+  const heading = (fraction:number) => total*(form.curlAtTip ? fraction*fraction : fraction);
+  const angle = heading(t);
+  let center: Point;
+  if (form.curlAtTip && total !== 0) {
+    const intervals = 16;
+    let x = 0, y = 0;
+    for (let j=0;j<=intervals;j++) {
+      const phi=heading(t*j/intervals);
+      const weight=j===0 || j===intervals ? 1 : j%2 ? 4 : 2;
+      x+=weight*Math.cos(phi);
+      y+=weight*Math.sin(phi);
+    }
+    center=pt(x*form.reach*t/(3*intervals), y*form.reach*t/(3*intervals));
+  } else {
+    const curvature = total/form.reach;
+    center = curvature ? pt(Math.sin(angle)/curvature,(1-Math.cos(angle))/curvature) : pt(form.reach*t,0);
+  }
+  const normal=pt(-Math.sin(angle),Math.cos(angle));
+  let width=form.tipWidth+(form.mouth-form.tipWidth)*(1-t)**.82;
+  if (form.shoulderMm !== undefined) {
+    const shoulderAt = .22;
+    if (t<shoulderAt) {
+      const u=t/shoulderAt;
+      width=form.mouth+(form.shoulderMm-form.mouth)*u*(2-u);
+    } else {
+      const u=(t-shoulderAt)/(1-shoulderAt);
+      width=form.tipWidth+(form.shoulderMm-form.tipWidth)*(1-u*u)**1.5;
+    }
+  }
+  const halfWidth=width/2;
   const point = (side: number) => pt(center.x + side * halfWidth * normal.x, center.y + side * halfWidth * normal.y);
   return { center, normal, halfWidth, point };
 }
@@ -38,9 +65,11 @@ export function appendageStation(form: Appendage, t: number) {
  * stitching at the rounded tip is curved separately from the two flanks. */
 export function developAppendage(form: Appendage) {
   const turn = Math.abs(form.curlDegrees * Math.PI / 180);
-  if (form.tipWidth >= form.mouth || (turn && form.reach / turn <= form.mouth / 2 + 3))
+  if (form.tipWidth >= form.mouth)
     throw Error('Increase the limb length or reduce its curl so the tapered edges can be sewn.');
   const stations = Array.from({ length: flankStations + 1 }, (_, i) => appendageStation(form, i / flankStations));
+  if (stations.some((section,i)=> turn*(form.curlAtTip ? 2*i/flankStations : 1)*(section.halfWidth+3) >= form.reach))
+    throw Error('Reduce the curl or shaft width so the inner edge of the limb can be turned and sewn.');
   const start = stations[0].point(1);
   const tip = stations.at(-1)!;
   const edges: Edge[] = [

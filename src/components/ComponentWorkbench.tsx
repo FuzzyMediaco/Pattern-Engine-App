@@ -16,7 +16,7 @@ const dimensions: Record<string, string> = {
   largeDiameter: 'Large opening diameter', smallDiameter: 'Small opening diameter',
   finishedWaist:'Finished waist of this quarter',finishedHip:'Finished hip of this quarter',hem:'Finished hem of this quarter',
   hipDrop:'Waist to hip',length:'Panel length',dartIntake:'Dart intake',dartDepth:'Dart depth',opening:'Upper centre seam length',
-  reach:'Limb centerline length',mouth:'Stitch width at root',tipWidth:'Tip width',curlDegrees:'Curl (degrees)',
+  shoulderMm:'Width beyond the limb root',reach:'Limb centerline length',mouth:'Stitch width at root',tipWidth:'Tip width',curlDegrees:'Curl (degrees)',
   axialLength: 'Finished length along the axis', depth: 'Wall depth', panels: 'Number of gores',
 };
 const human = (name: string) => name.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (first) => first.toUpperCase());

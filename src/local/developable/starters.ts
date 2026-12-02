@@ -4,7 +4,7 @@ import { branchDesign, loftDesign } from './loftDesign';
 import { pt } from './geometry';
 
 export const formNames: Record<ComponentForm['kind'], string> = {
-  panel: 'Flat or rounded panel', circle: 'Circular cap', ellipse: 'Elliptical panel',
+  'developed-strip':'Developed surface strip', panel: 'Flat or rounded panel', circle: 'Circular cap', ellipse: 'Elliptical panel',
   frustum: 'Cylinder or tapered tube', band: 'Wall fitted to a panel perimeter', gore: 'Ellipsoid gores', outline: 'Custom outline',
   'swept-appendage': 'Curved tapered limb',
   'loft-sheet': 'Developed side panel', 'loft-cap': 'Developed cross-section cap', 'fitted-panel': 'Shaped panel with waist dart',
@@ -12,6 +12,7 @@ export const formNames: Record<ComponentForm['kind'], string> = {
 
 export function defaultForm(kind: ComponentForm['kind']): ComponentForm {
   switch (kind) {
+    case 'developed-strip': return {kind,rows:[[[0,0,0],[100,0,0]],[[0,100,0],[90,100,25]]]};
     case 'panel': return { kind, width: 220, height: 160, corner: 12 };
     case 'ellipse': return { kind, width: 220, height: 160 };
     case 'circle': return { kind, diameter: 180 };

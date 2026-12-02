@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Design, Endpoint } from './design';
+import { embroideryOnLoft } from './embroidery';
 import { loftRing, type Loft } from './loft';
 import { loftDesign } from './loftDesign';
 import { formRanges } from './forms';
@@ -33,21 +34,24 @@ function shell(intent: PlushIntent): Loft {
   const profile = intent.head === 'elongated'
     ? [.75, .86, .96, 1, .91, .64, .1]
     : intent.head === 'oval' ? [.82, .95, 1, .98, .81, .55, .1] : tall ? [.84, .94, 1, 1, .94, .76, .1] : [.77, .94, 1, .96, .86, .66, .1];
+  const rounded = tall && intent.head === 'rounded';
+  const heights = rounded ? [0,.13,.29,.46,.64,.80,.91,1] : [0,.16,.33,.51,.69,.86,1];
+  const widths = rounded ? [.76,.90,.98,1,.95,.81,.60,.23] : profile;
   const sides = tall ? Math.max(7, intent.arms) : 10;
   return {
     id: 'body', sides,
-    stations: [0, .16, .33, .51, .69, .86, 1].map((fraction, i) => ({
-      height: fraction * intent.height, width: Math.max(20, profile[i] * intent.bodyWidth),
-      depth: Math.max(20, profile[i] * intent.bodyDepth), across: 0,
+    stations: heights.map((fraction, i) => ({
+      height: fraction * intent.height, width: Math.max(20, widths[i] * intent.bodyWidth),
+      depth: Math.max(20, widths[i] * intent.bodyDepth), across: 0,
       forward: (intent.head === 'elongated' ? .12 : tall ? .03 : .09) * intent.bodyDepth * fraction,
     })),
   };
 }
 
-export function attachLimb(design: Design, host: Design['joins'][number], sector: number, label: string, reach: number, curl: number, mouth: number, contrast: boolean, taper = Math.max(11, mouth * .32), center = .5) {
+export function attachLimb(design: Design, host: Design['joins'][number], sector: number, label: string, reach: number, curl: number, mouth: number, contrast: boolean, taper = Math.max(11, mouth * .32), center = .5, profile: {shoulderMm?:number;curlAtTip?:boolean} = {}) {
   const name = 'limb-' + (sector + 1);
   const top = name + '-top', under = name + '-under';
-  const form = { kind: 'swept-appendage' as const, reach, mouth, tipWidth: taper, curlDegrees: curl };
+  const form = { kind: 'swept-appendage' as const, reach, mouth, tipWidth: taper, curlDegrees: curl, ...profile };
 
   design.panels.push(
     { id: top, label: label + ' upper', quantity: 1, material: 'Main', form },
@@ -75,10 +79,19 @@ function stuffedDesign(intent: PlushIntent): Design {
   const result = loftDesign(loft, true);
   const tall = intent.subject === 'octopus';
   if (tall && loft.sides >= 8) result.embroidery = [
-    {id:'left-eye',label:'left eye',panel:'body-panel-2',triangle:4,size:.65},
-    {id:'right-eye',label:'right eye',panel:'body-panel-3',triangle:4,size:.65},
-    {id:'mouth',label:'smile',style:'arc',panel:'body-panel-2',triangle:2,size:.65},
+    {id:'left-eye',label:'left eye',panel:'body-panel-2',triangle:6,anchor:[.15,.35],size:.65},
+    {id:'right-eye',label:'right eye',panel:'body-panel-2',triangle:7,anchor:[.2,.15],size:.65},
+    {id:'mouth',label:'smile',style:'arc',panel:'body-panel-2',triangle:5,anchor:[.20,.50],size:.65},
   ];
+  if (result.embroidery) {
+    const eyes = result.embroidery.slice(0,2);
+    const radii = eyes.map(eye => {
+      const {points} = embroideryOnLoft(loft,1,eye.triangle,eye.size,'circle',eye.anchor);
+      return (points[0].x-points[12].x)/2;
+    });
+    const radius = Math.min(...radii);
+    eyes.forEach((eye,i)=>eye.size*=radius/radii[i]);
+  }
   const limbSectors = tall
     ? new Map(Array.from({ length: intent.arms }, (_, i) => [Math.floor(i * loft.sides / intent.arms), 'Arm ' + (i + 1)]))
     : new Map([[1,'Front left leg'],[3,'Rear left leg'],[6,'Rear right leg'],[8,'Front right leg'],[7,'Tail']]);
@@ -97,10 +110,11 @@ function stuffedDesign(intent: PlushIntent): Design {
     const mouth = Math.min(available-26, intent.height * (tall ? .23 * (intent.armFullness ?? 1) : .18));
     if (mouth < 17) throw Error('The body is too narrow at a limb join. Increase the body dimensions or choose fewer arms.');
     const tail = label === 'Tail';
-    const factor = tall ? (intent.proportion === 'balanced' ? .95 + .03 * Math.cos(i * Math.PI / 2) :
+    const factor = tall ? (intent.proportion === 'balanced' ? .97 + .10 * Math.cos(i * Math.PI / 2) :
       .91 + .16 * Math.cos(i * Math.PI / 4)) : tail ? 1.8 : i % 2 ? .83 : 1;
     const turning = (tall ? 1 : (i % 2 ? 1 : -1)) * intent.curl * (tall ? 1 - .06 * (i % 3) : tail ? .7 : .4);
-    return attachLimb(result, host, i, label, intent.armReach * factor, turning, mouth, intent.contrast, Math.max(11,mouth*(tall ? .45 : .32)));
+    return attachLimb(result, host, i, label, intent.armReach * factor, turning, mouth, intent.contrast, Math.max(11,mouth*(tall ? .40 : .32)), .5,
+      tall ? {shoulderMm:Math.max(16,Math.min(200,mouth*1.40)), curlAtTip:true} : {});
   });
   result.joins = [...result.joins.filter(j => j.a.edge!=='bottom'), ...limbs];
   return result;

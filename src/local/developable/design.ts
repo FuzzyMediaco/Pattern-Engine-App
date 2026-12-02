@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { stripSchema } from './panelStrip';
 import { loftSchema } from './loft';
 import { geometrySchema } from './geometry.ts';
 
@@ -6,6 +7,7 @@ const id = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,47}$/);
 const label = z.string().trim().min(1).max(68);
 const length = z.number().min(10).max(3500);
 const form = z.discriminatedUnion('kind', [
+  stripSchema,
   z.object({ kind: z.literal('panel'), width: length, height: length, corner: z.number().min(0).max(1750) }).strict(),
   z.object({ kind: z.literal('circle'), diameter: length }).strict(),
   z.object({ kind: z.literal('ellipse'), width: length, height: length }).strict(),
@@ -13,7 +15,8 @@ const form = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('gore'), diameter: length, height: length, panels: z.number().int().min(4).max(16) }).strict(),
   z.object({ kind: z.literal('outline'), geometry: geometrySchema }).strict(),
   z.object({ kind:z.literal('swept-appendage'), reach:z.number().min(40).max(1300), mouth:z.number().min(16).max(160),
-    tipWidth:z.number().min(8).max(120), curlDegrees:z.number().min(-165).max(165) }).strict(),
+    tipWidth:z.number().min(8).max(120), curlDegrees:z.number().min(-165).max(165),
+    shoulderMm:z.number().min(16).max(200).optional(), curlAtTip:z.boolean().optional() }).strict(),
   z.object({ kind: z.literal('band'), profile: id, depth: length }).strict(),
   z.object({ kind: z.literal('loft-sheet'), target: id, sector: z.number().int().min(0).max(11) }).strict(),
   z.object({ kind: z.literal('loft-cap'), target: id, end: z.enum(['top','bottom']) }).strict(),
@@ -49,6 +52,7 @@ const join = z.object({
   toleranceMm: z.number().positive().max(1.5).optional(),
   turningGapMm: z.number().min(50).max(500).optional(),
   overlay: z.boolean().optional(),
+  zipperStyle: z.enum(['invisible','separating']).optional(),
   zipperMm: z.number().min(100).max(900).optional(),
 }).strict();
 export const componentDesignSchema = z.object({
@@ -59,7 +63,7 @@ export const componentDesignSchema = z.object({
   lofts: z.array(loftSchema).max(4).optional(),
   fill: z.literal('loose-fiber').optional(),
   embroidery: z.array(z.object({ id, label: label.optional(), style: z.enum(['circle','arc']).optional(), panel: id, triangle: z.number().int().min(0).max(15),
-    size: z.number().min(.2).max(.7) }).strict()).max(20).optional(),
+    size: z.number().min(.2).max(.7), anchor: z.tuple([z.number().min(0).max(1),z.number().min(0).max(1)]).optional() }).strict()).max(20).optional(),
   fit: z.object({
     kind: z.literal('woven-skirt'),
     confirmed: z.boolean(),

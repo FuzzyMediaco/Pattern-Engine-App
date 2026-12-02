@@ -45,6 +45,23 @@ try {
   assert.equal(await claim.round,0);
   assert.equal(await claim.checks,'{}');
   assert.equal(await entity.claim(ticket,'second device','shape fingerprint'),null);
+
+  // External providers both use this one ledger. Race reservations whose
+  // aggregate would exceed the $50 lifetime limit.
+  const reservations = await Promise.all(Array.from({length:5},()=>entity.reserveExternal(15_000_000)));
+  assert.equal(reservations.filter(Boolean).length,3);
+  const first = reservations.find(Boolean);
+  assert.equal(await entity.settleExternal(first,5_000_000),true);
+  assert.equal(await entity.settleExternal(first,5_000_000),true);
+  assert.equal(await entity.settleExternal(first,0),false);
+  assert.ok(await entity.reserveExternal(15_000_000));
+  assert.equal(await entity.reserveExternal(1),null);
+
+  const separate = quota.get(quota.idFromName('isolated-concurrency-test'));
+  const burst = await Promise.all(Array.from({length:12},()=>separate.reserveExternal(1000)));
+  assert.equal(burst.filter(Boolean).length,4);
+  assert.equal(await separate.settleExternal(burst.find(Boolean),1001),true);
+  assert.equal(await separate.reserveExternal(1),null,'Out-of-bound billing must freeze further calls.');
 } finally { await guarded.dispose(); }
 
 console.log('Local Worker verified disabled access, consent, JPEG bounds, concurrent quota and single-use review tickets.');

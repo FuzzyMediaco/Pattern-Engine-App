@@ -1,33 +1,64 @@
-import { planReplySchema, reviewReplySchema, type Axis, type Context, type DesignRequest, type SavedDesign, type VisionImage } from './protocol';
+import { designProviderSchema, type DesignProvider, planReplySchema, reviewReplySchema, type Axis, type Context, type DesignRequest, type SavedDesign, type VisionImage } from './protocol';
 import type { ConfirmedDraftSpec, IntakeMessage, UnitSystem } from '../types/pattern';
 
 export const canUseCloud = () => !import.meta.env.VITE_PORTABLE && /^https?:$/.test(window.location.protocol);
 
-export async function cloudStatus(signal: AbortSignal) {
-  if (!canUseCloud()) return false;
-  try {
-    const response = await fetch('/api/design/status', { cache: 'no-store', signal });
-    return response.ok && (await response.json()).enabled === true;
-  } catch { return false; }
+export const providerNames: Record<DesignProvider, string> = {
+  anthropic: 'Anthropic', openai: 'OpenAI', cloudflare: 'Cloudflare',
+};
+
+export interface CloudStatus {
+  providers: DesignProvider[];
+  trialAvailable: boolean;
+  legacyCloudflare?: boolean;
+}
+export const offlineStatus: CloudStatus = {providers: [], trialAvailable: false};
+
+export async function cloudStatus(signal: AbortSignal, trialPass?: string): Promise<CloudStatus> {
+  if (!canUseCloud()) return offlineStatus;
+  const response = await fetch('/api/design/status', {
+    cache: 'no-store', redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
+    headers: trialPass ? {Authorization: 'Bearer ' + trialPass} : {},
+  });
+  if (!response.ok) throw Error('The studio could not check online design access.');
+  const data = await response.json();
+  // Workers predating provider selection advertised a single Cloudflare service.
+  const providers = data.providers === undefined ? (data.enabled === true ? ['cloudflare' as const] : []) :
+    designProviderSchema.array().parse(data.providers);
+  return {providers, trialAvailable: data.trialAvailable === true, legacyCloudflare: data.providers === undefined && data.enabled === true};
 }
 
-async function send(data: DesignRequest, signal: AbortSignal) {
-  if (!canUseCloud()) throw Error('Cloud AI needs the hosted studio.');
+export interface DesignConnection {
+  trialPass?: string;
+  legacyCloudflare?: boolean;
+}
+
+async function send(data: DesignRequest, signal: AbortSignal, connection: DesignConnection) {
+  if (!canUseCloud()) throw Error('Online design needs the hosted studio.');
+  const headers: Record<string, string> = {'Content-Type': 'application/json'};
+  if (data.provider && data.provider !== 'cloudflare' && connection.trialPass) headers.Authorization = 'Bearer ' + connection.trialPass;
+  let body = data;
+  if (data.provider === 'cloudflare' && connection.legacyCloudflare) {
+    const prior = data.context.prior;
+    body = {...data, provider: undefined, context: {...data.context,
+      prior: prior ? {...prior, provider: undefined, model: undefined} : undefined,
+    }};
+  }
   const response = await fetch('/api/design', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, cache: 'no-store',
-    body: JSON.stringify(data), signal: AbortSignal.any([signal, AbortSignal.timeout(180_000)]),
+    method: 'POST', headers, cache: 'no-store', redirect: 'error',
+    body: JSON.stringify(body), signal: AbortSignal.any([signal, AbortSignal.timeout(180_000)]),
   });
   const result = await response.json().catch(() => null);
-  if (!response.ok) throw Error(typeof result?.error === 'string' ? result.error : 'Cloud AI is unavailable.');
+  if (!response.ok) throw Error(typeof result?.error === 'string' ? result.error : 'The selected design service is unavailable.');
   return result;
 }
 
-export async function sendPlan(data: Extract<DesignRequest, {stage: 'plan'}>, signal: AbortSignal) {
-  return planReplySchema.parse(await send(data, signal));
+export async function sendPlan(data: Extract<DesignRequest, {stage: 'plan'}>, signal: AbortSignal, connection: DesignConnection = {}) {
+  return planReplySchema.parse(await send(data, signal, connection));
 }
 
-export async function sendReview(data: Extract<DesignRequest, {stage: 'review'}>, signal: AbortSignal) {
-  return reviewReplySchema.parse(await send(data, signal));
+export async function sendReview(data: Extract<DesignRequest, {stage: 'review'}>, signal: AbortSignal, connection: DesignConnection = {}) {
+  return reviewReplySchema.parse(await send(data, signal, connection));
 }
 
 // Only explicit physical quantities can lock or override a dimension. An

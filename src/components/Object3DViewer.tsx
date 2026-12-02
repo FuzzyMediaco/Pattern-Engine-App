@@ -14,7 +14,7 @@ import {
   Scissors,
 } from 'lucide-react';
 import { buildAssemblyPiece, scaleForPattern, pieceColor } from '../utils/assemblyPreview';
-import { sewnDetails } from '../utils/sewnForms';
+import { sewnDetails, fabricInstanceScale } from '../utils/sewnForms';
 import type { Piece3DMaterialFinish, UniversalPatternBundle } from '../types/pattern';
 
 interface Object3DViewerProps {
@@ -152,17 +152,24 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [explodeFactor, setExplodeFactor] = useState(0);
   const [autoRotate, setAutoRotate] = useState(false);
-  const [showSeamLines, setShowSeamLines] = useState(true);
-  const [controlsCollapsed, setControlsCollapsed] = useState(() => window.matchMedia('(max-width: 767px)').matches);
+  const stuffed = pattern.draftSpec?.componentDesign?.fill === 'loose-fiber';
+  const construction = pattern.draftSpec?.constructionId;
+  const garment = pattern.draftSpec?.componentDesign?.panels.some(panel=>panel.form.kind==='developed-strip') || construction==='jaeger';
+  const fittedView = stuffed || garment || construction==='hi';
+  const [showSeamLines, setShowSeamLines] = useState(!fittedView);
+  const [controlsCollapsed, setControlsCollapsed] = useState(true);
   const [hoveredPieceName, setHoveredPieceName] = useState<string | null>(null);
   const [showStudy,setShowStudy]=useState(false);
   const studyAvailable=!!supportedLoft(pattern);
+  const designShape=pattern.draftSpec?.cloudDesign?.proposal.shape;
+  const assemblyLabel=designShape?.kind==='garment' && designShape.style==='bomber'
+    ? 'Assembly before elastic gathering' : 'Approximate assembly';
   const [webglError, setWebglError] = useState<string | null>(null);
 
   // Refs synced to animation loop
   const explodeRef = useRef(0);
   const autoRotateRef = useRef(false);
-  const showSeamRef = useRef(true);
+  const showSeamRef = useRef(!fittedView);
   const selectedKeyRef = useRef<string | null>(selectedPieceKey);
   const onSelectRef = useRef(onSelectPiece);
   const requestRenderRef = useRef<() => void>(() => {});
@@ -219,7 +226,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
       renderer.setSize(container.clientWidth || 640, container.clientHeight || 480);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.08;
+      renderer.toneMappingExposure = fittedView ? .90 : 1.08;
       renderer.shadowMap.enabled = !software;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -232,7 +239,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
       const roomEnv = new RoomEnvironment();
       const envRT = pmrem.fromScene(roomEnv, 0.04);
       scene.environment = envRT.texture;
-      scene.environmentIntensity = 0.72;
+      scene.environmentIntensity = fittedView ? .45 : .72;
       roomEnv.dispose();
       pmrem.dispose();
 
@@ -281,6 +288,13 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
       ringMesh.rotation.x = -Math.PI / 2;
       ringMesh.position.y = 0.002;
       pedestalGroup.add(ringMesh);
+      if (fittedView) {
+        // Keep the contact shadow visible while giving the actual pieces the
+        // full phone viewport. The display stand isn't part of the pattern.
+        discMesh.visible = false;
+        ringMesh.visible = false;
+        shadowPlane.scale.setScalar(.68);
+      }
       scene.add(pedestalGroup);
 
       // Compute uniform scale so largest pattern piece sits nicely in the ~1.4m showcase space
@@ -328,13 +342,13 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
 
         const details = sewnDetails(pattern, piece, globalScaleFactor);
         disposableGeos.push(...details);
-        for (const [index, { position: posOffset, rotation: rotEuler, explode: explodeVec }] of instances.entries()) {
+        for (const [index, { position: posOffset, rotation: rotEuler, explode: explodeVec, mirrorZ }] of instances.entries()) {
           const mesh = new THREE.Mesh(geometry, mat);
           mesh.castShadow = !software;
           mesh.receiveShadow = !software;
           mesh.position.copy(posOffset);
           mesh.rotation.copy(rotEuler);
-          mesh.scale.copy(scale);
+          mesh.scale.copy(fabricInstanceScale(scale,instances[index]));
           mesh.userData = {
             pieceKey: piece.pieceKey,
             pieceName: piece.name,
@@ -344,7 +358,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
           const seamLine = new THREE.Line(seamLineGeometry, seamMat);
           seamLine.visible = showSeamRef.current;
           mesh.add(seamLine);
-          if (index === 0 && details.length) {
+          if ((index === 0 || mirrorZ) && details.length) {
             const thread = new THREE.LineBasicMaterial({ color: '#442E3A' });
             disposableMats.push(thread);
             for (const line of details) mesh.add(new THREE.Line(line, thread));
@@ -384,6 +398,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
       modelGroup.updateMatrixWorld(true);
       _box.setFromObject(modelGroup);
       const modelCenter = _box.isEmpty() ? new THREE.Vector3(0, 0.55, 0) : _box.getCenter(new THREE.Vector3());
+      if(stuffed && !_box.isEmpty()) modelCenter.y -= (_box.max.y-_box.min.y)*.10;
       const modelSphere = _box.isEmpty() ? new THREE.Sphere(modelCenter, 0.7) : _box.getBoundingSphere(new THREE.Sphere());
       const camera = new THREE.PerspectiveCamera(
         38,
@@ -396,8 +411,27 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         const horizontal = Math.atan(Math.tan(vertical) * camera.aspect);
         return Math.max(0.6, radius * 1.1 / Math.sin(Math.min(vertical, horizontal)));
       };
-      const homeDirection = new THREE.Vector3(0.55, 0.36, 0.85).normalize();
-      const defaultCamPos = modelCenter.clone().addScaledVector(homeDirection, fitDistance(modelSphere.radius));
+      const homeDirection = stuffed ? new THREE.Vector3(.34,.48,.94).normalize() : new THREE.Vector3(garment ? .24 : .55,garment ? .14 : .36,.91).normalize();
+      // A flat arrangement of stuffed arms takes only a fraction of its
+      // bounding sphere. Fit the sewn vertices in the home camera frame.
+      const right = new THREE.Vector3().crossVectors(camera.up,homeDirection).normalize();
+      const up = new THREE.Vector3().crossVectors(homeDirection,right);
+      const fitHome = () => {
+        if (!fittedView) return fitDistance(modelSphere.radius);
+        const vertical = Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
+        const horizontal = vertical*camera.aspect;
+        let distance = .65;
+        for (const mesh of interactiveMeshes) {
+          const positions = mesh.geometry.getAttribute('position');
+          for (let i=0; i<positions.count; i++) {
+            _vecA.fromBufferAttribute(positions,i).applyMatrix4(mesh.matrixWorld).sub(modelCenter);
+            const projected = Math.max(Math.abs(_vecA.dot(right))/horizontal,Math.abs(_vecA.dot(up))/vertical);
+            distance = Math.max(distance,_vecA.dot(homeDirection)+projected*1.22);
+          }
+        }
+        return distance;
+      };
+      const defaultCamPos = modelCenter.clone().addScaledVector(homeDirection, fitHome());
       camera.position.copy(defaultCamPos);
 
       const controls = new OrbitControls(camera, renderer.domElement);
@@ -581,10 +615,10 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
           if (!container) return;
           const w = Math.max(100, container.clientWidth);
           const h = Math.max(100, container.clientHeight);
-          const oldDistance = fitDistance(modelSphere.radius);
+          const oldDistance = fitHome();
           camera.aspect = w / h;
           camera.updateProjectionMatrix();
-          const homeDistance = fitDistance(modelSphere.radius);
+          const homeDistance = fitHome();
           controls.maxDistance = Math.max(5.5, homeDistance * 3);
           defaultCamPos.copy(modelCenter).addScaledVector(homeDirection, homeDistance);
           camera.position.sub(controls.target).multiplyScalar(homeDistance / oldDistance).add(controls.target);
@@ -737,7 +771,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         {previewUrl && <img src={previewUrl} alt={`Assembly of ${pattern.title}`} className="absolute inset-0 h-full w-full object-contain" />}
         {studyButton}{study}
         <figcaption className="absolute bottom-3 rounded-lg bg-paper/95 px-3 py-1.5 text-xs text-muted">
-          Approximate assembly · Static view
+          {assemblyLabel} · Static view
         </figcaption>
       </figure>
     );
@@ -753,9 +787,9 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
       <div className="pointer-events-none absolute top-3.5 left-3.5 right-3.5 flex items-start justify-between gap-2">
         <div className="rounded-lg border border-line bg-paper/95 px-3 py-1.5 shadow-sm">
           <div className="text-xs font-medium text-berry">
-            Approximate assembly · Drag to turn, scroll to zoom
+            {assemblyLabel}<span className="hidden sm:inline"> · Drag to turn, scroll to zoom</span>
           </div>
-          <div className="text-xs font-semibold text-ink mt-0.5">
+          <div className={'text-xs font-semibold text-ink mt-0.5 '+(selectedPieceKey || hoveredPieceName ? '' : 'hidden sm:block')}>
             {hoveredPieceName
               ? `Click to inspect: ${hoveredPieceName}`
               : selectedPieceKey
@@ -766,14 +800,16 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
       </div>
 
       {/* Collapsible Bottom 3D Studio Controls Dock */}
-      <div className="absolute bottom-3.5 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-1.5 max-w-[95%]">
+      <div className={'absolute z-10 flex flex-col items-center gap-1.5 max-w-[95%] '+(controlsCollapsed && !studyAvailable
+        ? 'top-2 right-2 sm:top-auto sm:bottom-3.5 sm:right-auto sm:left-1/2 sm:-translate-x-1/2'
+        : 'bottom-3.5 left-1/2 -translate-x-1/2')}>
         {controlsCollapsed ? (
           <button
-            onClick={() => setControlsCollapsed(false)}
+            aria-label="Show 3D controls" onClick={() => setControlsCollapsed(false)}
             className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-paper border border-line text-xs font-medium text-ink hover:border-accent shadow-sm transition-colors"
           >
             <ChevronUp className="w-3.5 h-3.5 text-berry" />
-            Show 3D Controls
+            <span className="sm:hidden">Controls</span><span className="hidden sm:inline">Show 3D controls</span>
           </button>
         ) : (
           <div className="flex flex-wrap items-center justify-center gap-2.5 px-3.5 py-2 rounded-2xl bg-paper border border-line shadow-md">

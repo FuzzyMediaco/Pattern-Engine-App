@@ -1,3 +1,4 @@
+import {providerNames} from '../ai/client';
 import type { UniversalPatternBundle } from '../types/pattern';
 
 export function PrintStatus({
@@ -37,6 +38,7 @@ export function PrintStatus({
             The software checked the drafted edges and their specified joins. Your fabric and
             printer can change the result.
           </p>
+          {cloud?.provider && <p>Design proposed by {providerNames[cloud.provider]}{cloud.model && ' (' + cloud.model + ')' }.</p>}
           {review?.status === 'passed' && <p>AI reviewed the approximate assembly. Compare it with your request and make a sample before cutting final fabric.</p>}
           {review?.findings.length ? <ul>{review.findings.map((finding,index) =>
             <li key={index}>{finding}</li>)}</ul> : null}

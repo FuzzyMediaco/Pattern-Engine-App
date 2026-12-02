@@ -1,0 +1,76 @@
+import { z } from 'zod';
+
+type JsonSchema = {
+  type?: string; description?: string; enum?: unknown[]; const?: unknown;
+  properties?: Record<string,JsonSchema>; required?: string[]; additionalProperties?: boolean;
+  prefixItems?: JsonSchema[]; items?: JsonSchema | boolean; anyOf?: JsonSchema[]; oneOf?: JsonSchema[];
+  minimum?: number; maximum?: number; minLength?: number; maxLength?: number;
+  minItems?: number; maxItems?: number; pattern?: string;
+};
+
+/** Emit the shared subset of JSON Schema for hosted structured decoders.
+ * Exact tuple lengths and measurement bounds are enforced again by the original Zod schema. */
+export function providerSchema<T>(schema: z.ZodType<T>, provider: 'openai' | 'anthropic') {
+  const source: JsonSchema = z.toJSONSchema(schema) as JsonSchema;
+  function convert(node: JsonSchema): JsonSchema {
+    const result: JsonSchema = {};
+    const hints = [node.description];
+    if (node.type) result.type = node.type;
+    if ('const' in node) result.enum = [node.const];
+    else if (node.enum) result.enum = node.enum;
+    for (const key of ['minimum','maximum','minLength','maxLength','minItems','maxItems','pattern'] as const)
+      if (node[key] !== undefined) hints.push(key + ' ' + node[key]);
+    const alternatives = node.oneOf ?? node.anyOf;
+    if (alternatives) result.anyOf = alternatives.map(convert);
+    if (node.properties) {
+      const required = new Set(node.required);
+      result.properties = Object.fromEntries(Object.entries(node.properties).map(([key,child])=>{
+        const item = convert(child);
+        return [key,provider === 'openai' && !required.has(key) ? {anyOf:[item,{type:'null'}]} : item];
+      }));
+      result.required = provider === 'openai' ? Object.keys(node.properties) : [...required];
+      result.additionalProperties = false;
+    }
+    if (node.prefixItems) {
+      // All current proposal tuples are numeric coordinates. Heterogeneous tuples
+      // must get their own wire representation before a new operation can use one.
+      if (!node.prefixItems.every(item=>item.type === 'number')) throw Error('Unsupported construction coordinate schema.');
+      result.items = {type:'number'};
+      hints.push('Coordinate tuple of exactly ' + node.prefixItems.length + ' numbers in the specified order.');
+    } else if (typeof node.items === 'object') result.items = convert(node.items);
+    const description = hints.filter(Boolean).join('; ');
+    if (description) result.description = description;
+    return result;
+  }
+  return {wire:convert(source), decode:(value:unknown)=>decodeResponse(value,source,provider==='anthropic')};
+}
+
+function decodeResponse(value: unknown, schema: JsonSchema, anthropic: boolean): unknown {
+  // Claude's documented structured-output exception permits case changes in a
+  // string enum. Recover only an unambiguous declared member, never open text.
+  if (anthropic && typeof value==='string') {
+    const members = schema.enum ?? ('const' in schema ? [schema.const] : []);
+    const matches = members.filter(item=>typeof item==='string' && item.toLowerCase()===value.toLowerCase());
+    if (matches.length===1) return matches[0];
+  }
+  if (schema.oneOf && value && typeof value === 'object') {
+    // Zod discriminated unions serialize as oneOf with a literal tag.
+    const fields = value as Record<string,unknown>;
+    const matches = schema.oneOf.filter(choice=>Object.entries(choice.properties ?? {}).some(
+      ([key,property])=>'const' in property && decodeResponse(fields[key],property,anthropic) === property.const));
+    if (matches.length===1) return decodeResponse(value,matches[0],anthropic);
+  }
+  if (Array.isArray(value)) {
+    return value.map((item,i)=>decodeResponse(item,schema.prefixItems?.[i] ??
+      (typeof schema.items === 'object' ? schema.items : {}),anthropic));
+  }
+  if (value && typeof value === 'object' && schema.properties) {
+    const required = new Set(schema.required);
+    return Object.fromEntries(Object.entries(value).flatMap(([key,item])=>{
+      const child = Object.hasOwn(schema.properties!,key) ? schema.properties![key] : undefined;
+      if (child && item === null && !required.has(key)) return [];
+      return [[key,child ? decodeResponse(item,child,anthropic) : item]];
+    }));
+  }
+  return value;
+}

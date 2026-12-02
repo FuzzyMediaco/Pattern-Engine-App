@@ -1,6 +1,8 @@
-import { cloudStatus, designContext, resizeReference, sendPlan, sendReview } from './ai/client';
+import { sameDraftGeometry } from './ai/draftComparison';
+import { useDesignService } from './hooks/useDesignService';
+import { providerNames, designContext, resizeReference, sendPlan, sendReview } from './ai/client';
 import { buildCloudSpec, describeCloudRevision, geometrySignature, summarizeCloudDesign } from './ai/compile';
-import type { Context, VisionImage } from './ai/protocol';
+import type { Context, DesignProvider, VisionImage } from './ai/protocol';
 import { formatDesignSummary } from './local/generativeIntake';
 import React, { useMemo, useEffect, useRef, useState } from 'react';
 import { FolderOpen, Layers, MessageSquare, PanelRightOpen, Scissors } from 'lucide-react';
@@ -39,17 +41,17 @@ type IntakeTurn = {
   imagePreviewUrls?: string[];
   referencePhotos?: { base64: string; mimeType: string }[];
   sourceType?: SourceType;
-  photoConsent?: boolean;
+  photoConsentFor?: DesignProvider;
 };
 
 function PatternEngineStudio() {
   const isOnline = useOnlineStatus();
-  const [cloudAvailable, setCloudAvailable] = useState(false);
-  const [cloudSelected, setCloudSelected] = useState(true);
-  const cloudMode = isOnline && cloudAvailable && cloudSelected;
+  const service = useDesignService(isOnline);
+  const provider = service.provider;
+  const connection = {trialPass: service.trialPass.current, legacyCloudflare: service.status.legacyCloudflare};
   const cloudTurn = useRef<AbortController | null>(null);
   const cloudContext = useRef<Context | undefined>(undefined);
-  const review = useRef<{ ticket: string; spec: ConfirmedDraftSpec; context: Context; photos: VisionImage[] } | undefined>(undefined);
+  const review = useRef<{ provider: DesignProvider; ticket: string; spec: ConfirmedDraftSpec; context: Context; photos: VisionImage[] } | undefined>(undefined);
   const [activeTab, setActiveTab] = useState<DesktopTab>('studio');
   const [mobilePane, setMobilePane] = useState<MobilePane>('intake');
   const [isStudioOpen, setIsStudioOpen] = useState(true);
@@ -87,15 +89,6 @@ function PatternEngineStudio() {
   async function refreshLibrary() {
     setSavedPatterns(await listPatterns());
   }
-
-  useEffect(() => {
-    if (!isOnline) return;
-    const controller = new AbortController();
-    void cloudStatus(controller.signal).then(enabled => {
-      if (!controller.signal.aborted) setCloudAvailable(enabled);
-    });
-    return () => controller.abort();
-  }, [isOnline]);
 
   useEffect(() => {
     void refreshLibrary().catch(() =>
@@ -191,30 +184,29 @@ function PatternEngineStudio() {
         controller.signal,
         setDraftStage,
       );
-      if (spec?.cloudDesign && review.current?.spec.componentDesign === spec.componentDesign) {
+      if (spec?.cloudDesign && review.current?.spec.cloudDesign === spec.cloudDesign) {
         const pending = review.current;
         review.current = undefined;
-        if (pending && cloudMode && !exportBlockers(pattern).length) {
+        if (pending && pending.provider === provider && !exportBlockers(pattern).length) {
           setDraftStage('Reviewing the assembled shape…');
           const proposal = spec.cloudDesign.proposal;
           try {
             const viewUrls = [renderAssemblyPreview(pattern), renderAssemblyPreview(pattern,1)].filter((url): url is string => Boolean(url));
             if (!viewUrls.length) throw Error('An assembled preview could not be rendered.');
             const renders = await Promise.all(viewUrls.map(resizeReference));
-            const data = { stage: 'review' as const, context: pending.context, photoConsent: !!pending.photos.length, photos: pending.photos };
-            let outcome = await sendReview({ ...data, proposal, ticket: pending.ticket, renders }, controller.signal);
+            const data = { stage: 'review' as const, provider: pending.provider, context: pending.context, photoConsent: !!pending.photos.length, photos: pending.photos };
+            let outcome = await sendReview({ ...data, proposal, ticket: pending.ticket, renders }, controller.signal, connection);
             if (outcome.replacement && outcome.ticket) {
               setDraftStage('Checking the proposed geometry correction…');
               try {
                 const replacement = buildCloudSpec({ ...spec.cloudDesign, proposal: outcome.replacement }, unitSystem, spec.sourceType, spec);
-                if (geometrySignature(replacement.componentDesign) === geometrySignature(spec.componentDesign))
-                  throw Error('The proposed correction did not change the cutting geometry.');
                 const corrected = await runDraftJob({ type: 'draft', spec: { ...replacement, proficiencyLevel } }, controller.signal, setDraftStage);
+                if (sameDraftGeometry(pattern, corrected)) throw Error('The proposed correction did not change the cutting geometry.');
                 if (exportBlockers(corrected).length) throw Error('The corrected draft did not pass the sewing checks.');
                 const adjustedViews = [renderAssemblyPreview(corrected),renderAssemblyPreview(corrected,1)].filter((url): url is string => Boolean(url));
                 if (!adjustedViews.length) throw Error('The corrected draft has no assembled preview.');
                 const checked = await sendReview({ ...data, proposal: outcome.replacement, ticket: outcome.ticket,
-                  renders: await Promise.all(adjustedViews.map(resizeReference)) },controller.signal);
+                  renders: await Promise.all(adjustedViews.map(resizeReference)) },controller.signal, connection);
                 if (checked.result.verdict === 'pass') {
                   setDesignHistory(items => [...items.slice(-11),{spec,pattern}]);
                   pattern = corrected;
@@ -230,7 +222,7 @@ function PatternEngineStudio() {
               status: outcome.result.verdict === 'pass' ? 'passed' : 'needs-work', findings: outcome.result.findings } } };
           } catch (error) {
             if (controller.signal.aborted) throw error;
-            pattern.draftSpec = { ...spec, cloudDesign: { ...spec.cloudDesign, review: { model: 'Cloudflare Workers AI',
+            pattern.draftSpec = { ...spec, cloudDesign: { ...spec.cloudDesign, review: { model: providerNames[pending.provider],
               status: 'unavailable', findings: [error instanceof Error ? error.message.slice(0,600) : 'Visual review unavailable.'] } } };
           }
         }
@@ -290,13 +282,13 @@ function PatternEngineStudio() {
     const controller = new AbortController();
     cloudTurn.current = controller;
     try {
-      if (cloudMode) {
-        if (params.referencePhotos?.length && !params.photoConsent)
-          throw Error('Allow cloud photo analysis for these attachments or switch to offline drafting.');
+      if (provider) {
+        if (params.referencePhotos?.length && params.photoConsentFor !== provider)
+          throw Error('Attach the photos again and allow ' + providerNames[provider] + ' to use them for this request.');
         const photos = await Promise.all((params.referencePhotos ?? []).map(photo =>
           resizeReference('data:' + photo.mimeType + ';base64,' + photo.base64)));
         const context = designContext(params.text, unitSystem, history, currentDesign, cloudContext.current);
-        const reply = await sendPlan({ stage: 'plan', context, photos, photoConsent: Boolean(params.photoConsent) },controller.signal);
+        const reply = await sendPlan({ stage: 'plan', provider, context, photos, photoConsent: params.photoConsentFor === provider },controller.signal, connection);
         if (session.current !== turnSession) return;
         const model = reply.result;
         cloudContext.current = { ...context, grounding: model.grounding };
@@ -305,9 +297,23 @@ function PatternEngineStudio() {
             quickOptions: model.choices, timestamp: new Date().toISOString() }]);
           return;
         }
-        const next = buildCloudSpec({ version: 1, proposal: model.proposal, locks: context.locks,
+        const next = buildCloudSpec({ version: 1, provider, model: reply.model, proposal: model.proposal, locks: context.locks,
           grounding: model.grounding },unitSystem,params.sourceType ?? 'prompt',currentDesign ?? undefined);
-        if (currentDesign?.componentDesign && geometrySignature(next.componentDesign) === geometrySignature(currentDesign.componentDesign)) {
+        let unchanged = false;
+        if (currentDesign && (currentDesign.cloudDesign || currentDesign.componentDesign)) {
+          if (currentDesign.componentDesign && next.componentDesign) {
+            unchanged = geometrySignature(currentDesign.componentDesign) === geometrySignature(next.componentDesign);
+          } else {
+            const draft = (spec: ConfirmedDraftSpec) => runDraftJob(
+              {type:'draft', spec:{...spec,proficiencyLevel}}, controller.signal, () => {},
+            );
+            const previous = activePattern?.draftSpec === currentDesign ? activePattern : await draft(currentDesign);
+            const candidate = await draft(next);
+            controller.signal.throwIfAborted();
+            unchanged = sameDraftGeometry(previous, candidate);
+          }
+        }
+        if (currentDesign && unchanged) {
           const stylingChanged = next.primaryColor !== currentDesign.primaryColor || next.fabricType !== currentDesign.fabricType ||
             next.componentDesign?.panels.some((pane,i) => pane.material !== currentDesign.componentDesign?.panels[i]?.material);
           if (!stylingChanged) throw Error('This proposal did not change the cutting pieces or seams. Name the part you want to reshape or ask for a different construction.');
@@ -316,8 +322,8 @@ function PatternEngineStudio() {
         const prior = currentDesign?.cloudDesign?.proposal;
         const measured = prior ? describeCloudRevision(prior,model.proposal,unitSystem) : [];
         if (measured.length) model.changes = [...measured, ...model.changes.filter(change => change.startsWith('Adjusted the section heights') || change.startsWith('Widened the bottom section') || change.startsWith('Moved the eye marks') || change.startsWith('Restored your confirmed') || change.startsWith('Widened the proposed body') || change.startsWith('Added the requested contrast') || change.startsWith('Changed the underside') || change.startsWith('Simplified the face'))];
-        if (reply.ticket) review.current = { ticket: reply.ticket, spec: next, context, photos };
-        if (currentDesign?.componentDesign) setDesignHistory(items => [...items.slice(-11),{spec:currentDesign,pattern:activePattern}]);
+        if (reply.ticket) review.current = { provider, ticket: reply.ticket, spec: next, context, photos };
+        if (currentDesign?.cloudDesign || currentDesign?.componentDesign) setDesignHistory(items => [...items.slice(-11),{spec:currentDesign,pattern:activePattern}]);
         lastDesign.current = next;
         setPendingSpec(next);
         setMessages([...history, { id: crypto.randomUUID(), role: 'assistant', text:
@@ -380,9 +386,23 @@ function PatternEngineStudio() {
   }
 
   const intakeProps = {
-    cloudAvailable,
-    cloudMode,
-    onCloudModeChange: setCloudSelected,
+    provider,
+    providers: service.providers,
+    onProviderChange: (choice: DesignProvider | 'offline') => {
+      review.current = undefined;
+      setLastTurnPayload(null);
+      service.setSelection(choice);
+    },
+    trialAvailable: isOnline && service.status.trialAvailable,
+    trialUnlocked: service.providers.some(p => p !== 'cloudflare'),
+    checkingTrial: service.checking,
+    trialError: service.accessError,
+    statusError: service.statusError,
+    onTrialAccess: (pass: string) => {
+      review.current = undefined;
+      setLastTurnPayload(null);
+      return service.setTrialAccess(pass);
+    },
     messages,
     unitSystem,
     onUnitSystemChange: (unit: UnitSystem) => {
@@ -391,7 +411,10 @@ function PatternEngineStudio() {
         if (!spec) return null;
         const dimensions = getRecipeInfo(spec.constructionId)?.dimensions;
         const summary = dimensions?.map(axis => formatLength(spec.scaleMm[axis] ?? 0, unit) + ' ' + axis).join(' × ');
-        return { ...spec, unitSystem:unit, targetDimensionsSummary:spec.cloudDesign ? summarizeCloudDesign(spec.cloudDesign.proposal,unit) : spec.intent ?
+        const shapeKind = spec.cloudDesign?.proposal.shape.kind;
+        const cloudSummary = spec.cloudDesign && (shapeKind === 'surface' || shapeKind === 'enclosure')
+          ? summarizeCloudDesign(spec.cloudDesign.proposal,unit) : spec.targetDimensionsSummary;
+        return { ...spec, unitSystem:unit, targetDimensionsSummary:spec.cloudDesign ? cloudSummary : spec.intent ?
           formatDesignSummary(spec.intent,unit) : summary || spec.targetDimensionsSummary };
       });
     },
@@ -405,7 +428,9 @@ function PatternEngineStudio() {
     onSpecChange: (spec:ConfirmedDraftSpec) => {
       // A hand-edited seam graph owns its geometry. High-level regeneration
       // resumes only on an explicitly started new design.
-      const geometryChanged = spec.componentDesign !== pendingSpec?.componentDesign;
+      const geometryChanged = spec.componentDesign !== pendingSpec?.componentDesign ||
+        spec.measurements !== pendingSpec?.measurements || spec.options !== pendingSpec?.options ||
+        spec.scaleMm !== pendingSpec?.scaleMm || spec.seamAllowanceMm !== pendingSpec?.seamAllowanceMm;
       const handEdited = geometryChanged && spec.intent === pendingSpec?.intent &&
         spec.cloudDesign === pendingSpec?.cloudDesign;
       const next = handEdited ? { ...spec, intent: undefined, cloudDesign: undefined } : spec;
@@ -436,9 +461,7 @@ function PatternEngineStudio() {
     onToggleStudio: () => setIsStudioOpen((v) => !v),
     onOpenQuiz: () => setIsQuizOpen(true),
     onSendTurn: handleSendTurn,
-    onRetryLastTurn: async () => {
-      if (lastTurnPayload) await handleSendTurn(lastTurnPayload, true);
-    },
+    onRetryLastTurn: lastTurnPayload ? () => handleSendTurn(lastTurnPayload, true) : undefined,
     onDraftFromSpec: generate,
     onNewSession: () => {
       clearSession();

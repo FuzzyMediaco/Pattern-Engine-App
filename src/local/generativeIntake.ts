@@ -29,8 +29,8 @@ function defaultPlush(subject: PlushIntent['subject'], height: number, heightCon
   const ocean = subject === 'octopus';
   return {
     version:1, kind:'plush-shell', subject, height, heightConfirmed,
-    bodyWidth:Math.round(height * (ocean ? 1.15 : 1.12) * 1000) / 1000, bodyDepth:Math.round(height * (ocean ? 1.10 : 2.45) * 1000) / 1000,
-    armReach:height * (ocean ? .76 : .55), curl:ocean ? 60 : 38, arms:ocean ? 8 : 4,
+    bodyWidth:Math.round(height * (ocean ? 1.22 : 1.12) * 1000) / 1000, bodyDepth:Math.round(height * (ocean ? 1.16 : 2.45) * 1000) / 1000,
+    armReach:height * (ocean ? 1.03 : .55), curl:ocean ? 133 : 38, arms:ocean ? 8 : 4,
     head:'rounded', contrast:true, proportion:'balanced',
   };
 }

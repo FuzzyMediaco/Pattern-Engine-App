@@ -48,7 +48,12 @@ def run(browser, target, out, width, theme):
                                   accept_downloads=True, service_workers='block', reduced_motion='reduce')
     page = context.new_page()
     page.set_default_timeout(25000)
-    page.route('**/api/design/status', lambda route: route.fulfill(json={'enabled': True}))
+    trial_pass = 'fixture-owner-pass-used-only-by-this-local-browser-test'
+    def status(route):
+        unlocked = route.request.headers.get('authorization') == 'Bearer ' + trial_pass
+        route.fulfill(json={'enabled':True, 'providers': ['cloudflare','openai','anthropic'] if unlocked else ['cloudflare'],
+                            'trialAvailable': True})
+    page.route('**/api/design/status', status)
     calls, errors = [], []
     correction_ticket = "3410d050-a473-4e15-b3b3-4494503b9ae5"
     page.on('pageerror',lambda error:errors.append(str(error)))
@@ -56,6 +61,9 @@ def run(browser, target, out, width, theme):
     def answer(route):
         request = route.request.post_data_json
         calls.append(request)
+        assert request['provider'] in ('openai', 'anthropic')
+        assert route.request.headers.get('authorization') == 'Bearer ' + trial_pass
+        assert trial_pass not in route.request.post_data
         if request['stage'] == 'review':
             assert request['renders']
             assert all(pic['mimeType'] == 'image/jpeg' for pic in request['renders'])
@@ -96,7 +104,14 @@ def run(browser, target, out, width, theme):
     page.route('**/api/design', answer)
     page.goto(target, wait_until='domcontentloaded')
     nav = page.get_by_role('navigation', name='Mobile navigation' if width<768 else 'Main navigation')
-    expect(page.get_by_role('checkbox', name='Cloud AI', exact=False)).to_be_checked()
+    selector = page.get_by_role('combobox',name='Design service')
+    expect(selector).to_have_value('cloudflare')
+    tools = page.locator('details.intake-tools')
+    tools.locator('summary').first.click()
+    page.get_by_label('Studio trial pass').fill(trial_pass)
+    page.get_by_role('button',name='Unlock providers').click()
+    expect(selector).to_have_value('openai')
+    tools.locator('summary').first.click()
     page.screenshot(path=out/'intake.png')
     send(page,'Design a stuffed octopus 12 inches tall')
     draft(page)
@@ -119,14 +134,25 @@ def run(browser, target, out, width, theme):
     expect(page.get_by_role('checkbox',name='Send these photos',exact=False)).to_be_visible()
     before = len(calls)
     send(page,'Make it like this')
-    expect(page.get_by_text('Allow cloud analysis',exact=False)).to_be_visible()
+    expect(page.get_by_text('Allow OpenAI to analyze',exact=False)).to_be_visible()
     assert len(calls) == before
-    page.get_by_role('checkbox',name='Send these photos',exact=False).check()
+    page.get_by_role('checkbox',name='Send these photos to OpenAI',exact=False).check()
+    selector.select_option('anthropic')
+    consent = page.get_by_role('checkbox',name='Send these photos to Anthropic',exact=False)
+    expect(consent).not_to_be_checked()
+    send(page,'Make it like this')
+    expect(page.get_by_text('Allow Anthropic to analyze',exact=False)).to_be_visible()
+    assert len(calls) == before
+    consent.check()
     send(page,'Make it like this')
     page.get_by_text('Tan reference with eight arms',exact=False).wait_for()
     page.screenshot(path=out/'photo-intake.png')
     draft(page)
     pictured = capture(page,nav,out,'reference',width>=768)
+    assert {call['provider'] for call in calls[before:]} == {'anthropic'}
+    assert all(call['photoConsent'] and len(call['photos']) == 1 for call in calls[before:])
+    assert pictured['draftSpec']['cloudDesign']['provider'] == 'anthropic'
+    assert trial_pass not in json.dumps(pictured)
     assert shapes(revised) != shapes(pictured)
     assert pictured['draftSpec']['cloudDesign']['proposal']['shape']['contrast']
     open_design(nav)

@@ -1,10 +1,15 @@
 import { z } from 'zod';
+import { garmentMeasurementsSchema, garmentPlanSchema } from './garmentPlan';
+import { catalogPlanSchema } from './catalogPlan';
 
 const short = z.string().trim().min(1).max(80);
 const detail = z.string().trim().min(1).max(600);
 const mm = z.number().min(20).max(1800);
+export const designProviderSchema = z.enum(['openai', 'anthropic', 'cloudflare']);
+export type DesignProvider = z.infer<typeof designProviderSchema>;
+
 const axis = z.enum(['height', 'width', 'depth']);
-const material = z.enum(['fleece', 'minky', 'felt', 'cotton', 'canvas', 'denim', 'linen']);
+const material = z.enum(['fleece', 'minky', 'felt', 'cotton', 'canvas', 'denim', 'linen', 'satin', 'twill', 'taffeta', 'wool']);
 const station = z.tuple([z.number().min(0).max(1), z.number().min(.05).max(1), z.number().min(.05).max(1),
   z.number().min(-.5).max(.5), z.number().min(-.5).max(.5)]);
 const limb = z.object({
@@ -12,6 +17,7 @@ const limb = z.object({
   center: z.number().min(.25).max(.75), root: z.number().min(0).max(1),
   reach: z.number().min(55).max(850), tip: z.number().min(.15).max(.85),
   curl: z.number().min(-155).max(155),
+  shoulderMm: z.number().min(16).max(200).optional(), curlAtTip: z.boolean().optional(),
 }).strict();
 const point = z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]);
 
@@ -28,6 +34,7 @@ export const designShapeSchema = z.discriminatedUnion('kind', [
     corner: z.number().min(0).max(250), contour: z.array(point).max(12),
     base: z.enum(['open', 'filled']), reinforce: z.boolean(), gap: z.number().min(55).max(200),
   }).strict(),
+  garmentPlanSchema, catalogPlanSchema,
 ]);
 export const proposalSchema = z.object({
   version: z.literal(1), name: short, material, color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
@@ -44,7 +51,9 @@ const reviewState = z.object({
 }).strict();
 const matches = z.object({ height: mm.optional(), width: mm.optional(), depth: mm.optional() }).strict();
 export const savedDesignSchema = z.object({
-  version: z.literal(1), proposal: proposalSchema, locks: matches,
+  version: z.literal(1), proposal: proposalSchema, locks: matches, garmentMeasurements:garmentMeasurementsSchema.optional(),
+  garmentMeasuredFields:z.array(garmentMeasurementsSchema.keyof()).max(10).optional(),
+  provider: designProviderSchema.optional(), model: short.optional(),
   grounding, review: reviewState.optional(),
 }).strict();
 export type SavedDesign = z.infer<typeof savedDesignSchema>;
@@ -72,10 +81,10 @@ const designContext = z.object({
 }).strict();
 export const designRequestSchema = z.discriminatedUnion('stage', [
   z.object({
-    stage: z.literal('plan'), context: designContext, photoConsent: z.boolean(), photos: z.array(image).max(3),
+    stage: z.literal('plan'), provider: designProviderSchema.optional(), context: designContext, photoConsent: z.boolean(), photos: z.array(image).max(3),
   }).strict(),
   z.object({
-    stage: z.literal('review'), ticket: z.uuid(), context: designContext, proposal: proposalSchema,
+    stage: z.literal('review'), provider: designProviderSchema.optional(), ticket: z.uuid(), context: designContext, proposal: proposalSchema,
     renders: z.array(image).min(1).max(2), photoConsent: z.boolean(), photos: z.array(image).max(3),
   }).strict(),
 ]);
@@ -115,12 +124,14 @@ export type BriefChecks = z.infer<typeof briefChecksSchema>;
 /** Evaluate feasibility separately so the planning model has to specify
  * geometry after the intake model identifies a supported method. */
 export const intakeDecisionSchema = z.object({
-  method: z.enum(['surface','enclosure','question','unsupported']),
+  method: z.enum(['surface','enclosure','garment','catalog','question','unsupported']),
   message: z.string().trim().max(600), choices: z.array(short).max(3), grounding, checks: briefChecksSchema,
 }).strict();
 
 const plan = planResponseSchema.options[0];
 const selectedPlan = {
+  garment:plan.extend({proposal:proposalSchema.extend({shape:garmentPlanSchema})}),
+  catalog:plan.extend({proposal:proposalSchema.extend({shape:catalogPlanSchema})}),
   surface: plan.extend({ proposal: proposalSchema.extend({shape:designShapeSchema.options[0]}) }),
   enclosure: plan.extend({ proposal: proposalSchema.extend({shape:designShapeSchema.options[1]}) }),
 };

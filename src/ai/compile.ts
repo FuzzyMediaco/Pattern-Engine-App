@@ -1,4 +1,7 @@
 import type { ConfirmedDraftSpec, SourceType, UnitSystem } from '../types/pattern';
+import { catalogCloudSpec } from './catalogPlan';
+import { garmentDesign } from '../local/developable/garments';
+import { blocks } from './garmentPlan';
 import ClipperLib from 'clipper-lib';
 import { appendageAnchor, developAppendage } from '../local/developable/appendage';
 import { attachLimb } from '../local/developable/compose';
@@ -74,7 +77,8 @@ function developSurface(plan: Proposal, shape: Extract<Proposal['shape'], { kind
     const mouth = safeRoot + limb.root*(maxRoot-safeRoot);
     const safeTip = Math.max(8,2*allowance+2);
     const tip = safeTip + limb.tip*(Math.min(120,mouth-2)-safeTip);
-    const { geometry } = developAppendage({kind:'swept-appendage',reach:limb.reach,mouth,tipWidth:tip,curlDegrees:limb.curl});
+    const profile = {shoulderMm:limb.shoulderMm, curlAtTip:limb.curlAtTip};
+    const { geometry } = developAppendage({kind:'swept-appendage',reach:limb.reach,mouth,tipWidth:tip,curlDegrees:limb.curl,...profile});
     const samples = sampleGeometry(geometry).points;
     const outline = samples.map(p => ({
       X:Math.round(1000*(origin[0]+p.x*outward[0]+p.y*across[0])),
@@ -91,7 +95,7 @@ function developSurface(plan: Proposal, shape: Extract<Proposal['shape'], { kind
         throw Error(limb.name + ' crosses ' + other.name + ' in the proposed layout. Space their attachments or adjust their curl.');
     }
     footprints.push({name:limb.name,outline});
-    return attachLimb(design, link, sector, limb.name, limb.reach, limb.curl, mouth, contrast, tip, limb.center);
+    return attachLimb(design, link, sector, limb.name, limb.reach, limb.curl, mouth, contrast, tip, limb.center, profile);
   });
   return design;
 }
@@ -172,9 +176,31 @@ function developEnclosure(plan: Proposal, shape: Extract<Proposal['shape'], { ki
 
 export function buildCloudSpec(design: SavedDesign, units: UnitSystem, sourceType: SourceType, prior?: ConfirmedDraftSpec): ConfirmedDraftSpec {
   const plan = design.proposal;
+  if(plan.shape.kind==='catalog')return catalogCloudSpec(design,units,sourceType,prior);
   const allowance = prior?.seamAllowanceMm ?? (plan.shape.kind === 'surface' ? 5 : 10);
   for (const [axis, mm] of Object.entries(design.locks))
     if (mm !== plan.dimensions[axis as Axis]) throw Error('The proposal changed the confirmed ' + axis + '.');
+  if(plan.shape.kind==='garment'){
+    const shape=plan.shape, supplied=design.garmentMeasurements ?? prior?.cloudDesign?.garmentMeasurements;
+    const block=supplied ?? blocks[shape.block], graph=garmentDesign(shape,block);
+    const measuredFields=design.garmentMeasuredFields ?? prior?.cloudDesign?.garmentMeasuredFields;
+    const saved={...design,garmentMeasurements:supplied,garmentMeasuredFields:measuredFields};
+    if(!['cotton','linen','denim','satin','twill','taffeta','wool'].includes(plan.material))
+      throw Error('Choose a stable woven fashion fabric or toile fabric for this garment.');
+    if(design.locks.width!==undefined || design.locks.depth!==undefined)
+      throw Error('The fitted garment uses circumference and ease. Use its garment block instead of a box width or depth.');
+    if(design.locks.height!==undefined && Math.abs(shape.lengthMm-design.locks.height)>.01)
+      throw Error('The proposed shoulder-to-hem sample length changed the confirmed length.');
+    const extents=graph.panels.flatMap(p=>p.form.kind==='developed-strip'?p.form.rows.flat():[]);
+    const span=(index:number)=>Math.max(...extents.map(p=>p[index]))-Math.min(...extents.map(p=>p[index]));
+    return {constructionId:'components',componentDesign:graph,cloudDesign:saved,unitSystem:units,sourceType,
+      objectName:plan.name,category:'Clothing',subSilhouette:shape.style==='bomber'?'Unlined multi-panel bomber toile':'Unlined fitted flared bridal slip toile',
+      primaryColor:plan.color,fabricType:plan.material,baseSize:supplied?'Personal toile':'Sample '+shape.block,seamAllowanceMm:allowance,gradingStyle:'single-size',
+      scaleMm:{width:span(0),height:span(1),depth:span(2)},targetDimensionsSummary:summarizeCloudDesign(plan,units),
+      closures:[shape.style==='bomber'?'Separating zipper':'Invisible zipper'],
+      additionalNotes:'Fit a toile using '+(supplied?'entered measurements and remaining values from block '+shape.block:'sample block '+shape.block)+': bust/chest '+block.bust+', waist '+block.waist+
+        ', hip '+block.hip+' mm. Adjust torso length, bust balance, shoulder and movement on the wearer before cutting fashion fabric.'};
+  }
   const graph = plan.shape.kind === 'surface' ?
     developSurface(plan, plan.shape, allowance) : developEnclosure(plan, plan.shape);
   return {
@@ -191,6 +217,8 @@ export function buildCloudSpec(design: SavedDesign, units: UnitSystem, sourceTyp
 }
 
 export function summarizeCloudDesign(plan: Proposal, units: UnitSystem) {
+  if(plan.shape.kind==='garment')return 'Sample '+plan.shape.block+' · shoulder to hem '+formatLength(plan.shape.lengthMm,units);
+  if(plan.shape.kind==='catalog')return 'Measured catalog sample block';
   const dims = plan.dimensions;
   return formatLength(dims.height, units) + ' high × ' + formatLength(dims.width, units) +
     ' wide × ' + formatLength(dims.depth, units) + ' deep' + (plan.shape.kind === 'surface' ? ' (body)' : '');
@@ -236,7 +264,9 @@ export function describeCloudRevision(previous: Proposal, next: Proposal, units:
     if (a.base !== b.base) changes.push(b.base === 'filled' ? 'Added a bottom panel and turning opening.' : 'Removed the bottom panel for an open cover.');
     if (a.reinforce !== b.reinforce) changes.push(b.reinforce ? 'Added a matching reinforcement layer.' : 'Removed the reinforcement layer.');
   }
-  if ((b.kind === 'surface' || b.base === 'filled') && a.gap !== b.gap) changes.push('Changed the planned turning gap to '+formatLength(b.gap,units)+'.');
+  if (a.kind==='garment' && b.kind==='garment' && JSON.stringify(a)!==JSON.stringify(b))changes.push('Redrafted the garment from the revised reference block or garment parameters.');
+  if (a.kind==='catalog' && b.kind==='catalog' && JSON.stringify(a)!==JSON.stringify(b))changes.push('Redrafted the catalog foundation with revised options.');
+  if ((a.kind==='enclosure' || a.kind==='surface') && (b.kind === 'surface' || (b.kind==='enclosure' && b.base === 'filled')) && a.gap !== b.gap) changes.push('Changed the planned turning gap to '+formatLength(b.gap,units)+'.');
   return changes;
 }
 
@@ -289,7 +319,7 @@ export function checkBrief(plan: Proposal, checks: BriefChecks) {
       if (checks.minReachToHeight !== undefined && limb.reach/height + 1e-9 < checks.minReachToHeight)
         throw Error(limb.name+' is too short for the brief. Give it a centerline of at least '+Math.ceil(checks.minReachToHeight*height)+' mm.');
     }
-  } else {
+  } else if(shape.kind==='enclosure') {
     if (checks.enclosureBase !== undefined && shape.base !== checks.enclosureBase)
       throw Error(checks.enclosureBase === 'open' ? 'The brief calls for an open base.' : 'The brief calls for a filled base.');
     if (checks.reinforce !== undefined && shape.reinforce !== checks.reinforce)

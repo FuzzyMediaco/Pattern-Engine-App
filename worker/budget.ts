@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import {trialLimitMicroUsd} from './externalTrial';
 
 export const dailyNeurons = 50_000;
 // At $0.011 per 1,000 neurons this is at most $19.80 in model
@@ -13,6 +14,43 @@ export class InferenceBudget extends DurableObject {
     super(ctx, env);
     this.sql.exec('CREATE TABLE IF NOT EXISTS quotas (id TEXT PRIMARY KEY, used INTEGER NOT NULL, expires INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS tickets (id TEXT PRIMARY KEY, owner TEXT NOT NULL, hash TEXT NOT NULL, round INTEGER NOT NULL, expires INTEGER NOT NULL, checks TEXT NOT NULL)');
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS external_trial_calls (
+      id TEXT PRIMARY KEY, opened INTEGER NOT NULL,
+      held INTEGER NOT NULL CHECK(held > 0), billed INTEGER CHECK(billed >= 0)
+    )`);
+    this.sql.exec('CREATE INDEX IF NOT EXISTS external_trial_opened ON external_trial_calls(opened)');
+  }
+
+  /** One lifetime budget shared by both external providers. All Worker routes
+   * must resolve the same Durable Object name, independent of IP or provider. */
+  reserveExternal(amountMicroUsd: number): string | null {
+    if (!Number.isSafeInteger(amountMicroUsd) || amountMicroUsd <= 0 || amountMicroUsd > trialLimitMicroUsd) return null;
+    return this.ctx.storage.transactionSync(() => {
+      const now = Date.now();
+      const account = this.sql.exec(`SELECT COALESCE(SUM(COALESCE(billed, held)), 0) AS exposure,
+        COALESCE(MAX(billed > held), 0) AS disputed FROM external_trial_calls`).one();
+      if (account.disputed || Number(account.exposure) + amountMicroUsd > trialLimitMicroUsd) return null;
+      // A dropped connection releases its concurrency slot after five minutes.
+      // Its full dollar reservation remains held until an actual usage receipt.
+      const traffic = this.sql.exec(`SELECT COUNT(*) AS hourly,
+        COUNT(CASE WHEN billed IS NULL AND opened >= ? THEN 1 END) AS active
+        FROM external_trial_calls WHERE opened >= ?`, now-300_000, now-3_600_000).one();
+      if (Number(traffic.hourly) >= 120 || Number(traffic.active) >= 4) return null;
+      const id = crypto.randomUUID();
+      this.sql.exec('INSERT INTO external_trial_calls(id, opened, held) VALUES (?, ?, ?)', id, now, amountMicroUsd);
+      return id;
+    });
+  }
+
+  settleExternal(id: string, amountMicroUsd: number): boolean {
+    if (!Number.isSafeInteger(amountMicroUsd) || amountMicroUsd < 0) return false;
+    return this.ctx.storage.transactionSync(() => {
+      const record = this.sql.exec('SELECT billed FROM external_trial_calls WHERE id=?', id).toArray()[0];
+      if (!record) return false;
+      if (record.billed !== null) return record.billed === amountMicroUsd;
+      this.sql.exec('UPDATE external_trial_calls SET billed=? WHERE id=?', amountMicroUsd, id);
+      return true;
+    });
   }
 
   reserve(owner: string, neurons: number) {

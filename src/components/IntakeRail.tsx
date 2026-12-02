@@ -1,3 +1,6 @@
+import { providerNames } from '../ai/client';
+import type { DesignProvider } from '../ai/protocol';
+import { GarmentSampleMeasurements } from './GarmentSampleMeasurements';
 import { CloudDesignParameters } from './CloudDesignParameters';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -28,9 +31,15 @@ import type {
 } from '../types/pattern';
 
 interface Props {
-  cloudAvailable: boolean;
-  cloudMode: boolean;
-  onCloudModeChange: (enabled: boolean) => void;
+  provider: DesignProvider | null;
+  providers: DesignProvider[];
+  onProviderChange: (choice: DesignProvider | 'offline') => void;
+  trialAvailable: boolean;
+  trialUnlocked: boolean;
+  checkingTrial: boolean;
+  trialError: string;
+  statusError: boolean;
+  onTrialAccess: (pass: string) => Promise<void>;
   messages: IntakeMessage[];
   unitSystem: UnitSystem;
   onUnitSystemChange: (unit: UnitSystem) => void;
@@ -61,17 +70,16 @@ interface Props {
     imagePreviewUrls?: string[];
     referencePhotos?: { base64: string; mimeType: string }[];
     sourceType?: 'voice' | 'image' | 'prompt';
-    photoConsent?: boolean;
+    photoConsentFor?: DesignProvider;
   }) => Promise<void>;
-  onRetryLastTurn: () => Promise<void>;
+  onRetryLastTurn?: () => Promise<void>;
   onDraftFromSpec: (spec: ConfirmedDraftSpec) => Promise<void>;
   onNewSession: () => void;
 }
 
 export const IntakeRail: React.FC<Props> = ({
-  cloudAvailable,
-  cloudMode,
-  onCloudModeChange,
+  provider, providers, onProviderChange,
+  trialAvailable, trialUnlocked, checkingTrial, trialError, statusError, onTrialAccess,
   messages,
   unitSystem,
   onUnitSystemChange,
@@ -104,7 +112,11 @@ export const IntakeRail: React.FC<Props> = ({
   const [hasVoiceInput, setHasVoiceInput] = useState(false);
   const [attachedImages, setAttachedImages] = useState<{ base64: string; mimeType: string; previewUrl: string }[]>([]);
   const [cropIndex,setCropIndex]=useState<number|null>(null);
-  const [photoConsent, setPhotoConsent] = useState(false);
+  const [consent, setConsent] = useState<{provider: DesignProvider; photos: typeof attachedImages} | null>(null);
+  const photoConsent = consent?.provider === provider && consent?.photos === attachedImages;
+  const cloudMode = provider !== null;
+  const [trialInput, setTrialInput] = useState('');
+  useEffect(() => { setConsent(null); setPhotoError(''); }, [provider]);
   const [photoError, setPhotoError] = useState('');
   const [showVoiceBar, setShowVoiceBar] = useState(false);
 
@@ -139,7 +151,7 @@ export const IntakeRail: React.FC<Props> = ({
     e.currentTarget.value = '';
     if (!files.length) return;
     const allowed = files.filter(file => /^image\/(jpeg|png|webp|gif|avif|bmp)$/.test(file.type) && file.size <= 10 * 1024 * 1024);
-    setPhotoConsent(false);
+    setConsent(null);
     setPhotoError(allowed.length < files.length ? 'Choose up to three supported photos of 10 MB each.' : '');
     try {
       const photos = await Promise.all(allowed.map(file => new Promise<{ base64: string; mimeType: string; previewUrl: string }>((resolve, reject) => {
@@ -163,7 +175,7 @@ export const IntakeRail: React.FC<Props> = ({
     if (!textToSend && !attachedImages.length) return;
     if (isSending || isDrafting) return;
     if (attachedImages.length && cloudMode && !photoConsent) {
-      setPhotoError('Allow cloud analysis of these photos or switch to offline drafting.');
+      setPhotoError('Allow ' + providerNames[provider!] + ' to analyze these photos, or choose on-device drafting.');
       return;
     }
 
@@ -171,12 +183,12 @@ export const IntakeRail: React.FC<Props> = ({
     setInputText('');
     setAttachedImages([]);
     setPhotoError('');
-    setPhotoConsent(false);
+    setConsent(null);
     setHasVoiceInput(false);
 
     await onSendTurn({
       text: textToSend,
-      photoConsent: cloudMode && photoConsent && photos.length > 0,
+      photoConsentFor: provider && photoConsent && photos.length ? provider : undefined,
       referencePhotos: photos.length ? photos.map(({base64,mimeType}) => ({base64,mimeType})) : undefined,
       imagePreviewUrls: photos.length ? photos.map(photo => photo.previewUrl) : undefined,
       sourceType: photos.length ? 'image' : hasVoiceInput && !overrideText ? 'voice' : 'prompt',
@@ -281,7 +293,8 @@ export const IntakeRail: React.FC<Props> = ({
             onClick={() => {
               setInputText('');
               setAttachedImages([]);
-    setPhotoError('');
+              setConsent(null);
+              setPhotoError('');
               setHasVoiceInput(false);
               stopListening();
               clearTranscript();
@@ -319,6 +332,25 @@ export const IntakeRail: React.FC<Props> = ({
           <Sparkles size={14} /> Suggestions: {showQuickOptions ? 'On' : 'Off'}
         </button>
         </div>
+        {trialAvailable && <div className="py-2">
+          {trialUnlocked ? <button className="studio-quiet" type="button"
+            disabled={isSending || isDrafting || checkingTrial} onClick={() => void onTrialAccess('')}>Lock provider trial</button> :
+            <form className="flex flex-wrap items-center gap-2" onSubmit={event => {
+              event.preventDefault();
+              if (!trialInput.trim() || checkingTrial || isSending || isDrafting) return;
+              void onTrialAccess(trialInput.trim());
+              setTrialInput('');
+            }}>
+              <label className="text-xs">Studio trial pass
+                <input className="ml-2 w-32 rounded border border-line bg-paper p-1" type="password" value={trialInput}
+                  autoComplete="off" onChange={event => setTrialInput(event.target.value)} />
+              </label>
+              <button type="submit" className="studio-quiet" disabled={!trialInput.trim() || checkingTrial || isSending || isDrafting}>
+                {checkingTrial ? 'Checking…' : 'Unlock providers'}
+              </button>
+            </form>}
+          {trialError && <p role="alert" className="text-xs text-urgent">{trialError}</p>}
+        </div>}
         <SkillControl level={proficiencyLevel} onChange={onProficiencyLevelChange} applied={activePattern?.proficiencyLevel} onApply={activePattern ? onRedraftAtLevel : undefined} busy={isDrafting || isSending} />
       </details>
 
@@ -450,7 +482,7 @@ export const IntakeRail: React.FC<Props> = ({
                     <AlertCircle className="w-4 h-4 text-urgent shrink-0 mt-0.5" />
                     <span>{msg.text}</span>
                   </div>
-                  {msg.retryable !== false && (
+                  {msg.retryable !== false && onRetryLastTurn && msg.id === messages.at(-1)?.id && (
                     <button
                       type="button"
                       onClick={() => void onRetryLastTurn()}
@@ -541,10 +573,12 @@ export const IntakeRail: React.FC<Props> = ({
               open={!pendingSpec.intent || (pendingSpec.intent.kind==='plush-shell' && !pendingSpec.intent.heightConfirmed) ? true : undefined}>
               <summary>Measurements and fabric</summary>
               <div className="space-y-3">
-                {pendingSpec.cloudDesign ? <CloudDesignParameters spec={pendingSpec} onChange={onSpecChange} />
+                {pendingSpec.cloudDesign?.proposal.shape.kind === 'garment' ?
+                  <GarmentSampleMeasurements spec={pendingSpec} onChange={onSpecChange} />
+                  : pendingSpec.cloudDesign && ['surface','enclosure'].includes(pendingSpec.cloudDesign.proposal.shape.kind) ? <CloudDesignParameters spec={pendingSpec} onChange={onSpecChange} />
                   : pendingSpec.intent ? <DesignParameters spec={pendingSpec} onChange={onSpecChange} />
                   : <ConstructionMeasurements spec={pendingSpec} onChange={onSpecChange} />}
-                {(pendingSpec.intent || pendingSpec.cloudDesign) && <details className="intake-measurements">
+                {(pendingSpec.intent || (pendingSpec.cloudDesign && ['surface','enclosure'].includes(pendingSpec.cloudDesign.proposal.shape.kind))) && <details className="intake-measurements">
                   <summary>Advanced component editing</summary>
                   <ConstructionMeasurements spec={pendingSpec} onChange={onSpecChange} />
                 </details>}
@@ -577,7 +611,7 @@ export const IntakeRail: React.FC<Props> = ({
       </div>
 
       {pendingSpec && <div className="intake-action">
-        {pendingSpec?.cloudDesign && Object.keys(pendingSpec.cloudDesign.locks).length < 3 &&
+        {pendingSpec?.cloudDesign && ['surface','enclosure'].includes(pendingSpec.cloudDesign.proposal.shape.kind) && Object.keys(pendingSpec.cloudDesign.locks).length < 3 &&
           <p className="text-xs text-muted">Check the proposed dimensions. Any dimension you didn’t supply is an estimate.</p>}
         {draftError && <p className="text-sm text-urgent" role="alert">{draftError}</p>}
         {isDrafting ? <div className="flex items-center justify-between gap-2">
@@ -603,21 +637,25 @@ export const IntakeRail: React.FC<Props> = ({
               <img className="h-11 w-11 rounded object-cover" src={image.previewUrl} alt={'Reference photo ' + (index + 1)} />
             </button>
             <button type="button" className="flex min-h-11 min-w-11 items-center justify-center" aria-label={'Remove photo ' + (index + 1)}
-              onClick={() => { setPhotoConsent(false); setAttachedImages(images => images.filter((_, i) => i !== index)); }}><X className="h-4 w-4" /></button>
+              onClick={() => { setConsent(null); setAttachedImages(images => images.filter((_, i) => i !== index)); }}><X className="h-4 w-4" /></button>
           </div>)}
         </div>}
         {cloudMode && attachedImages.length > 0 && <label className="flex items-start gap-2 text-xs text-muted">
-          <input type="checkbox" checked={photoConsent} onChange={event => setPhotoConsent(event.target.checked)} />
-          Send these photos to Cloudflare for this design and its visual review.
+          <input type="checkbox" checked={photoConsent} onChange={event => setConsent(event.target.checked && provider ? {provider, photos: attachedImages} : null)} />
+          Send these photos to {providerNames[provider!]} for this design and its visual review.
         </label>}
         {photoError && <p role="alert" className="text-xs">{photoError}</p>}
 
-        {cloudAvailable && <label className="flex items-center gap-2 text-xs text-muted">
-          <input type="checkbox" checked={cloudMode}
-            onChange={event => onCloudModeChange(event.target.checked)} disabled={isSending || isDrafting} />
-          Cloud AI
-          <span>{cloudMode ? 'Sends design text and preview' : 'Drafts on your device'}</span>
-        </label>}
+        {providers.length ? <label className="flex flex-wrap items-center gap-2 text-xs text-muted">
+          <span>Design service</span>
+          <select className="rounded border border-line bg-paper px-2 py-1 text-ink" value={provider ?? 'offline'}
+            aria-label="Design service" disabled={isSending || isDrafting || checkingTrial}
+            onChange={event => onProviderChange(event.target.value as DesignProvider | 'offline')}>
+            <option value="offline">On-device</option>
+            {providers.map(name => <option key={name} value={name}>{providerNames[name]}</option>)}
+          </select>
+          {provider && <span>Sends project text and assembly views.</span>}
+        </label> : <p className="text-xs text-muted">On-device drafting{statusError && ' · Online service unavailable'}{trialAvailable && ' · Unlock online providers in Project tools'}</p>}
         <div className="intake-entry">
           <button type="button" className="studio-quiet" onClick={()=>fileInputRef.current?.click()}
             aria-label="Upload Reference Image" title="Add photo"><ImagePlus size={19}/></button>
@@ -641,7 +679,7 @@ export const IntakeRail: React.FC<Props> = ({
       </form>
       {cropIndex!==null && attachedImages[cropIndex] && <ReferenceCrop src={attachedImages[cropIndex].previewUrl}
         onClose={()=>setCropIndex(null)} onApply={previewUrl=>{
-          setPhotoConsent(false);
+          setConsent(null);
           setAttachedImages(images=>images.map((item,i)=>i===cropIndex ?
             { previewUrl,mimeType:'image/jpeg',base64:previewUrl.split(',')[1] } : item));
           setCropIndex(null);
