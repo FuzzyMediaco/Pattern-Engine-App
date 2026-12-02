@@ -13,6 +13,8 @@ from pathlib import Path
 from runpy import run_path
 
 import fitz
+import numpy as np
+from PIL import Image
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,6 +42,16 @@ def wait_frames(page):
         let i = 0; function tick() { if (++i === 14) resolve(); else requestAnimationFrame(tick); }
         requestAnimationFrame(tick);
     })''')
+
+
+def pose_difference(first,second):
+    a,b=[np.asarray(Image.open(path).convert('RGB'),dtype=np.int16) for path in (first,second)]
+    assert a.shape==b.shape
+    h,w=a.shape[:2]
+    # Controls and labels sit at the edges. Count changed fabric pixels in
+    # the central canvas, independently of the caption or active button.
+    delta=np.max(np.abs(a-b),axis=2)[h//6:5*h//6,w//6:5*w//6]
+    return float((delta>12).sum())/delta.size
 
 
 def check_page_map(path):
@@ -160,6 +172,9 @@ def capture(browser, url, case, screen, theme, before, out):
             page.screenshot(path=folder/(pose.lower()+'-studio.png'))
             canvas.screenshot(path=folder/(pose.lower()+'-canvas.png'))
         result={'case':case,'screen':screen,'theme':theme,'projectSha256':sha(blob)}
+        if not before:
+            result['changedPosePixelsFraction']=round(pose_difference(folder/'construction-canvas.png', folder/'worn drape-canvas.png'),5)
+            assert result['changedPosePixelsFraction']>.003,(case,screen,theme,result['changedPosePixelsFraction'])
         full_print = screen=='desktop' and theme=='light'
         if full_print: result['print']=check_prints(page,folder,raw,case,before)
         nav.get_by_role('button',name='Tech Pack',exact=True).click()
