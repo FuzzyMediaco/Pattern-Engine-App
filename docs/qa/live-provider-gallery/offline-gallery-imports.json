@@ -4,10 +4,10 @@
   "samples": [
     {
       "id": "octopus",
-      "projectSha256": "344777b65cbfb20ceaeb646f461abd7e4fdc715dce4f7e73e0747ba94518223e",
-      "shapes": 26,
-      "svgPathCount": 330,
-      "a0Pages": 2,
+      "projectSha256": "9eef5b2626a29856944430cc84718b694a62f99256d2d07c7f9e2c32b8ae05c1",
+      "shapes": 42,
+      "svgPathCount": 558,
+      "a0Pages": 3,
       "openedAssembly": true,
       "offline": true
     },
@@ -49,7 +49,7 @@
     },
     {
       "id": "mixer-cover",
-      "projectSha256": "86984a6107c88b4bff9220acaffbf64437ca90b33ff7aa3fb962dc05e037ade3",
+      "projectSha256": "7c208f369d626ad9384023eb100cf4a313b650bd132a1ec6201ba1ce511fa839",
       "shapes": 3,
       "svgPathCount": 56,
       "a0Pages": 2,

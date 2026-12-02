@@ -1,24 +1,24 @@
 {
-  "brief": "Design an original 12-inch-tall, tan stuffed octopus with a rounded mantle, eight substantial tapered arms with curled tips, two embroidered eyes and contrasting undersides. Keep the height exact. Choose other measurements as estimates.",
+  "brief": "Make me a soft tan stuffed octopus, 12 inches from its flat base to the top of its broad, round head. Give it two embroidered eyes and eight thick squishy arms with tapered tips that curl upward toward the body so I can see their cream undersides. Keep the tips below the crown, and leave an opening big enough to turn and stuff it. Estimate the other measurements.",
   "provider": "anthropic",
   "model": "claude-sonnet-5-5",
-  "outcome": "drafted-visual-review-needs-work",
+  "outcome": "drafted",
   "review": {
-    "status": "needs-work",
+    "status": "passed",
     "findings": [
-      "The arms are too slim and low. They are thin relative to the large mantle and sprawl outward at a similar length, so they read as thin spikes instead of the substantial arms requested. Their roots should be widened.",
-      "The curled tips are visible, but the underside view shows a few tips curling upward and out in different directions. Most of the curl is gentle, so the tips read as hooks rather than curls. Increasing the curl angle slightly at the tip would help.",
-      "The mantle is an egg shape with a flat faceted top, and it dominates the silhouette. The body is tall and narrow in the front view, while the arms spread low. Shifting the station widths toward a rounder mantle would improve the proportion, without changing the locked height.",
-      "The two eyes are small dark dots, placed symmetrically and low on the mantle. They are visible, but they are a bit small and sit close to the arm junction. Raising them is cosmetic, and the current placement is acceptable.",
-      "The contrasting undersides are barely distinguishable: the arm undersides and the central base are only a slightly lighter tan, so the contrast is subtle. Contrast cannot be judged precisely from the views because of lighting, so I treat this as a rendering limitation and make no pattern change."
+      "Height is locked at 304.8 mm and the stuffed rings reach 304.8 mm at the crown, so the lock is met. The head is broad and round, widest at 373 mm near 40% height, matching the request.",
+      "Eight arms are visible, one per sector. They curl upward and back toward the body, and the cream undersides show in both views. The tips sit well below the crown.",
+      "The arms are thick enough: shoulders are about 78 mm round and taper to about 31 mm at the tip base. They are not spindly, and the tapered tips read clearly.",
+      "Two embroidered eyes are present, placed symmetrically on the front at a plausible height. They are small relative to the head but legible, and this is a style choice rather than a defect.",
+      "A turning opening of 90 mm is recorded at seam S8, which is adequate for turning and stuffing. The flat base is visible from below as an octagon. The head's faceted seams are a rendering effect of the 8-sided surface, not a cutting defect."
     ],
-    "correction": "requested-without-valid-replacement",
+    "correction": "none",
     "reviewCalls": 1
   },
   "print": {
     "passed": true,
     "issues": [],
-    "piecesMeasured": 26,
+    "piecesMeasured": 42,
     "calibration": [
       {
         "targetMm": 100.0,
@@ -33,9 +33,9 @@
         "passed": true
       }
     ],
-    "pageCount": 2
+    "pageCount": 3
   },
-  "pieces": 26,
+  "pieces": 42,
   "physicallySewn": false,
   "briefDiscrepancies": []
 }

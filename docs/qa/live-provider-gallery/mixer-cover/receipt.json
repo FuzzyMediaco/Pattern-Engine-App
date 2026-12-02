@@ -6,10 +6,10 @@
   "review": {
     "status": "passed",
     "findings": [
-      "The cover reads as a rounded-corner box with a flat top, sewn sidewall and no visible base panel. The 380 x 270 x 240 mm envelope looks plausible and matches the locked dimensions, with width greater than depth and height below width.",
-      "The front patch pocket is a single tan contrast rectangle centered horizontally on the front wall. It is about 42% of the wall width, which is consistent with 160 of 380 mm. It sits close below the upper seam with roughly twice as much wall below it, matching the 30 mm top inset and 110 mm height.",
-      "The back view shows a plain wall with no stray components, so the pocket count of one is correct. The vertical corner radii and top-edge rounding look small but consistent with 20 mm. The slight seam line at the top edge is consistent with a top-to-sidewall join.",
-      "The open bottom cannot be seen in either view because both are from above, so it is verified only by the sewing evidence (no base piece, 3 cuts). The grey color is assumed and the pocket contrast is clear. The soft shading and perspective are rendering effects, not cutting defects."
+      "Overall envelope matches the request and locks: 380 mm wide, 270 mm deep and 240 mm high, with an open bottom. The box reads as a rounded-corner cover with a flat top, and the vertical corners and top edges look softly radiused, consistent with 20 mm.",
+      "The contrasting orange front patch pocket is visible on the front face only and the back view is clean, so the count is correct at one. It is horizontally centered and sits a short distance below the top seam. Its proportions (about 160 x 110, roughly 1.45:1) look right relative to the front width, with ample clearance from the corners.",
+      "Sewing evidence is consistent with the request: one contrast cut and two main cuts, a 160 mm pocket mouth, and transfer marks for the pocket left, right and bottom edges. The top edge of the pocket is the open mouth, so no mark is expected there.",
+      "The open bottom cannot be seen in these views, so it is taken from the evidence. The slight shading gradient and soft shadow are rendering effects, not cutting defects. The lock unit mismatch (inches vs mm) is noted, and the millimetre values were used as stated."
     ],
     "correction": "none",
     "reviewCalls": 1

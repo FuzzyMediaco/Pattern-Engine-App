@@ -1,0 +1,28 @@
+{
+  "case": "mixer-cover",
+  "authority": "Pattern Engine staging Durable Object, owner-only HTTPS GET before and after the sole active UI workflow",
+  "model": "claude-sonnet-5-5",
+  "sourceSha256": "500fc09b4ddad4c26bae7ab6843850cd33660524ab308969d6a0093485d48600",
+  "priorSettledMicroUsd": 1200454,
+  "endSettledMicroUsd": 1234318,
+  "caseCostMicroUsd": 33864,
+  "priorHeldMicroUsd": 6237500,
+  "endHeldMicroUsd": 6237500,
+  "remainingMicroUsd": 42528182,
+  "limitMicroUsd": 50000000,
+  "pinned": true,
+  "frozen": false,
+  "outcome": "drafted",
+  "stages": [
+    {
+      "stage": "plan",
+      "status": 200,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "stage": "review",
+      "status": 200,
+      "model": "claude-sonnet-5-5"
+    }
+  ]
+}

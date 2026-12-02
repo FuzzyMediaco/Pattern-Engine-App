@@ -1,0 +1,41 @@
+{
+  "brief": "Design an original 12-inch-tall, tan stuffed octopus with a rounded mantle, eight substantial tapered arms with curled tips, two embroidered eyes and contrasting undersides. Keep the height exact. Choose other measurements as estimates.",
+  "provider": "anthropic",
+  "model": "claude-sonnet-5-5",
+  "outcome": "drafted-visual-review-needs-work",
+  "review": {
+    "status": "needs-work",
+    "findings": [
+      "The arms are too slim and low. They are thin relative to the large mantle and sprawl outward at a similar length, so they read as thin spikes instead of the substantial arms requested. Their roots should be widened.",
+      "The curled tips are visible, but the underside view shows a few tips curling upward and out in different directions. Most of the curl is gentle, so the tips read as hooks rather than curls. Increasing the curl angle slightly at the tip would help.",
+      "The mantle is an egg shape with a flat faceted top, and it dominates the silhouette. The body is tall and narrow in the front view, while the arms spread low. Shifting the station widths toward a rounder mantle would improve the proportion, without changing the locked height.",
+      "The two eyes are small dark dots, placed symmetrically and low on the mantle. They are visible, but they are a bit small and sit close to the arm junction. Raising them is cosmetic, and the current placement is acceptable.",
+      "The contrasting undersides are barely distinguishable: the arm undersides and the central base are only a slightly lighter tan, so the contrast is subtle. Contrast cannot be judged precisely from the views because of lighting, so I treat this as a rendering limitation and make no pattern change."
+    ],
+    "correction": "requested-without-valid-replacement",
+    "reviewCalls": 1
+  },
+  "print": {
+    "passed": true,
+    "issues": [],
+    "piecesMeasured": 26,
+    "calibration": [
+      {
+        "targetMm": 100.0,
+        "widthMm": 100.0,
+        "heightMm": 100.0,
+        "passed": true
+      },
+      {
+        "targetMm": 101.6,
+        "widthMm": 101.592,
+        "heightMm": 101.593,
+        "passed": true
+      }
+    ],
+    "pageCount": 2
+  },
+  "pieces": 26,
+  "physicallySewn": false,
+  "briefDiscrepancies": []
+}
