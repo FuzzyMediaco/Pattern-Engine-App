@@ -2,6 +2,7 @@ import { jsPDF } from 'jspdf';
 import { requireExportable } from './exportReadiness';
 import { techPackLayoutPanels } from './techPackLayout';
 import { stitchMarksPath } from './stitchMarks';
+import { loftCircumferenceLoss } from '../local/developable/loft';
 import { safePreviewUrl, sanitizeDiagramSvg } from '../local/librarySvg';
 import type { ConstructionMark, PaperFormat, PatternPiece, Point2D, UniversalPatternBundle } from '../types/pattern';
 
@@ -557,6 +558,26 @@ export async function exportTechPackPdf(pattern: UniversalPatternBundle) {
     }
   }
   if (picture && pattern.finishedPreviewCaption) write(pattern.finishedPreviewCaption, 9);
+
+  const design = pattern.draftSpec?.componentDesign;
+  if (design?.fit) {
+    const fit = design.fit;
+    heading('Measurements and ease');
+    write(`Confirmed body waist ${fit.bodyWaist} mm and hip ${fit.bodyHip} mm. Wearing ease adds ${fit.waistEase} mm at the waist and ${fit.hipEase} mm at the hip.`);
+    write(`Finished waist ${fit.bodyWaist + fit.waistEase} mm, hip ${fit.bodyHip + fit.hipEase} mm, length ${fit.length} mm. Measure the hip ${fit.hipDrop} mm below the waist. Use an invisible zipper with ${fit.zipper} mm of usable teeth.`);
+    write('Check ease, the hip depth, and access through the zipper in a sample before cutting the final fabric.', 9);
+  }
+  if (design?.lofts?.length) {
+    heading('Measured cross-sections');
+    for (const loft of design.lofts) {
+      const losses = loftCircumferenceLoss(loft);
+      for (const [i, station] of loft.stations.entries()) {
+        write(`Section ${i + 1} at ${station.height} mm: ${station.width} × ${station.depth} mm. Center offset ${station.across} mm across and ${station.forward} mm forward. Sewn perimeter ${Math.round(losses[i].measuredMm)} mm.`, 9);
+      }
+      write(`The sewn perimeter is up to ${Math.max(...losses.map(s => s.differencePercent)).toFixed(1)}% shorter than the smooth ellipse. Check clearance and shape in a sample.`, 9);
+    }
+  }
+  if (design?.fit || design?.lofts?.length) write('Validation level: computationally checked. Physical sample pending.', 9);
 
   heading('Materials and notions');
   write(pattern.techPack.fabricSummary);

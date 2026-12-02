@@ -72,6 +72,7 @@ function sizePiece(piece: PatternPiece, label: string, base: string): PatternPie
   return {
     ...piece,
     geometry: grade.geometry,
+    darts: grade.darts?.map(dart=>({tip:shift(dart.tip)!,leg1:shift(dart.leg1)!,leg2:shift(dart.leg2)!})) ?? piece.darts,
     verticesMm: normalized(grade.points, -l, -t),
     widthMm: r - l,
     heightMm: b - t,
@@ -127,7 +128,12 @@ export function drawingMarks(graph: ConstructionSize, pieces: PatternPiece[]) {
           .get(ref.piece)!
           .push({ kind: 'placement', label: join.id, copy: ref.copy, points: ref.points });
     }
-    if (join.insertion && join.b.kind === 'rim') {
+    if (join.registerEnds) {
+      mark(join.a,'placement',join.id+' A',0);
+      mark(join.a,'placement',join.id+' B',1);
+      mark(join.b,'placement',join.id+' A',join.orientation==='same'?0:1);
+      mark(join.b,'placement',join.id+' B',join.orientation==='same'?1:0);
+    } else if (join.insertion && join.b.kind === 'rim') {
       mark(join.b, 'placement', join.id + ' start', 0);
       mark(join.b, 'placement', join.id + ' end', 1);
     }
@@ -357,7 +363,7 @@ export function checkConstruction(bundle: UniversalPatternBundle): ConstructionR
         check('topology', 'All components have a matching template', design.panels.length === local.length);
         for (const panel of design.panels) {
           const stored = byKey.get(panel.id);
-          const contour = componentContour(panel, design.panels);
+          const contour = componentContour(panel, design.panels, design.lofts);
           check('geometry', panel.label + ' matches its component specification',
             !!stored?.geometry && stored.cutQty === panel.quantity && stored.fabricZone === panel.material &&
             stored.mirror === !!panel.mirror && geometryPath(contour.geometry) === stored.pathD);

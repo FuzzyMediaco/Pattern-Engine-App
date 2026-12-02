@@ -161,6 +161,7 @@ export interface DartDef {
 
 export interface GradedContour {
   geometry?: Geometry;
+  darts?: DartDef[];
   grainlineStart?: Point2D;
   grainlineEnd?: Point2D;
   foldEdgeStart?: Point2D;
@@ -330,6 +331,7 @@ export interface ConstructionJoin {
   orientation: 'same' | 'opposite';
   easeRatio: number;
   toleranceMm?: number;
+  registerEnds?: boolean;
   mechanics?: 'match' | 'gather' | 'ease' | 'stretch';
   insertion?: string;
   overlay?: 'b' | 'both';

@@ -1,3 +1,4 @@
+import {loftSurfaces,supportedLoft} from '../local/developable/loftAssembly';
 import * as THREE from 'three';
 import type { PatternPiece, UniversalPatternBundle } from '../types/pattern';
 import type { FabricPose } from './sewnForms';
@@ -49,7 +50,31 @@ function goreAssembly(piece: PatternPiece, form: { diameter: number; height: num
 /** Show a single developed wall and any complete, graph-joined round cap.
  * The radii and slant are remeasured on the canonical stitch edges. Other
  * compositions use the app's labelled schematic view of their physical cuts. */
+const developedCache = new WeakMap<UniversalPatternBundle, {faces:ReturnType<typeof loftSurfaces>;base:number} | null>();
+function developedFaces(pattern:UniversalPatternBundle){
+  if(developedCache.has(pattern))return developedCache.get(pattern);
+  const plan=supportedLoft(pattern);
+  const result=plan?{faces:loftSurfaces(plan),base:plan.target.stations[0].height}:null;
+  developedCache.set(pattern,result);
+  return result;
+}
+
 export function componentAssembly(pattern: UniversalPatternBundle, piece: PatternPiece, unit: number) {
+  const developed=developedFaces(pattern);
+  if(developed){
+    const face=developed.faces.find(f=>f.key===piece.pieceKey);
+    if(face){
+      const y0=developed.base;
+      const vector=(p:number[])=>new THREE.Vector3(p[0]*unit,(p[1]-y0)*unit,p[2]*unit);
+      const geometry=new THREE.BufferGeometry();
+      geometry.setAttribute('position',new THREE.Float32BufferAttribute(face.vertices.flatMap(p=>vector(p).toArray()),3)).setIndex(face.indices);
+      geometry.computeVertexNormals();
+      const center=face.vertices.reduce((sum,p)=>sum.add(vector(p)),new THREE.Vector3()).divideScalar(face.vertices.length);
+      return {geometry,seamLineGeometry:new THREE.BufferGeometry().setFromPoints(face.outline.map(i=>vector(face.vertices[i]))),
+        instances:[{position:new THREE.Vector3(0,0.28,0),rotation:new THREE.Euler(),explode:center.normalize().multiplyScalar(0.35)}],
+        scale:new THREE.Vector3(1,1,1)};
+    }
+  }
   const components = pattern.draftSpec?.componentDesign?.panels;
   const graph = pattern.constructionGraph?.sizes.find(s => s.size === pattern.baseSize);
   if (!components || !graph || !piece.geometry || !pattern.validation.passed) return;

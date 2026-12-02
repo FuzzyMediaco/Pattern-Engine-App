@@ -49,54 +49,50 @@ export const materialGroup = (piece: PatternPiece) => piece.materialGroup || pie
 export function planCuttingLayout(pieces: PatternPiece[], fabricWidthMm = 1400) {
   const gap = 8;
   return [...new Set(pieces.map(materialGroup))].map((zone) => {
-    let x = 0,
-      y = 0,
-      rowHeight = 0;
-    const placements: LayoutPlacement[] = [];
-    for (const p of pieces.filter((p) => materialGroup(p) === zone)) {
-      const points = p.seamAllowanceVerticesMm?.length ? p.seamAllowanceVerticesMm : p.verticesMm;
-      const dx = p.grainlineEnd.x - p.grainlineStart.x,
-        dy = p.grainlineEnd.y - p.grainlineStart.y;
-      const length = Math.hypot(dx, dy),
-        u = length ? dx / length : 0,
-        v = length ? dy / length : 1;
-      for (let copy = 0; copy < p.cutQty; copy++) {
-        const sign = p.mirror && copy % 2 ? -1 : 1;
-        const orientation: LayoutMatrix = [sign * v, u, -sign * u, v, 0, 0];
-        const fold =
-          p.cutOnFold && p.foldEdgeStart && p.foldEdgeEnd
-            ? combine(orientation, reflection(p.foldEdgeStart, p.foldEdgeEnd))
-            : undefined;
-        const orig = points.map((q) => transformPoint(q, orientation));
-        const box = bounds(fold ? [...orig, ...points.map((q) => transformPoint(q, fold))] : orig);
-        const width = box.right - box.left,
-          height = box.bottom - box.top;
-        if (x > 0 && x + width > fabricWidthMm + 1e-6) {
-          x = 0;
-          y += rowHeight + gap;
-          rowHeight = 0;
+    const stock = pieces.filter(piece => materialGroup(piece) === zone);
+    const copies = stock.flatMap(piece => {
+      const points = piece.seamAllowanceVerticesMm?.length ? piece.seamAllowanceVerticesMm : piece.verticesMm;
+      const dx = piece.grainlineEnd.x - piece.grainlineStart.x, dy = piece.grainlineEnd.y - piece.grainlineStart.y;
+      const length = Math.hypot(dx, dy), u = length ? dx / length : 0, v = length ? dy / length : 1;
+      return Array.from({length:piece.cutQty},(_,copy) => {
+        const sign = piece.mirror && copy % 2 ? -1 : 1;
+        const orientation:LayoutMatrix = [sign * v, u, -sign * u, v, 0, 0];
+        const fold = piece.cutOnFold && piece.foldEdgeStart && piece.foldEdgeEnd
+          ? combine(orientation, reflection(piece.foldEdgeStart,piece.foldEdgeEnd)) : undefined;
+        const original = points.map(p => transformPoint(p,orientation));
+        const box = bounds(fold ? [...original,...points.map(p=>transformPoint(p,fold))] : original);
+        return {piece,copy,orientation,fold,box,width:box.right-box.left,height:box.bottom-box.top};
+      });
+    });
+    function place(list:typeof copies, reuse:boolean) {
+      const rows:{y:number;used:number;height:number}[]=[];
+      const placements:LayoutPlacement[]=[];
+      for(const item of list){
+        const {piece,copy,orientation,fold,box,width,height}=item;
+        const fits=(row:typeof rows[number])=>row.used+width<=fabricWidthMm+1e-6;
+        let row=reuse?rows.find(r=>fits(r)&&height<=r.height+1e-7):rows.at(-1);
+        if(!row || !fits(row)){
+          const last=rows.at(-1);
+          row={y:last?last.y+last.height+gap:0,used:0,height:0};
+          rows.push(row);
         }
-        const tx = x - box.left,
-          ty = y - box.top;
-        orientation[4] += tx;
-        orientation[5] += ty;
-        if (fold) {
-          fold[4] += tx;
-          fold[5] += ty;
-        }
-        placements.push({
-          piece: p,
-          copy,
-          x: tx,
-          y: ty,
-          transform: orientation,
-          unfolded: fold,
-          bounds: { left: x, right: x + width, top: y, bottom: y + height },
-        });
-        x += width + gap;
-        rowHeight = Math.max(rowHeight, height);
+        const x=row.used,y=row.y;
+        const tx=x-box.left,ty=y-box.top;
+        const translate=(m:LayoutMatrix):LayoutMatrix=>[m[0],m[1],m[2],m[3],tx,ty];
+        placements.push({piece,copy,x:tx,y:ty,transform:translate(orientation),
+          unfolded:fold&&translate(fold),bounds:{left:x,right:x+width,top:y,bottom:y+height}});
+        row.used+=width+gap;
+        row.height=Math.max(row.height,height);
       }
+      const last=rows.at(-1);
+      return {zone,placements,lengthMm:last?Math.ceil(last.y+last.height):0};
     }
-    return { zone, placements, lengthMm: Math.ceil(y + rowHeight) };
+    const current=place(copies,false);
+    if(!stock.every(p=>p.geometry))return current;
+    // The alternate plan reuses shelves without changing grain, nap,
+    // mirror, cut count or spacing. Keep the shorter verified plan.
+    const sorted=[...copies].sort((a,b)=>b.height-a.height||b.width-a.width);
+    const compact=place(sorted,true);
+    return compact.lengthMm<current.lengthMm?compact:current;
   });
 }

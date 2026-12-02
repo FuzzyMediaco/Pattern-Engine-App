@@ -340,7 +340,7 @@ export function draftLocalPattern(input: ConfirmedDraftSpec): UniversalPatternBu
 function componentTopology(design: Design) {
   return JSON.stringify({
     panels: design.panels.map(p => [p.id, p.label, p.quantity, p.mirror, p.material, p.form.kind]),
-    joins: design.joins.map(j => [j.a, j.b, j.orientation, j.mode, !!j.turningGapMm, !!j.overlay]),
+    joins: design.joins.map(j => [j.a, j.b, j.orientation, j.mode, !!j.turningGapMm, !!j.overlay, !!j.zipperMm]),
     finishes: design.finishes.map(f => [f.edge, f.treatment]),
   });
 }

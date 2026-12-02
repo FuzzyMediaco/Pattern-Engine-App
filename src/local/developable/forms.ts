@@ -1,3 +1,6 @@
+import type { DartDef } from '../../types/pattern';
+import { fittedPanel } from './fit';
+import { loftCap, unfoldLoft, type Loft } from './loft';
 import type { ComponentForm, ComponentPanel } from './design.ts';
 import { type Edge, type Geometry, type Point, distance, polar, pt, sampleGeometry } from './geometry.ts';
 
@@ -95,7 +98,7 @@ function gore(diameter: number, height: number, count: number) {
 
 function perimeterBand(form: Extract<ComponentForm, { kind: 'band' }>, panels: ComponentPanel[]) {
   const profile = panels.find(p => p.id === form.profile);
-  if (!profile || profile.form.kind === 'band' || profile.form.kind === 'frustum' || profile.form.kind === 'gore')
+  if (!profile || !['panel','circle','ellipse','outline'].includes(profile.form.kind))
     throw new Error('Select a flat panel, circle, ellipse or custom outline as the wall profile.');
   const base = buildForm(profile.form).geometry;
   const { points, ranges } = sampleGeometry(base);
@@ -116,10 +119,11 @@ function perimeterBand(form: Extract<ComponentForm, { kind: 'band' }>, panels: C
   return closed(pt(0, 0), [...outer, line('seamEnd', pt(width, form.depth)), ...inner, line('seamStart', pt(0, 0))]);
 }
 
-export function buildForm(form: ComponentForm, panels: ComponentPanel[] = []): {
+export function buildForm(form: ComponentForm, panels: ComponentPanel[] = [], lofts: Loft[] = []): {
   geometry: Geometry;
   edgeGroups?: Map<string, { start: number; end: number }>;
   note?: string;
+  dart?: DartDef;
 } {
   switch (form.kind) {
     case 'panel': return { geometry: panel(form.width, form.height, form.corner) };
@@ -127,12 +131,19 @@ export function buildForm(form: ComponentForm, panels: ComponentPanel[] = []): {
     case 'ellipse': return { geometry: ellipse(form.width, form.height) };
     case 'frustum': return { geometry: developTube(form.largeDiameter, form.smallDiameter, form.axialLength) };
     case 'gore': return gore(form.diameter, form.height, form.panels);
+    case 'fitted-panel': return fittedPanel(form);
     case 'outline': return { geometry: form.geometry };
     case 'band': return { geometry: perimeterBand(form, panels) };
+    case 'loft-sheet':
+    case 'loft-cap': {
+      const target = lofts.find(item => item.id === form.target);
+      if (!target) throw Error('Choose a developed surface target for this piece.');
+      return form.kind === 'loft-sheet' ? unfoldLoft(target, form.sector) : loftCap(target, form.end);
+    }
   }
 }
 
-export function formRanges(form: ComponentForm, panels: ComponentPanel[] = []) {
-  const result = buildForm(form, panels);
+export function formRanges(form: ComponentForm, panels: ComponentPanel[] = [], lofts: Loft[] = []) {
+  const result = buildForm(form, panels, lofts);
   return result.edgeGroups ?? sampleGeometry(result.geometry).ranges;
 }

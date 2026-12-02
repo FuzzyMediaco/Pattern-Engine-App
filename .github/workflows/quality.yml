@@ -64,6 +64,12 @@ jobs:
           for paper in letter a4 a0; do
             npm run campaign -- --fixture-file docs/qa/component-lab-fixtures.json --paper "$paper" --skip-sweep --strict --output "artifacts/component-lab/$paper" --reports "artifacts/component-lab/$paper/reports"
           done
+      - name: Verify the fitted garments and developed shells in three paper formats
+        run: |
+          npx tsx scripts/production-fixtures.ts "$RUNNER_TEMP/production-fixtures.json"
+          for paper in letter a4 a0; do
+            npm run campaign -- --fixture-file "$RUNNER_TEMP/production-fixtures.json" --paper "$paper" --skip-sweep --strict --output "artifacts/production-lab/$paper" --reports "artifacts/production-lab/$paper/reports"
+          done
       - name: Score both sets of pattern exports
         run: |
           python scripts/score-campaign.py artifacts/campaign --strict
@@ -78,4 +84,5 @@ jobs:
             docs/qa/reference-scores.json
             artifacts/pattern-engine-quality.zip
             artifacts/component-lab
+            artifacts/production-lab
           retention-days: 30

@@ -5,6 +5,8 @@ import { componentDesignSchema, endpointKey, type ComponentForm, type ComponentP
 import { buildForm, formRanges } from '../local/developable/forms';
 import { geometryPath, geometrySchema, sampleGeometry } from '../local/developable/geometry';
 import { defaultForm, formNames, starterDesign, starterNames, type Starter } from '../local/developable/starters';
+import { fittedSkirt } from '../local/developable/fit';
+import { exampleLoft, loftCircumferenceLoss, type Loft } from '../local/developable/loft';
 import { mmPerUnit, singleLength } from '../local/intakeDimensions';
 
 const field = 'min-h-11 w-full rounded-lg border border-edge bg-paper px-2 text-sm text-ink';
@@ -12,6 +14,8 @@ const button = 'min-h-11 rounded-lg border border-edge px-3 text-sm text-ink hov
 const dimensions: Record<string, string> = {
   width: 'Stitch width', height: 'Stitch height', corner: 'Corner radius', diameter: 'Diameter',
   largeDiameter: 'Large opening diameter', smallDiameter: 'Small opening diameter',
+  finishedWaist:'Finished waist of this quarter',finishedHip:'Finished hip of this quarter',hem:'Finished hem of this quarter',
+  hipDrop:'Waist to hip',length:'Panel length',dartIntake:'Dart intake',dartDepth:'Dart depth',opening:'Upper centre seam length',
   axialLength: 'Finished length along the axis', depth: 'Wall depth', panels: 'Number of gores',
 };
 const human = (name: string) => name.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (first) => first.toUpperCase());
@@ -30,7 +34,9 @@ function LengthField({ value, units, label, update, count }: {
       onChange={event => {
         const input = event.currentTarget.value;
         setEditing(input);
-        const length = input.trim() === '0' ? 0 : count ? Number(input) : singleLength(input, units);
+        const signed = input.trim().startsWith('-');
+        const length = input.trim() === '0' ? 0 : count ? Number(input) :
+          (signed ? -1 : 1) * (singleLength(signed ? input.trim().slice(1) : input, units) ?? NaN);
         if (input.trim() && length !== undefined && Number.isFinite(length)) update(length);
       }}
       onBlur={() => setEditing(null)} />
@@ -58,9 +64,9 @@ function OutlineEditor({ form, update }: { form: Extract<ComponentForm, { kind: 
   </div>;
 }
 
-function outlinePreview(panel: ComponentPanel, panels: ComponentPanel[]) {
+function outlinePreview(panel: ComponentPanel, panels: ComponentPanel[], lofts?: Loft[]) {
   try {
-    const { geometry } = buildForm(panel.form, panels);
+    const { geometry } = buildForm(panel.form, panels, lofts);
     const { points } = sampleGeometry(geometry);
     const left = Math.min(...points.map(p => p.x)), right = Math.max(...points.map(p => p.x));
     const top = Math.min(...points.map(p => p.y)), bottom = Math.max(...points.map(p => p.y));
@@ -86,6 +92,7 @@ export default function ComponentWorkbench({ spec, onChange }: {
     : { ...spec, componentDesign: next });
   const [back, setBack] = useState<Design[]>([]);
   const [ahead, setAhead] = useState<Design[]>([]);
+  const [fitError,setFitError]=useState('');
   const [importError, setImportError] = useState('');
   const [first, setFirst] = useState('');
   const [second, setSecond] = useState('');
@@ -105,18 +112,18 @@ export default function ComponentWorkbench({ spec, onChange }: {
   const [joiningLayer, setJoiningLayer] = useState(false);
   for (const panel of design.panels) {
     try {
-      const edges = [...formRanges(panel.form, design.panels).keys()];
+      const edges = [...formRanges(panel.form, design.panels, design.lofts).keys()];
       for (let copy = 0; copy < Math.min(16, panel.quantity); copy++)
-        for (const edge of edges) {
+        for (const edge of edges.filter(name=>panel.form.kind!=='fitted-panel'||name!=='dartIntake')) {
           const endpoint = { panel: panel.id, copy, edge };
           const key = endpointKey(endpoint);
           const item = { endpoint, label: `${panel.label} · ${panel.quantity === 1 ? '' : 'copy ' + (copy+1) + ' · '}${human(edge)}` };
           allEdges.set(key, item);
-          if (!occupied.has(key)) available.set(key, item);
+          if (!occupied.has(key) && ![...occupied].some(id=>id.startsWith(key+':'))) available.set(key, item);
         }
     } catch { /* Invalid dimensions are shown beside the panel. */ }
   }
-  const edgeLabel = (e: Endpoint) => `${design.panels.find(p => p.id === e.panel)?.label ?? e.panel}, copy ${e.copy+1} · ${human(e.edge)}`;
+  const edgeLabel = (e: Endpoint) => `${design.panels.find(p => p.id === e.panel)?.label ?? e.panel}, copy ${e.copy+1} · ${human(e.edge)}${e.window?' · '+e.window.part+' branch opening':''}`;
   function chooseEdge(value: string, change: (value: string) => void, caption: string, pool = available) {
     return <label className="block text-sm">{caption}
       <select className={field} value={value} onChange={event => change(event.currentTarget.value)}>
@@ -193,9 +200,64 @@ export default function ComponentWorkbench({ spec, onChange }: {
       }} />
     </label>
     {importError && <p role="alert">{importError}</p>}
+    {design.fit && <fieldset className="space-y-3 rounded-lg border border-edge p-3">
+      <legend className="text-sm font-semibold">Fitted skirt measurements</legend>
+      <p className="text-sm text-muted">Measure the waist at the wearing position and the hips at their fullest point. Ease adds room to those body measurements. Measure the teeth on the actual zipper.</p>
+      <div className="grid grid-cols-2 gap-2">
+        {([
+          ['bodyWaist','Body waist'],['bodyHip','Body hip'],['waistEase','Waist ease'],['hipEase','Hip ease'],
+          ['length','Finished skirt length'],['hipDrop','Waist to fullest hip'],['zipper','Usable zipper teeth'],
+        ] as const).map(([key,label])=><LengthField key={key} units={spec.unitSystem} label={label}
+          value={design.fit![key]} update={value=>set({...design,fit:{...design.fit!,[key]:value,confirmed:false}})} />)}
+      </div>
+      <button type="button" className={button} onClick={()=>{
+        try {
+          const next=fittedSkirt({...design.fit!,confirmed:true});
+          set(componentDesignSchema.parse(next));
+          setFitError('');
+        } catch (error){setFitError(error instanceof Error?error.message:'Check the fit measurements.');}
+      }}>{design.fit.confirmed?'Rebuild from these measurements':'Use these measured dimensions'}</button>
+      {fitError&&<p role="alert" className="break-words text-sm">{fitError}</p>}
+    </fieldset>}
+    <details className="space-y-2 rounded-lg border border-edge p-3">
+      <summary className="min-h-11 cursor-pointer py-3 text-sm">Measured cross-sections</summary>
+      <p className="text-sm text-muted">Enter finished cross-sections in height order. Side panels develop from triangles between these sections. Sector numbers advance around the object.</p>
+      {(design.lofts ?? []).map(loft => <fieldset key={loft.id} className="space-y-2 rounded-lg border border-edge p-2">
+        <legend className="text-sm">{loft.id}</legend>
+        {(() => {
+          const writeLoft = (next: Loft) => set({ ...design, lofts: design.lofts!.map(item => item.id === next.id ? next : item) });
+          const used = design.panels.some(p => 'target' in p.form && p.form.target === loft.id);
+          return <>
+            {used ? <p className="text-sm">{loft.sides} sectors in use</p> : <LengthField label="Number of sectors" units={spec.unitSystem} count
+              value={loft.sides} update={sides => writeLoft({ ...loft, sides })} />}
+            {loft.stations.map((station, i) => <fieldset className="grid grid-cols-2 gap-2" key={i}>
+              <legend className="text-sm">Section {i+1}</legend>
+              {(['height','width','depth','across','forward'] as const).map(key => <LengthField key={key}
+                label={key==='across' ? 'Side offset' : key==='forward' ? 'Forward offset' : human(key)}
+                units={spec.unitSystem} value={station[key]} update={value => writeLoft({
+                  ...loft, stations: loft.stations.map((s,j) => j===i ? { ...s, [key]: value } : s),
+                })} />)}
+              <button type="button" className={button} disabled={loft.stations.length <= 2}
+                onClick={() => writeLoft({ ...loft, stations: loft.stations.filter((_,j)=>j!==i) })}>Remove section</button>
+            </fieldset>)}
+            <button type="button" className={button} disabled={loft.stations.length >= 9} onClick={() => {
+              const last=loft.stations.at(-1)!;
+              writeLoft({ ...loft, stations: [...loft.stations, { ...last, height:last.height+100 }] });
+            }}>Add section</button>
+            {loft.sides >= 6 && loft.sides <= 12 && Number.isInteger(loft.sides) &&
+              <p className="text-sm text-muted">Largest perimeter difference from a smooth section: {Math.max(...loftCircumferenceLoss(loft).map(s=>s.differencePercent)).toFixed(1)}%.</p>}
+          </>;
+        })()}
+      </fieldset>)}
+      <button type="button" className={button} disabled={(design.lofts?.length ?? 0)>=4} onClick={()=>{
+        let n=(design.lofts?.length ?? 0)+1;
+        while (design.lofts?.some(loft=>loft.id==='surface-'+n)) n++;
+        set({ ...design, lofts: [...(design.lofts ?? []), exampleLoft('surface-'+n)] });
+      }}>Add surface target</button>
+    </details>
     {design.panels.map(panel => <fieldset className="space-y-2 rounded-lg border border-edge p-3" key={panel.id}>
       <legend className="px-1 text-sm font-semibold">{panel.label}</legend>
-      {outlinePreview(panel, design.panels)}
+      {outlinePreview(panel, design.panels, design.lofts)}
       <label className="block text-sm">Name<input className={field} maxLength={68} value={panel.label}
         onChange={e => changePanel({ ...panel, label: e.currentTarget.value })} /></label>
       <label className="block text-sm">Form<select className={field} value={panel.form.kind}
@@ -214,6 +276,22 @@ export default function ComponentWorkbench({ spec, onChange }: {
             update={value => changePanel({ ...panel, form: { ...panel.form, [key]: value },
               ...(key === 'panels' && { quantity: value }), dimensionSource: 'supplied' })} />)}
       </div>
+      {(panel.form.kind === 'loft-sheet' || panel.form.kind === 'loft-cap') && (() => {
+        const form = panel.form;
+        return <div className="space-y-2">
+          <label className="block text-sm">Surface target<select className={field} value={form.target}
+            onChange={e => changePanel({ ...panel, form: { ...form, target: e.currentTarget.value } })}>
+            <option value="">Choose a target</option>
+            {design.lofts?.map(loft=><option key={loft.id}>{loft.id}</option>)}
+          </select></label>
+          {form.kind==='loft-sheet' ? <LengthField label="Sector number" units={spec.unitSystem} count value={form.sector+1}
+            update={value=>changePanel({ ...panel, form: { ...form, sector:value-1 } })} />
+          : <label className="block text-sm">Cap position<select className={field} value={form.end}
+            onChange={e=>changePanel({ ...panel, form: { ...form, end:e.currentTarget.value as 'top'|'bottom' } })}>
+            <option value="top">Top</option><option value="bottom">Bottom</option>
+          </select></label>}
+        </div>;
+      })()}
       {panel.form.kind === 'band' && <label className="block text-sm">Match this panel perimeter
         <select className={field} value={panel.form.profile} onChange={e => changePanel({
           ...panel, form: { kind: 'band', profile: e.currentTarget.value, depth: panel.form.kind === 'band' ? panel.form.depth : 70 },
@@ -256,6 +334,13 @@ export default function ComponentWorkbench({ spec, onChange }: {
         const update = (edited: typeof join) => set({ ...design, joins: design.joins.map((item, n) => n === i ? edited : item) });
         return <div className="space-y-2 rounded-lg border border-edge p-2" key={endpointKey(join.a)}>
           <p className="text-sm">S{i+1}. {edgeLabel(join.a)} to {edgeLabel(join.b)}</p>
+          {([['a','First'],['b','Second']] as const).map(([key,label])=>join[key].window && <details key={key} className="rounded border border-edge p-2">
+            <summary className="min-h-11 cursor-pointer py-3 text-sm">{label} edge branch interval</summary>
+            <LengthField label="Seam window span" value={join[key].window.spanMm} units={spec.unitSystem}
+              update={spanMm=>update({...join,[key]:{...join[key],window:{...join[key].window!,spanMm}}})} />
+            <LengthField label="Position along seam (%)" value={join[key].window.center*100} units={spec.unitSystem} count
+              update={value=>update({...join,[key]:{...join[key],window:{...join[key].window!,center:value/100}}})} />
+          </details>)}
           {join.overlay ? <p className="text-sm text-muted">Backing layer. Baste before assembling the host panel.</p> : <>
           <label className="block text-sm">Alignment
             <select className={field} value={join.orientation} onChange={e => update({ ...join, orientation: e.currentTarget.value as typeof join.orientation })}>
@@ -271,10 +356,12 @@ export default function ComponentWorkbench({ spec, onChange }: {
               <option value="ease">Ease</option><option value="stretch">Stretch</option>
             </select>
           </label>
-          {join.mode === 'match'
+          {join.mode==='match' && !join.turningGapMm && <LengthField label="Usable invisible zipper (zero for none)"
+            value={join.zipperMm ?? 0} units={spec.unitSystem} update={value=>update({...join,zipperMm:value || undefined})} />}
+          {join.mode === 'match' && !join.zipperMm
             ? <LengthField label="Turning gap (zero for none)" value={join.turningGapMm || 0} units={spec.unitSystem}
                 update={value => update({ ...join, turningGapMm: value || undefined })} />
-            : <LengthField label="First edge length divided by second" value={join.ratio ?? 1} units={spec.unitSystem} count
+            : join.mode!=='match' && <LengthField label="First edge length divided by second" value={join.ratio ?? 1} units={spec.unitSystem} count
                 update={ratio => update({ ...join, ratio })} />}
           </>}
           <div className="flex flex-wrap gap-2">

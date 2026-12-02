@@ -1,3 +1,4 @@
+import { fittedSkirt } from './developable/fit';
 import { starterDesign } from './developable/starters';
 import { expandedDetails, matchExpanded } from './expandedInfo';
 import type {
@@ -74,7 +75,7 @@ const matchers: [string, RegExp][] = [
 ];
 
 export function matchConstruction(text: string): string | undefined {
-  if (/\b(?:component (?:design|workbench)|tapered (?:fabric )?cover|stuffed ellipsoid|fitted rounded cover|single bound panel)\b/i.test(text))
+  if (/\b(?:component (?:design|workbench)|tapered (?:fabric )?cover|stuffed ellipsoid|cross[- ]section (?:cover|plush)|branched stuffed (?:creature|animal)|fitted (?:pencil )?skirt|fitted rounded cover|single bound panel)\b/i.test(text))
     return 'components';
   const exact = recipeInfo.find(
     (recipe) => recipe.name.toLowerCase() === text.trim().toLowerCase(),
@@ -357,9 +358,24 @@ export function buildIntakeSpec(
       : catalog
         ? `Pattern scale ${options.size ?? catalog.options.find((o) => o.key === 'size')?.value ?? 100}%`
         : `${formatLength(sizes.width, units)} wide × ${formatLength(sizes.height, units)} high${sizes.depth ? ` × ${formatLength(sizes.depth, units)} deep` : ''}`;
-  const componentDesign = id === 'components' ? structuredClone(prior?.componentDesign ?? starterDesign(
-    /stuffed ellipsoid/i.test(text) ? 'pod' : /fitted rounded cover/i.test(text) ? 'box' : /single bound panel/i.test(text) ? 'flat' : 'cover',
+  let componentDesign = id === 'components' ? structuredClone(prior?.componentDesign ?? starterDesign(
+    /fitted (?:pencil )?skirt/i.test(text) ? 'fitted' : /branched stuffed (?:creature|animal)/i.test(text) ? 'creature' : /cross[- ]section plush/i.test(text) ? 'stuffed' : /cross[- ]section cover/i.test(text) ? 'loft' : /stuffed ellipsoid/i.test(text) ? 'pod' : /fitted rounded cover/i.test(text) ? 'box' : /single bound panel/i.test(text) ? 'flat' : 'cover',
   )) : undefined;
+  if (componentDesign?.fit) {
+    const fit={...componentDesign.fit};
+    for (const [key,names] of [
+      ['bodyWaist','(?:body )?waist'], ['bodyHip','(?:body )?hips?'], ['hipDrop','hip drop|waist to hip'],
+      ['length','skirt length|finished length'], ['zipper','zipper length|zip length'],
+      ['waistEase','waist ease'], ['hipEase','hip ease'],
+    ] as const) {
+      const value=namedLength(text,names,units);
+      if (value!==undefined) { fit[key]=value; fit.confirmed=false; }
+    }
+    if (JSON.stringify(fit)!==JSON.stringify(componentDesign.fit)) {
+      try { componentDesign=fittedSkirt(fit); }
+      catch { componentDesign={...componentDesign,fit}; }
+    }
+  }
   const wall = componentDesign?.panels.find(p => p.form.kind === 'frustum');
   if (wall?.form.kind === 'frustum') {
     const large = namedLength(text, 'large(?: opening)? diameter', units);

@@ -15,6 +15,7 @@ interface Props {
 export const TechPackView: React.FC<Props> = ({ pattern, blockers, level, onLevelChange, onUpdateGuide, busy, onStart }) => {
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
+  const [focusStep, setFocusStep] = useState<{id:string;index:number}>();
   const preview = useMemo(() => safePreviewUrl(pattern?.finishedPreviewImageUrl), [pattern?.finishedPreviewImageUrl]);
   const diagrams = useMemo(() => pattern ? {
     layout: sanitizeDiagramSvg(pattern.techPack.cuttingLayoutSvg),
@@ -46,6 +47,9 @@ export const TechPackView: React.FC<Props> = ({ pattern, blockers, level, onLeve
     );
   }
 
+  const steps = pattern.techPack.assemblySteps;
+  const activeStep = focusStep?.id === pattern.id && focusStep.index < steps.length ? focusStep.index : undefined;
+  const showStep = (index:number) => setFocusStep({id:pattern.id,index});
   const joins = pattern.constructionGraph?.sizes.find(size => size.size === pattern.baseSize)?.joins ?? [];
   const names = new Map(pattern.pieces.map(piece => [piece.pieceKey, piece.name]));
   return (
@@ -163,8 +167,18 @@ export const TechPackView: React.FC<Props> = ({ pattern, blockers, level, onLeve
             Instruction level {pattern.proficiencyLevel ?? 4}/10
           </span>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {pattern.techPack.assemblySteps.map((step, index) => (
+        {steps.length > 1 && <div className="flex flex-wrap items-center gap-2" aria-label="Sewing step controls" role="group">
+          <button type="button" className="min-h-11 rounded-lg border border-line bg-paper px-3 text-sm text-ink hover:bg-tinted disabled:opacity-50" onClick={()=>activeStep === undefined ? showStep(0) : setFocusStep(undefined)}>
+            {activeStep === undefined ? 'Follow one step at a time' : 'Show all steps'}
+          </button>
+          {activeStep !== undefined && <>
+            <button type="button" className="min-h-11 rounded-lg border border-line bg-paper px-3 text-sm text-ink hover:bg-tinted disabled:opacity-50" disabled={activeStep === 0} onClick={()=>showStep(activeStep-1)}>Previous step</button>
+            <button type="button" className="min-h-11 rounded-lg border border-line bg-paper px-3 text-sm text-ink hover:bg-tinted disabled:opacity-50" disabled={activeStep === steps.length-1} onClick={()=>showStep(activeStep+1)}>Next step</button>
+            <span className="text-xs text-muted" aria-live="polite">Step {activeStep+1} of {steps.length}</span>
+          </>}
+        </div>}
+        <div className={activeStep === undefined ? 'grid grid-cols-1 md:grid-cols-2 gap-5' : 'grid max-w-3xl grid-cols-1'}>
+          {steps.map((step, index) => (activeStep === undefined || index === activeStep) && (
             <div
               key={step.stepNumber}
               className="border border-line rounded-2xl overflow-hidden flex flex-col bg-canvas"

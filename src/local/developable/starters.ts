@@ -1,9 +1,12 @@
 import type { ComponentForm, ComponentPanel, Design } from './design';
+import { fittedSkirt } from './fit';
+import { branchDesign, loftDesign } from './loftDesign';
 import { pt } from './geometry';
 
 export const formNames: Record<ComponentForm['kind'], string> = {
   panel: 'Flat or rounded panel', circle: 'Circular cap', ellipse: 'Elliptical panel',
   frustum: 'Cylinder or tapered tube', band: 'Wall fitted to a panel perimeter', gore: 'Ellipsoid gores', outline: 'Custom outline',
+  'loft-sheet': 'Developed side panel', 'loft-cap': 'Developed cross-section cap', 'fitted-panel': 'Shaped panel with waist dart',
 };
 
 export function defaultForm(kind: ComponentForm['kind']): ComponentForm {
@@ -13,6 +16,9 @@ export function defaultForm(kind: ComponentForm['kind']): ComponentForm {
     case 'circle': return { kind, diameter: 180 };
     case 'frustum': return { kind, largeDiameter: 240, smallDiameter: 180, axialLength: 260 };
     case 'gore': return { kind, diameter: 200, height: 280, panels: 6 };
+    case 'fitted-panel': return {kind,finishedWaist:195,finishedHip:252,hem:252,length:620,hipDrop:190,dartIntake:28,dartDepth:100,opening:200};
+    case 'loft-sheet': return { kind, target: 'body', sector: 0 };
+    case 'loft-cap': return { kind, target: 'body', end: 'top' };
     case 'band': return { kind, profile: 'profile', depth: 70 };
     case 'outline': return { kind, geometry: {
       version: 1, start: pt(0, 0),
@@ -26,9 +32,12 @@ export function defaultForm(kind: ComponentForm['kind']): ComponentForm {
   }
 }
 
-export const starterNames = { cover: 'Tapered cover', pod: 'Stuffed ellipsoid', box: 'Fitted rounded cover', flat: 'Single bound panel' };
+export const starterNames = { cover: 'Tapered cover', pod: 'Stuffed ellipsoid', box: 'Fitted rounded cover', flat: 'Single bound panel', loft: 'Measured cross-section cover', stuffed: 'Measured cross-section plush', fitted: 'Fitted skirt with invisible zipper', creature: 'Branched stuffed creature' };
 export type Starter = keyof typeof starterNames;
 export function starterDesign(kind: Starter): Design {
+  if (kind === 'creature') return branchDesign();
+  if (kind === 'fitted') return fittedSkirt({bodyWaist:760,bodyHip:980,waistEase:20,hipEase:50,length:620,hipDrop:190,zipper:200,confirmed:false});
+  if (kind === 'loft' || kind === 'stuffed') return loftDesign(undefined, kind === 'stuffed');
   if (kind === 'cover') {
     const wall: ComponentPanel = { id: 'wall', label: 'Tapered wall', material: 'Main', quantity: 1, form: defaultForm('frustum') };
     const lid: ComponentPanel = { id: 'cap', label: 'Round cap', material: 'Contrast', quantity: 1, form: defaultForm('circle') };
