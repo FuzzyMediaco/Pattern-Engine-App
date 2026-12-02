@@ -6,6 +6,7 @@ import { draftLocalPattern } from '../src/local/construction';
 import { checkConstruction } from '../src/local/constructionGraph';
 import { readProjectJson } from '../src/local/libraryFormat';
 import { exportBlockers } from '../src/utils/exportReadiness';
+import { pieceColor } from '../src/utils/assemblyPreview';
 import { composedAssembly } from '../src/utils/composedAssembly';
 import type { ConfirmedDraftSpec } from '../src/types/pattern';
 
@@ -36,6 +37,7 @@ test('the requested octopus revisions draft different sewing geometry at the sam
   }
   assert.ok(revise.intent?.kind==='plush-shell'&&revise.intent.head==='elongated');
   assert.ok(newDesign.intent?.kind==='plush-shell'&&revise.intent.armReach>newDesign.intent.armReach&&revise.intent.curl>newDesign.intent.curl);
+  assert.notEqual(pieceColor(all[3].pieces.find(p=>p.fabricZone==='Contrast')!,all[3]),pieceColor(all[3].pieces[0],all[3]));
   assert.notDeepEqual(all[0].validation.seamParityChecks,all[3].validation.seamParityChecks);
   assert.deepEqual(outline(readProjectJson(JSON.stringify(all[3]))),outline(all[3]));
   const models=all[3].pieces.map(piece=>composedAssembly(all[3],piece,1));
@@ -61,6 +63,7 @@ test('component composition drafts an axolotl with a tail and adds padding witho
   assert.ok(padded.techPack.assemblySteps.findIndex(s=>s.instruction.includes('Baste')) <
     padded.techPack.assemblySteps.findIndex(s=>s.instruction.includes('right sides together')));
   assert.deepEqual(exportBlockers(padded),[]);
+  assert.ok(padded.pieces.every(piece=>composedAssembly(padded,piece,1)));
   const unsupported=await intake('Make an animatronic octopus with moving joints',axolotl.draftSpec);
   assert.equal(unsupported.confirmedSpec,undefined);
   assert.match(unsupported.assistantReply,/soft sewn shell|engineered structure/i);

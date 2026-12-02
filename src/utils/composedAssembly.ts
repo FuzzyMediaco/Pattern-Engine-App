@@ -71,9 +71,43 @@ function limb(form: Appendage, target: Loft, sector: number, under: boolean, uni
   return {geometry:buffer(points,faces),edge,explode:out.multiplyScalar(.35).add(new THREE.Vector3(0,under?-.07:.07,0))};
 }
 
+function fittedCover(pattern:UniversalPatternBundle,piece:PatternPiece,unit:number) {
+  const spec=pattern.draftSpec, design=spec?.componentDesign;
+  if(spec?.intent?.kind!=='padded-cover'||!design||!pattern.validation.passed)return;
+  const wall=design.panels.find(panel=>panel.form.kind==='band');
+  if(wall?.form.kind!=='band')return;
+  const profile=wall.form.profile;
+  const face=pattern.pieces.find(panel=>panel.pieceKey===profile);
+  if(!face?.geometry||!design.joins.some(join=>join.a.panel===face.pieceKey&&join.b.panel===wall.id))return;
+  if(piece.pieceKey!==wall.id&&piece.pieceKey!==face.pieceKey&&
+      !design.joins.some(j=>j.overlay&&j.a.panel===piece.pieceKey&&j.b.panel===face.pieceKey))return;
+  const depth=wall.form.depth*unit;
+  const ring=face.verticesMm.map(p=>new THREE.Vector2((p.x-face.widthMm/2)*unit,(p.y-face.heightMm/2)*unit));
+  const contour=(y:number)=>ring.map(p=>new THREE.Vector3(p.x,y,p.y));
+  if(piece.pieceKey===wall.id){
+    const lower=contour(0), upper=contour(depth);
+    const n=ring.length;
+    const triangles=ring.flatMap((_,i)=>[i,(i+1)%n,i+n,(i+1)%n,(i+1)%n+n,i+n]);
+    return { geometry:buffer([...lower,...upper],triangles),edge:[...lower,lower[0],upper[0],...upper.slice(1),upper[0]],
+      explode:new THREE.Vector3(0,-.22,0) };
+  }
+  const faceTop=piece.pieceKey===face.pieceKey;
+  const points=contour(depth-(faceTop?0:.8*unit));
+  return {geometry:buffer(points,THREE.ShapeUtils.triangulateShape(ring,[]).flat()),edge:[...points,points[0]],
+    explode:new THREE.Vector3(0,faceTop ? .34 : .12,0)};
+}
+
+function viewModel(model:ReturnType<typeof limb>) {
+  const instances:FabricPose[]=[{position:new THREE.Vector3(0,.28,0),rotation:new THREE.Euler(),explode:model.explode}];
+  return {geometry:model.geometry,seamLineGeometry:new THREE.BufferGeometry().setFromPoints(model.edge),
+    instances,scale:new THREE.Vector3(1,1,1)};
+}
+
 /** Graph-registered roots sit on the same target section as their marked
- * openings. The curved silk surfaces show approximate loft from the cut skins. */
+ * openings. The curved shell surfaces show approximate loft from the cut skins. */
 export function composedAssembly(pattern: UniversalPatternBundle, piece: PatternPiece, unit: number) {
+  const cover=fittedCover(pattern,piece,unit);
+  if(cover)return viewModel(cover);
   if(!assemblies.has(pattern))assemblies.set(pattern,readShell(pattern));
   const data=assemblies.get(pattern);
   if(!data)return;
@@ -94,8 +128,5 @@ export function composedAssembly(pattern: UniversalPatternBundle, piece: Pattern
     if(!Number.isInteger(sector)||sector<0||sector>=target.sides)return;
     model=limb(under?{...selected,curlDegrees:-selected.curlDegrees}:selected,target,sector,under,unit);
   }
-  if(!model)return;
-  const instances:FabricPose[]=[{position:new THREE.Vector3(0,.28,0),rotation:new THREE.Euler(),explode:model.explode}];
-  return {geometry:model.geometry,seamLineGeometry:new THREE.BufferGeometry().setFromPoints(model.edge),
-    instances,scale:new THREE.Vector3(1,1,1)};
+  return model ? viewModel(model) : undefined;
 }

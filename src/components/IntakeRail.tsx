@@ -593,7 +593,7 @@ export const IntakeRail: React.FC<Props> = ({
             type="text"
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
-            aria-label="Project description" placeholder="Describe your project and its dimensions…"
+            aria-label="Project description" placeholder={activePattern ? "Ask for a change…" : "Describe what to sew…"}
             className="min-w-0 flex-1 min-h-[44px] px-3.5 py-2 text-sm bg-paper border border-line rounded-xl text-ink placeholder:text-muted focus:outline-none focus:border-accent"
           />
           <button
