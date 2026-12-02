@@ -1,0 +1,41 @@
+{
+  "brief": "Create a four-colour stuffed shark at 88 percent of the foundation size with dorsal and paired pectoral fins, contrasting belly, a shaped tail and individually marked teeth. Use the supported four-colour shark foundation.",
+  "provider": "anthropic",
+  "model": "claude-sonnet-5-5",
+  "outcome": "drafted",
+  "review": {
+    "status": "passed",
+    "findings": [
+      "Silhouette reads as a shark: tapered torso, rounded snout, and a crescent-style tail with a clear upper lobe and a smaller lower lobe, which satisfies the shaped-tail request.",
+      "Dorsal fin is visible and well placed on the back, with a small second dorsal fin toward the tail. Paired pectoral fins appear in both views, one on each side, with a plausible swept-back angle and proportion.",
+      "Contrasting cream belly panel is clearly visible in the underside view, set against the grey-blue main body. A pink-red mouth contrast and a darker marking (eye, gill slits) add up to the four colour zones expected.",
+      "Teeth are visible as small individual points along the mouth edge, though only partly seen at this angle; the count cannot be checked in detail, which is a view limitation and not a cutting defect.",
+      "Sewing evidence matches the request: size 88%, four material groups (Main, Tooth felt, Mouth contrast, Belly contrast), and an under-tail turning opening of 83 mm, which is hidden in these views. Fit and physical sewing cannot be verified visually."
+    ],
+    "correction": "none",
+    "reviewCalls": 1
+  },
+  "print": {
+    "passed": true,
+    "issues": [],
+    "piecesMeasured": 9,
+    "calibration": [
+      {
+        "targetMm": 100.0,
+        "widthMm": 100.0,
+        "heightMm": 100.0,
+        "passed": true
+      },
+      {
+        "targetMm": 101.6,
+        "widthMm": 101.592,
+        "heightMm": 101.593,
+        "passed": true
+      }
+    ],
+    "pageCount": 3
+  },
+  "pieces": 9,
+  "physicallySewn": false,
+  "briefDiscrepancies": []
+}

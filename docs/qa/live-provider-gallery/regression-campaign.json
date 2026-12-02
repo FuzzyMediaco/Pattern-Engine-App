@@ -1,0 +1,25 @@
+{
+  "phase": "after",
+  "baseRevision": "35cd96a770b673ddaf1740a715bb7bf1febd7539",
+  "sourceTreeSha256s": [
+    "065a52c1ba41fdbe707d457930237ff5d7dcfd074d7829d50f17a76923f066c8"
+  ],
+  "briefCount": 50,
+  "independentSizeRuns": 68,
+  "counts": {
+    "passed": 50
+  },
+  "sweep": {
+    "phase": "after",
+    "method": "80 deterministic stratified samples per construction. Nonidentical body and feature inputs. No geometry pass awarded for an absent construction graph.",
+    "attempts": 2640,
+    "generated": 2640,
+    "passed": 2640,
+    "failed": 0,
+    "unresolved": 0,
+    "unverified": 0,
+    "deterministicRepeats": 66,
+    "repeatMismatches": 0,
+    "familyCount": 33
+  }
+}

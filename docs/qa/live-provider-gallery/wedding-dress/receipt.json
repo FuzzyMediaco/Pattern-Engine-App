@@ -1,0 +1,40 @@
+{
+  "brief": "Draft an ivory floor-length fitted wedding dress with a shaped bodice, fitted waist and hip, flared hem, shoulder straps and back zipper. Use the documented example reference block A with a 1450 mm shoulder-to-hem length for a sample toile without a train.",
+  "provider": "anthropic",
+  "model": "claude-sonnet-5-5",
+  "outcome": "drafted",
+  "review": {
+    "status": "passed",
+    "findings": [
+      "The assembled preview shows an ivory, floor-length, fitted slip-style dress. It has a sweetheart-like shaped neckline, two thin shoulder straps, a fitted bodice, waist and hip, and a flared mermaid-style hem. This matches the request.",
+      "The vertical gore seams run from bodice to hem and are evenly distributed. The visible count is consistent with the 14 cuts and 8 gore marks, and no component looks misplaced or missing.",
+      "The back zipper is hidden in both views. The sewing evidence records an invisible zipper between gore6 and gore7 with about 450 mm of usable teeth and matching edge lengths of 449.78 mm, so its absence from the views is not a defect.",
+      "The hem flare is moderate and the silhouette reads as floor-length with no train, as requested. The satin sheen and ivory color are plausible in the render. The pale shading is a rendering effect and does not need a pattern change. Fit and physical sewing cannot be verified from a visual check."
+    ],
+    "correction": "none",
+    "reviewCalls": 1
+  },
+  "print": {
+    "passed": true,
+    "issues": [],
+    "piecesMeasured": 14,
+    "calibration": [
+      {
+        "targetMm": 100.0,
+        "widthMm": 100.0,
+        "heightMm": 100.0,
+        "passed": true
+      },
+      {
+        "targetMm": 101.6,
+        "widthMm": 101.592,
+        "heightMm": 101.593,
+        "passed": true
+      }
+    ],
+    "pageCount": 5
+  },
+  "pieces": 14,
+  "physicallySewn": false,
+  "briefDiscrepancies": []
+}

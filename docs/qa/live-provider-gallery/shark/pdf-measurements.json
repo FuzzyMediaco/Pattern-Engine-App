@@ -1,0 +1,222 @@
+{
+  "passed": true,
+  "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+  "pageCount": 3,
+  "calibration": [
+    {
+      "targetMm": 100.0,
+      "widthMm": 100.0,
+      "heightMm": 100.0,
+      "passed": true
+    },
+    {
+      "targetMm": 101.6,
+      "widthMm": 101.592,
+      "heightMm": 101.593,
+      "passed": true
+    }
+  ],
+  "pieces": [
+    {
+      "pieceKey": "hi-1",
+      "name": "Body",
+      "passed": true,
+      "widthMm": 866.18,
+      "heightMm": 419.171,
+      "maxErrorMm": 0.001,
+      "expectedWidthMm": 866.18,
+      "expectedHeightMm": 419.17,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1",
+        "A2"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 866.625,
+      "rasterInkHeightMm": 419.625,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 866.125,
+      "rasterCenterlineHeightMm": 419.125,
+      "rasterMaxErrorMm": 0.055
+    },
+    {
+      "pieceKey": "hi-2",
+      "name": "Tail",
+      "passed": true,
+      "widthMm": 282.11,
+      "heightMm": 157.115,
+      "maxErrorMm": 0.0,
+      "expectedWidthMm": 282.11,
+      "expectedHeightMm": 157.115,
+      "maxOutlineDistanceMm": 0.123,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 282.625,
+      "rasterInkHeightMm": 157.625,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 282.125,
+      "rasterCenterlineHeightMm": 157.125,
+      "rasterMaxErrorMm": 0.015
+    },
+    {
+      "pieceKey": "hi-3",
+      "name": "Lower Teeth",
+      "passed": true,
+      "widthMm": 122.764,
+      "heightMm": 48.074,
+      "maxErrorMm": 0.002,
+      "expectedWidthMm": 122.766,
+      "expectedHeightMm": 48.075,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 123.25,
+      "rasterInkHeightMm": 48.625,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 122.75,
+      "rasterCenterlineHeightMm": 48.125,
+      "rasterMaxErrorMm": 0.05
+    },
+    {
+      "pieceKey": "hi-4",
+      "name": "Upper Teeth",
+      "passed": true,
+      "widthMm": 207.66,
+      "heightMm": 77.745,
+      "maxErrorMm": 0.0,
+      "expectedWidthMm": 207.66,
+      "expectedHeightMm": 77.745,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 208.0,
+      "rasterInkHeightMm": 78.25,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 207.5,
+      "rasterCenterlineHeightMm": 77.75,
+      "rasterMaxErrorMm": 0.16
+    },
+    {
+      "pieceKey": "hi-5",
+      "name": "Mouth",
+      "passed": true,
+      "widthMm": 189.72,
+      "heightMm": 107.78,
+      "maxErrorMm": 0.0,
+      "expectedWidthMm": 189.72,
+      "expectedHeightMm": 107.78,
+      "maxOutlineDistanceMm": 0.124,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 190.25,
+      "rasterInkHeightMm": 108.25,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 189.75,
+      "rasterCenterlineHeightMm": 107.75,
+      "rasterMaxErrorMm": 0.03
+    },
+    {
+      "pieceKey": "hi-6",
+      "name": "Above Mouth",
+      "passed": true,
+      "widthMm": 303.58,
+      "heightMm": 92.46,
+      "maxErrorMm": 0.0,
+      "expectedWidthMm": 303.58,
+      "expectedHeightMm": 92.46,
+      "maxOutlineDistanceMm": 0.124,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 304.0,
+      "rasterInkHeightMm": 93.0,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 303.5,
+      "rasterCenterlineHeightMm": 92.5,
+      "rasterMaxErrorMm": 0.08
+    },
+    {
+      "pieceKey": "hi-7",
+      "name": "Belly",
+      "passed": true,
+      "widthMm": 490.721,
+      "heightMm": 263.299,
+      "maxErrorMm": 0.001,
+      "expectedWidthMm": 490.72,
+      "expectedHeightMm": 263.3,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1",
+        "B1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 491.25,
+      "rasterInkHeightMm": 263.75,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 490.75,
+      "rasterCenterlineHeightMm": 263.25,
+      "rasterMaxErrorMm": 0.05
+    },
+    {
+      "pieceKey": "hi-8",
+      "name": "Top Of Fin",
+      "passed": true,
+      "widthMm": 209.5,
+      "heightMm": 156.89,
+      "maxErrorMm": 0.0,
+      "expectedWidthMm": 209.5,
+      "expectedHeightMm": 156.89,
+      "maxOutlineDistanceMm": 0.123,
+      "tiles": [
+        "B1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 210.0,
+      "rasterInkHeightMm": 157.375,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 209.5,
+      "rasterCenterlineHeightMm": 156.875,
+      "rasterMaxErrorMm": 0.015
+    },
+    {
+      "pieceKey": "hi-9",
+      "name": "Bottom Of Fin",
+      "passed": true,
+      "widthMm": 140.84,
+      "heightMm": 209.18,
+      "maxErrorMm": 0.0,
+      "expectedWidthMm": 140.84,
+      "expectedHeightMm": 209.18,
+      "maxOutlineDistanceMm": 0.123,
+      "tiles": [
+        "B1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 141.375,
+      "rasterInkHeightMm": 209.625,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 140.875,
+      "rasterCenterlineHeightMm": 209.125,
+      "rasterMaxErrorMm": 0.055
+    }
+  ],
+  "issues": []
+}

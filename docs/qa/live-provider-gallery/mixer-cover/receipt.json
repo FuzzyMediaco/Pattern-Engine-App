@@ -1,0 +1,40 @@
+{
+  "brief": "Draft an open-bottom canvas mixer cover 380 mm wide, 270 mm deep and 240 mm high, with 20 mm rounded corners. Add a contrasting front patch pocket 160 mm finished width by 110 mm deep, centered horizontally and 30 mm below the upper seam.",
+  "provider": "anthropic",
+  "model": "claude-sonnet-5-5",
+  "outcome": "drafted",
+  "review": {
+    "status": "passed",
+    "findings": [
+      "The cover reads as a rounded-corner box with a flat top, sewn sidewall and no visible base panel. The 380 x 270 x 240 mm envelope looks plausible and matches the locked dimensions, with width greater than depth and height below width.",
+      "The front patch pocket is a single tan contrast rectangle centered horizontally on the front wall. It is about 42% of the wall width, which is consistent with 160 of 380 mm. It sits close below the upper seam with roughly twice as much wall below it, matching the 30 mm top inset and 110 mm height.",
+      "The back view shows a plain wall with no stray components, so the pocket count of one is correct. The vertical corner radii and top-edge rounding look small but consistent with 20 mm. The slight seam line at the top edge is consistent with a top-to-sidewall join.",
+      "The open bottom cannot be seen in either view because both are from above, so it is verified only by the sewing evidence (no base piece, 3 cuts). The grey color is assumed and the pocket contrast is clear. The soft shading and perspective are rendering effects, not cutting defects."
+    ],
+    "correction": "none",
+    "reviewCalls": 1
+  },
+  "print": {
+    "passed": true,
+    "issues": [],
+    "piecesMeasured": 3,
+    "calibration": [
+      {
+        "targetMm": 100.0,
+        "widthMm": 100.0,
+        "heightMm": 100.0,
+        "passed": true
+      },
+      {
+        "targetMm": 101.6,
+        "widthMm": 101.592,
+        "heightMm": 101.593,
+        "passed": true
+      }
+    ],
+    "pageCount": 2
+  },
+  "pieces": 3,
+  "physicallySewn": false,
+  "briefDiscrepancies": []
+}

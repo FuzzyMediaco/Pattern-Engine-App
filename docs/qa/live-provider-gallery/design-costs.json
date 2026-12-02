@@ -1,0 +1,78 @@
+{
+  "currency": "USD",
+  "method": "Sum of real provider usage for intake, planning, any repairs, and visual reviews belonging to each final trial. Earlier debugging runs are included only in the full ledger.",
+  "trials": {
+    "original-octopus": {
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "callCount": 4,
+      "inputTokens": 17210,
+      "outputTokens": 3318,
+      "inferenceUSD": 0.0676
+    },
+    "bomber": {
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "callCount": 3,
+      "inputTokens": 9553,
+      "outputTokens": 1363,
+      "inferenceUSD": 0.032736
+    },
+    "fitted-bridal-dress": {
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "callCount": 4,
+      "inputTokens": 12433,
+      "outputTokens": 1613,
+      "inferenceUSD": 0.040996
+    },
+    "four-colour-shark": {
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "callCount": 3,
+      "inputTokens": 9162,
+      "outputTokens": 1161,
+      "inferenceUSD": 0.029934
+    },
+    "tailored-blazer": {
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "callCount": 3,
+      "inputTokens": 10372,
+      "outputTokens": 1268,
+      "inferenceUSD": 0.033424
+    },
+    "pocketed-cover": {
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "callCount": 3,
+      "inputTokens": 9632,
+      "outputTokens": 1258,
+      "inferenceUSD": 0.031844
+    },
+    "broader-head-and-arms-revision": {
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "callCount": 3,
+      "inputTokens": 14860,
+      "outputTokens": 1898,
+      "inferenceUSD": 0.0487
+    },
+    "pocket-width-revision": {
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "callCount": 3,
+      "inputTokens": 11278,
+      "outputTokens": 984,
+      "inferenceUSD": 0.032396
+    },
+    "step-help": {
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "callCount": 1,
+      "inputTokens": 1180,
+      "outputTokens": 531,
+      "inferenceUSD": 0.00767
+    }
+  }
+}
