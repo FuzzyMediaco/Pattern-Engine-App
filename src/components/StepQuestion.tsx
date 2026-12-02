@@ -3,8 +3,8 @@ import {askSewingStep,providerNames,type DesignConnection} from '../ai/client';
 import {stepContext} from '../ai/sewingStep';
 import type {UniversalPatternBundle} from '../types/pattern';
 
-type Props={pattern:UniversalPatternBundle;index:number;service:{provider:'openai'|'anthropic';connection:DesignConnection}};
-export function StepQuestion({pattern,index,service}:Props) {
+type Props={pattern:UniversalPatternBundle;index:number;seamId?:string;service:{provider:'openai'|'anthropic';connection:DesignConnection}};
+export function StepQuestion({pattern,index,seamId,service}:Props) {
   const [question,setQuestion]=useState('');
   const [reply,setReply]=useState<Awaited<ReturnType<typeof askSewingStep>>>();
   const [error,setError]=useState('');
@@ -19,7 +19,7 @@ export function StepQuestion({pattern,index,service}:Props) {
     setBusy(true);setError('');setReply(undefined);
     try {
       const result=await askSewingStep({stage:'guide',provider:service.provider,question:question.trim(),
-        step:stepContext(pattern,index),photos:[],photoConsent:false},request.signal,service.connection);
+        step:stepContext(pattern,index,seamId),photos:[],photoConsent:false},request.signal,service.connection);
       if (!request.signal.aborted) setReply(result);
     } catch (err) {
       if (!request.signal.aborted) setError(err instanceof Error?err.message:'The sewing explanation was unavailable.');
@@ -35,7 +35,7 @@ export function StepQuestion({pattern,index,service}:Props) {
         <input className="mt-1 block min-h-11 w-full rounded-lg border border-edge bg-paper px-3 text-ink"
           value={question} maxLength={700} onChange={e=>setQuestion(e.target.value)} placeholder="Which edges do I match?" />
       </label>
-      <p className="text-xs text-muted">Sends your question and this step’s instructions, pieces and seams.</p>
+      <p className="text-xs text-muted">Sends your question and this step’s instructions with {seamId?'the selected seam and its fabric copies':'its pieces and seams'}.</p>
       <button type="submit" className="studio-primary" disabled={busy||!question.trim()}>{busy?'Reading this step…':'Ask'}</button>
     </form>
     <div aria-live="polite" className="mt-2 whitespace-pre-line text-ink">{reply?.result.answer||error}</div>

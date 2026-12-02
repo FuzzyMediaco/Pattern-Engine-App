@@ -11,6 +11,7 @@ export interface CloudStatus {
   providers: DesignProvider[];
   pausedProviders: Exclude<DesignProvider,'cloudflare'>[];
   trialAvailable: boolean;
+  transcriptionAvailable?:boolean;
   legacyCloudflare?: boolean;
 }
 export const offlineStatus: CloudStatus = {providers: [], pausedProviders: [], trialAvailable: false};
@@ -27,7 +28,7 @@ export async function cloudStatus(signal: AbortSignal, trialPass?: string): Prom
   const providers = data.providers === undefined ? (data.enabled === true ? ['cloudflare' as const] : []) :
     designProviderSchema.array().parse(data.providers);
   const pausedProviders = designProviderSchema.exclude(['cloudflare']).array().parse(data.pausedProviders ?? []);
-  return {providers, pausedProviders, trialAvailable: data.trialAvailable === true, legacyCloudflare: data.providers === undefined && data.enabled === true};
+  return {providers, pausedProviders, transcriptionAvailable:data.transcriptionAvailable===true, trialAvailable: data.trialAvailable === true, legacyCloudflare: data.providers === undefined && data.enabled === true};
 }
 
 export interface DesignConnection {
@@ -53,6 +54,17 @@ async function send(data: DesignRequest, signal: AbortSignal, connection: Design
   const result = await response.json().catch(() => null);
   if (!response.ok) throw Error(typeof result?.error === 'string' ? result.error : 'The selected design service is unavailable.');
   return result;
+}
+
+export async function transcribeVoiceClip(clip:ArrayBuffer,signal:AbortSignal,connection:DesignConnection) {
+  if(!canUseCloud()||!connection.trialPass)throw Error('OpenAI transcription needs the unlocked online studio.');
+  const response=await fetch('/api/design/transcribe',{method:'POST',redirect:'error',cache:'no-store',
+    headers:{'Content-Type':'audio/wav','X-Pattern-Engine-Audio-Consent':'openai',Authorization:'Bearer '+connection.trialPass},
+    body:clip,signal:AbortSignal.any([signal,AbortSignal.timeout(120000)])});
+  const data=await response.json().catch(()=>null);
+  if(!response.ok||typeof data?.text!=='string'||data.provider!=='openai'||data.model!=='gpt-transcribe')
+    throw Error(typeof data?.error==='string'?data.error:'OpenAI did not return a usable transcript.');
+  return data.text as string;
 }
 
 export async function sendPlan(data: Extract<DesignRequest, {stage: 'plan'}>, signal: AbortSignal, connection: DesignConnection = {}) {

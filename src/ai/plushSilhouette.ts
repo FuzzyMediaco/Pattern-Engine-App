@@ -1,6 +1,6 @@
 import {appendageAnchor,appendageStation, flankStations, type Appendage} from '../local/developable/appendage';
 import type {Loft} from '../local/developable/loft';
-import {limbSizing} from './appendageLayout';
+import {limbFootprint,limbSizing} from './appendageLayout';
 import type {BriefChecks,Proposal,SavedDesign} from './protocol';
 
 type Surface=Extract<Proposal['shape'],{kind:'surface'}>;
@@ -53,6 +53,44 @@ export function returnTowardRoot(form:Appendage) {
   let outerX=tip.center.x;
   for(let i=0;i<=flankStations;i++)outerX=Math.max(outerX,appendageStation(form,i/flankStations).center.x);
   return outerX-tip.center.x;
+}
+
+function chooseInwardBend(loft:Loft,limb:Limb,adjust:boolean,explicitAngle:boolean) {
+  const {form}=limbSizing(loft,limb,5);
+  const target=.085*limb.reach;
+  const hasReturn=(option:Appendage)=>returnTowardRoot(option)+.001>=target;
+  if (!adjust) {
+    if (!hasReturn(form)) throw Error(limb.name+' needs a visible inward return as well as an upward bend.');
+    return false;
+  }
+  if (explicitAngle && !hasReturn(form))
+    throw new SilhouetteConflict('At that angle the tips will still point outward or barely turn back. Keep your specified angle or increase the bend until the tips visibly return toward the body?');
+
+  const safelyDevelops=(option:Limb)=>{
+    try { limbFootprint(loft,option,5); }
+    catch { return false; }
+    return true;
+  };
+  if (hasReturn(form) && safelyDevelops(limb)) return false;
+  if (explicitAngle) return false;
+  // A short, padded arm may need to start bending earlier. Walk both
+  // development profiles at their smallest useful angles, leaving the
+  // supplied reach, stuffed width, root geometry and height intact.
+  for (const curlAtTip of [!!limb.curlAtTip,!limb.curlAtTip]) {
+    const proposed=Math.abs(limb.curl);
+    let minimum=91;
+    while (minimum<=155 && !hasReturn({...form,curlAtTip,curlDegrees:minimum})) minimum++;
+    const preferred=Math.max(minimum,Math.ceil(proposed));
+    for (const degrees of new Set([preferred,minimum])) {
+      const option={...limb,curlAtTip,curl:degrees};
+      if (degrees<=155 && safelyDevelops(option)) {
+        limb.curl=degrees;
+        limb.curlAtTip=curlAtTip;
+        return true;
+      }
+    }
+  }
+  return false; // Let the caller ask the planner for a physically different proposal.
 }
 
 function filledTargets(plan:Proposal,limb:Limb) {
@@ -142,20 +180,7 @@ export function applySilhouette(plan:Proposal,checks:BriefChecks,locks:SavedDesi
       try {filled=thickness(plan,limb,loft,adjust&&!explicitLimbSize)||filled;}
       catch(error){if(explicitLimbSize)throw new SilhouetteConflict('The specified limb measurement and requested fullness conflict. Which finished diameter should control the arm?');throw error;}
     }
-    if(checks.inwardLimbTips){
-      const {form}=limbSizing(loft,limb,5);
-      const target=.085*limb.reach;
-      if(returnTowardRoot(form)+.001<target){
-        if(explicitAngle)throw new SilhouetteConflict('At that angle the tips will still point outward or barely turn back. Keep your specified angle or increase the bend until the tips visibly return toward the body?');
-        if(!adjust)throw Error(limb.name+' needs a visible inward return as well as an upward bend.');
-        // Select the least angle in the current construction that produces
-        // the required physical displacement, in whole-degree increments.
-        let degrees=Math.max(91,Math.ceil(Math.abs(limb.curl)));
-        while(degrees<=155 && returnTowardRoot({...form,curlDegrees:degrees})<target)degrees++;
-        if(degrees>155)throw new SilhouetteConflict('That tip profile cannot curl visibly inward within the supported bend. Use a more evenly distributed curl or shorten the reach?');
-        limb.curl=degrees;bent=true;
-      }
-    }
+    if(checks.inwardLimbTips) bent=chooseInwardBend(loft,limb,adjust,explicitAngle)||bent;
   }
   if(filled)changes.push('Increased the cut widths to give the filled roots, shoulders and tapered tips the requested thickness.');
   if(bent)changes.push('Curved the registered quarter skins upward and back so their tips return at least 8.5% of each arm’s reach.');

@@ -1,0 +1,211 @@
+.sewing-guide,
+.guide-skill {
+  background: var(--mauve-surface);
+  border: 1px solid var(--mauve-border);
+  border-radius: 1rem;
+  padding: clamp(0.85rem, 2.5vw, 1.5rem);
+  color: var(--mauve-ink);
+}
+.sewing-guide h3,
+.sewing-guide h4 {
+  font-family: var(--font-display);
+  font-weight: 650;
+}
+.sewing-guide h3 {
+  font-size: 1.12rem;
+}
+.sewing-guide h4 {
+  font-size: 1.37rem;
+  line-height: 1.35;
+}
+.guide-heading,
+.guide-controls,
+.walk-actions,
+.walk-copies,
+.sewing-walk label,
+.guide-index button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+.guide-heading {
+  flex-wrap: wrap;
+}
+.guide-heading p,
+.guide-status,
+.sewing-walk p,
+.walk-actions span,
+.walk-copies span {
+  color: var(--mauve-muted);
+  font-size: 0.78rem;
+}
+.guide-kicker {
+  font-size: 0.75rem;
+  font-weight: 650;
+  color: var(--mauve-accent-deep);
+}
+.guide-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1.2rem;
+  margin: 1rem 0;
+}
+.guide-operation,
+.guide-drawing {
+  min-width: 0;
+}
+.guide-instruction {
+  white-space: pre-line;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  margin: 0.55rem 0;
+}
+.sewing-guide details,
+.guide-skill {
+  font-size: 0.88rem;
+}
+.sewing-guide details {
+  margin-top: 0.7rem;
+}
+.sewing-guide summary,
+.guide-skill summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 0.4rem 0;
+}
+.guide-skill .skill-control {
+  margin-top: 0.5rem;
+}
+.guide-operation ul {
+  margin: 0.25rem 0 0.6rem;
+  padding-left: 1.1rem;
+  list-style: disc;
+}
+.guide-operation li {
+  margin: 0.28rem 0;
+  font-size: 0.82rem;
+}
+.guide-picker,
+.sewing-walk label {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.guide-picker {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: 0.7rem;
+}
+.guide-picker select {
+  max-width: 100%;
+  width: 100%;
+  border: 1px solid var(--mauve-edge);
+  border-radius: 0.55rem;
+  padding: 0.5rem;
+  background: var(--mauve-surface);
+  color: var(--mauve-ink);
+  min-height: 44px;
+}
+.sewing-walk svg {
+  width: 100%;
+  height: auto;
+  max-height: 270px;
+  background: #fffcfd;
+  border-radius: 0.65rem;
+  border: 1px solid var(--mauve-border);
+  margin: 0.4rem 0;
+}
+.walk-copies > div {
+  width: 50%;
+  display: grid;
+  font-size: 0.78rem;
+  line-height: 1.25;
+}
+.walk-copies > div:last-child {
+  text-align: right;
+}
+.sewing-walk label {
+  margin-top: 0.8rem;
+}
+.sewing-walk input {
+  width: 100%;
+  height: 30px;
+  accent-color: var(--mauve-accent-deep);
+}
+.walk-actions,
+.sewing-walk p {
+  margin: 0.35rem 0;
+}
+.guide-controls {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  border-top: 1px solid var(--mauve-border);
+  padding-top: 0.7rem;
+  margin-top: 0.8rem;
+}
+.guide-controls button:not(.studio-primary),
+.walk-actions button,
+.guide-link {
+  min-height: 44px;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--mauve-edge);
+  border-radius: 0.55rem;
+  background: var(--mauve-surface);
+  font-size: 0.83rem;
+  font-weight: 600;
+}
+.guide-controls button:disabled {
+  opacity: 0.45;
+}
+.guide-status {
+  margin-top: 0.35rem;
+}
+.guide-index {
+  max-height: 25rem;
+  overflow: auto;
+}
+.guide-index button {
+  min-height: 44px;
+  width: 100%;
+  padding: 0.45rem;
+  text-align: left;
+  border-bottom: 1px solid var(--mauve-border);
+}
+@media (max-width: 700px) {
+  .guide-page {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.4rem;
+  }
+  .guide-heading .studio-primary {
+    width: 100%;
+  }
+  .guide-controls {
+    gap: 0.3rem;
+  }
+  .guide-controls button {
+    flex: 1 1 5.5rem;
+  }
+  .walk-actions {
+    flex-wrap: wrap;
+  }
+  .sewing-guide {
+    overflow-wrap: anywhere;
+  }
+}
+
+.guide-index-instruction {
+  font-size: 0.85rem;
+  color: var(--mauve-muted);
+  padding: 0.45rem;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
+.walk-zoom {
+  min-height: 44px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--mauve-accent-deep);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

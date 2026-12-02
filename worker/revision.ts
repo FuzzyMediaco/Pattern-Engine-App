@@ -26,6 +26,7 @@ type ModelPrompt = {system: string; text: string};
 
 const editInstructions = [
   'Edit the active sewing design using the smallest operations that express this request. Millimeters throughout.',
+  'For a read-only question about the existing design, choose question with a direct answer in message and no operations. Say what is established by the proposal and what requires inspection or fitting. Keep the draft unchanged.',
   'A limb is identified by its attachment sector. Index -1 means all limbs. A section uses its zero-based station index.',
   'A body dimension, gap, rounded enclosure corner or boolean setting uses index -1. For contrast and reinforce use set with 0 or 1.',
   'For a requested change of underside fabric colour, return the hex value in undersideColor at the patch level. Leave operations empty when the user asks only for colour. Leave undersideColor absent on ordinary shape revisions.',

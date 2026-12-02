@@ -1,6 +1,8 @@
 import {catalogStitches} from './catalogAssembly';
 import {blazerStitches} from './blazerAssembly';
+import {enclosureStitches} from './composedAssembly';
 import {garmentStitches} from './garmentAssembly';
+import type {GarmentPoseInput} from './garmentPose';
 import { stuffedLoftPoint } from '../local/developable/stuffedLoft';
 import { embroideryOnLoft } from '../local/developable/embroidery';
 import * as THREE from 'three';
@@ -241,13 +243,15 @@ export function sewnDetails(
   pattern: UniversalPatternBundle,
   piece: PatternPiece,
   unit: number,
-  relaxedElastic = true,
+  pose:GarmentPoseInput = 'relaxed',
 ): THREE.BufferGeometry[] {
   const stitches = catalogStitches(pattern,piece,unit);
   if (stitches) return stitches;
-  const blazer = blazerStitches(pattern,piece,unit);
+  const enclosure=enclosureStitches(pattern,piece,unit);
+  if (enclosure) return enclosure;
+  const blazer = blazerStitches(pattern,piece,unit,pose);
   if (blazer) return blazer;
-  const garment = garmentStitches(pattern,piece,unit,relaxedElastic);
+  const garment = garmentStitches(pattern,piece,unit,pose);
   if (garment) return garment;
   const spec = pattern.draftSpec;
   const design = spec?.componentDesign;

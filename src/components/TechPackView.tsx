@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import {StepQuestion} from './StepQuestion';
+import {SewingGuide} from './SewingGuide';
+import {guideIdentity} from '../local/sewingGuide';
 import type {DesignConnection} from '../ai/client';
 import { PrintStatus } from './PrintStatus';
 import { SkillControl } from './SkillControl';
@@ -18,12 +19,9 @@ interface Props {
 export const TechPackView: React.FC<Props> = ({ pattern, blockers, level, onLevelChange, onUpdateGuide, busy, onStart, guideService }) => {
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
-  const [focusStep, setFocusStep] = useState<{id:string;index:number}>();
+  const progressKey = useMemo(() => pattern ? guideIdentity(pattern) : undefined, [pattern]);
   const preview = useMemo(() => safePreviewUrl(pattern?.finishedPreviewImageUrl), [pattern?.finishedPreviewImageUrl]);
-  const diagrams = useMemo(() => pattern ? {
-    layout: sanitizeDiagramSvg(pattern.techPack.cuttingLayoutSvg),
-    steps: pattern.techPack.assemblySteps.map(step => sanitizeDiagramSvg(step.diagramSvg)),
-  } : { layout: '', steps: [] }, [pattern]);
+  const layout = useMemo(() => pattern ? sanitizeDiagramSvg(pattern.techPack.cuttingLayoutSvg) : '', [pattern]);
 
   async function downloadPack() {
     if (!pattern || exporting) return;
@@ -50,11 +48,6 @@ export const TechPackView: React.FC<Props> = ({ pattern, blockers, level, onLeve
     );
   }
 
-  const steps = pattern.techPack.assemblySteps;
-  const activeStep = focusStep?.id === pattern.id && focusStep.index < steps.length ? focusStep.index : undefined;
-  const showStep = (index:number) => setFocusStep({id:pattern.id,index});
-  const joins = pattern.constructionGraph?.sizes.find(size => size.size === pattern.baseSize)?.joins ?? [];
-  const names = new Map(pattern.pieces.map(piece => [piece.pieceKey, piece.name]));
   return (
     <div className="space-y-6">
       <div className="bg-paper border border-line rounded-2xl p-6 flex flex-wrap items-center justify-between gap-5 shadow-xs">
@@ -92,7 +85,9 @@ export const TechPackView: React.FC<Props> = ({ pattern, blockers, level, onLeve
       <PrintStatus pattern={pattern} blockers={blockers}/>
       {exportError && <p role="alert" className="text-sm text-urgent">{exportError}</p>}
 
-      <SkillControl level={level} onChange={onLevelChange} onApply={onUpdateGuide} applied={pattern.proficiencyLevel} busy={busy}/>
+      {progressKey && <SewingGuide key={progressKey} storageKey={progressKey} pattern={pattern} service={guideService} blocked={blockers.length>0}/>}
+      <details className="guide-skill"><summary>Instruction level · {pattern.proficiencyLevel}/10</summary>
+      <SkillControl level={level} onChange={onLevelChange} onApply={onUpdateGuide} applied={pattern.proficiencyLevel} busy={busy}/></details>
       {/* Fabric and supplies & Notions */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-paper border border-line rounded-2xl p-6 space-y-4 shadow-xs">
@@ -155,66 +150,11 @@ export const TechPackView: React.FC<Props> = ({ pattern, blockers, level, onLeve
         <div
           className="ink-on-paper w-full overflow-auto rounded-xl border border-line p-4"
           dangerouslySetInnerHTML={{
-            __html: diagrams.layout,
+            __html: layout,
           }}
         />
       </div>
 
-      {/* Step-by-Step Illustrated Assembly Instructions */}
-      <div className="bg-paper border border-line rounded-2xl p-6 space-y-5 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-base font-display font-semibold text-ink">
-            Illustrated Assembly Sequence ({pattern.techPack.assemblySteps.length} Steps)
-          </h3>
-          <span className="text-xs text-berry">
-            Instruction level {pattern.proficiencyLevel ?? 4}/10
-          </span>
-        </div>
-        {steps.length > 1 && <div className="flex flex-wrap items-center gap-2" aria-label="Sewing step controls" role="group">
-          <button type="button" className="min-h-11 rounded-lg border border-line bg-paper px-3 text-sm text-ink hover:bg-tinted disabled:opacity-50" onClick={()=>activeStep === undefined ? showStep(0) : setFocusStep(undefined)}>
-            {activeStep === undefined ? 'Follow one step at a time' : 'Show all steps'}
-          </button>
-          {activeStep !== undefined && <>
-            <button type="button" className="min-h-11 rounded-lg border border-line bg-paper px-3 text-sm text-ink hover:bg-tinted disabled:opacity-50" disabled={activeStep === 0} onClick={()=>showStep(activeStep-1)}>Previous step</button>
-            <button type="button" className="min-h-11 rounded-lg border border-line bg-paper px-3 text-sm text-ink hover:bg-tinted disabled:opacity-50" disabled={activeStep === steps.length-1} onClick={()=>showStep(activeStep+1)}>Next step</button>
-            <span className="text-xs text-muted" aria-live="polite">Step {activeStep+1} of {steps.length}</span>
-          </>}
-        </div>}
-        {activeStep !== undefined && guideService && !blockers.length &&
-          <StepQuestion key={[pattern.id,activeStep,pattern.proficiencyLevel,guideService.provider].join('/')}
-            pattern={pattern} index={activeStep} service={guideService} />}
-        <div className={activeStep === undefined ? 'grid grid-cols-1 md:grid-cols-2 gap-5' : 'grid max-w-3xl grid-cols-1'}>
-          {steps.map((step, index) => (activeStep === undefined || index === activeStep) && (
-            <div
-              key={step.stepNumber}
-              className="border border-line rounded-2xl overflow-hidden flex flex-col bg-canvas"
-            >
-              <div
-                className="ink-on-paper border-b border-line p-3 flex items-center justify-center min-h-[185px]"
-                dangerouslySetInnerHTML={{
-                  __html: diagrams.steps[index],
-                }}
-              />
-              <div className="p-4 space-y-1.5 flex-1">
-                <div className="text-xs font-mono tabular-nums text-berry">
-                  Step {step.stepNumber} · {step.piecesUsed.join(', ')}
-                </div>
-                <h4 className="text-sm font-display font-semibold text-ink">{step.title}</h4>
-                <p className="text-sm text-muted leading-relaxed whitespace-pre-line">{step.instruction}</p>
-                {!!step.joinIds?.length && <details className="studio-joins">
-                  <summary>Seams in this step ({step.joinIds.length})</summary>
-                  <ul>{step.joinIds.map(id => {
-                    const join = joins.find(item => item.id === id);
-                    return <li key={id}>{join
-                      ? (names.get(join.a.piece) ?? join.a.piece) + ' (copy ' + (join.a.copy+1) + ') to ' + (names.get(join.b.piece) ?? join.b.piece) + ' (copy ' + (join.b.copy+1) + ') · ' + id.replace(/[-_]/g,' ')
-                      : id.replace(/[-_]/g,' ')}</li>;
-                  })}</ul>
-                </details>}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
     </div>
   );
 };

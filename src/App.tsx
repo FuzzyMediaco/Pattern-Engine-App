@@ -1,7 +1,7 @@
 import {sewingEvidence} from './ai/sewingEvidence';
 import { sameDraftGeometry } from './ai/draftComparison';
 import { useDesignService } from './hooks/useDesignService';
-import { providerNames, designContext, resizeReference, sendPlan, sendReview } from './ai/client';
+import { providerNames, designContext, resizeReference, sendPlan, sendReview, transcribeVoiceClip } from './ai/client';
 import { buildCloudSpec, describeCloudRevision, summarizeCloudDesign } from './ai/compile';
 import type { Context, DesignProvider, VisionImage } from './ai/protocol';
 import { formatDesignSummary } from './local/generativeIntake';
@@ -53,6 +53,7 @@ function PatternEngineStudio() {
   const cloudTurn = useRef<AbortController | null>(null);
   const cloudContext = useRef<Context | undefined>(undefined);
   const review = useRef<{ provider: DesignProvider; ticket: string; spec: ConfirmedDraftSpec; context: Context; photos: VisionImage[] } | undefined>(undefined);
+  const checkedDraft = useRef<{spec:ConfirmedDraftSpec; pattern:UniversalPatternBundle; level:number} | null>(null);
   const [activeTab, setActiveTab] = useState<DesktopTab>('studio');
   const [mobilePane, setMobilePane] = useState<MobilePane>('intake');
   const [isStudioOpen, setIsStudioOpen] = useState(true);
@@ -144,6 +145,7 @@ function PatternEngineStudio() {
     cloudTurn.current = null;
     cloudContext.current = undefined;
     review.current = undefined;
+    checkedDraft.current = null;
     job.current?.abort();
     job.current = null;
     setIsSending(false);
@@ -178,7 +180,10 @@ function PatternEngineStudio() {
     setDraftStage('Calculating and checking pieces…');
     setDraftError(null);
     try {
-      let pattern = await runDraftJob(
+      const cached=checkedDraft.current;
+      checkedDraft.current=null;
+      let pattern = spec && cached?.spec===spec && cached.level===proficiencyLevel
+        ? cached.pattern : await runDraftJob(
         spec
           ? { type: 'draft', spec: { ...spec, proficiencyLevel } }
           : { type: 'guide', pattern: activePattern!, level: proficiencyLevel },
@@ -300,6 +305,7 @@ function PatternEngineStudio() {
         }
         const next = buildCloudSpec({ version: 1, provider, model: reply.model, proposal: model.proposal, locks: context.locks,
           grounding: model.grounding },unitSystem,params.sourceType ?? 'prompt',currentDesign ?? undefined);
+        let candidate:UniversalPatternBundle | undefined;
         let unchanged = false;
         if (currentDesign && (currentDesign.cloudDesign || currentDesign.componentDesign)) {
           // Different proposals can compile to the same physical pieces. Compare
@@ -308,7 +314,7 @@ function PatternEngineStudio() {
             {type:'draft', spec:{...spec,proficiencyLevel}}, controller.signal, () => {},
           );
           const previous = activePattern?.draftSpec === currentDesign ? activePattern : await draft(currentDesign);
-          const candidate = await draft(next);
+          candidate = await draft(next);
           controller.signal.throwIfAborted();
           unchanged = sameDraftGeometry(previous, candidate);
         }
@@ -328,6 +334,7 @@ function PatternEngineStudio() {
         const measured = prior ? describeCloudRevision(prior,model.proposal,unitSystem) : [];
         if (measured.length) model.changes = [...measured, ...model.changes.filter(change => change.startsWith('Adjusted the section heights') || change.startsWith('Widened the bottom section') || change.startsWith('Moved the eye marks') || change.startsWith('Restored your confirmed') || change.startsWith('Widened the proposed body') || change.startsWith('Added the requested contrast') || change.startsWith('Changed the underside') || change.startsWith('Simplified the face'))];
         if (reply.ticket) review.current = { provider, ticket: reply.ticket, spec: next, context:{...context,grounding:model.grounding}, photos };
+        checkedDraft.current=candidate?{spec:next,pattern:candidate,level:proficiencyLevel}:null;
         if (currentDesign?.cloudDesign || currentDesign?.componentDesign) setDesignHistory(items => [...items.slice(-11),{spec:currentDesign,pattern:activePattern}]);
         lastDesign.current = next;
         setPendingSpec(next);
@@ -393,6 +400,7 @@ function PatternEngineStudio() {
   const intakeProps = {
     provider,
     providers: service.providers,
+    transcribeClip: provider && service.status.transcriptionAvailable && service.providers.includes('openai') ? (audio:ArrayBuffer,signal:AbortSignal)=>transcribeVoiceClip(audio,signal,connection) : undefined,
     pausedProviders: isOnline ? service.status.pausedProviders : [],
     onProviderChange: (choice: DesignProvider | 'offline') => {
       review.current = undefined;
@@ -432,6 +440,7 @@ function PatternEngineStudio() {
     showQuizFailsafe,
     pendingSpec,
     onSpecChange: (spec:ConfirmedDraftSpec) => {
+      checkedDraft.current=null;
       // A hand-edited seam graph owns its geometry. High-level regeneration
       // resumes only on an explicitly started new design.
       const geometryChanged = spec.componentDesign !== pendingSpec?.componentDesign ||

@@ -76,3 +76,18 @@ test('an explicit negative overrides a contrary morphology suggestion',()=>{
   assert.equal(explicitBriefChecks('Do not curl them toward the body.',{inwardLimbTips:true}).inwardLimbTips,undefined);
   assert.equal(explicitBriefChecks('Avoid broad round shells.',{broadRoundBody:true}).broadRoundBody,undefined);
 });
+
+test('a padded short arm starts bending earlier when a tight tip-only curl would cross its inner stitch edge',()=>{
+  const proposal=read();
+  if(proposal.shape.kind!=='surface') throw Error('Expected a stuffed shell');
+  Object.assign(proposal.shape.limbs[0],{reach:145,shoulderMm:120,curl:70,curlAtTip:true,curlPlane:'upright'});
+  reconcilePlushSilhouette(proposal,checks,{height:305},brief);
+  checkBrief(proposal,checks);
+  if(proposal.shape.kind!=='surface') throw Error('Expected a stuffed shell');
+  const arm=proposal.shape.limbs[0];
+  assert.equal(arm.reach,145);
+  assert.ok(arm.shoulderMm!>=120);
+  assert.equal(arm.curlAtTip,false);
+  const spec=buildCloudSpec({version:1,proposal,locks:{height:305},grounding:{observations:[],uncertainties:[]}},'mm','prompt');
+  assert.deepEqual(exportBlockers(draftLocalPattern(spec)),[]);
+});

@@ -1,6 +1,6 @@
 import { LoftSimulation } from './LoftSimulation';
 import { supportedLoft } from '../local/developable/loftAssembly';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -13,7 +13,8 @@ import {
   RotateCw,
   Scissors,
 } from 'lucide-react';
-import { buildAssemblyPiece, scaleForPattern, pieceColor } from '../utils/assemblyPreview';
+import { buildAssemblyPiece, scaleForPattern, pieceColor, renderAssemblyPreview } from '../utils/assemblyPreview';
+import {supportsGarmentPose, type GarmentPose} from '../utils/garmentPose';
 import { sewnDetails, fabricInstanceScale } from '../utils/sewnForms';
 import {pieceFinish, swatchSize, textileAppearance, textileSwatch} from '../utils/textileSwatch';
 import {plushCamera} from '../utils/plushCamera';
@@ -25,6 +26,8 @@ interface Object3DViewerProps {
   onSelectPiece: (pieceKey: string | null) => void;
   focusTriggerNonce?: number;
   previewUrl?: string;
+  pose: GarmentPose;
+  onPoseChange: (pose:GarmentPose) => void;
 }
 
 interface PieceInstanceEntry {
@@ -103,26 +106,28 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
   onSelectPiece,
   focusTriggerNonce = 0,
   previewUrl,
+  pose,
+  onPoseChange,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [explodeFactor, setExplodeFactor] = useState(0);
   const [autoRotate, setAutoRotate] = useState(false);
   const stuffed = pattern.draftSpec?.componentDesign?.fill === 'loose-fiber';
   const construction = pattern.draftSpec?.constructionId;
-  const garment = pattern.draftSpec?.componentDesign?.panels.some(panel=>panel.form.kind==='developed-strip') || construction==='jaeger';
+  const garment = supportsGarmentPose(pattern);
   const fittedView = stuffed || garment || construction==='hi';
   const [showSeamLines, setShowSeamLines] = useState(!fittedView);
   const [controlsCollapsed, setControlsCollapsed] = useState(true);
   const [hoveredPieceName, setHoveredPieceName] = useState<string | null>(null);
   const [showStudy,setShowStudy]=useState(false);
   const studyAvailable=!!supportedLoft(pattern);
-  const designShape=pattern.draftSpec?.cloudDesign?.proposal.shape;
-  const hasElastic=designShape?.kind==='garment' && designShape.style==='bomber';
-  const [relaxedElastic,setRelaxedElastic]=useState(true);
-  const assemblyLabel=hasElastic
-    ? (relaxedElastic ? 'Approximate gathered assembly' : 'Assembly before elastic gathering')
+  const assemblyLabel=garment
+    ? (pose === 'relaxed' ? 'Approximate worn drape' : 'Construction assembly')
     : 'Approximate assembly';
   const [webglError, setWebglError] = useState<string | null>(null);
+  const staticPreview=useMemo(() => webglError && (garment
+    ? renderAssemblyPreview(pattern,0,pose)
+    : previewUrl ?? renderAssemblyPreview(pattern)),[webglError,garment,pattern,pose,previewUrl]);
 
   // Refs synced to animation loop
   const explodeRef = useRef(0);
@@ -279,7 +284,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
       const swatches=new Map<Piece3DMaterialFinish,ReturnType<typeof createTextileTextures>>();
 
       pattern.pieces.forEach((piece) => {
-        const { geometry, seamLineGeometry, instances, scale } = buildAssemblyPiece(pattern, piece, globalScaleFactor, relaxedElastic);
+        const { geometry, seamLineGeometry, instances, scale } = buildAssemblyPiece(pattern, piece, globalScaleFactor, pose);
         disposableGeos.push(geometry, seamLineGeometry);
 
         const finish=pieceFinish(pattern,piece);
@@ -314,7 +319,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         });
         disposableMats.push(seamMat);
 
-        const details = sewnDetails(pattern, piece, globalScaleFactor, relaxedElastic);
+        const details = sewnDetails(pattern, piece, globalScaleFactor, pose);
         disposableGeos.push(...details);
         for (const [index, { position: posOffset, rotation: rotEuler, explode: explodeVec, mirrorZ }] of instances.entries()) {
           const mesh = new THREE.Mesh(geometry, mat);
@@ -750,8 +755,17 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
       );
       return;
     }
-  }, [pattern,relaxedElastic]);
+  }, [pattern,pose,garment]);
 
+  const posePicker=garment && <div role="group" aria-label="Garment pose"
+    className="inline-flex rounded-lg border border-line bg-paper p-0.5 text-xs text-ink shadow-sm">
+    {([{pose:'relaxed',label:'Worn drape'},{pose:'construction',label:'Construction'}] as const).map(option => (
+      <button key={option.pose} type="button" aria-pressed={pose===option.pose} onClick={()=>onPoseChange(option.pose)}
+        className={'min-h-11 rounded-md px-3 font-medium '+(pose===option.pose?'bg-soft text-berry':'hover:bg-tinted')}>
+        {option.label}
+      </button>
+    ))}
+  </div>;
   const studyButton=studyAvailable && <button type="button"
     className="absolute right-3 top-3 z-10 min-h-11 rounded-lg border border-edge bg-paper px-3 text-xs text-ink"
     onClick={()=>setShowStudy(true)}>Study fabric</button>;
@@ -759,7 +773,8 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
   if (webglError) {
     return (
       <figure className="relative flex h-full min-h-56 w-full items-center justify-center bg-tinted">
-        {previewUrl && <img src={previewUrl} alt={`Assembly of ${pattern.title}`} className="absolute inset-0 h-full w-full object-contain" />}
+        {staticPreview && <img src={staticPreview} alt={`Assembly of ${pattern.title}`} className="absolute inset-0 h-full w-full object-contain" />}
+        {posePicker && <div className="absolute top-3 left-3 z-10">{posePicker}</div>}
         {studyButton}{study}
         <figcaption className="absolute bottom-3 rounded-lg bg-paper/95 px-3 py-1.5 text-xs text-muted">
           {assemblyLabel} · Static view
@@ -795,6 +810,8 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         ? 'top-2 right-2 sm:top-auto sm:bottom-3.5 sm:right-auto sm:left-1/2 sm:-translate-x-1/2'
         : 'bottom-3.5 left-1/2 -translate-x-1/2')}>
         {controlsCollapsed ? (
+          <div className="flex flex-col items-end gap-1.5 sm:flex-row sm:items-center">
+          {posePicker}
           <button
             aria-label="Show 3D controls" onClick={() => setControlsCollapsed(false)}
             className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-paper border border-line text-xs font-medium text-ink hover:border-accent shadow-sm transition-colors"
@@ -802,8 +819,10 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
             <ChevronUp className="w-3.5 h-3.5 text-berry" />
             <span className="sm:hidden">Controls</span><span className="hidden sm:inline">Show 3D controls</span>
           </button>
+          </div>
         ) : (
           <div className="flex flex-wrap items-center justify-center gap-2.5 px-3.5 py-2 rounded-2xl bg-paper border border-line shadow-md">
+            {posePicker}
             <label className="flex items-center gap-2 text-xs font-medium text-ink">
               <Layers className="w-3.5 h-3.5 text-berry" />
               <span>Explode</span>
@@ -818,12 +837,6 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
                 aria-label="Explode assembled pieces"
               />
             </label>
-
-            {hasElastic && <label className="flex items-center gap-2 text-xs text-ink">
-              <input type="checkbox" checked={relaxedElastic} onChange={e=>setRelaxedElastic(e.target.checked)} />
-              Gather elastic
-            </label>}
-            <span className="text-muted">|</span>
 
             <button
               onClick={() => setAutoRotate((v) => !v)}

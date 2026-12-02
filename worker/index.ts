@@ -1,3 +1,5 @@
+import {forwardProviderRequest, isProductionStudio, productionProviderStatus} from './providerGateway';
+import {transcribeVoice} from './transcription';
 import {digest,reviewOwner,reviewHash} from './reviewTicket';
 import {SilhouetteConflict} from '../src/ai/plushSilhouette';
 import {reconcilePlushSilhouette} from '../src/ai/compile';
@@ -17,6 +19,8 @@ import { buildCloudSpec, checkBrief, checkRevisionPlausibility, normalizeSection
 
 export { InferenceBudget };
 interface Env extends ExternalTrialEnv {
+  PRIVATE_DESIGN?: Fetcher;
+  STUDIO_CUSTOM_ORIGIN?: string;
   OPENAI_API_KEY?: string;
   ANTHROPIC_API_KEY?: string;
   ANTHROPIC_WORKSPACE_ID?: string;
@@ -69,6 +73,13 @@ export default {
     const url = new URL(request.url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
     const cloudflare = env.AI_SPEND_CAP_ENABLED === 'true' && Boolean(env.AI && env.AI_BUDGET);
+    const production = isProductionStudio(url,env.STUDIO_CUSTOM_ORIGIN);
+    if (production && url.pathname === '/api/design/status' && request.method === 'GET')
+      return productionProviderStatus(request,env.PRIVATE_DESIGN,cloudflare,env.STUDIO_CUSTOM_ORIGIN);
+    if (production && url.pathname === '/api/design/trial-budget' && request.method === 'GET')
+      return forwardProviderRequest(request,env.PRIVATE_DESIGN,'/api/design/trial-budget',env.STUDIO_CUSTOM_ORIGIN);
+    if (production && url.pathname === '/api/design/transcribe' && request.method === 'POST')
+      return forwardProviderRequest(request,env.PRIVATE_DESIGN,'/api/design/transcribe',env.STUDIO_CUSTOM_ORIGIN);
     const available = {
       openai: Boolean(env.OPENAI_API_KEY),
       anthropic: Boolean(env.ANTHROPIC_API_KEY),
@@ -87,15 +98,22 @@ export default {
       const pausedProviders = unlocked.filter(id => billingPaused(env,id));
       const providers = [...(cloudflare ? ['cloudflare'] : []),...unlocked.filter(id => !pausedProviders.includes(id))];
       if (!providers.length && !trialAvailable) return json({enabled:false});
-      return json({enabled:providers.length>0,providers,trialAvailable,...(pausedProviders.length ? {pausedProviders} : {})});
+      return json({enabled:providers.length>0,providers,trialAvailable,...(unlocked.includes('openai') && !billingPaused(env,'openai') ? {transcriptionAvailable:true} : {}),...(pausedProviders.length ? {pausedProviders} : {})});
+    }
+    if(url.pathname==='/api/design/transcribe' && request.method==='POST'){
+      if(!trialAccess)return json({error:'Unlock the owner trial to transcribe a recording.'},403);
+      if(!env.OPENAI_API_KEY||billingPaused(env,'openai'))return json({error:'OpenAI transcription is unavailable for this trial.'},503);
+      try {return json(await transcribeVoice(request,env.OPENAI_API_KEY,env.AI_BUDGET.getByName('pattern-engine-inference'),opening??null));}
+      catch(error){return error instanceof ExternalTrialError?json({error:error.message},error.status):json({error:'OpenAI transcription was interrupted.'},502);}
     }
     if (url.pathname !== '/api/design' || request.method !== 'POST') return json({error:'Route unavailable.'},404);
-    if (!cloudflare && !trialAvailable) return json({error:'Cloud AI is unavailable here. Offline drafting is available.'},503);
+    if (!cloudflare && !trialAvailable && !production) return json({error:'Cloud AI is unavailable here. Offline drafting is available.'},503);
     try {
       if (request.headers.get('origin') !== url.origin || !request.headers.get('content-type')?.startsWith('application/json'))
         throw new RequestError(403, 'Use the Pattern Engine workspace to submit a design.');
       const data = await parseBody(request);
       const provider = data.provider ?? 'cloudflare';
+      if (production && provider !== 'cloudflare') return forwardProviderRequest(request,env.PRIVATE_DESIGN,'/api/design',env.STUDIO_CUSTOM_ORIGIN,data);
       if (provider !== 'cloudflare' && !trialAccess)
         throw new RequestError(403,'Unlock the private provider trial to use this model.');
       if (provider === 'cloudflare' ? !cloudflare : !available[provider])

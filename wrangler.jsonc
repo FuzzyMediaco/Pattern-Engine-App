@@ -11,6 +11,9 @@
     ]
   },
   "main": "worker/index.ts",
+  "services": [
+    { "binding": "PRIVATE_DESIGN", "service": "pattern-engine-provider-trial" }
+  ],
   "ai": {
     "binding": "AI"
   },
@@ -41,6 +44,7 @@
     "provider-trial": {
       "name": "pattern-engine-provider-trial",
       "workers_dev": true,
+      "services": [],
       "vars": {
         "AI_SPEND_CAP_ENABLED": "false"
       },

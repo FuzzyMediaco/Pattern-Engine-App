@@ -2,6 +2,7 @@ import {Vector3} from 'three';
 import {blocks} from '../ai/garmentPlan';
 import type {UniversalPatternBundle} from '../types/pattern';
 import type {Row} from '../local/developable/panelStrip';
+import {curvedClothRing} from './bridalAssembly';
 
 type BandPart={id:string;edge:Row;inside:Row};
 type Fit=(raw:Vector3,across:number)=>Vector3;
@@ -99,4 +100,28 @@ export function relaxedCasing(pattern:UniversalPatternBundle,pieceKey:string):Fi
   }
   cache.set(pattern,out);
   return out.get(pieceKey);
+}
+
+type BodyPose=(raw:Vector3,u:number,level:number)=>Vector3;
+const blousons=new WeakMap<UniversalPatternBundle,Map<string,BodyPose>>();
+
+/** Support the upper shell at its armholes and the lower shell in its elastic.
+ * Chest and waist fullness occupies smooth arcs measured from the actual body
+ * panels. The zipper side stays smooth while softer folds form at the flanks. */
+export function blousonBody(pattern:UniversalPatternBundle,key:string) {
+  let values=blousons.get(pattern);if(values)return values.get(key);
+  values=new Map();blousons.set(pattern,values);
+  const spec=pattern.draftSpec,shape=spec?.cloudDesign?.proposal.shape,design=spec?.componentDesign;
+  if(shape?.kind!=='garment'||shape.style!=='bomber'||!design)return;
+  const wearer=spec?.cloudDesign?.garmentMeasurements??blocks[shape.block];
+  const panels=design.panels.flatMap(p=>/^shell\d+$/.test(p.id)&&p.form.kind==='developed-strip'&&p.form.rows.length===4?[{id:p.id,rows:p.form.rows}]:[]);
+  const ratio1=Math.min(.09,.36*shape.waistEaseMm/wearer.waist),ratio2=Math.min(.055,.24*shape.bustEaseMm/wearer.bust);
+  const rings=[undefined,curvedClothRing(panels,1,ratio1),curvedClothRing(panels,2,ratio2)];
+  panels.forEach((p,i)=>values!.set(p.id,(raw,u,level)=>{
+    const lo=Math.floor(level),t=level-lo,result=raw.clone();
+    if(rings[lo])result.addScaledVector(rings[lo]![i](u),1-t);
+    if(t&&rings[lo+1])result.addScaledVector(rings[lo+1]![i](u),t);
+    return result;
+  }));
+  return values.get(key);
 }

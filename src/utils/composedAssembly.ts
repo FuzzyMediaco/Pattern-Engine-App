@@ -145,7 +145,10 @@ function fittedCover(pattern:UniversalPatternBundle,piece:PatternPiece,unit:numb
     // The folded patch lies against the registered wall. One millimeter of
     // layer separation prevents z-fighting in the schematic.
     for (const p of points) p.add(outward).multiplyScalar(unit);
-    return {geometry:buffer(points,[0,2,1,0,3,2]),edge:[...points,points[0]],explode:outward.multiplyScalar(.28)};
+    const geometry=buffer(points,[0,2,1,0,3,2]);
+    geometry.setAttribute('uv',new THREE.Float32BufferAttribute(
+      [0,0,piece.widthMm/100,0,piece.widthMm/100,piece.heightMm/100,0,piece.heightMm/100],2));
+    return {geometry,edge:[...points,points[0]],explode:outward.multiplyScalar(.28)};
   }
   const base = piece.pieceKey === 'base' && design.joins.some(j=>j.a.panel===piece.pieceKey && j.b.panel===wall.id);
   if(!base&&piece.pieceKey!==wall.id&&piece.pieceKey!==face.pieceKey&&
@@ -155,15 +158,43 @@ function fittedCover(pattern:UniversalPatternBundle,piece:PatternPiece,unit:numb
   const contour=(y:number)=>ring.map(p=>new THREE.Vector3(p.x,y,p.y));
   if(piece.pieceKey===wall.id){
     const lower=contour(0), upper=contour(depth);
-    const n=ring.length;
-    const triangles=ring.flatMap((_,i)=>[i,(i+1)%n,i+n,(i+1)%n,(i+1)%n+n,i+n]);
-    return { geometry:buffer([...lower,...upper],triangles),edge:[...lower,lower[0],upper[0],...upper.slice(1),upper[0]],
+    // A sidewall is cut as one long strip. Duplicate its closure column so
+    // the weave runs continuously through the last segment to the seam.
+    const n=ring.length, stride=n+1;
+    const distance=[0];
+    for (let i=0;i<n;i++) distance.push(distance[i]+ring[i].distanceTo(ring[(i+1)%n])/unit);
+    const triangles=ring.flatMap((_,i)=>[i,i+1,i+stride,i+1,i+1+stride,i+stride]);
+    const geometry=buffer([...lower,lower[0],...upper,upper[0]],triangles);
+    geometry.setAttribute('uv',new THREE.Float32BufferAttribute([wall.form.depth,0].flatMap(
+      y=>distance.flatMap(x=>[x/100,y/100])),2));
+    return {geometry,edge:[...lower,lower[0],upper[0],...upper.slice(1),upper[0]],
       explode:new THREE.Vector3(0,-.22,0) };
   }
   const faceTop=piece.pieceKey===face.pieceKey;
   const points=contour(base ? 0 : depth-(faceTop?0:.8*unit));
-  return {geometry:buffer(points,THREE.ShapeUtils.triangulateShape(ring,[]).flat()),edge:[...points,points[0]],
+  const geometry=buffer(points,THREE.ShapeUtils.triangulateShape(ring,[]).flat());
+  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(face.verticesMm.flatMap(p=>[p.x/100,p.y/100]),2));
+  return {geometry,edge:[...points,points[0]],
     explode:new THREE.Vector3(0,base ? -.34 : faceTop ? .34 : .12,0)};
+}
+
+export function enclosureStitches(pattern:UniversalPatternBundle,piece:PatternPiece,unit:number) {
+  const spec=pattern.draftSpec,design=spec?.componentDesign;
+  if (!spec || !design?.patchPocket || piece.pieceKey!==design.patchPocket.panel) return;
+  const placement=patchPocketPlacement(design,spec.seamAllowanceMm);
+  const wall=design.panels.find(panel=>panel.id===design.patchPocket!.wall)?.form;
+  const face=wall?.kind==='band' ? pattern.pieces.find(p=>p.pieceKey===wall.profile) : undefined;
+  if (!placement || !face) return [];
+  const a=placement.assembled[0],b=placement.assembled[1];
+  const across=new THREE.Vector3(b.x-a.x,0,b.z-a.z).normalize();
+  const out=new THREE.Vector3(-across.z,0,across.x);
+  const origin=new THREE.Vector3(a.x-face.widthMm/2,a.y,a.z-face.heightMm/2).addScaledVector(out,1.5);
+  return placement.stitchLines.map(stitch=>{
+    const geometry=new THREE.BufferGeometry().setFromPoints(stitch.points.map(p=>origin.clone()
+      .addScaledVector(across,p.x).add(new THREE.Vector3(0,-p.y,0)).multiplyScalar(unit)));
+    geometry.userData.threadColor='#746457';
+    return geometry;
+  });
 }
 
 function viewModel(model:ReturnType<typeof limb>) {

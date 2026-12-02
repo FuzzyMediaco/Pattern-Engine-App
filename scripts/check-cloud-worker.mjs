@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {checkProviderGateway} from './check-provider-gateway.mjs';
 import { readFileSync } from 'node:fs';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 
@@ -24,6 +25,7 @@ try {
 } finally { await disabled.dispose(); }
 
 const ownerPass = 'mock-studio-pass-for-local-billing-pause-verification';
+await checkProviderGateway(local,ownerPass);
 const target='pattern-engine-provider-trial.fuzzymedia.workers.dev';
 const carry={version:1,sourceSha256:'c'.repeat(64),target,calls:1,billedMicroUsd:1,heldMicroUsd:4222500,disputed:false};
 const cold=new Miniflare(convertV4MiniflareOptions({...local,bindings:{EXTERNAL_AI_TRIAL_ENABLED:'false',

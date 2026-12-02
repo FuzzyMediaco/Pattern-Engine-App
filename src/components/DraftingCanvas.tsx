@@ -34,6 +34,7 @@ import {
   sheetHeader,
 } from '../utils/patternExporter';
 import { renderAssemblyPreview } from '../utils/assemblyPreview';
+import {supportsGarmentPose,type GarmentPose} from '../utils/garmentPose';
 import { PrintStatus } from './PrintStatus';
 import { Object3DViewer } from './Object3DViewer';
 
@@ -80,16 +81,20 @@ export const DraftingCanvas: React.FC<Props> = ({
   const [zoom, setZoom] = useState(1);
   const previewDialog = useRef<HTMLDialogElement | null>(null);
   const [previewAngle, setPreviewAngle] = useState({ id: '', index: 0 });
+  const [garmentPose, setGarmentPose] = useState<{id:string; value:GarmentPose}>({id:'',value:'relaxed'});
   const [isPrinting, setIsPrinting] = useState(false);
   const [printError, setPrintError] = useState('');
   const angle = pattern?.id === previewAngle.id ? previewAngle.index : 0;
+  const pose = pattern?.id === garmentPose.id ? garmentPose.value : 'relaxed';
+  const setPose=(value:GarmentPose)=>{if(pattern)setGarmentPose({id:pattern.id,value});};
   const previewUrl = useMemo(() => {
     if (!pattern) return undefined;
+    if (supportsGarmentPose(pattern)) return viewMode==='3d' ? undefined : renderAssemblyPreview(pattern, angle, pose);
     if (!angle && /^data:image\/(?:png|jpeg|webp);base64,/i.test(pattern.finishedPreviewImageUrl || '')) {
       return pattern.finishedPreviewImageUrl;
     }
     return renderAssemblyPreview(pattern, angle);
-  }, [pattern, angle]);
+  }, [pattern, angle, pose, viewMode]);
   const hasGrades = Boolean(pattern?.pieces.some((piece) =>
     piece.gradedContours.some((contour) => contour.sizeLabel !== pattern.baseSize)
   ));
@@ -417,6 +422,8 @@ export const DraftingCanvas: React.FC<Props> = ({
                 <Object3DViewer
                   pattern={pattern}
                   previewUrl={previewUrl}
+                  pose={pose}
+                  onPoseChange={setPose}
                   selectedPieceKey={selectedPieceKey}
                   onSelectPiece={onSelectPieceKey}
                   focusTriggerNonce={focusNonce}
@@ -443,6 +450,8 @@ export const DraftingCanvas: React.FC<Props> = ({
               <Object3DViewer
                 pattern={pattern}
                 previewUrl={previewUrl}
+                pose={pose}
+                onPoseChange={setPose}
                 selectedPieceKey={selectedPieceKey}
                 onSelectPiece={onSelectPieceKey}
                 focusTriggerNonce={focusNonce}

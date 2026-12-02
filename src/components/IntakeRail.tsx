@@ -1,3 +1,4 @@
+import {VoiceClip} from './VoiceClip';
 import { providerNames } from '../ai/client';
 import type { DesignProvider } from '../ai/protocol';
 import { GarmentSampleMeasurements } from './GarmentSampleMeasurements';
@@ -33,6 +34,7 @@ import type {
 interface Props {
   provider: DesignProvider | null;
   providers: DesignProvider[];
+  transcribeClip?:(clip:ArrayBuffer,signal:AbortSignal)=>Promise<string>;
   pausedProviders: Exclude<DesignProvider,'cloudflare'>[];
   onProviderChange: (choice: DesignProvider | 'offline') => void;
   trialAvailable: boolean;
@@ -79,7 +81,7 @@ interface Props {
 }
 
 export const IntakeRail: React.FC<Props> = ({
-  provider, providers, pausedProviders, onProviderChange,
+  provider, providers, pausedProviders, onProviderChange, transcribeClip,
   trialAvailable, trialUnlocked, checkingTrial, trialError, statusError, onTrialAccess,
   messages,
   unitSystem,
@@ -120,6 +122,7 @@ export const IntakeRail: React.FC<Props> = ({
   useEffect(() => { setConsent(null); setPhotoError(''); }, [provider]);
   const [photoError, setPhotoError] = useState('');
   const [showVoiceBar, setShowVoiceBar] = useState(false);
+  const [voiceMode,setVoiceMode]=useState<'device'|'clip'>('device');
 
   const streamRef = useRef<HTMLDivElement>(null);
   const latestTurnRef = useRef<HTMLDivElement>(null);
@@ -197,11 +200,11 @@ export const IntakeRail: React.FC<Props> = ({
   };
 
   const toggleVoice = () => {
-    if (isListening || isConnecting) {
-      stopListening();
+    if (showVoiceBar || isListening || isConnecting) {
+      stopListening();clearTranscript();setShowVoiceBar(false);
     } else {
-      setShowVoiceBar(true);
-      void startListening();
+      setShowVoiceBar(true);setVoiceMode(transcribeClip?'clip':'device');
+      if(!transcribeClip)void startListening();
     }
   };
 
@@ -235,8 +238,8 @@ export const IntakeRail: React.FC<Props> = ({
           <button
             type="button"
             onClick={toggleVoice}
-            title="On-device dictation"
-            aria-label="Toggle On-device dictation"
+            title={transcribeClip?"Voice input":"On-device dictation"}
+            aria-label={transcribeClip?"Voice input":"Toggle On-device dictation"}
             className={`min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl border transition-colors ${
               isListening
                 ? 'border-rose-500 bg-soft text-urgent'
@@ -382,7 +385,7 @@ export const IntakeRail: React.FC<Props> = ({
                 ? 'Checking on-device dictation…'
                 : isListening
                 ? 'Listening — speak naturally'
-                : 'Voice Transcript'}
+                : voiceMode==='clip'?'Voice recording':'On-device dictation'}
             </span>
             <div className="flex items-center gap-1.5">
               {(finalTranscript || interimTranscript) && (
@@ -409,7 +412,15 @@ export const IntakeRail: React.FC<Props> = ({
             </div>
           </div>
 
-          {voiceError ? (
+          {voiceMode==='clip'&&transcribeClip&&provider&&<VoiceClip key={provider} serviceName={providerNames[provider]} transcribe={transcribeClip} insert={text=>{
+            setInputText(prev=>[prev,text].filter(Boolean).join(' '));setHasVoiceInput(true);
+            clearTranscript();stopListening();setShowVoiceBar(false);
+          }}/>}
+          {transcribeClip&&<button type="button" onClick={()=>{
+            if(voiceMode==='clip'){setVoiceMode('device');void startListening();}
+            else{stopListening();clearTranscript();setVoiceMode('clip');}
+          }} className="text-xs text-berry underline">{voiceMode==='clip'?'Use on-device dictation':'Use an OpenAI voice clip'}</button>}
+          {voiceMode==='device'&&(voiceError ? (
             <div className="text-xs text-urgent">{voiceError}</div>
           ) : (
             <div className="text-xs text-ink min-h-[28px] bg-paper border border-line rounded-xl px-3 py-2">
@@ -424,7 +435,7 @@ export const IntakeRail: React.FC<Props> = ({
                 </span>
               )}
             </div>
-          )}
+          ))}
         </div>
       )}
 

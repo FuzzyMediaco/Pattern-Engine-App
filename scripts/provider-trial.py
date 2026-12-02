@@ -8,6 +8,7 @@ import json
 import math
 import xml.etree.ElementTree as ET
 import os
+import subprocess
 from pathlib import Path
 from runpy import run_path
 from urllib.parse import urlsplit
@@ -163,7 +164,34 @@ def measure_exports(folder):
             'calibration':result['calibration'],'pageCount':result['pageCount']}
 
 
-def run_case(browser, origin, provider, case, out, passphrase):
+def use_synthetic_speech_and_photo(page,origin,folder,verdict):
+    """Only the generated test voice and the bundled synthetic reference leave this browser."""
+    speech='Make a tan octopus plush with eight curled arms and a cream underside. Make the finished height twelve inches.'
+    wav=folder/'synthetic-brief.wav'
+    subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-f','lavfi','-i','flite=text='+speech,
+                    '-ar','16000','-ac','1','-c:a','pcm_s16le',str(wav)],check=True)
+    page.get_by_role('button',name='Voice input').click()
+    page.get_by_label('Choose voice recording').set_input_files(wav)
+    with page.expect_response(lambda r:r.url==origin+'/api/design/transcribe' and r.request.method=='POST',timeout=150000) as event:
+        page.get_by_role('button',name='Send clip to OpenAI').click()
+    response=event.value; data=response.json()
+    verdict['voice']={'httpStatus':response.status,'provider':data.get('provider'),'model':data.get('model'),
+                      'spokenText':speech,'transcript':data.get('text')}
+    if response.status!=200 or data.get('provider')!='openai' or not data.get('text'):
+        raise ValueError('Synthetic voice was not transcribed by the selected service.')
+    composer=page.get_by_role('textbox',name='Project description')
+    expect(composer).to_have_value(data['text'])
+    if 'octopus' not in data['text'].lower(): raise ValueError('Voice transcript lost the subject.')
+    image=Path(__file__).resolve().parents[1]/'docs/qa/cloud-design/synthetic-reference.jpg'
+    page.locator('input[type=file][multiple]').set_input_files(image)
+    consent=page.get_by_role('checkbox',name='Send these photos to OpenAI',exact=False)
+    expect(consent).not_to_be_checked()
+    consent.check()
+    verdict['photo']={'source':'docs/qa/cloud-design/synthetic-reference.jpg','permission':'explicitly selected OpenAI'}
+    return data['text']+' Use the photograph as a shape reference. '+BRIEFS['upright-octopus']
+
+
+def run_case(browser, origin, provider, case, out, passphrase, synthetic_multimodal=False):
     folder=out/provider/case
     folder.mkdir(parents=True,exist_ok=False)
     verdict={'brief':BRIEFS[case], 'provider':provider, 'source':'external provider trial',
@@ -200,11 +228,21 @@ def run_case(browser, origin, provider, case, out, passphrase):
             selector=page.get_by_role('combobox',name='Design service')
             expect(selector.locator('option[value="'+provider+'"]')).to_be_attached(timeout=20000)
             selector.select_option(provider)
-            tools.locator('summary').first.click()
+            prompt=BRIEFS[case]
+            if synthetic_multimodal:
+                step='transcribing the synthetic clip and selecting consent for the test photo'
+                prompt=use_synthetic_speech_and_photo(page,origin,folder,verdict)
+            if tools.get_attribute('open') is not None:
+                tools.locator('summary').first.click()
             step='requesting design'
             with page.expect_response(lambda r:r.url==origin+'/api/design' and r.request.method=='POST',timeout=200000) as answer:
-                ui['send'](page,BRIEFS[case])
+                ui['send'](page,prompt)
             response=answer.value
+            if synthetic_multimodal:
+                req=response.request.post_data_json
+                assert req['context']['request']==prompt and req['photoConsent'] is True and len(req['photos'])==1
+                verdict['photo']['verifiedImagesSent']=1
+                verdict['submittedPrompt']=prompt
             if response.status!=200:
                 verdict['outcome']={402:'provider-billing-blocked',429:'budget-or-rate-limit'}.get(
                     response.status,'provider-request-failed')
@@ -220,6 +258,7 @@ def run_case(browser, origin, provider, case, out, passphrase):
             # review blocks export. Review tickets, owner credentials and photo
             # data never belong in the saved evidence.
             (folder/'planned-proposal.json').write_text(json.dumps(proposal,indent=2)+'\n')
+            if synthetic_multimodal: verdict['grounding']=draft['result'].get('grounding')
             verdict['proposedShape']=proposal['shape']['kind']
             verdict['initialProposalHash']=identity(proposal)
             step='opening confirmed design'
@@ -283,7 +322,10 @@ if __name__=='__main__':
     parser.add_argument('--provider',choices=['openai','anthropic'],required=True)
     parser.add_argument('--case',dest='cases',choices=BRIEFS,nargs='+',default=list(BRIEFS))
     parser.add_argument('--chromium')
+    parser.add_argument('--synthetic-multimodal',action='store_true',help='Use the generated test voice and synthetic photo for one OpenAI upright octopus case')
     args=parser.parse_args()
+    if args.synthetic_multimodal and (args.provider!='openai' or args.cases!=['upright-octopus']):
+        parser.error('--synthetic-multimodal requires one OpenAI upright-octopus case')
     origin=args.origin.rstrip('/')
     url=urlsplit(origin)
     if url.path or url.query or url.fragment or url.username or url.password or not (
@@ -297,7 +339,7 @@ if __name__=='__main__':
         summaries=[]
         try:
             for key in args.cases:
-                result=run_case(b,origin,args.provider,key,args.out,token)
+                result=run_case(b,origin,args.provider,key,args.out,token,args.synthetic_multimodal)
                 outcome=result['outcome']
                 summaries.append({'case':key,'outcome':outcome})
                 print(key,outcome,flush=True)

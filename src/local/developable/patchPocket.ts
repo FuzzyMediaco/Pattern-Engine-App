@@ -5,6 +5,7 @@ import {line, rim, type GraphBuilder} from '../graphBuilder';
 
 type Dimensions={widthMm:number;heightMm:number;centerFraction:number;topInsetMm:number;contrast:boolean};
 const turnbackMm=20;
+const edgestitchMm=2;
 
 function straightFront(design:Design, profile:string) {
   const panel=design.panels.find(p=>p.id===profile);
@@ -66,7 +67,12 @@ export function patchPocketPlacement(design:Design, seamAllowance:number) {
     const t=(left+p.x)/span;
     return {x:front.b.x+(front.a.x-front.b.x)*t,y:depth-top-p.y,z:front.b.y+(front.a.y-front.b.y)*t};
   });
-  return {patch:patch.id,wall:wall.id,host,assembled,openingWidth:width,turnbackMm};
+  const stitchLines=[
+    {label:'Pocket mouth stitching',points:[pt(0,turnbackMm/2-edgestitchMm),pt(width,turnbackMm/2-edgestitchMm)],length:width},
+    {label:'Pocket attachment stitching',points:[pt(edgestitchMm,0),pt(edgestitchMm,height-edgestitchMm),
+      pt(width-edgestitchMm,height-edgestitchMm),pt(width-edgestitchMm,0)],length:width+2*height-4*edgestitchMm},
+  ];
+  return {patch:patch.id,wall:wall.id,host,assembled,openingWidth:width,turnbackMm,stitchLines};
 }
 
 export const pocketPrep='Prepare the patch pocket';
@@ -77,6 +83,8 @@ export function declarePatchPocket(g:GraphBuilder, placement:NonNullable<ReturnT
   const opening=rim(patch,0,0,1);
   g.finish(opening,'hem','Double-turn pocket mouth',pocketPrep,turnbackMm);
   g.opening('Finished external pocket mouth',[opening],openingWidth,pocketAttach);
+  for (const stitch of placement.stitchLines)
+    g.dimension(stitch.label+' length',stitch.length,[{ref:line(patch,0,stitch.points)}],'exact',stitch.label);
   for (const [side,name] of [[1,'right'],[2,'bottom'],[3,'left']] as const) {
     const hostLine:Point[]=[host[side],host[(side+1)%4]];
     g.join('Pocket '+name,rim(patch,0,side,side+1),line(wall,0,hostLine),pocketAttach,

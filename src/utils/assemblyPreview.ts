@@ -5,6 +5,7 @@ import {plushCamera} from './plushCamera';
 import { blazerAssembly } from './blazerAssembly';
 import {catalogAssembly} from './catalogAssembly';
 import { garmentAssembly } from './garmentAssembly';
+import {isRelaxedPose,type GarmentPoseInput} from './garmentPose';
 import { componentAssembly } from './componentAssembly';
 import { flatSewnForm } from './flatSewnForms';
 import { sewnDetails, sewnForm, fabricInstanceScale, type FabricPose } from './sewnForms';
@@ -16,13 +17,15 @@ export function scaleForPattern(pieces: PatternPiece[]): number {
 
 function getAssemblyInstances(piece: PatternPiece): FabricPose[] {
   const spec3D = piece.assembly3D;
-  if (piece.geometry) return Array.from({ length: piece.cutQty }, (_, copy) => {
+  const unregistered = (copy:number):FabricPose => {
     const dx = ((copy % 4) - (Math.min(piece.cutQty, 4) - 1) / 2) * 0.46;
     const dy = Math.floor(copy / 4) * 0.42;
     return { position: new THREE.Vector3(dx, dy + 0.72, 0),
-      rotation: new THREE.Euler(0, piece.mirror && copy % 2 ? Math.PI : 0, 0),
+      rotation: new THREE.Euler(),
+      mirrorX: Boolean(piece.mirror && copy % 2),
       explode: new THREE.Vector3(dx * 0.5, dy * 0.35, 0.1 * (copy + 1)) };
-  });
+  };
+  if (piece.geometry) return Array.from({length:piece.cutQty},(_,copy)=>unregistered(copy));
   const instances: FabricPose[] = [];
   const radCount = THREE.MathUtils.clamp(Math.round(spec3D?.radialInstances || 1), 1, 32);
   const radRadius = spec3D?.radialRadius || 0;
@@ -45,7 +48,7 @@ function getAssemblyInstances(piece: PatternPiece): FabricPose[] {
   );
 
   if (radCount > 1) {
-    for (let r = 0; r < radCount; r++) {
+    for (let r = 0; r < Math.min(radCount,piece.cutQty); r++) {
       const angle = (r / radCount) * Math.PI * 2;
       const pos = new THREE.Vector3(
         basePos.x + Math.sin(angle) * radRadius,
@@ -62,13 +65,14 @@ function getAssemblyInstances(piece: PatternPiece): FabricPose[] {
     }
   } else {
     instances.push({ position: basePos, rotation: baseRot, explode: baseExplode });
-    if (mirrorDup) {
+    if (mirrorDup && piece.cutQty>1) {
       const mPos = new THREE.Vector3(-basePos.x || -0.22, basePos.y, basePos.z);
       const mRot = new THREE.Euler(baseRot.x, -baseRot.y, -baseRot.z);
       const mExp = new THREE.Vector3(-baseExplode.x || -0.45, baseExplode.y, baseExplode.z);
       instances.push({ position: mPos, rotation: mRot, explode: mExp });
     }
   }
+  for (let i=instances.length;i<piece.cutQty;i++) instances.push(unregistered(i));
   return instances;
 }
 
@@ -209,13 +213,13 @@ function buildSculptedPieceGeometry(
   return { geometry, seamLineGeometry };
 }
 
-export function buildAssemblyPiece(pattern: UniversalPatternBundle, piece: PatternPiece, unit: number, relaxedElastic = true): {
+export function buildAssemblyPiece(pattern: UniversalPatternBundle, piece: PatternPiece, unit: number, pose:GarmentPoseInput = 'relaxed'): {
   geometry: THREE.BufferGeometry;
   seamLineGeometry: THREE.BufferGeometry;
   instances: FabricPose[];
   scale: THREE.Vector3;
 } {
-  const sewn = blazerAssembly(pattern, piece, unit) ?? garmentAssembly(pattern, piece, unit, relaxedElastic) ?? catalogAssembly(pattern,piece,unit) ?? componentAssembly(pattern, piece, unit) ?? sewnForm(pattern, piece, unit) ?? flatSewnForm(pattern, piece, unit);
+  const sewn = blazerAssembly(pattern, piece, unit, pose) ?? garmentAssembly(pattern, piece, unit, pose) ?? catalogAssembly(pattern,piece,unit) ?? componentAssembly(pattern, piece, unit) ?? sewnForm(pattern, piece, unit) ?? flatSewnForm(pattern, piece, unit);
   if (sewn) return sewn;
   const { x, y, z } = piece.assembly3D?.scale ?? { x: 1, y: 1, z: 1 };
   return {
@@ -360,7 +364,7 @@ function drawVisibleStitch(
 }
 
 /** Render the same fabric meshes and assembly transforms as the 3D studio on a plain 2D canvas. */
-export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex = 0): string | undefined {
+export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex = 0, pose:GarmentPoseInput = 'relaxed'): string | undefined {
   if (typeof document === 'undefined' || !pattern.pieces.length) return;
   const canvas = document.createElement('canvas');
   canvas.width = 640;
@@ -369,7 +373,9 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
   if (!ctx) return;
 
   const design = pattern.draftSpec?.componentDesign;
-  const smoothSurface = Boolean(pattern.draftSpec?.constructionId === 'hi' || design?.fill || design?.panels.some(panel => panel.form.kind === 'developed-strip'));
+  const smoothSurface = Boolean(pattern.draftSpec?.constructionId === 'hi' || design?.fill ||
+    (pattern.draftSpec?.constructionId === 'jaeger' && isRelaxedPose(pose)) ||
+    design?.panels.some(panel => panel.form.kind === 'developed-strip'));
   const pieceScale = scaleForPattern(pattern.pieces);
   const shark=pattern.draftSpec?.constructionId==='hi';
   const plush=design?.fill==='loose-fiber';
@@ -406,14 +412,14 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
   const stitches: { geometry: THREE.BufferGeometry; transform: THREE.Matrix4; detail: boolean }[] = [];
   const point = new THREE.Vector3();
   for (const piece of pattern.pieces) {
-    const { geometry, seamLineGeometry, instances, scale } = buildAssemblyPiece(pattern, piece, pieceScale);
+    const { geometry, seamLineGeometry, instances, scale } = buildAssemblyPiece(pattern, piece, pieceScale, pose);
     const triangles = geometry.index ? geometry.toNonIndexed() : geometry;
     const points = triangles.getAttribute('position');
     const color = new THREE.Color(pieceColor(piece, pattern));
     const finish=pieceFinish(pattern,piece);
     const grain=textileSwatch(finish);
     const contrast=textileAppearance[finish].contrast;
-    const details = sewnDetails(pattern, piece, pieceScale);
+    const details = sewnDetails(pattern, piece, pieceScale, pose);
     for (const [index, instance] of instances.entries()) {
       const rotation = new THREE.Quaternion().setFromEuler(instance.rotation);
       const transform = new THREE.Matrix4().compose(instance.position, rotation, fabricInstanceScale(scale,instance)).premultiply(view);

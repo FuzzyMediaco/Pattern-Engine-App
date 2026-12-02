@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { catalogAnnotation, catalogButtonCenters, catalogButtonDisplayDiameterMm } from '../local/catalogDrawing';
+import {fitBlazerCollar} from './blazerCollarPose';
+import {isRelaxedPose,type GarmentPoseInput} from './garmentPose';
 import type { ConstructionRef, PatternPiece, Point2D, UniversalPatternBundle } from '../types/pattern';
 import type { FabricPose } from './sewnForms';
 
@@ -28,7 +30,7 @@ function align(source:Point2D[],target:Point2D[]) {
     y:target[0].y+s*(p.x-source[0].x)+c*(p.y-source[0].y)});
 }
 
-function placements(pattern:UniversalPatternBundle) {
+function placements(pattern:UniversalPatternBundle,worn:boolean) {
   const joins=pattern.constructionGraph?.sizes[0]?.joins;
   const sizes=pattern.draftSpec?.measurements;
   if(!sizes || !joins) return;
@@ -65,12 +67,34 @@ function placements(pattern:UniversalPatternBundle) {
   const shoulderWidth=sizes.shoulderToShoulder;
   const lateral=shoulderWidth/2, depth=halfCirc/Math.PI*.72;
   const waistHeight=f.y, underarm=end(frontSide.a,front,true).y;
+  const options=pattern.draftSpec?.options;
+  const girth=(key:'chest'|'waist'|'hips',fallback:number)=>{
+    const ease=Number(options?.[key+'Ease']??0);
+    return sizes[key]>0 ? sizes[key]*(1+(Number.isFinite(ease)?ease:0)/100) : fallback;
+  };
+  const smooth=(t:number)=>{const v=clamp(t,0,1);return v*v*(3-2*v);};
+  const chest=girth('chest',halfCirc*2),waist=girth('waist',chest*.9),hip=girth('hips',chest);
+  const neckRadius=(sizes.neck || shoulderWidth*.9)/(2*Math.PI);
   const body=(arc:number,y:number,layer=0)=>{
     const angle=arc/halfCirc*Math.PI;
     // The shoulder ridge brings matching front/back shoulder edges together.
     const shoulderSlope=clamp((y-shoulderOuter.y)/(underarm-shoulderOuter.y),0,1);
     const aboveWaist=clamp((waistHeight-y)/(waistHeight-underarm),0,1);
     const belowWaist=clamp((y-waistHeight)/(fBox.bottom-waistHeight),0,1);
+    if(worn) {
+      const waistToHip=smooth((y-waistHeight)/(sizes.waistToHips || fBox.bottom-waistHeight));
+      const girthHere=waist+(chest-waist)*smooth(aboveWaist)+(hip-waist)*waistToHip;
+      const ratio=.70+.03*(1-aboveWaist);
+      // Ramanujan's ellipse circumference gives the wearing block its actual
+      // eased girth at chest, waist and hip, without rescaling cutting paths.
+      const rx=girthHere/(Math.PI*(3*(1+ratio)-Math.sqrt((3+ratio)*(1+3*ratio))));
+      const chestDepth=rx*ratio;
+      const shoulderT=smooth(shoulderSlope);
+      const rz=neckRadius*.9+(chestDepth-neckRadius*.9)*Math.sqrt(shoulderT);
+      const relief=3.4*waistToHip*Math.sin(angle*4)*Math.sin(angle);
+      return new THREE.Vector3(Math.sin(angle)*(rx+(lateral-rx)*(1-shoulderT)+layer+relief),fBox.bottom-y,
+        Math.cos(angle)*(rz+layer+relief));
+    }
     const waistShaping= .9+.1*aboveWaist+.08*belowWaist;
     return new THREE.Vector3(Math.sin(angle)*(lateral*waistShaping+layer),
       fBox.bottom-y, Math.cos(angle)*(depth*waistShaping*(.10+.90*Math.sqrt(shoulderSlope))+layer));
@@ -109,6 +133,38 @@ function placements(pattern:UniversalPatternBundle) {
     maps.set(name,p=>body(frontArc+p.x-s.x,p.y-s.y+f.y,inset));
   for(const [name,inset] of [['Back',0],['Back lining',-6]] as const)
     maps.set(name,p=>body(frontArc+sideArc+backArc*(b.x-p.x)/(b.x-centerAt(p.y)),p.y-b.y+f.y,inset));
+  if(worn) {
+    // Both physical shoulders are sewn together before the collar and sleeve.
+    // Register the shared upper ridge on the body's measured neck and actual
+    // shoulder seam. Its influence fades below the upper chest and back.
+    const ridge=(host:PatternPiece,seam:ConstructionRef,map:MapPoint):MapPoint=>{
+      const one=end(seam,host),two=end(seam,host,true);
+      const outer=one.x>two.x?one:two,inner=one.x>two.x?two:one;
+      const length=Math.hypot(outer.x-inner.x,outer.y-inner.y);
+      const dy=outer.y-inner.y;
+      return p=>{
+        const t=clamp((p.x-inner.x)/(outer.x-inner.x),0,1);
+        const sample={x:inner.x+(outer.x-inner.x)*t,y:inner.y+dy*t};
+        const base=map(p),dist=Math.hypot(p.x-sample.x,p.y-sample.y);
+        if(dist>=85)return base;
+        const target=new THREE.Vector3(lateral-(1-t)*Math.sqrt(Math.max(1,length*length-dy*dy)),
+          fBox.bottom-shoulderNeck.y-t*(shoulderOuter.y-shoulderNeck.y),-4+6*t);
+        const preserveCenter=host===back?smooth(Math.abs(p.x-centerAt(p.y))/45):1;
+        return base.addScaledVector(target.sub(map(sample)),(1-smooth(dist/85))*preserveCenter);
+      };
+    };
+    for(const part of ['Front','Front Facing','Back','Back lining']) {
+      const host=part.startsWith('Front')?front:back;
+      const seam=host===front?shoulder.a:shoulder.b;
+      const map=maps.get(part);
+      if (map) maps.set(part,ridge(host,seam,map));
+    }
+    if (lining && liningSeam) {
+      const anchor=end(liningSeam.a,lining);
+      const corrected=ridge(front,shoulder.a,p=>frontMap(p,-6,false));
+      maps.set(lining.name,p=>corrected({x:p.x-anchor.x+f.x,y:p.y-anchor.y+f.y}));
+    }
+  }
   for(const [child,parent,id] of [['Front canvas','Front','left front canvas shoulder basting'],
     ['Chest Piece','Front canvas','left chest shield shoulder basting']] as const) {
     const seam=refs(id), a=get(child), t=get(parent), parentMap=maps.get(parent);
@@ -121,6 +177,35 @@ function placements(pattern:UniversalPatternBundle) {
   const upperWidth=topBounds.right-topBounds.left,underWidth=underBounds.right-underBounds.left;
   const sleeveCirc=upperWidth+underWidth;
   const sleeveLength=topBounds.bottom-topBounds.top;
+  const sliceCache=new Map<PatternPiece,Map<number,[number,number]>>();
+  const spanAt=(panel:PatternPiece,y:number):[number,number]=>{
+    let rows=sliceCache.get(panel);
+    if(!rows) {rows=new Map();sliceCache.set(panel,rows);}
+    let span=rows.get(y);
+    if(!span){
+      const xs:number[]=[];
+      for(let i=0;i<panel.verticesMm.length;i++){
+        const a=panel.verticesMm[i],b=panel.verticesMm[(i+1)%panel.verticesMm.length];
+        if((a.y<=y&&b.y>y)||(b.y<=y&&a.y>y))xs.push(a.x+(b.x-a.x)*(y-a.y)/(b.y-a.y));
+      }
+      const box=panel===top?topBounds:underBounds;
+      span=xs.length>1?[Math.min(...xs),Math.max(...xs)]:[box.left,box.right];
+      rows.set(y,span);
+    }
+    return span;
+  };
+  const finish=(panel:PatternPiece)=>{
+    const seam=refs('left '+panel.name+' cuff return');
+    if(!seam) return;
+    const near=end(seam.a,panel),far=end(seam.a,panel,true);
+    let vent:Point2D[]|undefined;
+    try {vent=catalogAnnotation(panel,['stroke-sm','help'],1).sort((a,b)=>a.y-b.y);} catch { /* Legacy drawings can lack a vent fold. */ }
+    const foldX=(y:number)=>vent && y>=vent[0].y ?
+      vent[0].x+(vent[1].x-vent[0].x)*(y-vent[0].y)/(vent[1].y-vent[0].y) : Infinity;
+    const arc=Math.hypot(Math.min(far.x,foldX(far.y))-near.x,far.y-near.y);
+    return {near,far,foldX,arc};
+  };
+  const topFinish=finish(top),underFinish=finish(under);
   const byKey=new Map(pattern.pieces.map(p=>[p.pieceKey,p]));
   const along=(ref:ConstructionRef, host:PatternPiece,t:number)=>{
     if(ref.kind!=='rim')return end(ref,host);
@@ -139,29 +224,47 @@ function placements(pattern:UniversalPatternBundle) {
     }
     cap.sort((a,b)=>a.flat.x-b.flat.x);
     const hostBox=bounds(host),cuff=hostBox.bottom;
-    const rowWidths=new Map<number,[number,number]>();
     const rightHand=(p:Point2D)=>{
       // Map the two long seams to the same generators of the upper and lower sleeve.
       const y=clamp(p.y,hostBox.top+.001,cuff-.001);
-      let span=rowWidths.get(y);
-      if(!span) {
-        const xs:number[]=[];
-        for(let i=0;i<host.verticesMm.length;i++){
-          const a=host.verticesMm[i],b=host.verticesMm[(i+1)%host.verticesMm.length];
-          if((a.y<=y&&b.y>y)||(b.y<=y&&a.y>y)) xs.push(a.x+(b.x-a.x)*(y-a.y)/(b.y-a.y));
-        }
-        span=xs.length>1 ? [Math.min(...xs),Math.max(...xs)] : [hostBox.left,hostBox.right];
-        rowWidths.set(y,span);
-      }
+      const span=spanAt(host,y);
       return clamp((p.x-span[0])/Math.max(.001,span[1]-span[0]),0,1);
     };
     maps.set(part,p=>{
-      const drop=p.y+(isTop?0:topAnchor.y-underAnchor.y)-topBounds.top;
+      const finish=isTop?topFinish:underFinish;
+      const hem=finish ? finish.near.y+(finish.far.y-finish.near.y)*(p.x-finish.near.x)/(finish.far.x-finish.near.x) : cuff;
+      const turned=worn && p.y>hem;
+      const sewnY=turned ? 2*hem-p.y : p.y;
+      const drop=sewnY+(isTop?0:topAnchor.y-underAnchor.y)-topBounds.top;
       const level=clamp(drop/sleeveLength,0,1);
       const angle=rightHand(p)*(isTop?upperWidth:-underWidth)/sleeveCirc*2*Math.PI;
       const radius=(sleeveCirc/(2*Math.PI))*(.94-.28*level)-(lining?2:0);
       const axisX=lateral+level*lateral*.25+radius*.50;
       const regular=new THREE.Vector3(axisX+radius*Math.sin(angle),fBox.bottom-shoulderOuter.y-drop,radius*Math.cos(angle));
+      if(worn) {
+        // Let the shoulder carry the sleeve head. The upper arm falls close
+        // to the body and the forearm pitches forward from the measured elbow.
+        const elbow=clamp((sizes.shoulderToElbow || sleeveLength*.52)/sleeveLength,.35,.72);
+        const upperDrop=Math.min(drop,elbow*sleeveLength),lowerDrop=Math.max(0,drop-upperDrop);
+        const forward=upperDrop*.045+lowerDrop*.24;
+        const outward=upperDrop*.12-lowerDrop*.035;
+        const row=clamp(drop,topAnchor.y-topBounds.top,sleeveLength*.90)+topBounds.top;
+        const topSpan=spanAt(top,row),underSpan=spanAt(under,row-topAnchor.y+underAnchor.y);
+        const atCuff=smooth((level-.84)/.10);
+        const topWidth=Math.min(topSpan[1],topFinish?.foldX(row)??Infinity)-topSpan[0];
+        const underWidthHere=Math.min(underSpan[1],underFinish?.foldX(row-topAnchor.y+underAnchor.y)??Infinity)-underSpan[0];
+        const topArc=topWidth*(1-atCuff)+(topFinish?.arc??topWidth)*atCuff;
+        const underArc=underWidthHere*(1-atCuff)+(underFinish?.arc??underWidthHere)*atCuff;
+        const ventX=finish?.foldX(sewnY)??Infinity, ventTurn=p.x>ventX;
+        const r=(topArc+underArc)/(2*Math.PI)-(lining?2:0)-(turned||ventTurn?1.5:0);
+        const span=spanAt(host,clamp(sewnY,hostBox.top+.001,cuff-.001));
+        const fraction=clamp(((ventTurn?2*ventX-p.x:p.x)-span[0])/(Math.min(span[1],ventX)-span[0]||1),0,1);
+        const around=fraction*(isTop?topArc:-underArc)/(topArc+underArc)*2*Math.PI;
+        const z=r*Math.cos(around),pitch=.045+.195*smooth((level-elbow+.07)/.14);
+        regular.set(lateral+r*.38+outward+r*Math.sin(around),
+          fBox.bottom-shoulderOuter.y-upperDrop*.9917-lowerDrop*.9701+z*pitch,
+          forward+z*Math.sqrt(1-pitch*pitch));
+      }
       if(!cap.length)return regular;
       const j=cap.findIndex(item=>item.flat.x>=p.x);
       const left=cap[j<0?cap.length-1:Math.max(0,j-1)],right=cap[j<0?cap.length-1:j];
@@ -188,6 +291,7 @@ function placements(pattern:UniversalPatternBundle) {
         -Math.cos(angle)*radius*.70);
     });
   }
+  if (worn) fitBlazerCollar(pattern.pieces,joins,maps);
   const patch=refs('Patch 1 attachment 0'), pocket=get('Pocket'), pocketLining=get('Pocket Lining');
   if(patch && pocket && pocketLining) {
     const placement=end(patch.b,front),bb=bounds(pocket),liningBox=bounds(pocketLining);
@@ -218,13 +322,18 @@ function placements(pattern:UniversalPatternBundle) {
   return maps;
 }
 
-const cache=new WeakMap<UniversalPatternBundle,ReturnType<typeof placements>>();
+const constructionCache=new WeakMap<UniversalPatternBundle,ReturnType<typeof placements>>();
+const relaxedCache=new WeakMap<UniversalPatternBundle,ReturnType<typeof placements>>();
+function surfaces(pattern:UniversalPatternBundle,pose:GarmentPoseInput) {
+  const worn=isRelaxedPose(pose),cache=worn?relaxedCache:constructionCache;
+  if (!cache.has(pattern)) cache.set(pattern,placements(pattern,worn));
+  return cache.get(pattern);
+}
 /** Hanger-view hardware is a nominal 20 mm button. Position and spacing are
  * taken from the printed center marks; select the actual button at fitting. */
-export function blazerStitches(pattern:UniversalPatternBundle,piece:PatternPiece,unit:number) {
+export function blazerStitches(pattern:UniversalPatternBundle,piece:PatternPiece,unit:number,pose:GarmentPoseInput='relaxed') {
   if (pattern.draftSpec?.constructionId!=='jaeger' || !['Front','Chest Pocket Welt'].includes(piece.name)) return;
-  if (!cache.has(pattern)) cache.set(pattern,placements(pattern));
-  const mount=cache.get(pattern)?.get(piece.name);
+  const mount=surfaces(pattern,pose)?.get(piece.name);
   if (!mount) return [];
   if (piece.name==='Chest Pocket Welt') {
     const joins=pattern.constructionGraph?.sizes[0]?.joins;
@@ -244,8 +353,9 @@ export function blazerStitches(pattern:UniversalPatternBundle,piece:PatternPiece
     const up=mount({x:mark.x,y:mark.y-1}).sub(anchor);
     up.addScaledVector(x,-up.dot(x)).normalize();
     const normal=x.clone().cross(up).normalize();
+    const offsetNormal=new THREE.Vector3(normal.x,0,normal.z).normalize();
     const point=(a:number,b:number,lift:number)=>anchor.clone().addScaledVector(x,a).addScaledVector(up,b)
-      .addScaledVector(normal,lift).multiplyScalar(unit);
+      .addScaledVector(isRelaxedPose(pose)?offsetNormal:normal,lift).multiplyScalar(unit);
     const line=(samples:THREE.Vector3[],color:string)=>{
       const shape=new THREE.BufferGeometry().setFromPoints(samples);
       shape.userData.threadColor=color;
@@ -261,10 +371,9 @@ export function blazerStitches(pattern:UniversalPatternBundle,piece:PatternPiece
 }
 /** Preposition real Jaeger pieces for inspection. The seam graph supplies
  * attachment landmarks. This approximate pose does not predict cloth drape. */
-export function blazerAssembly(pattern:UniversalPatternBundle,piece:PatternPiece,unit:number) {
+export function blazerAssembly(pattern:UniversalPatternBundle,piece:PatternPiece,unit:number,pose:GarmentPoseInput='relaxed') {
   if(pattern.draftSpec?.constructionId!=='jaeger' || !piece.verticesMm?.length) return;
-  if(!cache.has(pattern)) cache.set(pattern,placements(pattern));
-  const position=cache.get(pattern)?.get(piece.name);
+  const position=surfaces(pattern,pose)?.get(piece.name);
   if(!position) return;
   const points=piece.verticesMm, bb=bounds(piece);
   const geometry=new THREE.BufferGeometry();

@@ -15,16 +15,18 @@ export type StepContext=z.infer<typeof stepContextSchema>;
 export const stepAnswerSchema=z.object({
   answer:z.string().trim().min(1).max(1500), seamIds:z.array(label).max(8), pieceIds:z.array(label).max(8),
 }).strict();
-export function stepContext(pattern:UniversalPatternBundle,index:number):StepContext {
+export function stepContext(pattern:UniversalPatternBundle,index:number,selectedSeamId?:string):StepContext {
   const step=pattern.techPack.assemblySteps[index];
   if (!step) throw Error('Select a sewing step from this project.');
   const graph=pattern.constructionGraph?.sizes.find(s=>s.size===pattern.baseSize);
-  const seams=(graph?.joins??[]).filter(j=>j.step===step.title).slice(0,32).map(j=>({
+  const available=(graph?.joins??[]).filter(j=>j.step===step.title || step.joinIds?.includes(j.id));
+  if (selectedSeamId && !available.some(j=>j.id===selectedSeamId)) throw Error('The selected seam does not belong to this sewing step.');
+  const seams=(selectedSeamId ? available.filter(j=>j.id===selectedSeamId):available).slice(0,32).map(j=>({
     id:j.id, a:{piece:j.a.piece,copy:j.a.copy+1}, b:{piece:j.b.piece,copy:j.b.copy+1},
     orientation:j.orientation,mechanics:j.mechanics??'match',insertion:j.insertion,
   }));
-  const keys=new Set([...(step.pieceKeysUsed??[]),...seams.flatMap(j=>[j.a.piece,j.b.piece])]);
-  const pieces=pattern.pieces.filter(p=>keys.has(p.pieceKey) || step.piecesUsed.includes(p.name)).slice(0,32)
+  const keys=new Set([...(selectedSeamId?[]:step.pieceKeysUsed??[]),...seams.flatMap(j=>[j.a.piece,j.b.piece])]);
+  const pieces=pattern.pieces.filter(p=>keys.has(p.pieceKey) || (!selectedSeamId && step.piecesUsed.includes(p.name))).slice(0,32)
     .map(p=>({id:p.pieceKey,name:p.name,cuts:p.cutQty}));
   return stepContextSchema.parse({title:pattern.title.slice(0,150),stepNumber:step.stepNumber,step:step.title,
     instruction:step.instruction,skill:pattern.proficiencyLevel,seamAllowanceMm:pattern.seamAllowanceMm,seams,pieces});

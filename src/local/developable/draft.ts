@@ -138,8 +138,8 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
   step('Cut and transfer marks', 'Cut the listed copies on grain. Transfer the seam labels, both ends of each seam and any marked turning gap.', [...surfaces.keys()]);
   const placement=patchPocketPlacement(design,allowance);
   if (placement) {
-    step(pocketPrep,'At the marked top, fold the 20 mm allowance twice to the wrong side, 10 mm each time, then stitch close to the inner fold. Press the other three allowances to the wrong side on the marked finished edges. Trim bulk at the lower corners.',[placement.patch]);
-    step(pocketAttach,'Keep the sidewall flat, right side up. Transfer all three printed pocket placement lines. Lay the pocket right side up with the sides and bottom on their corresponding lines. Edgestitch down one side, across the bottom and up the other side. Backstitch each upper corner. Keep the '+placement.openingWidth+' mm mouth free; test access before closing the wall.',[placement.patch,placement.wall]);
+    step(pocketPrep,'At the marked top, fold the 20 mm allowance twice to the wrong side, 10 mm each time. Stitch the pocket mouth 8 mm below the finished top, catching the inner fold. Press the other three allowances to the wrong side on the marked finished edges. Trim bulk at the lower corners.',[placement.patch]);
+    step(pocketAttach,'Keep the sidewall flat, right side up. Transfer all three printed pocket placement lines. Lay the pocket right side up with the sides and bottom on those lines. Sew the marked U-shaped path 2 mm inside the folded edges. Backstitch each upper corner. Keep the '+placement.openingWidth+' mm mouth free and test access before closing the wall.',[placement.patch,placement.wall]);
   }
   if(garment){
     step('Fit the toile', (spec.additionalNotes ?? '')+' Mark the bust and waist levels on the toile. Baste adjoining panels and the closure, try on over the intended underlayers and check breathing, reaching and sitting. Correct the paper pattern in matched pairs before using the final cloth.',[...surfaces.keys()]);
