@@ -1,0 +1,356 @@
+import type { AssemblyStep, ConfirmedDraftSpec, PatternPiece, UniversalPatternBundle } from '../../types/pattern';
+import { stitchMarksPath } from '../../utils/stitchMarks';
+import { computePolygonAreaSigned } from '../geometryTools';
+import { GraphBuilder, line, locateRef, measureRef, rim } from '../graphBuilder';
+import { hasCrossingBoundary } from '../offsetBoundaries';
+import { componentDesignSchema, type ComponentPanel, type Design, type Endpoint } from './design';
+import { loftCircumferenceLoss, type Loft } from './loft';
+import { buildForm } from './forms';
+import { type Point, geometryPath, pt, sampleGeometry, translateGeometry } from './geometry';
+
+function bounds(points: Point[]) {
+  return {
+    left: Math.min(...points.map((p) => p.x)),
+    top: Math.min(...points.map((p) => p.y)),
+    right: Math.max(...points.map((p) => p.x)),
+    bottom: Math.max(...points.map((p) => p.y)),
+  };
+}
+
+function grain(points: Point[], across: boolean): [Point, Point] {
+  // Use a real interior chord. The centre of the bounding box can lie
+  // outside a custom concave outline or inside the hole of a turned sector.
+  const align = (p: Point) => across ? pt(p.y, p.x) : p;
+  const aligned = points.map(align);
+  const width = Math.max(...aligned.map(p => p.x));
+  let longest = 0;
+  let result: [Point, Point] | undefined;
+  for (let i = 1; i < 24; i++) {
+    const x = width * i / 24;
+    const crossings: number[] = [];
+    for (let j = 0; j < points.length; j++) {
+      const a = aligned[j], b = aligned[(j + 1) % aligned.length];
+      if ((a.x > x) !== (b.x > x))
+        crossings.push(a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x));
+    }
+    crossings.sort((a, b) => a - b);
+    for (let j = 0; j + 1 < crossings.length; j += 2) {
+      const length = crossings[j + 1] - crossings[j];
+      if (length <= longest) continue;
+      longest = length;
+      result = [pt(x, crossings[j] + length * 0.2), pt(x, crossings[j] + length * 0.8)];
+    }
+  }
+  if (!result || longest < 5) throw new Error('There is no usable grainline inside the outline.');
+  return [align(result[0]), align(result[1])];
+}
+
+function getDesign(spec: ConfirmedDraftSpec) {
+  const parsed = componentDesignSchema.safeParse(spec.componentDesign);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    throw new Error('Check the component design at ' + (issue.path.join('.') || 'the design') + '. ' + issue.message);
+  }
+  const result = parsed.data;
+  if (new Set(result.panels.map((p) => p.id)).size !== result.panels.length)
+    throw new Error('Use a distinct identifier for each component.');
+  if (result.panels.reduce((total, p) => total + p.quantity, 0) > 96)
+    throw new Error('Split this design into sections of at most 96 physical pieces.');
+  if (new Set((result.lofts ?? []).map(loft => loft.id)).size !== (result.lofts?.length ?? 0))
+    throw Error('Give each surface target its own identifier.');
+  if (1 + result.panels.filter(p=>p.form.kind==='fitted-panel').length + result.finishes.length + result.joins.length + result.joins.filter(j => j.turningGapMm).length > 300)
+    throw Error('Split the sewing plan into sections of at most 300 steps.');
+  return result;
+}
+
+export function componentContour(p: ComponentPanel, panels: ComponentPanel[], lofts: Loft[] = []) {
+  const form = buildForm(p.form, panels, lofts), initial = sampleGeometry(form.geometry);
+  const raw = bounds(initial.points);
+  const geometry = translateGeometry(form.geometry, -raw.left, -raw.top);
+  const { points, ranges } = sampleGeometry(geometry);
+  if (Math.abs(computePolygonAreaSigned(points)) < 10 || hasCrossingBoundary(points))
+    throw new Error('The stitch boundary crosses itself or encloses too little material.');
+  const move=(p:Point)=>pt(p.x-raw.left,p.y-raw.top);
+  const dart=form.dart && {leg1:move(form.dart.leg1),leg2:move(form.dart.leg2),tip:move(form.dart.tip)};
+  return { dart, geometry, points, ranges: form.edgeGroups ?? ranges, width: raw.right - raw.left, height: raw.bottom - raw.top, note: form.note };
+}
+
+function makeSurface(p: ComponentPanel, size: string, panels: ComponentPanel[], lofts: Loft[]) {
+  if (p.mirror && p.quantity % 2) throw new Error('A mirrored cut needs an even number of copies.');
+  if (p.form.kind === 'gore' && p.quantity !== p.form.panels)
+    throw new Error('Set the cut quantity to the same number as the gore count.');
+  const { geometry, points, ranges, width, height, note, dart } = componentContour(p, panels, lofts);
+  const [grainlineStart, grainlineEnd] = grain(points, p.form.kind === 'band' && width > height);
+  const pathD = geometryPath(geometry);
+  const piece: PatternPiece = {
+    pieceKey: p.id, name: p.label, geometry, pathD, verticesMm: points,
+    widthMm: width, heightMm: height, seamAllowancePathD: '',
+    cutQty: p.quantity, mirror: !!p.mirror, cutOnFold: false,
+    fabricZone: p.material, grainlineStart, grainlineEnd, notches: [], darts: dart ? [dart] : [],
+    seamEdges: [], sewingNotes: note || 'Transfer the seam identifiers and directional marks before cutting.',
+    gradedContours: [{ sizeLabel: size, dashArray: 'none', strokeColor: '#432A38', points, pathD, geometry, ...(dart && { darts:[dart], marksPathD:stitchMarksPath([], [dart]) }) }],
+  };
+  return { piece, ranges };
+}
+
+type Surface = ReturnType<typeof makeSurface>;
+function locate(e: Endpoint, surfaces: Map<string, Surface>) {
+  const surface = surfaces.get(e.panel);
+  const range = surface?.ranges.get(e.edge);
+  if (!surface || !range || e.copy >= surface.piece.cutQty)
+    throw new Error('No such edge or physical copy: ' + [e.panel, e.copy + 1, e.edge].join(' / ') + '.');
+  const complete = rim(e.panel, e.copy, range.start, range.end);
+  if (!e.window) return { ref:complete, piece:surface.piece };
+  const size = measureRef(complete,surface.piece);
+  const from=e.window.center-e.window.spanMm/size/2, to=e.window.center+e.window.spanMm/size/2;
+  if (from*size < 12 || (1-to)*size < 12)
+    throw Error(surface.piece.name+' needs at least 12 mm of sewn seam on both sides of its branch opening.');
+  const station=(f:number)=>locateRef(complete,surface.piece,f).index;
+  const limits = e.window.part==='before' ? [range.start,station(from)]
+    : e.window.part==='after' ? [station(to),range.end] : [station(from),station(to)];
+  return { ref:rim(e.panel,e.copy,limits[0],limits[1]),piece:surface.piece };
+}
+function cutLabel(e: Endpoint, p: PatternPiece) {
+  return `${p.name}, copy ${e.copy + 1}, ${e.edge}${e.window ? ' '+e.window.part+' the marked branch opening' : ''}`;
+}
+
+function instructions(design: Design, surfaces: Map<string, Surface>, allowance: number) {
+  const stuff = design.fill === 'loose-fiber' || design.panels.some((p) => p.form.kind === 'gore');
+  const steps: AssemblyStep[] = [];
+  function step(title: string, instruction: string, keys: string[]) {
+    steps.push({
+      title, instruction, stepNumber: steps.length + 1, pieceKeysUsed: [...new Set(keys)],
+      piecesUsed: [...new Set(keys)].map((key) => surfaces.get(key)!.piece.name), diagramSvg: '',
+    });
+  }
+  step('Cut and transfer marks', 'Cut the listed copies on grain. Transfer the seam labels, both ends of each seam and any marked turning gap.', [...surfaces.keys()]);
+  for (const panel of design.panels.filter(p=>p.form.kind==='fitted-panel'))
+    step('Sew darts on '+panel.label, 'Transfer both dart legs and the point to the wrong side of each copy. Bring the legs together, stitch from waist to point, and tie off the thread at the point. Press the dart toward the centre. Check the waist edge with the dart folded before binding.', [panel.id]);
+  // Raw edges can be finished flat. Hems and binding follow structural assembly.
+  for (const [i, f] of design.finishes.entries()) {
+    if (f.treatment === 'hem' || f.treatment === 'bind') continue;
+    const { piece } = locate(f.edge, surfaces);
+    const treatment = f.treatment === 'open' ? 'Finish the cut edge and leave it unjoined for access.'
+        : 'Secure the cut edge with a finish suitable for the fabric.';
+    step('Finish edge ' + (i + 1), cutLabel(f.edge, piece) + '. ' + treatment, [f.edge.panel]);
+  }
+  for (const [i, j] of design.joins.entries()) {
+    const a = locate(j.a, surfaces), b = locate(j.b, surfaces);
+    const reference = j.turningGapMm ? ` Leave the marked ${j.turningGapMm} mm turning gap unsewn.` : '';
+    if (j.zipperMm) {
+      step('Sew seam S'+(i+1), `Install an invisible zipper with ${j.zipperMm} mm of usable teeth between ${cutLabel(j.a,a.piece)} and ${cutLabel(j.b,b.piece)}. Open it fully. With each tape against the right side of the fabric, align both top stops below the waist binding. Use a zipper foot to stitch the tapes. Close and check matching waist edges, then sew the seam below the lower stop.`, [j.a.panel,j.b.panel]);
+      continue;
+    }
+    if (j.a.window?.part === 'opening' || j.b.window?.part === 'opening') {
+      step('Sew seam S'+(i+1), `Place ${cutLabel(j.a,a.piece)} against ${cutLabel(j.b,b.piece)} with right sides together. ${j.orientation==='opposite'?'Match the start of each side to the end of the other.':'Match the starts and ends.'} Stitch around this half of the marked opening and reinforce both junctions with a few reverse stitches. Keep the passage open for turning and filling.`, [j.a.panel,j.b.panel]);
+      continue;
+    }
+    if (j.overlay) {
+      step('Sew seam S' + (i + 1), `Lay ${cutLabel(j.a, a.piece)} against the wrong side of ${cutLabel(j.b, b.piece)}. Align the matching markings. Baste the backing edge within the seam allowance to hold both layers in place.`, [j.a.panel, j.b.panel]);
+      continue;
+    }
+    const ends = j.orientation === 'opposite'
+      ? 'Match the start of the first edge to the end of the second edge.'
+      : 'Match the starts to each other and the ends to each other.';
+    const distribute = j.mode === 'match' ? ''
+      : ` ${j.mode === 'gather' ? 'Gather' : j.mode === 'stretch' ? 'Stretch' : 'Ease'} the appropriate edge evenly between marks. The first seam measures ${measureRef(a.ref, a.piece).toFixed(1)} mm and the second ${measureRef(b.ref, b.piece).toFixed(1)} mm.`;
+    step('Sew seam S' + (i + 1), `Place ${cutLabel(j.a, a.piece)} against ${cutLabel(j.b, b.piece)} with right sides together. ${ends}${distribute} Stitch the marked seam using the ${allowance} mm allowance.${reference}`, [j.a.panel, j.b.panel]);
+  }
+  for (const [i, j] of design.joins.entries()) {
+    if (!j.turningGapMm) continue;
+    step('Turn and close S' + (i + 1), 'Turn through the marked opening. ' +
+      (stuff ? 'Push out the ends and add filling a little at a time. Distribute it evenly and check that the seams are smooth. ' : '') +
+      'Fold the allowance inward and close the gap with small alternating hand stitches between the folded edges.', [j.a.panel, j.b.panel]);
+  }
+  for (const [i, f] of design.finishes.entries()) {
+    if (f.treatment !== 'hem' && (f.treatment !== 'bind' || design.fit)) continue;
+    const { piece } = locate(f.edge,surfaces);
+    step('Finish edge '+(i+1), cutLabel(f.edge,piece)+'. '+(f.treatment==='bind'
+      ? 'Match the stitched waist edges and folded darts. Apply bias binding continuously across the marked sections. Turn in the tape ends at the zipper.'
+      : 'Let the garment hang, then check the hem is level. Press the marked allowance to the inside and stitch the hem without stretching it.'),[f.edge.panel]);
+  }
+  if (design.fit) step('Bind the stitched waist', 'Press the folded darts and seam allowances toward the centre. Match the waist edges and bind the complete rim with lightweight bias binding. Enclose the cut edge and fold the tape ends away from the zipper teeth, then check that the closure still opens freely.',design.panels.map(p=>p.id));
+  return steps;
+}
+
+export function draftComponents(input: ConfirmedDraftSpec) {
+  const design = getDesign(input);
+  const spec = { ...input, baseSize: input.baseSize || 'Custom', componentDesign: design };
+  if (!spec.objectName.trim()) throw new Error('Name this project before drafting.');
+  if (!Number.isFinite(spec.seamAllowanceMm) || spec.seamAllowanceMm < 0 || spec.seamAllowanceMm > 35)
+    throw new Error('Enter a seam allowance from 0 to 35 mm.');
+  const width = Number(spec.options?.fabricWidthMm ?? 1400);
+  if (!Number.isFinite(width) || width < 250 || width > 3500)
+    throw new Error('Enter a usable fabric width from 250 to 3500 mm.');
+  const surfaces = new Map(design.panels.map((p) => {
+    try { return [p.id, makeSurface(p, spec.baseSize, design.panels, design.lofts ?? [])]; }
+    catch (error) { throw new Error(p.label + ': ' + (error instanceof Error ? error.message : String(error))); }
+  }));
+  const fabric = spec.fabricType || 'Medium-weight woven fabric';
+  const pieces = [...surfaces.values()].map((surface) => surface.piece);
+  const steps = instructions(design, surfaces, spec.seamAllowanceMm);
+  const stuffed = design.fill === 'loose-fiber' || design.panels.some(p => p.form.kind === 'gore');
+  const bundle: UniversalPatternBundle = {
+    id: 'pat_' + crypto.randomUUID(), title: spec.objectName, category: spec.category,
+    subSilhouette: spec.subSilhouette, primaryColor: spec.primaryColor, sourceType: spec.sourceType,
+    unitSystem: spec.unitSystem, proficiencyLevel: spec.proficiencyLevel ?? 4, baseSize: spec.baseSize,
+    draftSpec: spec, seamAllowanceMm: spec.seamAllowanceMm, availableSizes: [spec.baseSize],
+    driveReferencesUsed: [], searchCitations: [], pieces, createdAt: new Date().toISOString(),
+    validation: { passed: false, maxDeltaMm: 0, symbolCompletenessScore: 0, seamParityChecks: [], summaryNotes: [] },
+    techPack: {
+      fabricSummary: fabric, estimatedYardage: '', materials: [],
+      notions: [
+        ...design.joins.filter(j=>j.zipperMm).map(j=>({item:'Invisible zipper',spec:'Usable teeth: '+j.zipperMm+' mm',quantity:'1'})),
+        ...(design.finishes.some(f=>f.treatment==='bind') ? [{
+          item:'Bias binding',spec:'Lightweight folded binding',quantity:(Math.ceil(design.finishes.filter(f=>f.treatment==='bind').reduce((total,f)=>{
+            const edge=locate(f.edge,surfaces);
+            return total+measureRef(edge.ref,edge.piece);
+          },80)/50)*50)+' mm including ends',
+        }] : []),
+        { item: 'Thread', spec: 'Compatible with the fabric and needle', quantity: '1 spool' },
+        ...(stuffed ? [{ item: 'Stuffing', spec: 'Washable fiber filling', quantity: 'Enough to fill without straining the seams' }] : []),
+      ],
+      cuttingInstructions: ['Print at actual size and measure both calibration marks.',
+        ...pieces.map((p) => `${p.name} (${p.pieceKey}): cut ${p.cutQty}${p.mirror ? ' in mirrored pairs' : ''} from ${p.fabricZone.toLowerCase()} fabric.`)],
+      cuttingLayoutSvg: '', assemblySteps: steps,
+    },
+  };
+  const declare = (g: GraphBuilder) => {
+    if (design.fit) {
+      const fit=design.fit;
+      if (!fit.confirmed) g.block('Confirm the measured waist, hip, fit and closure before printing.');
+      if (/knit|stretch|elastane|spandex/i.test(fabric)) g.block('This fitted skirt development is checked for stable woven material.');
+      const fitted=design.panels.filter(p=>p.form.kind==='fitted-panel');
+      if (fitted.length!==2 || fitted.some(p=>p.quantity!==2)) {
+        g.block('The fitted skirt needs two front and two back quarters.');
+      } else {
+        const terms=fitted.flatMap(panel=>[0,1].flatMap(copy=>
+          ['waistStart','waistEnd'].map(edge=>({ref:locate({panel:panel.id,copy,edge},surfaces).ref}))));
+        g.dimension('Finished waist including ease',fit.bodyWaist+fit.waistEase,terms);
+        const hip=fitted.reduce((sum,p)=>sum+2*(p.form.kind==='fitted-panel'?p.form.finishedHip:0),0);
+        if (Math.abs(hip-fit.bodyHip-fit.hipEase)>0.1) g.block('The four hip widths must include the measured hip and selected ease.');
+        if (fit.bodyWaist+fit.waistEase+2*fit.zipper<fit.bodyHip+30)
+          g.block('The open zipper and waist do not leave enough room to step in. Choose a longer closure.');
+        if (design.joins.filter(j=>j.zipperMm===fit.zipper).length!==1)
+          g.block('The fitted skirt needs one measured zipper opening matching the closure length.');
+      }
+    }
+    for (const loft of design.lofts ?? []) {
+      const errors = loftCircumferenceLoss(loft);
+      g.data.blockers.push(...errors.flatMap((ring, i) => ring.differencePercent > 9
+        ? [`Section ${i+1} on ${loft.id} loses ${ring.differencePercent.toFixed(1)}% of its smooth perimeter. Use more panels or a less elongated cross-section.`] : []));
+    }
+    if (stuffed && !design.joins.some(j => j.turningGapMm))
+      g.block('A stuffed shell needs a seam with a turning gap of at least 50 mm.');
+    for (const panel of design.panels.filter(p=>p.form.kind==='fitted-panel')) {
+      const surface=surfaces.get(panel.id)!;
+      const dart=surface.piece.darts[0];
+      const step='Sew darts on '+panel.label;
+      for (let copy=0;copy<panel.quantity;copy++) {
+        g.finish(locate({panel:panel.id,copy,edge:'dartIntake'},surfaces).ref,'finish','Fold dart intake into waist',step,0);
+        g.join('Dart '+panel.id+' '+(copy+1),line(panel.id,copy,[dart.leg1,dart.tip]),
+          line(panel.id,copy,[dart.leg2,dart.tip]),step,{orientation:'same',overlay:'both'});
+      }
+    }
+    for (const [i, f] of design.finishes.entries()) {
+      const { ref } = locate(f.edge, surfaces);
+      g.finish(ref, f.treatment === 'open' ? 'opening' : f.treatment === 'bind' ? 'finish' : f.treatment, 'Edge ' + f.edge.edge, f.treatment==='bind' && design.fit ? 'Bind the stitched waist' : 'Finish edge ' + (i + 1), f.allowanceMm);
+    }
+    const assembled = new Set<string>();
+    for (const [i, j] of design.joins.entries()) {
+      const a = locate(j.a, surfaces).ref, b = locate(j.b, surfaces).ref;
+      const id = 'S' + (i + 1), step = 'Sew seam ' + id;
+      const ratio = j.ratio ?? 1;
+      if (j.zipperMm && (j.mode!=='match' || j.overlay || j.turningGapMm ||
+          Math.abs(g.length(a)-j.zipperMm)>1 || Math.abs(g.length(b)-j.zipperMm)>1)) {
+        g.block(id+' needs a matching zipper opening within 1 mm of its usable tape length.');
+        continue;
+      }
+      if (j.overlay && (j.a.panel === j.b.panel || j.turningGapMm || j.mode !== 'match' || j.orientation !== 'same')) {
+        g.block(id + ' needs a separate matching backing layer with starts aligned and no turning gap.');
+        continue;
+      }
+      if (j.overlay && assembled.has(j.b.panel + '@' + j.b.copy))
+        g.block(id + ' must secure the backing before the host panel is sewn to another piece.');
+      if (!j.overlay) {
+        assembled.add(j.a.panel + '@' + j.a.copy);
+        assembled.add(j.b.panel + '@' + j.b.copy);
+      }
+      if ((j.mode === 'match') !== (ratio === 1)) {
+        g.block(id + ' needs an explicit length ratio for its selected seam type.');
+        continue;
+      }
+      if (j.mode === 'stretch' && !/knit|stretch|jersey|ribbing|elastane|spandex/i.test(fabric)) {
+        g.block(id + ' calls for a stretch seam. Choose a compatible stretch fabric.');
+      }
+      if (j.mode === 'stretch') {
+        const required = 100 * (Math.max(ratio, 1/ratio) - 1);
+        if (design.measuredStretchPercent === undefined || design.measuredStretchPercent + 0.01 < required)
+          g.block(id + ' needs at least ' + required.toFixed(1) + '% measured stretch along the stitch edge.');
+      }
+      const options = {
+        orientation: j.orientation, easeRatio: ratio, toleranceMm: j.toleranceMm,
+        mechanics: j.mode,
+        ...(j.zipperMm || j.a.window?.part==='opening' || j.b.window?.part==='opening' ? { registerEnds:true } : {}),
+        overlay: j.overlay ? 'b' as const : undefined,
+        insertion: j.mode === 'match' ? undefined : j.mode + ' the longer or shorter edge to the marked intervals.',
+      };
+      if (!j.turningGapMm) {
+        g.join(id, a, b, step, options);
+        continue;
+      }
+      const length = g.length(a);
+      if (j.mode !== 'match' || j.turningGapMm >= Math.min(length, g.length(b)) - 10) {
+        g.block(id + ' needs an equal-length seam with room for the turning opening and secure stitches at both ends.');
+        continue;
+      }
+      const lo = 0.5 - j.turningGapMm / (2 * length), hi = 1 - lo;
+      function slice(ref: typeof a, from: number, to: number) {
+        return rim(ref.piece, ref.copy, from === 0 ? ref.start : g.index(ref, from), to === 1 ? ref.end : g.index(ref, to));
+      }
+      const paired = (from: number, to: number) =>
+        j.orientation === 'same' ? slice(b, from, to) : slice(b, 1 - to, 1 - from);
+      g.join(id + 'a', slice(a, 0, lo), paired(0, lo), step, options);
+      g.join(id + 'b', slice(a, hi, 1), paired(hi, 1), step, options);
+      const final = 'Turn and close ' + id, gap = slice(a, lo, hi);
+      g.join(id + ' gap', gap, paired(lo, hi), final, options);
+      g.opening('Turning opening ' + id, [gap], j.turningGapMm, final);
+    }
+    for (const panel of design.panels) {
+      const p = surfaces.get(panel.id)!.piece;
+      const form = panel.form;
+      if (form.kind === 'panel' || form.kind === 'ellipse' || form.kind === 'circle') {
+        g.span(p.name + ' stitch width', p.pieceKey, 'width', form.kind === 'circle' ? form.diameter : form.width);
+        g.span(p.name + ' stitch height', p.pieceKey, 'height', form.kind === 'circle' ? form.diameter : form.height);
+      } else if (form.kind === 'frustum') {
+        for (const [key, diameter] of [['large', form.largeDiameter], ['small', form.smallDiameter]] as const) {
+          if (diameter === 0) continue;
+          const refs = (['A', 'B'] as const).map((suffix) => ({
+            ref: locate({ panel: panel.id, copy: 0, edge: key + 'Rim' + suffix }, surfaces).ref,
+          }));
+          g.dimension(p.name + ' ' + key + ' circumference', Math.PI * diameter, refs);
+        }
+        g.dimension(p.name + ' slant seam', Math.hypot(form.axialLength, (form.largeDiameter - form.smallDiameter) / 2), [
+          { ref: locate({ panel: panel.id, copy: 0, edge: 'seamStart' }, surfaces).ref },
+        ]);
+      } else if (form.kind === 'band') {
+        g.span(p.name + ' finished depth', p.pieceKey, 'height', form.depth);
+      } else if (form.kind === 'gore') {
+        g.span(p.name + ' equatorial width per gore', p.pieceKey, 'width', Math.PI * form.diameter / form.panels);
+      } else if (form.kind === 'fitted-panel') {
+        const edge=(name:string)=>locate({panel:panel.id,copy:0,edge:name},surfaces).ref;
+        g.dimension(p.name+' waist after dart intake',form.finishedWaist,[{ref:edge('waistStart')},{ref:edge('waistEnd')}]);
+        g.span(p.name+' measured length',p.pieceKey,'height',form.length);
+      } else if (form.kind === 'loft-sheet' || form.kind === 'loft-cap') {
+        const outline = buildForm(form, design.panels, design.lofts).geometry;
+        const raw = bounds(sampleGeometry(outline).points);
+        g.span(p.name + ' developed width', p.pieceKey, 'width', raw.right - raw.left);
+      } else {
+        const raw = bounds(sampleGeometry(form.geometry).points);
+        g.span(p.name + ' authored width', p.pieceKey, 'width', raw.right - raw.left);
+        g.span(p.name + ' authored height', p.pieceKey, 'height', raw.bottom - raw.top);
+      }
+    }
+  };
+  return { bundle, spec, declare };
+}

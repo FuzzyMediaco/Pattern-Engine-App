@@ -1,3 +1,4 @@
+import ComponentWorkbench from './ComponentWorkbench';
 import { useId, useState } from 'react';
 import type { ConfirmedDraftSpec } from '../types/pattern';
 import { getCatalogDesign, catalogMeasurement, type CatalogOption } from '../local/catalogInfo';
@@ -325,7 +326,8 @@ function CustomPanels({ spec, onChange }: Props) {
 export default function ConstructionMeasurements({ spec, onChange }: Props) {
   const design = getCatalogDesign(spec.constructionId),
     recipe = getRecipeInfo(spec.constructionId);
-  if (!design && !recipe) return null;
+  const components = spec.constructionId === 'components';
+  if (!design && !recipe && !components) return null;
   const factor = mmPerUnit(spec.unitSystem);
   const measurements = design?.measurements || recipe?.measurements || [];
   const options: CatalogOption[] = design?.options || recipe?.options || [];
@@ -421,6 +423,7 @@ export default function ConstructionMeasurements({ spec, onChange }: Props) {
         </div>
       )}
       {spec.constructionId === 'panel' && <CustomPanels spec={spec} onChange={onChange} />}
+      {components && <ComponentWorkbench spec={spec} onChange={onChange} />}
       <div className="space-y-2">
         <NumericField
           field="allowance" help="Measure straight across from the seam you sew to the edge you cut."

@@ -1,0 +1,3524 @@
+{
+  "date": "2026-12-02",
+  "baselineRevision": "3789249ef61da6b9ddb6c1471a85ac294845172d",
+  "baseline": {
+    "sourceTreeSha256": [
+      "7a8bd8387389655a31e44f02627c70aac3f8680bef000cf1929c0a4e49ec03f8"
+    ],
+    "counts": {
+      "passed": 50
+    },
+    "records": [
+      {
+        "id": "C01",
+        "construction": "teagan",
+        "object": "Crew-neck jersey T-shirt",
+        "drafts": [
+          {
+            "profile": "Body A",
+            "status": "passed",
+            "templateCount": 5,
+            "seams": 16,
+            "steps": 7,
+            "fabricEstimate": "Main fabric 1.00 m · Ribbing fabric 0.05 m",
+            "print": {
+              "passed": true,
+              "pageCount": 25,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 100,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.593,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 5,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.05
+            },
+            "geometrySha256": "5d31c4c2a0a700e21b62583165772d2130226a0ae940162c6398552c5bfda229"
+          },
+          {
+            "profile": "Body B",
+            "status": "passed",
+            "templateCount": 5,
+            "seams": 16,
+            "steps": 7,
+            "fabricEstimate": "Main fabric 1.10 m · Ribbing fabric 0.05 m",
+            "print": {
+              "passed": true,
+              "pageCount": 29,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 5,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.1
+            },
+            "geometrySha256": "8abed4277d83b57f7b46f7229b5c8ad515e0b08bbaabaa1ba0e1c9b8e151f103"
+          }
+        ]
+      },
+      {
+        "id": "C02",
+        "construction": "sven",
+        "object": "Rib-neck crew sweatshirt",
+        "drafts": [
+          {
+            "profile": "Body B",
+            "status": "passed",
+            "templateCount": 7,
+            "seams": 25,
+            "steps": 7,
+            "fabricEstimate": "Main fabric 1.40 m · Ribbing fabric 0.20 m",
+            "print": {
+              "passed": true,
+              "pageCount": 40,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 7,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.085
+            },
+            "geometrySha256": "53fbd91cc7ab90ce6a74ebd2cee5295e2ce2a657b3289edf7bfd9a5a2e6137a6"
+          },
+          {
+            "profile": "Body A",
+            "status": "passed",
+            "templateCount": 7,
+            "seams": 25,
+            "steps": 7,
+            "fabricEstimate": "Main fabric 1.25 m · Ribbing fabric 0.20 m",
+            "print": {
+              "passed": true,
+              "pageCount": 31,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 7,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.079
+            },
+            "geometrySha256": "216dd0af1077749a6667376eef9a0d92700e2cf7ba5832a8c1240e2c773826e1"
+          }
+        ]
+      },
+      {
+        "id": "C03",
+        "construction": "hugo",
+        "object": "Pullover hoodie",
+        "drafts": [
+          {
+            "profile": "Body A",
+            "status": "passed",
+            "templateCount": 10,
+            "seams": 50,
+            "steps": 7,
+            "fabricEstimate": "Main fabric 2.40 m · Ribbing fabric 0.15 m",
+            "print": {
+              "passed": true,
+              "pageCount": 48,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 10,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.146
+            },
+            "geometrySha256": "30108ef759fe3c41d1fcfa2acfbd523331d4fbfaba21ebf0eb55376dc0ad4aed"
+          },
+          {
+            "profile": "Body B",
+            "status": "passed",
+            "templateCount": 10,
+            "seams": 50,
+            "steps": 7,
+            "fabricEstimate": "Main fabric 2.65 m · Ribbing fabric 0.35 m",
+            "print": {
+              "passed": true,
+              "pageCount": 55,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 10,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.156
+            },
+            "geometrySha256": "f03d1cccb7e2aea89d99ba5a793d94c896fec84fff0674cee5de28db85bbc545"
+          }
+        ]
+      },
+      {
+        "id": "C04",
+        "construction": "simon",
+        "object": "Collared button-down shirt",
+        "drafts": [
+          {
+            "profile": "Body B",
+            "status": "passed",
+            "templateCount": 15,
+            "seams": 73,
+            "steps": 15,
+            "fabricEstimate": "Main fabric 2.75 m · Interfacing fabric 0.50 m",
+            "print": {
+              "passed": true,
+              "pageCount": 67,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 15,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.127
+            },
+            "geometrySha256": "ff22f421cbfa37d36c3500ea077155883c302ce9ce6782370fd945f347755289"
+          },
+          {
+            "profile": "Body A",
+            "status": "passed",
+            "templateCount": 15,
+            "seams": 73,
+            "steps": 15,
+            "fabricEstimate": "Main fabric 2.00 m · Interfacing fabric 0.45 m",
+            "print": {
+              "passed": true,
+              "pageCount": 54,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 15,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.096
+            },
+            "geometrySha256": "8173d8a48369ca0f60b17a09e67bf2c1fd4fec77d466dffe4faf6b7dc7c15d9c"
+          }
+        ]
+      },
+      {
+        "id": "C05",
+        "construction": "jaeger",
+        "object": "Two-button tailored jacket",
+        "drafts": [
+          {
+            "profile": "Body A",
+            "status": "passed",
+            "templateCount": 23,
+            "seams": 165,
+            "steps": 11,
+            "fabricEstimate": "Main fabric 2.20 m · Interfacing fabric 1.05 m · Lining fabric 1.40 m · Contrast fabric 0.10 m",
+            "print": {
+              "passed": true,
+              "pageCount": 104,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 23,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.227
+            },
+            "geometrySha256": "28bde5a32cda569cda931df5717df04fc882c38e29847d59a9482f118dc6d863"
+          },
+          {
+            "profile": "Body B",
+            "status": "passed",
+            "templateCount": 23,
+            "seams": 165,
+            "steps": 11,
+            "fabricEstimate": "Main fabric 2.45 m · Interfacing fabric 1.15 m · Lining fabric 1.90 m · Contrast fabric 0.15 m",
+            "print": {
+              "passed": true,
+              "pageCount": 114,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 23,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.275
+            },
+            "geometrySha256": "c822bddb6638ad462240a79d8393a2b220f706031a1fe95b8610772b724c6138"
+          }
+        ]
+      },
+      {
+        "id": "C06",
+        "construction": "tamiko",
+        "object": "Zero-waste box top",
+        "drafts": [
+          {
+            "profile": "Body B",
+            "status": "passed",
+            "templateCount": 1,
+            "seams": 3,
+            "steps": 4,
+            "fabricEstimate": "Main fabric 1.60 m",
+            "print": {
+              "passed": true,
+              "pageCount": 21,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 100,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.593,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 1,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.025
+            },
+            "geometrySha256": "f0520a5ebe668c85aee137a8a16251e1987858e28871a26bea79e58d44daccf1"
+          },
+          {
+            "profile": "Body A",
+            "status": "passed",
+            "templateCount": 1,
+            "seams": 3,
+            "steps": 4,
+            "fabricEstimate": "Main fabric 0.80 m",
+            "print": {
+              "passed": true,
+              "pageCount": 21,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 100,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.593,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 1,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.03
+            },
+            "geometrySha256": "f1b77072337477b23b7fddb50ad97625d0e038cf34157aab9af06b564f912753"
+          }
+        ]
+      },
+      {
+        "id": "C07",
+        "construction": "kimono",
+        "object": "Wrap robe",
+        "drafts": [
+          {
+            "profile": "Body A",
+            "status": "passed",
+            "templateCount": 5,
+            "seams": 17,
+            "steps": 6,
+            "fabricEstimate": "Main fabric 3.45 m",
+            "print": {
+              "passed": true,
+              "pageCount": 55,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 5,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.075
+            },
+            "geometrySha256": "45d6693b7f4b69cc7bfc3e715e9e4ea90aedc60760229a277a70730b726adf6a"
+          },
+          {
+            "profile": "Body B",
+            "status": "passed",
+            "templateCount": 5,
+            "seams": 17,
+            "steps": 6,
+            "fabricEstimate": "Main fabric 3.85 m",
+            "print": {
+              "passed": true,
+              "pageCount": 68,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 5,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.075
+            },
+            "geometrySha256": "9826c43f4f6db50d3a81efd33fa118f5b74cdd49f9e7f6d13ce3d0d69944ce91"
+          }
+        ]
+      },
+      {
+        "id": "C08",
+        "construction": "kimono",
+        "object": "Deep-sleeve wrap robe",
+        "drafts": [
+          {
+            "profile": "Body B",
+            "status": "passed",
+            "templateCount": 5,
+            "seams": 17,
+            "steps": 6,
+            "fabricEstimate": "Main fabric 5.10 m",
+            "print": {
+              "passed": true,
+              "pageCount": 64,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 5,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.05
+            },
+            "geometrySha256": "4a020f691aa6439e1b03eaa1b01630c9dc71d660d630d2ab5ce2cab711c32bf2"
+          },
+          {
+            "profile": "Body A",
+            "status": "passed",
+            "templateCount": 5,
+            "seams": 17,
+            "steps": 6,
+            "fabricEstimate": "Main fabric 3.50 m",
+            "print": {
+              "passed": true,
+              "pageCount": 63,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 5,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.1
+            },
+            "geometrySha256": "465d9e9b8e0c5a5b5f979aa1470eaf515777730e8b42b1d501fe67cce8357698"
+          }
+        ]
+      },
+      {
+        "id": "C09",
+        "construction": "teagan",
+        "object": "Longline T-shirt",
+        "drafts": [
+          {
+            "profile": "Body B",
+            "status": "passed",
+            "templateCount": 5,
+            "seams": 16,
+            "steps": 7,
+            "fabricEstimate": "Main fabric 1.15 m · Ribbing fabric 0.10 m",
+            "print": {
+              "passed": true,
+              "pageCount": 31,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 100,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.593,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 5,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.1
+            },
+            "geometrySha256": "94ba2be396665f515e6fbdbc21c05028ba21af50411e918f4a91152f7e884aee"
+          },
+          {
+            "profile": "Body A",
+            "status": "passed",
+            "templateCount": 5,
+            "seams": 16,
+            "steps": 7,
+            "fabricEstimate": "Main fabric 1.10 m · Ribbing fabric 0.10 m",
+            "print": {
+              "passed": true,
+              "pageCount": 24,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 5,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.05
+            },
+            "geometrySha256": "a53bb27fc827b989a67d20434c8d239df3e3442579382108f4901e3646994c13"
+          }
+        ]
+      },
+      {
+        "id": "C10",
+        "construction": "simon",
+        "object": "Relaxed longline shirt",
+        "drafts": [
+          {
+            "profile": "Body A",
+            "status": "passed",
+            "templateCount": 15,
+            "seams": 73,
+            "steps": 15,
+            "fabricEstimate": "Main fabric 2.15 m · Interfacing fabric 0.45 m",
+            "print": {
+              "passed": true,
+              "pageCount": 60,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 15,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.1
+            },
+            "geometrySha256": "8cfa254819d37f5cbdbfdfb319da6df90a2c1586f7de39363e24e149d3447c93"
+          },
+          {
+            "profile": "Body B",
+            "status": "passed",
+            "templateCount": 15,
+            "seams": 73,
+            "steps": 15,
+            "fabricEstimate": "Main fabric 2.90 m · Interfacing fabric 0.50 m",
+            "print": {
+              "passed": true,
+              "pageCount": 67,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 15,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.125
+            },
+            "geometrySha256": "e4de2a949d398c5749093f4ef6ffd5fb68d66f538f1a208c5c454a1ce6dbb015"
+          }
+        ]
+      },
+      {
+        "id": "C11",
+        "construction": "skirt",
+        "object": "Gathered elastic-waist skirt",
+        "drafts": [
+          {
+            "profile": "Body A",
+            "status": "passed",
+            "templateCount": 3,
+            "seams": 8,
+            "steps": 5,
+            "fabricEstimate": "Main fabric 0.70 m",
+            "print": {
+              "passed": true,
+              "pageCount": 25,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 100,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.593,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 3,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.075
+            },
+            "geometrySha256": "25730f1bd9480f0269154144b14ca5e119e607ccc22e2689ae2d1b9b2385f988"
+          },
+          {
+            "profile": "Body B",
+            "status": "passed",
+            "templateCount": 3,
+            "seams": 8,
+            "steps": 5,
+            "fabricEstimate": "Main fabric 1.25 m",
+            "print": {
+              "passed": true,
+              "pageCount": 31,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 100,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.593,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 3,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.075
+            },
+            "geometrySha256": "ecdb5aede3954f102dd815be2caf21b8fbe9b48fa383b3d8461da4ccfe27729f"
+          }
+        ]
+      },
+      {
+        "id": "C12",
+        "construction": "skirt",
+        "object": "Pocketed lined gathered skirt",
+        "drafts": [
+          {
+            "profile": "Body B",
+            "status": "passed",
+            "templateCount": 6,
+            "seams": 19,
+            "steps": 7,
+            "fabricEstimate": "Main fabric 1.60 m · Contrast fabric 0.30 m · Lining fabric 1.40 m",
+            "print": {
+              "passed": true,
+              "pageCount": 68,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 6,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.075
+            },
+            "geometrySha256": "a8ab3a43942a933f2a11b0bf5ee24b1c9f774400ffa4d2b046fbcb2212cdad9c"
+          },
+          {
+            "profile": "Body A",
+            "status": "passed",
+            "templateCount": 6,
+            "seams": 19,
+            "steps": 7,
+            "fabricEstimate": "Main fabric 0.85 m · Contrast fabric 0.30 m · Lining fabric 0.70 m",
+            "print": {
+              "passed": true,
+              "pageCount": 55,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 6,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.075
+            },
+            "geometrySha256": "7e4581075c01689decc9d4b5920eb4decf57e6872fe35b2f3a437f6e96fb4d04"
+          }
+        ]
+      },
+      {
+        "id": "C13",
+        "construction": "sandy",
+        "object": "Full circle skirt",
+        "drafts": [
+          {
+            "profile": "Body A",
+            "status": "passed",
+            "templateCount": 2,
+            "seams": 12,
+            "steps": 5,
+            "fabricEstimate": "Main fabric 2.35 m",
+            "print": {
+              "passed": true,
+              "pageCount": 19,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 2,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.03
+            },
+            "geometrySha256": "d5b9ccaa1e6b3df360d0933bd784841a0278797ee037123f5178bd4080c284e4"
+          },
+          {
+            "profile": "Body B",
+            "status": "passed",
+            "templateCount": 2,
+            "seams": 12,
+            "steps": 5,
+            "fabricEstimate": "Main fabric 2.65 m",
+            "print": {
+              "passed": true,
+              "pageCount": 16,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 2,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.065
+            },
+            "geometrySha256": "fed30d1351d0c706d2bd44c3693e4dbf25787e538362a421220622f58d740e03"
+          }
+        ]
+      },
+      {
+        "id": "C14",
+        "construction": "sandy",
+        "object": "Half-circle skirt",
+        "drafts": [
+          {
+            "profile": "Body B",
+            "status": "passed",
+            "templateCount": 2,
+            "seams": 6,
+            "steps": 5,
+            "fabricEstimate": "Main fabric 1.65 m",
+            "print": {
+              "passed": true,
+              "pageCount": 25,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 2,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.055
+            },
+            "geometrySha256": "8639677b1b6a58df3a94b3e909706285af2010d07b08acabd694d7da3a42edf5"
+          },
+          {
+            "profile": "Body A",
+            "status": "passed",
+            "templateCount": 2,
+            "seams": 6,
+            "steps": 5,
+            "fabricEstimate": "Main fabric 1.45 m",
+            "print": {
+              "passed": true,
+              "pageCount": 22,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 2,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.03
+            },
+            "geometrySha256": "b4fff563b59b2c8c2edb9c7b061e80ab794952bdeb3486e71cae1da1d164c35d"
+          }
+        ]
+      },
+      {
+        "id": "C15",
+        "construction": "sandy",
+        "object": "Quarter-circle skirt",
+        "drafts": [
+          {
+            "profile": "Body A",
+            "status": "passed",
+            "templateCount": 2,
+            "seams": 6,
+            "steps": 5,
+            "fabricEstimate": "Main fabric 1.40 m",
+            "print": {
+              "passed": true,
+              "pageCount": 25,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 2,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.075
+            },
+            "geometrySha256": "36faf01bc37776ce5d251aa2b0634b50801e7e7226e8b19802245326be5a2fc9"
+          },
+          {
+            "profile": "Body B",
+            "status": "passed",
+            "templateCount": 2,
+            "seams": 6,
+            "steps": 5,
+            "fabricEstimate": "Main fabric 1.60 m",
+            "print": {
+              "passed": true,
+              "pageCount": 22,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 2,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.075
+            },
+            "geometrySha256": "57d1cdfb2de1cc393b10153a59262d385aeb3dd2021de449f6fa213666c2d38e"
+          }
+        ]
+      },
+      {
+        "id": "C16",
+        "construction": "paco",
+        "object": "Pocketed cuffed joggers",
+        "drafts": [
+          {
+            "profile": "Body B",
+            "status": "passed",
+            "templateCount": 8,
+            "seams": 49,
+            "steps": 6,
+            "fabricEstimate": "Main fabric 2.10 m · Lining fabric 0.45 m · Interfacing fabric 0.05 m",
+            "print": {
+              "passed": true,
+              "pageCount": 42,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 8,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.115
+            },
+            "geometrySha256": "d5c93559b6e092413e24df5a06f10cdc43e296a89a993cf59879864de582b368"
+          },
+          {
+            "profile": "Body A",
+            "status": "passed",
+            "templateCount": 8,
+            "seams": 49,
+            "steps": 6,
+            "fabricEstimate": "Main fabric 1.85 m · Lining fabric 0.40 m · Interfacing fabric 0.05 m",
+            "print": {
+              "passed": true,
+              "pageCount": 42,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 8,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.117
+            },
+            "geometrySha256": "18b0676a553307919d4d396e049e47bab0770ad1b7f5408e01829e42d9588fe3"
+          }
+        ]
+      },
+      {
+        "id": "C17",
+        "construction": "paco",
+        "object": "Uncuffed pull-on trousers",
+        "drafts": [
+          {
+            "profile": "Body A",
+            "status": "passed",
+            "templateCount": 3,
+            "seams": 11,
+            "steps": 4,
+            "fabricEstimate": "Main fabric 1.95 m",
+            "print": {
+              "passed": true,
+              "pageCount": 27,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 3,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.056
+            },
+            "geometrySha256": "1914b583f92001e74e7e6d0b1249413163441f82a69411eb55118e462dd85fdf"
+          },
+          {
+            "profile": "Body B",
+            "status": "passed",
+            "templateCount": 3,
+            "seams": 11,
+            "steps": 4,
+            "fabricEstimate": "Main fabric 2.20 m",
+            "print": {
+              "passed": true,
+              "pageCount": 29,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 3,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.075
+            },
+            "geometrySha256": "a4388e8043a31cb78564184e8b81a8c755d2916b4233785ecb9b4cc8ff717301"
+          }
+        ]
+      },
+      {
+        "id": "C18",
+        "construction": "skirt",
+        "object": "Gathered maxi skirt",
+        "drafts": [
+          {
+            "profile": "Body B",
+            "status": "passed",
+            "templateCount": 3,
+            "seams": 8,
+            "steps": 5,
+            "fabricEstimate": "Main fabric 1.95 m",
+            "print": {
+              "passed": true,
+              "pageCount": 46,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 100,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.593,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 3,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.1
+            },
+            "geometrySha256": "31ef6908c0a7395e75ae23bc09b486802b56378c0411805b74976fd8e8dbfb83"
+          },
+          {
+            "profile": "Body A",
+            "status": "passed",
+            "templateCount": 3,
+            "seams": 8,
+            "steps": 5,
+            "fabricEstimate": "Main fabric 1.05 m",
+            "print": {
+              "passed": true,
+              "pageCount": 37,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 100,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.593,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 3,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.1
+            },
+            "geometrySha256": "d19d8d88812500cfa170156f01d225d936fb28da7befc6a4af327eed7f1e81b1"
+          }
+        ]
+      },
+      {
+        "id": "C19",
+        "construction": "tote",
+        "object": "Flat book tote",
+        "drafts": [
+          {
+            "profile": "Custom",
+            "status": "passed",
+            "templateCount": 3,
+            "seams": 13,
+            "steps": 5,
+            "fabricEstimate": "Main fabric 0.60 m",
+            "print": {
+              "passed": true,
+              "pageCount": 18,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 3,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.075
+            },
+            "geometrySha256": "af41bc46afa9c53d26c7ca92fadbc5fd435f63871df815b70839022fa02be9c7"
+          }
+        ]
+      },
+      {
+        "id": "C20",
+        "construction": "tote",
+        "object": "Boxed grocery tote",
+        "drafts": [
+          {
+            "profile": "Custom",
+            "status": "passed",
+            "templateCount": 3,
+            "seams": 17,
+            "steps": 6,
+            "fabricEstimate": "Main fabric 0.70 m",
+            "print": {
+              "passed": true,
+              "pageCount": 19,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 3,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.1
+            },
+            "geometrySha256": "e1a912debf0745f12437fd8915302c6d85cee216301bf11fc9694c88dda83a1f"
+          }
+        ]
+      },
+      {
+        "id": "C21",
+        "construction": "tote",
+        "object": "Lined pocketed carryall",
+        "drafts": [
+          {
+            "profile": "Custom",
+            "status": "passed",
+            "templateCount": 6,
+            "seams": 33,
+            "steps": 8,
+            "fabricEstimate": "Main fabric 0.75 m · Lining fabric 0.45 m · Contrast fabric 0.15 m",
+            "print": {
+              "passed": true,
+              "pageCount": 38,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 6,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.1
+            },
+            "geometrySha256": "c292fa55cb61cfd4101610f83dc3e545be4c40faf22835b498747f64e1d16193"
+          }
+        ]
+      },
+      {
+        "id": "C22",
+        "construction": "backpack",
+        "object": "Drawcord daypack",
+        "drafts": [
+          {
+            "profile": "Custom",
+            "status": "passed",
+            "templateCount": 5,
+            "seams": 25,
+            "steps": 8,
+            "fabricEstimate": "Main fabric 0.85 m · Interfacing fabric 0.05 m",
+            "print": {
+              "passed": true,
+              "pageCount": 20,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 5,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.15
+            },
+            "geometrySha256": "e02b0601b71956d9a9434e5fcc7063b433eca5c6b51f6ff55782a551f192d172"
+          }
+        ]
+      },
+      {
+        "id": "C23",
+        "construction": "pouch",
+        "object": "Zipper pencil case",
+        "drafts": [
+          {
+            "profile": "Custom",
+            "status": "passed",
+            "templateCount": 2,
+            "seams": 7,
+            "steps": 4,
+            "fabricEstimate": "Main fabric 0.15 m",
+            "print": {
+              "passed": true,
+              "pageCount": 9,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 100,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.593,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 2,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.075
+            },
+            "geometrySha256": "ff3222f19020ad56d870fe6b218308d4baeedca47d53d7ac2fa93cbc08be4ee9"
+          }
+        ]
+      },
+      {
+        "id": "C24",
+        "construction": "pouch",
+        "object": "Lined cosmetics pouch",
+        "drafts": [
+          {
+            "profile": "Custom",
+            "status": "passed",
+            "templateCount": 5,
+            "seams": 21,
+            "steps": 7,
+            "fabricEstimate": "Main fabric 0.30 m · Lining fabric 0.25 m",
+            "print": {
+              "passed": true,
+              "pageCount": 15,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 5,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.075
+            },
+            "geometrySha256": "9e2148a6729f05563ef9311f6e88035c22ac98422f3c204d903eb06f60580d16"
+          }
+        ]
+      },
+      {
+        "id": "C25",
+        "construction": "pouch",
+        "object": "Fabric glasses case",
+        "drafts": [
+          {
+            "profile": "Custom",
+            "status": "passed",
+            "templateCount": 2,
+            "seams": 7,
+            "steps": 4,
+            "fabricEstimate": "Main fabric 0.15 m",
+            "print": {
+              "passed": true,
+              "pageCount": 7,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 100,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.593,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 2,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.025
+            },
+            "geometrySha256": "19ac6005c6762b05a6cff186e2aa97476de0c76b69a093220878c75a34b70b71"
+          }
+        ]
+      },
+      {
+        "id": "C26",
+        "construction": "roll",
+        "object": "Jewelry organiser roll",
+        "drafts": [
+          {
+            "profile": "Custom",
+            "status": "passed",
+            "templateCount": 4,
+            "seams": 19,
+            "steps": 5,
+            "fabricEstimate": "Main fabric 0.45 m · Contrast fabric 0.65 m",
+            "print": {
+              "passed": true,
+              "pageCount": 15,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 4,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.05
+            },
+            "geometrySha256": "74be2a0aa25eb02da90aba7af0038998563ea05da115f936c8d24260d674a414"
+          }
+        ]
+      },
+      {
+        "id": "C27",
+        "construction": "glove",
+        "object": "Fitted stretch glove",
+        "drafts": [
+          {
+            "profile": "Body A",
+            "status": "passed",
+            "templateCount": 1,
+            "seams": 2,
+            "steps": 3,
+            "fabricEstimate": "Main fabric 0.25 m",
+            "print": {
+              "passed": true,
+              "pageCount": 5,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 100,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.593,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 1,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.055
+            },
+            "geometrySha256": "6c2b94748d440252eae5ee03a21e5acf7f5cccdb4944aef931e39e989264c9aa"
+          }
+        ]
+      },
+      {
+        "id": "C28",
+        "construction": "bucket-hat",
+        "object": "Bucket hat with faced brim",
+        "drafts": [
+          {
+            "profile": "Body B",
+            "status": "passed",
+            "templateCount": 4,
+            "seams": 13,
+            "steps": 5,
+            "fabricEstimate": "Main fabric 0.25 m · Lining fabric 0.20 m",
+            "print": {
+              "passed": true,
+              "pageCount": 13,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 100,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.593,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 4,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.065
+            },
+            "geometrySha256": "a5c9fd2c57a97a442fe7f05410017036604e8312590b2dc2bee5d94ac6ce7efe"
+          }
+        ]
+      },
+      {
+        "id": "C29",
+        "construction": "headband",
+        "object": "Tie headband",
+        "drafts": [
+          {
+            "profile": "Custom",
+            "status": "passed",
+            "templateCount": 2,
+            "seams": 2,
+            "steps": 5,
+            "fabricEstimate": "Main fabric 0.90 m · Lining fabric 0.90 m",
+            "print": {
+              "passed": true,
+              "pageCount": 11,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 100,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.593,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 2,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.26
+            },
+            "geometrySha256": "3a53854e6aeb416587a0792a9d3d41cbbd818d515d03d92cd4e27889b8f4c06f"
+          }
+        ]
+      },
+      {
+        "id": "C30",
+        "construction": "wrap-belt",
+        "object": "Wide wrap belt",
+        "drafts": [
+          {
+            "profile": "Custom",
+            "status": "passed",
+            "templateCount": 2,
+            "seams": 2,
+            "steps": 5,
+            "fabricEstimate": "Main fabric 1.80 m · Lining fabric 1.80 m",
+            "print": {
+              "passed": true,
+              "pageCount": 17,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 100,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.593,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 2,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.035
+            },
+            "geometrySha256": "ba76cede8f7db7fa454b9bcbbf8545e73263a48539c72e8b264566878a99e64d"
+          }
+        ]
+      },
+      {
+        "id": "C31",
+        "construction": "roll",
+        "object": "Brush and tool roll",
+        "drafts": [
+          {
+            "profile": "Custom",
+            "status": "passed",
+            "templateCount": 4,
+            "seams": 22,
+            "steps": 5,
+            "fabricEstimate": "Main fabric 0.55 m · Contrast fabric 0.80 m",
+            "print": {
+              "passed": true,
+              "pageCount": 22,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 4,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.1
+            },
+            "geometrySha256": "39f4701c845293c4a14e7fa9ee1866e1ee9b8a89dda042532aeaa009487d4bc8"
+          }
+        ]
+      },
+      {
+        "id": "C32",
+        "construction": "beret",
+        "object": "Flat beret",
+        "drafts": [
+          {
+            "profile": "Body A",
+            "status": "passed",
+            "templateCount": 3,
+            "seams": 9,
+            "steps": 4,
+            "fabricEstimate": "Main fabric 0.30 m",
+            "print": {
+              "passed": true,
+              "pageCount": 13,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 100,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.593,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 3,
+              "maxVectorPieceErrorMm": 0.001,
+              "maxRasterPieceErrorMm": 0.085
+            },
+            "geometrySha256": "ade6307bd4cb51c68e8d96a84553f40757b5427a4074032f12d997f65f73a567"
+          }
+        ]
+      },
+      {
+        "id": "C33",
+        "construction": "cushion",
+        "object": "Envelope cushion cover",
+        "drafts": [
+          {
+            "profile": "Custom",
+            "status": "passed",
+            "templateCount": 3,
+            "seams": 8,
+            "steps": 4,
+            "fabricEstimate": "Main fabric 0.50 m",
+            "print": {
+              "passed": true,
+              "pageCount": 19,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 100,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.593,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 3,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.1
+            },
+            "geometrySha256": "c66018407e028a38c6cf15e30ab4d94b8771f0b35999b09314b5cc3093196006"
+          }
+        ]
+      },
+      {
+        "id": "C34",
+        "construction": "boxed-cushion",
+        "object": "Boxed seat cushion",
+        "drafts": [
+          {
+            "profile": "Custom",
+            "status": "passed",
+            "templateCount": 5,
+            "seams": 14,
+            "steps": 4,
+            "fabricEstimate": "Main fabric 0.55 m",
+            "print": {
+              "passed": true,
+              "pageCount": 19,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 100,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.593,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 5,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.1
+            },
+            "geometrySha256": "c28de1db55bc085f571ee12ab49bb937829a1288ef3cacf19f2019698a6d8187"
+          }
+        ]
+      },
+      {
+        "id": "C35",
+        "construction": "bolster",
+        "object": "Cylindrical bolster",
+        "drafts": [
+          {
+            "profile": "Custom",
+            "status": "passed",
+            "templateCount": 2,
+            "seams": 11,
+            "steps": 3,
+            "fabricEstimate": "Main fabric 0.60 m",
+            "print": {
+              "passed": true,
+              "pageCount": 15,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 2,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.075
+            },
+            "geometrySha256": "bf8b06b1ed414517016fa7810fd592618e861787b747ab6fb6bd1dd33b01d978"
+          }
+        ]
+      },
+      {
+        "id": "C36",
+        "construction": "bolster",
+        "object": "Small neck roll",
+        "drafts": [
+          {
+            "profile": "Custom",
+            "status": "passed",
+            "templateCount": 2,
+            "seams": 11,
+            "steps": 3,
+            "fabricEstimate": "Main fabric 0.40 m",
+            "print": {
+              "passed": true,
+              "pageCount": 13,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 100,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.593,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 2,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.05
+            },
+            "geometrySha256": "fc55eb7d894b5da14c023c845da3a8333e13e98a57ea14b7c05af4c8d17f2e6f"
+          }
+        ]
+      },
+      {
+        "id": "C37",
+        "construction": "cushion",
+        "object": "Rectangular envelope pillow sham",
+        "drafts": [
+          {
+            "profile": "Custom",
+            "status": "passed",
+            "templateCount": 3,
+            "seams": 8,
+            "steps": 4,
+            "fabricEstimate": "Main fabric 0.85 m",
+            "print": {
+              "passed": true,
+              "pageCount": 25,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 100,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.593,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 3,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.075
+            },
+            "geometrySha256": "d49106e14c7558428153c3298cf8754dbb2d717c3d7243916802a8e377b1284e"
+          }
+        ]
+      },
+      {
+        "id": "C38",
+        "construction": "placemat",
+        "object": "Reversible placemat",
+        "drafts": [
+          {
+            "profile": "Custom",
+            "status": "passed",
+            "templateCount": 2,
+            "seams": 2,
+            "steps": 4,
+            "fabricEstimate": "Main fabric 0.35 m · Lining fabric 0.35 m",
+            "print": {
+              "passed": true,
+              "pageCount": 13,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 100,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.593,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 2,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.075
+            },
+            "geometrySha256": "288dbbd84de410c2b5f714b6f8e88c5cd40b317a642a3109fef9de50b913f969"
+          }
+        ]
+      },
+      {
+        "id": "C39",
+        "construction": "placemat",
+        "object": "Reversible coaster",
+        "drafts": [
+          {
+            "profile": "Custom",
+            "status": "passed",
+            "templateCount": 2,
+            "seams": 2,
+            "steps": 4,
+            "fabricEstimate": "Main fabric 0.15 m · Lining fabric 0.15 m",
+            "print": {
+              "passed": true,
+              "pageCount": 5,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 100,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.593,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 2,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.025
+            },
+            "geometrySha256": "4eb2a1046c9e0f6a5be9ce22841af540cadc4bbcc06d9d780a3dc23d42f6f4e8"
+          }
+        ]
+      },
+      {
+        "id": "C40",
+        "construction": "cozy",
+        "object": "Wrap French-press cozy",
+        "drafts": [
+          {
+            "profile": "Custom",
+            "status": "passed",
+            "templateCount": 2,
+            "seams": 2,
+            "steps": 5,
+            "fabricEstimate": "Main fabric 0.20 m · Lining fabric 0.20 m",
+            "print": {
+              "passed": true,
+              "pageCount": 11,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 100,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.593,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 2,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.075
+            },
+            "geometrySha256": "712c4ea6467f175240bae9f1c1acb311439769503210c62a82e64a6c281f1b7b"
+          }
+        ]
+      },
+      {
+        "id": "C41",
+        "construction": "curtain",
+        "object": "Rod-pocket cafe curtain",
+        "drafts": [
+          {
+            "profile": "Custom",
+            "status": "passed",
+            "templateCount": 2,
+            "seams": 5,
+            "steps": 4,
+            "fabricEstimate": "Main fabric 0.60 m · Lining fabric 0.60 m",
+            "print": {
+              "passed": true,
+              "pageCount": 25,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 100,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.593,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 2,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.05
+            },
+            "geometrySha256": "bd58e0983568c7ece87219c44d3cfe49e34e92107ef9de275e8c85e99bfa193a"
+          }
+        ]
+      },
+      {
+        "id": "C42",
+        "construction": "cushion",
+        "object": "Zip-opening cushion cover",
+        "drafts": [
+          {
+            "profile": "Custom",
+            "status": "passed",
+            "templateCount": 2,
+            "seams": 4,
+            "steps": 3,
+            "fabricEstimate": "Main fabric 0.40 m",
+            "print": {
+              "passed": true,
+              "pageCount": 17,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 100,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.593,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 2,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.1
+            },
+            "geometrySha256": "a742e20aa4e315270b8386392245aa17b099987aaabff06891d7fc19208a26c6"
+          }
+        ]
+      },
+      {
+        "id": "C43",
+        "construction": "octopus",
+        "object": "Eight-arm gored octopus",
+        "drafts": [
+          {
+            "profile": "Custom",
+            "status": "passed",
+            "templateCount": 3,
+            "seams": 36,
+            "steps": 6,
+            "fabricEstimate": "Main fabric 0.50 m",
+            "print": {
+              "passed": true,
+              "pageCount": 7,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 100,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.593,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 3,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.18
+            },
+            "geometrySha256": "f5a2225794cb7d73d4647d8938e5ee6a68770ff8775b966cd7daf4d3e81cc7f0"
+          }
+        ]
+      },
+      {
+        "id": "C44",
+        "construction": "snake",
+        "object": "Tapered stuffed snake",
+        "drafts": [
+          {
+            "profile": "Custom",
+            "status": "passed",
+            "templateCount": 2,
+            "seams": 2,
+            "steps": 4,
+            "fabricEstimate": "Main fabric 0.70 m",
+            "print": {
+              "passed": true,
+              "pageCount": 9,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 100,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.593,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 2,
+              "maxVectorPieceErrorMm": 0.001,
+              "maxRasterPieceErrorMm": 0.057
+            },
+            "geometrySha256": "2016acbfb6d4a088a1cb1dddbb2f601de35d31188785a4ab880ba6f50c7678b2"
+          }
+        ]
+      },
+      {
+        "id": "C45",
+        "construction": "hi",
+        "object": "Shark soft toy",
+        "drafts": [
+          {
+            "profile": "Custom",
+            "status": "passed",
+            "templateCount": 9,
+            "seams": 33,
+            "steps": 7,
+            "fabricEstimate": "Main fabric 0.90 m · Tooth felt fabric 0.20 m · Mouth contrast fabric 0.20 m · Belly contrast fabric 0.45 m",
+            "print": {
+              "passed": true,
+              "pageCount": 25,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 9,
+              "maxVectorPieceErrorMm": 0.001,
+              "maxRasterPieceErrorMm": 0.145
+            },
+            "geometrySha256": "bd4ba64cc75e51dbb05b779aff9626e44a696051bb305cbdd463b105756b2802"
+          }
+        ]
+      },
+      {
+        "id": "C46",
+        "construction": "plush",
+        "object": "Two-panel teddy bear",
+        "drafts": [
+          {
+            "profile": "Custom",
+            "status": "passed",
+            "templateCount": 3,
+            "seams": 8,
+            "steps": 4,
+            "fabricEstimate": "Main fabric 0.25 m",
+            "print": {
+              "passed": true,
+              "pageCount": 7,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 100,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.593,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 3,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.05
+            },
+            "geometrySha256": "3ae21a160f3f7db29b9f87f7ac07526ea0b4cb66d79ba607b7405246cbf81c6d"
+          }
+        ]
+      },
+      {
+        "id": "C47",
+        "construction": "plush",
+        "object": "Long-eared rabbit plush",
+        "drafts": [
+          {
+            "profile": "Custom",
+            "status": "passed",
+            "templateCount": 3,
+            "seams": 8,
+            "steps": 4,
+            "fabricEstimate": "Main fabric 0.25 m",
+            "print": {
+              "passed": true,
+              "pageCount": 7,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 100,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.593,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 3,
+              "maxVectorPieceErrorMm": 0.001,
+              "maxRasterPieceErrorMm": 0.055
+            },
+            "geometrySha256": "7e664583afadce7ee940d7c4763f555edcb0dd8a73703d52a0bef3934db7c80d"
+          }
+        ]
+      },
+      {
+        "id": "C48",
+        "construction": "octoplushy",
+        "object": "Circular-panel Octoplushy",
+        "drafts": [
+          {
+            "profile": "Custom",
+            "status": "passed",
+            "templateCount": 2,
+            "seams": 34,
+            "steps": 4,
+            "fabricEstimate": "Main fabric 0.35 m · Contrast fabric 0.20 m",
+            "print": {
+              "passed": true,
+              "pageCount": 6,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 2,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.043
+            },
+            "geometrySha256": "c576e579644d29bd16fe4eb894d3e043b6e177485ca67347534304f3fffdb9af"
+          }
+        ]
+      },
+      {
+        "id": "C49",
+        "construction": "triangle-ball",
+        "object": "Four-panel triangle play ball",
+        "drafts": [
+          {
+            "profile": "Custom",
+            "status": "passed",
+            "templateCount": 2,
+            "seams": 8,
+            "steps": 3,
+            "fabricEstimate": "Main fabric 0.20 m",
+            "print": {
+              "passed": true,
+              "pageCount": 7,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 100,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.593,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 2,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.24
+            },
+            "geometrySha256": "d4798b2dfe43cdbed05ccc75be50c2c8bef7bf136ba404dea855ddaddb84b8b5"
+          }
+        ]
+      },
+      {
+        "id": "C50",
+        "construction": "plush",
+        "object": "Pointed-ear cat plush",
+        "drafts": [
+          {
+            "profile": "Custom",
+            "status": "passed",
+            "templateCount": 4,
+            "seams": 9,
+            "steps": 5,
+            "fabricEstimate": "Main fabric 0.25 m · Contrast fabric 0.05 m",
+            "print": {
+              "passed": true,
+              "pageCount": 8,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 4,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.17
+            },
+            "geometrySha256": "8599d59b1ba5993edf08cb4c65964bde94b9346b4923527edd5cafc08ccc59cd"
+          }
+        ]
+      }
+    ]
+  },
+  "baselineOtherFamilies": {
+    "sourceTreeSha256": [
+      "7a8bd8387389655a31e44f02627c70aac3f8680bef000cf1929c0a4e49ec03f8"
+    ],
+    "counts": {
+      "passed": 2
+    },
+    "records": [
+      {
+        "id": "BASE-PANELS",
+        "construction": "panel",
+        "object": "Custom joined polygon panels",
+        "drafts": [
+          {
+            "profile": "Custom",
+            "status": "passed",
+            "templateCount": 2,
+            "seams": 3,
+            "steps": 6,
+            "fabricEstimate": "Main fabric 0.25 m",
+            "print": {
+              "passed": true,
+              "pageCount": 7,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 100,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.593,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 2,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.025
+            },
+            "geometrySha256": "95b509446cc86e72137c7487df17769b5349d8645ac5b90c81e65b2e73db57f4"
+          }
+        ]
+      },
+      {
+        "id": "BASE-TRACKSUIT",
+        "construction": "tracksuit",
+        "object": "Measured tracksuit",
+        "drafts": [
+          {
+            "profile": "Body A",
+            "status": "passed",
+            "templateCount": 15,
+            "seams": 79,
+            "steps": 12,
+            "fabricEstimate": "Main fabric 3.65 m · Ribbing fabric 0.15 m · Lining fabric 0.30 m",
+            "print": {
+              "passed": true,
+              "pageCount": 76,
+              "calibration": [
+                {
+                  "targetMm": 100,
+                  "widthMm": 100,
+                  "heightMm": 99.995,
+                  "passed": true
+                },
+                {
+                  "targetMm": 101.6,
+                  "widthMm": 101.592,
+                  "heightMm": 101.594,
+                  "passed": true
+                }
+              ],
+              "issues": [],
+              "pieceCount": 15,
+              "maxVectorPieceErrorMm": 0,
+              "maxRasterPieceErrorMm": 0.146
+            },
+            "geometrySha256": "11cc5d04dc4c86cde89b70e387fda2bc4787fe3fb37e566518252334a9c2a3b0"
+          }
+        ]
+      }
+    ]
+  },
+  "baselineSweep": {
+    "attempts": 2640,
+    "passed": 2640,
+    "generated": 2640,
+    "failed": 0,
+    "unresolved": 0,
+    "repeatMismatches": 0,
+    "deterministicRepeats": 66
+  },
+  "legacyRegression": {
+    "counts": {
+      "passed": 50
+    },
+    "attempts": 2640,
+    "passed": 2640,
+    "generated": 2640,
+    "failed": 0,
+    "unresolved": 0,
+    "repeatMismatches": 0,
+    "deterministicRepeats": 66
+  },
+  "componentFixtures": {
+    "letter": {
+      "sourceTreeSha256": [
+        "1ff9eca3efd84014efee4e7346e481d333ba02ade163685b313d87af3786a483"
+      ],
+      "counts": {
+        "passed": 8
+      },
+      "records": [
+        {
+          "id": "KIT-TAPERED",
+          "construction": "components",
+          "object": "Two-material tapered fabric cover",
+          "drafts": [
+            {
+              "profile": "Custom",
+              "status": "passed",
+              "templateCount": 2,
+              "seams": 3,
+              "steps": 6,
+              "fabricEstimate": "Main fabric 0.35 m · Contrast fabric 0.25 m",
+              "print": {
+                "passed": true,
+                "pageCount": 13,
+                "calibration": [
+                  {
+                    "targetMm": 100,
+                    "widthMm": 100,
+                    "heightMm": 99.995,
+                    "passed": true
+                  },
+                  {
+                    "targetMm": 101.6,
+                    "widthMm": 101.592,
+                    "heightMm": 101.594,
+                    "passed": true
+                  }
+                ],
+                "issues": [],
+                "pieceCount": 2,
+                "maxVectorPieceErrorMm": 0,
+                "maxRasterPieceErrorMm": 0.022
+              },
+              "geometrySha256": "59fcc436f37a861af1197622fe4a43fd7b5a21d04016ad254b3a0dd0ff0fe8db"
+            }
+          ]
+        },
+        {
+          "id": "KIT-POD",
+          "construction": "components",
+          "object": "Six-gore ellipsoid with turning opening",
+          "drafts": [
+            {
+              "profile": "Custom",
+              "status": "passed",
+              "templateCount": 1,
+              "seams": 8,
+              "steps": 8,
+              "fabricEstimate": "Main fabric 0.45 m",
+              "print": {
+                "passed": true,
+                "pageCount": 5,
+                "calibration": [
+                  {
+                    "targetMm": 100,
+                    "widthMm": 100,
+                    "heightMm": 99.995,
+                    "passed": true
+                  },
+                  {
+                    "targetMm": 101.6,
+                    "widthMm": 101.592,
+                    "heightMm": 101.594,
+                    "passed": true
+                  }
+                ],
+                "issues": [],
+                "pieceCount": 1,
+                "maxVectorPieceErrorMm": 0,
+                "maxRasterPieceErrorMm": 0.274
+              },
+              "geometrySha256": "3f28a46184338584d09b6919004afb38ba238aa8a470b76caa7f7f1ee46b071c"
+            }
+          ]
+        },
+        {
+          "id": "KIT-CONTOUR",
+          "construction": "components",
+          "object": "Curved-sided fitted cover from a custom outline",
+          "drafts": [
+            {
+              "profile": "Custom",
+              "status": "passed",
+              "templateCount": 2,
+              "seams": 5,
+              "steps": 10,
+              "fabricEstimate": "Contrast fabric 0.20 m · Main fabric 0.70 m",
+              "print": {
+                "passed": true,
+                "pageCount": 7,
+                "calibration": [
+                  {
+                    "targetMm": 100,
+                    "widthMm": 100,
+                    "heightMm": 99.995,
+                    "passed": true
+                  },
+                  {
+                    "targetMm": 101.6,
+                    "widthMm": 101.592,
+                    "heightMm": 101.594,
+                    "passed": true
+                  }
+                ],
+                "issues": [],
+                "pieceCount": 2,
+                "maxVectorPieceErrorMm": 0,
+                "maxRasterPieceErrorMm": 0.052
+              },
+              "geometrySha256": "2a84ab8de53205687fa622bc4f0577cda4f91e3b20096a5ca6415f528c26d5e1"
+            }
+          ]
+        },
+        {
+          "id": "KIT-ROUNDED",
+          "construction": "components",
+          "object": "Fitted rounded cover",
+          "drafts": [
+            {
+              "profile": "Custom",
+              "status": "passed",
+              "templateCount": 2,
+              "seams": 9,
+              "steps": 18,
+              "fabricEstimate": "Main fabric 0.80 m",
+              "print": {
+                "passed": true,
+                "pageCount": 8,
+                "calibration": [
+                  {
+                    "targetMm": 100,
+                    "widthMm": 100,
+                    "heightMm": 99.995,
+                    "passed": true
+                  },
+                  {
+                    "targetMm": 101.6,
+                    "widthMm": 101.592,
+                    "heightMm": 101.594,
+                    "passed": true
+                  }
+                ],
+                "issues": [],
+                "pieceCount": 2,
+                "maxVectorPieceErrorMm": 0,
+                "maxRasterPieceErrorMm": 0.025
+              },
+              "geometrySha256": "a561464403bc4eaf89f995d4fd3992fa422f1db9ed30e553eb2cf0a667d55cfe"
+            }
+          ]
+        },
+        {
+          "id": "KIT-CONE",
+          "construction": "components",
+          "object": "Open-based pointed cone",
+          "drafts": [
+            {
+              "profile": "Custom",
+              "status": "passed",
+              "templateCount": 1,
+              "seams": 1,
+              "steps": 4,
+              "fabricEstimate": "Main fabric 0.30 m",
+              "print": {
+                "passed": true,
+                "pageCount": 7,
+                "calibration": [
+                  {
+                    "targetMm": 100,
+                    "widthMm": 100,
+                    "heightMm": 100,
+                    "passed": true
+                  },
+                  {
+                    "targetMm": 101.6,
+                    "widthMm": 101.592,
+                    "heightMm": 101.593,
+                    "passed": true
+                  }
+                ],
+                "issues": [],
+                "pieceCount": 1,
+                "maxVectorPieceErrorMm": 0,
+                "maxRasterPieceErrorMm": 0.052
+              },
+              "geometrySha256": "01b37c13c076134e86b2788d50bfd55cbc76f1e580846219bbc42d8aed825d39"
+            }
+          ]
+        },
+        {
+          "id": "KIT-PADDED",
+          "construction": "components",
+          "object": "Curved padded panel with backing",
+          "drafts": [
+            {
+              "profile": "Custom",
+              "status": "passed",
+              "templateCount": 2,
+              "seams": 8,
+              "steps": 17,
+              "fabricEstimate": "Main fabric 0.20 m · Interfacing fabric 0.20 m",
+              "print": {
+                "passed": true,
+                "pageCount": 7,
+                "calibration": [
+                  {
+                    "targetMm": 100,
+                    "widthMm": 100,
+                    "heightMm": 100,
+                    "passed": true
+                  },
+                  {
+                    "targetMm": 101.6,
+                    "widthMm": 101.592,
+                    "heightMm": 101.593,
+                    "passed": true
+                  }
+                ],
+                "issues": [],
+                "pieceCount": 2,
+                "maxVectorPieceErrorMm": 0,
+                "maxRasterPieceErrorMm": 0.025
+              },
+              "geometrySha256": "3f39cb846075d1d92eb5f449868026df025d5e6e687ab656e5be41bd24d921aa"
+            }
+          ]
+        },
+        {
+          "id": "KIT-SIZED",
+          "construction": "components",
+          "object": "Fitted cover with two measured sizes",
+          "drafts": [
+            {
+              "profile": "Custom",
+              "status": "passed",
+              "templateCount": 2,
+              "seams": 9,
+              "steps": 18,
+              "fabricEstimate": "Main fabric 0.80 m",
+              "print": {
+                "passed": true,
+                "pageCount": 15,
+                "calibration": [
+                  {
+                    "targetMm": 100,
+                    "widthMm": 100,
+                    "heightMm": 99.995,
+                    "passed": true
+                  },
+                  {
+                    "targetMm": 101.6,
+                    "widthMm": 101.592,
+                    "heightMm": 101.594,
+                    "passed": true
+                  }
+                ],
+                "issues": [],
+                "pieceCount": 2,
+                "maxVectorPieceErrorMm": 0,
+                "maxRasterPieceErrorMm": 0.025
+              },
+              "geometrySha256": "a561464403bc4eaf89f995d4fd3992fa422f1db9ed30e553eb2cf0a667d55cfe"
+            }
+          ]
+        },
+        {
+          "id": "KIT-FLAT",
+          "construction": "components",
+          "object": "Rounded flat bound panel",
+          "drafts": [
+            {
+              "profile": "Custom",
+              "status": "passed",
+              "templateCount": 1,
+              "seams": 0,
+              "steps": 9,
+              "fabricEstimate": "Main fabric 0.20 m",
+              "print": {
+                "passed": true,
+                "pageCount": 5,
+                "calibration": [
+                  {
+                    "targetMm": 100,
+                    "widthMm": 100,
+                    "heightMm": 100,
+                    "passed": true
+                  },
+                  {
+                    "targetMm": 101.6,
+                    "widthMm": 101.592,
+                    "heightMm": 101.593,
+                    "passed": true
+                  }
+                ],
+                "issues": [],
+                "pieceCount": 1,
+                "maxVectorPieceErrorMm": 0,
+                "maxRasterPieceErrorMm": 0.025
+              },
+              "geometrySha256": "8d5e58328679b4c6fd5ac3551ae08b16c3d54682da30243839c164f71cb5b903"
+            }
+          ]
+        }
+      ]
+    },
+    "a4": {
+      "sourceTreeSha256": [
+        "1ff9eca3efd84014efee4e7346e481d333ba02ade163685b313d87af3786a483"
+      ],
+      "counts": {
+        "passed": 8
+      },
+      "records": [
+        {
+          "id": "KIT-TAPERED",
+          "construction": "components",
+          "object": "Two-material tapered fabric cover",
+          "drafts": [
+            {
+              "profile": "Custom",
+              "status": "passed",
+              "templateCount": 2,
+              "seams": 3,
+              "steps": 6,
+              "fabricEstimate": "Main fabric 0.35 m · Contrast fabric 0.25 m",
+              "print": {
+                "passed": true,
+                "pageCount": 13,
+                "calibration": [
+                  {
+                    "targetMm": 100,
+                    "widthMm": 100,
+                    "heightMm": 100,
+                    "passed": true
+                  },
+                  {
+                    "targetMm": 101.6,
+                    "widthMm": 101.592,
+                    "heightMm": 101.598,
+                    "passed": true
+                  }
+                ],
+                "issues": [],
+                "pieceCount": 2,
+                "maxVectorPieceErrorMm": 0,
+                "maxRasterPieceErrorMm": 0.094
+              },
+              "geometrySha256": "59fcc436f37a861af1197622fe4a43fd7b5a21d04016ad254b3a0dd0ff0fe8db"
+            }
+          ]
+        },
+        {
+          "id": "KIT-POD",
+          "construction": "components",
+          "object": "Six-gore ellipsoid with turning opening",
+          "drafts": [
+            {
+              "profile": "Custom",
+              "status": "passed",
+              "templateCount": 1,
+              "seams": 8,
+              "steps": 8,
+              "fabricEstimate": "Main fabric 0.45 m",
+              "print": {
+                "passed": true,
+                "pageCount": 5,
+                "calibration": [
+                  {
+                    "targetMm": 100,
+                    "widthMm": 100,
+                    "heightMm": 100,
+                    "passed": true
+                  },
+                  {
+                    "targetMm": 101.6,
+                    "widthMm": 101.592,
+                    "heightMm": 101.598,
+                    "passed": true
+                  }
+                ],
+                "issues": [],
+                "pieceCount": 1,
+                "maxVectorPieceErrorMm": 0,
+                "maxRasterPieceErrorMm": 0.199
+              },
+              "geometrySha256": "3f28a46184338584d09b6919004afb38ba238aa8a470b76caa7f7f1ee46b071c"
+            }
+          ]
+        },
+        {
+          "id": "KIT-CONTOUR",
+          "construction": "components",
+          "object": "Curved-sided fitted cover from a custom outline",
+          "drafts": [
+            {
+              "profile": "Custom",
+              "status": "passed",
+              "templateCount": 2,
+              "seams": 5,
+              "steps": 10,
+              "fabricEstimate": "Contrast fabric 0.20 m · Main fabric 0.70 m",
+              "print": {
+                "passed": true,
+                "pageCount": 7,
+                "calibration": [
+                  {
+                    "targetMm": 100,
+                    "widthMm": 100,
+                    "heightMm": 100,
+                    "passed": true
+                  },
+                  {
+                    "targetMm": 101.6,
+                    "widthMm": 101.592,
+                    "heightMm": 101.598,
+                    "passed": true
+                  }
+                ],
+                "issues": [],
+                "pieceCount": 2,
+                "maxVectorPieceErrorMm": 0,
+                "maxRasterPieceErrorMm": 0.048
+              },
+              "geometrySha256": "2a84ab8de53205687fa622bc4f0577cda4f91e3b20096a5ca6415f528c26d5e1"
+            }
+          ]
+        },
+        {
+          "id": "KIT-ROUNDED",
+          "construction": "components",
+          "object": "Fitted rounded cover",
+          "drafts": [
+            {
+              "profile": "Custom",
+              "status": "passed",
+              "templateCount": 2,
+              "seams": 9,
+              "steps": 18,
+              "fabricEstimate": "Main fabric 0.80 m",
+              "print": {
+                "passed": true,
+                "pageCount": 8,
+                "calibration": [
+                  {
+                    "targetMm": 100,
+                    "widthMm": 100,
+                    "heightMm": 100,
+                    "passed": true
+                  },
+                  {
+                    "targetMm": 101.6,
+                    "widthMm": 101.592,
+                    "heightMm": 101.598,
+                    "passed": true
+                  }
+                ],
+                "issues": [],
+                "pieceCount": 2,
+                "maxVectorPieceErrorMm": 0,
+                "maxRasterPieceErrorMm": 0.007
+              },
+              "geometrySha256": "a561464403bc4eaf89f995d4fd3992fa422f1db9ed30e553eb2cf0a667d55cfe"
+            }
+          ]
+        },
+        {
+          "id": "KIT-CONE",
+          "construction": "components",
+          "object": "Open-based pointed cone",
+          "drafts": [
+            {
+              "profile": "Custom",
+              "status": "passed",
+              "templateCount": 1,
+              "seams": 1,
+              "steps": 4,
+              "fabricEstimate": "Main fabric 0.30 m",
+              "print": {
+                "passed": true,
+                "pageCount": 7,
+                "calibration": [
+                  {
+                    "targetMm": 100,
+                    "widthMm": 100,
+                    "heightMm": 100.005,
+                    "passed": true
+                  },
+                  {
+                    "targetMm": 101.6,
+                    "widthMm": 101.592,
+                    "heightMm": 101.593,
+                    "passed": true
+                  }
+                ],
+                "issues": [],
+                "pieceCount": 1,
+                "maxVectorPieceErrorMm": 0,
+                "maxRasterPieceErrorMm": 0.077
+              },
+              "geometrySha256": "01b37c13c076134e86b2788d50bfd55cbc76f1e580846219bbc42d8aed825d39"
+            }
+          ]
+        },
+        {
+          "id": "KIT-PADDED",
+          "construction": "components",
+          "object": "Curved padded panel with backing",
+          "drafts": [
+            {
+              "profile": "Custom",
+              "status": "passed",
+              "templateCount": 2,
+              "seams": 8,
+              "steps": 17,
+              "fabricEstimate": "Main fabric 0.20 m · Interfacing fabric 0.20 m",
+              "print": {
+                "passed": true,
+                "pageCount": 7,
+                "calibration": [
+                  {
+                    "targetMm": 100,
+                    "widthMm": 100,
+                    "heightMm": 100.005,
+                    "passed": true
+                  },
+                  {
+                    "targetMm": 101.6,
+                    "widthMm": 101.592,
+                    "heightMm": 101.593,
+                    "passed": true
+                  }
+                ],
+                "issues": [],
+                "pieceCount": 2,
+                "maxVectorPieceErrorMm": 0,
+                "maxRasterPieceErrorMm": 0
+              },
+              "geometrySha256": "3f39cb846075d1d92eb5f449868026df025d5e6e687ab656e5be41bd24d921aa"
+            }
+          ]
+        },
+        {
+          "id": "KIT-SIZED",
+          "construction": "components",
+          "object": "Fitted cover with two measured sizes",
+          "drafts": [
+            {
+              "profile": "Custom",
+              "status": "passed",
+              "templateCount": 2,
+              "seams": 9,
+              "steps": 18,
+              "fabricEstimate": "Main fabric 0.80 m",
+              "print": {
+                "passed": true,
+                "pageCount": 9,
+                "calibration": [
+                  {
+                    "targetMm": 100,
+                    "widthMm": 100,
+                    "heightMm": 100,
+                    "passed": true
+                  },
+                  {
+                    "targetMm": 101.6,
+                    "widthMm": 101.592,
+                    "heightMm": 101.598,
+                    "passed": true
+                  }
+                ],
+                "issues": [],
+                "pieceCount": 2,
+                "maxVectorPieceErrorMm": 0,
+                "maxRasterPieceErrorMm": 0.007
+              },
+              "geometrySha256": "a561464403bc4eaf89f995d4fd3992fa422f1db9ed30e553eb2cf0a667d55cfe"
+            }
+          ]
+        },
+        {
+          "id": "KIT-FLAT",
+          "construction": "components",
+          "object": "Rounded flat bound panel",
+          "drafts": [
+            {
+              "profile": "Custom",
+              "status": "passed",
+              "templateCount": 1,
+              "seams": 0,
+              "steps": 9,
+              "fabricEstimate": "Main fabric 0.20 m",
+              "print": {
+                "passed": true,
+                "pageCount": 5,
+                "calibration": [
+                  {
+                    "targetMm": 100,
+                    "widthMm": 100,
+                    "heightMm": 100.005,
+                    "passed": true
+                  },
+                  {
+                    "targetMm": 101.6,
+                    "widthMm": 101.592,
+                    "heightMm": 101.593,
+                    "passed": true
+                  }
+                ],
+                "issues": [],
+                "pieceCount": 1,
+                "maxVectorPieceErrorMm": 0,
+                "maxRasterPieceErrorMm": 0
+              },
+              "geometrySha256": "8d5e58328679b4c6fd5ac3551ae08b16c3d54682da30243839c164f71cb5b903"
+            }
+          ]
+        }
+      ]
+    },
+    "a0": {
+      "sourceTreeSha256": [
+        "1ff9eca3efd84014efee4e7346e481d333ba02ade163685b313d87af3786a483"
+      ],
+      "counts": {
+        "passed": 8
+      },
+      "records": [
+        {
+          "id": "KIT-TAPERED",
+          "construction": "components",
+          "object": "Two-material tapered fabric cover",
+          "drafts": [
+            {
+              "profile": "Custom",
+              "status": "passed",
+              "templateCount": 2,
+              "seams": 3,
+              "steps": 6,
+              "fabricEstimate": "Main fabric 0.35 m · Contrast fabric 0.25 m",
+              "print": {
+                "passed": true,
+                "pageCount": 1,
+                "calibration": [
+                  {
+                    "targetMm": 100,
+                    "widthMm": 100,
+                    "heightMm": 100,
+                    "passed": true
+                  },
+                  {
+                    "targetMm": 101.6,
+                    "widthMm": 101.592,
+                    "heightMm": 101.593,
+                    "passed": true
+                  }
+                ],
+                "issues": [],
+                "pieceCount": 2,
+                "maxVectorPieceErrorMm": 0.001,
+                "maxRasterPieceErrorMm": 0.094
+              },
+              "geometrySha256": "59fcc436f37a861af1197622fe4a43fd7b5a21d04016ad254b3a0dd0ff0fe8db"
+            }
+          ]
+        },
+        {
+          "id": "KIT-POD",
+          "construction": "components",
+          "object": "Six-gore ellipsoid with turning opening",
+          "drafts": [
+            {
+              "profile": "Custom",
+              "status": "passed",
+              "templateCount": 1,
+              "seams": 8,
+              "steps": 8,
+              "fabricEstimate": "Main fabric 0.45 m",
+              "print": {
+                "passed": true,
+                "pageCount": 1,
+                "calibration": [
+                  {
+                    "targetMm": 100,
+                    "widthMm": 100,
+                    "heightMm": 100,
+                    "passed": true
+                  },
+                  {
+                    "targetMm": 101.6,
+                    "widthMm": 101.592,
+                    "heightMm": 101.593,
+                    "passed": true
+                  }
+                ],
+                "issues": [],
+                "pieceCount": 1,
+                "maxVectorPieceErrorMm": 0.001,
+                "maxRasterPieceErrorMm": 0.199
+              },
+              "geometrySha256": "3f28a46184338584d09b6919004afb38ba238aa8a470b76caa7f7f1ee46b071c"
+            }
+          ]
+        },
+        {
+          "id": "KIT-CONTOUR",
+          "construction": "components",
+          "object": "Curved-sided fitted cover from a custom outline",
+          "drafts": [
+            {
+              "profile": "Custom",
+              "status": "passed",
+              "templateCount": 2,
+              "seams": 5,
+              "steps": 10,
+              "fabricEstimate": "Contrast fabric 0.20 m · Main fabric 0.70 m",
+              "print": {
+                "passed": true,
+                "pageCount": 1,
+                "calibration": [
+                  {
+                    "targetMm": 100,
+                    "widthMm": 100,
+                    "heightMm": 100,
+                    "passed": true
+                  },
+                  {
+                    "targetMm": 101.6,
+                    "widthMm": 101.592,
+                    "heightMm": 101.593,
+                    "passed": true
+                  }
+                ],
+                "issues": [],
+                "pieceCount": 2,
+                "maxVectorPieceErrorMm": 0.001,
+                "maxRasterPieceErrorMm": 0.048
+              },
+              "geometrySha256": "2a84ab8de53205687fa622bc4f0577cda4f91e3b20096a5ca6415f528c26d5e1"
+            }
+          ]
+        },
+        {
+          "id": "KIT-ROUNDED",
+          "construction": "components",
+          "object": "Fitted rounded cover",
+          "drafts": [
+            {
+              "profile": "Custom",
+              "status": "passed",
+              "templateCount": 2,
+              "seams": 9,
+              "steps": 18,
+              "fabricEstimate": "Main fabric 0.80 m",
+              "print": {
+                "passed": true,
+                "pageCount": 1,
+                "calibration": [
+                  {
+                    "targetMm": 100,
+                    "widthMm": 100,
+                    "heightMm": 100,
+                    "passed": true
+                  },
+                  {
+                    "targetMm": 101.6,
+                    "widthMm": 101.592,
+                    "heightMm": 101.593,
+                    "passed": true
+                  }
+                ],
+                "issues": [],
+                "pieceCount": 2,
+                "maxVectorPieceErrorMm": 0.001,
+                "maxRasterPieceErrorMm": 0.007
+              },
+              "geometrySha256": "a561464403bc4eaf89f995d4fd3992fa422f1db9ed30e553eb2cf0a667d55cfe"
+            }
+          ]
+        },
+        {
+          "id": "KIT-CONE",
+          "construction": "components",
+          "object": "Open-based pointed cone",
+          "drafts": [
+            {
+              "profile": "Custom",
+              "status": "passed",
+              "templateCount": 1,
+              "seams": 1,
+              "steps": 4,
+              "fabricEstimate": "Main fabric 0.30 m",
+              "print": {
+                "passed": true,
+                "pageCount": 1,
+                "calibration": [
+                  {
+                    "targetMm": 100,
+                    "widthMm": 100,
+                    "heightMm": 100,
+                    "passed": true
+                  },
+                  {
+                    "targetMm": 101.6,
+                    "widthMm": 101.592,
+                    "heightMm": 101.593,
+                    "passed": true
+                  }
+                ],
+                "issues": [],
+                "pieceCount": 1,
+                "maxVectorPieceErrorMm": 0.001,
+                "maxRasterPieceErrorMm": 0.077
+              },
+              "geometrySha256": "01b37c13c076134e86b2788d50bfd55cbc76f1e580846219bbc42d8aed825d39"
+            }
+          ]
+        },
+        {
+          "id": "KIT-PADDED",
+          "construction": "components",
+          "object": "Curved padded panel with backing",
+          "drafts": [
+            {
+              "profile": "Custom",
+              "status": "passed",
+              "templateCount": 2,
+              "seams": 8,
+              "steps": 17,
+              "fabricEstimate": "Main fabric 0.20 m · Interfacing fabric 0.20 m",
+              "print": {
+                "passed": true,
+                "pageCount": 1,
+                "calibration": [
+                  {
+                    "targetMm": 100,
+                    "widthMm": 100,
+                    "heightMm": 100,
+                    "passed": true
+                  },
+                  {
+                    "targetMm": 101.6,
+                    "widthMm": 101.592,
+                    "heightMm": 101.593,
+                    "passed": true
+                  }
+                ],
+                "issues": [],
+                "pieceCount": 2,
+                "maxVectorPieceErrorMm": 0,
+                "maxRasterPieceErrorMm": 0
+              },
+              "geometrySha256": "3f39cb846075d1d92eb5f449868026df025d5e6e687ab656e5be41bd24d921aa"
+            }
+          ]
+        },
+        {
+          "id": "KIT-SIZED",
+          "construction": "components",
+          "object": "Fitted cover with two measured sizes",
+          "drafts": [
+            {
+              "profile": "Custom",
+              "status": "passed",
+              "templateCount": 2,
+              "seams": 9,
+              "steps": 18,
+              "fabricEstimate": "Main fabric 0.80 m",
+              "print": {
+                "passed": true,
+                "pageCount": 2,
+                "calibration": [
+                  {
+                    "targetMm": 100,
+                    "widthMm": 100,
+                    "heightMm": 100,
+                    "passed": true
+                  },
+                  {
+                    "targetMm": 101.6,
+                    "widthMm": 101.592,
+                    "heightMm": 101.593,
+                    "passed": true
+                  }
+                ],
+                "issues": [],
+                "pieceCount": 2,
+                "maxVectorPieceErrorMm": 0.001,
+                "maxRasterPieceErrorMm": 0.007
+              },
+              "geometrySha256": "a561464403bc4eaf89f995d4fd3992fa422f1db9ed30e553eb2cf0a667d55cfe"
+            }
+          ]
+        },
+        {
+          "id": "KIT-FLAT",
+          "construction": "components",
+          "object": "Rounded flat bound panel",
+          "drafts": [
+            {
+              "profile": "Custom",
+              "status": "passed",
+              "templateCount": 1,
+              "seams": 0,
+              "steps": 9,
+              "fabricEstimate": "Main fabric 0.20 m",
+              "print": {
+                "passed": true,
+                "pageCount": 1,
+                "calibration": [
+                  {
+                    "targetMm": 100,
+                    "widthMm": 100,
+                    "heightMm": 100,
+                    "passed": true
+                  },
+                  {
+                    "targetMm": 101.6,
+                    "widthMm": 101.592,
+                    "heightMm": 101.593,
+                    "passed": true
+                  }
+                ],
+                "issues": [],
+                "pieceCount": 1,
+                "maxVectorPieceErrorMm": 0,
+                "maxRasterPieceErrorMm": 0
+              },
+              "geometrySha256": "8d5e58328679b4c6fd5ac3551ae08b16c3d54682da30243839c164f71cb5b903"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "physicalSewingPerformed": false
+}

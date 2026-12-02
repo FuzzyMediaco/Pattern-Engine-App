@@ -1,0 +1,76 @@
+{
+  "node": "v24.22.3",
+  "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "maxFrames": 21,
+  "result": [
+    {
+      "id": "FINAL-FIT",
+      "draft": {
+        "runs": 30,
+        "medianMs": 6.3,
+        "p95Ms": 20.7
+      }
+    },
+    {
+      "id": "FINAL-GRADE",
+      "draft": {
+        "runs": 30,
+        "medianMs": 7.8,
+        "p95Ms": 18.3
+      }
+    },
+    {
+      "id": "FINAL-COVER",
+      "draft": {
+        "runs": 30,
+        "medianMs": 7.2,
+        "p95Ms": 21.7
+      },
+      "simulation": {
+        "runs": 30,
+        "medianMs": 150.8,
+        "p95Ms": 219.5
+      },
+      "vertices": 397,
+      "triangles": 756
+    },
+    {
+      "id": "FINAL-PLUSH",
+      "draft": {
+        "runs": 30,
+        "medianMs": 5.8,
+        "p95Ms": 12.7
+      },
+      "simulation": {
+        "runs": 30,
+        "medianMs": 147.1,
+        "p95Ms": 222.5
+      },
+      "vertices": 290,
+      "triangles": 576
+    },
+    {
+      "id": "FINAL-CREATURE",
+      "draft": {
+        "runs": 30,
+        "medianMs": 13.2,
+        "p95Ms": 51.4
+      }
+    },
+    {
+      "id": "FINAL-OPEN",
+      "draft": {
+        "runs": 30,
+        "medianMs": 4.5,
+        "p95Ms": 6.3
+      },
+      "simulation": {
+        "runs": 30,
+        "medianMs": 56.4,
+        "p95Ms": 65.3
+      },
+      "vertices": 193,
+      "triangles": 360
+    }
+  ]
+}

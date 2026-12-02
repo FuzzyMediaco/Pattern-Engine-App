@@ -1,3 +1,5 @@
+import { LoftSimulation } from './LoftSimulation';
+import { supportedLoft } from '../local/developable/loftAssembly';
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -153,6 +155,8 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
   const [showSeamLines, setShowSeamLines] = useState(true);
   const [controlsCollapsed, setControlsCollapsed] = useState(() => window.matchMedia('(max-width: 767px)').matches);
   const [hoveredPieceName, setHoveredPieceName] = useState<string | null>(null);
+  const [showStudy,setShowStudy]=useState(false);
+  const studyAvailable=!!supportedLoft(pattern);
   const [webglError, setWebglError] = useState<string | null>(null);
 
   // Refs synced to animation loop
@@ -723,10 +727,15 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
     }
   }, [pattern]);
 
+  const studyButton=studyAvailable && <button type="button"
+    className="absolute right-3 top-3 z-10 min-h-11 rounded-lg border border-edge bg-paper px-3 text-xs text-ink"
+    onClick={()=>setShowStudy(true)}>Study fabric</button>;
+  const study=showStudy&&studyAvailable&&<LoftSimulation key={pattern.id} pattern={pattern} onClose={()=>setShowStudy(false)} />;
   if (webglError) {
     return (
       <figure className="relative flex h-full min-h-56 w-full items-center justify-center bg-tinted">
         {previewUrl && <img src={previewUrl} alt={`Assembly of ${pattern.title}`} className="absolute inset-0 h-full w-full object-contain" />}
+        {studyButton}{study}
         <figcaption className="absolute bottom-3 rounded-lg bg-paper/95 px-3 py-1.5 text-xs text-muted">
           Approximate assembly · Static view
         </figcaption>
@@ -736,6 +745,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-tinted select-none">
+      {studyButton}{study}
       {/* Three.js Canvas Mount */}
       <div ref={mountRef} className="h-full w-full" />
 

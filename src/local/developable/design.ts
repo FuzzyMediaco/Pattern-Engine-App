@@ -1,0 +1,80 @@
+import { z } from 'zod';
+import { loftSchema } from './loft';
+import { geometrySchema } from './geometry.ts';
+
+const id = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,47}$/);
+const label = z.string().trim().min(1).max(68);
+const length = z.number().min(10).max(3500);
+const form = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('panel'), width: length, height: length, corner: z.number().min(0).max(1750) }).strict(),
+  z.object({ kind: z.literal('circle'), diameter: length }).strict(),
+  z.object({ kind: z.literal('ellipse'), width: length, height: length }).strict(),
+  z.object({ kind: z.literal('frustum'), largeDiameter: length, smallDiameter: z.number().min(0).max(3500), axialLength: length }).strict(),
+  z.object({ kind: z.literal('gore'), diameter: length, height: length, panels: z.number().int().min(4).max(16) }).strict(),
+  z.object({ kind: z.literal('outline'), geometry: geometrySchema }).strict(),
+  z.object({ kind: z.literal('band'), profile: id, depth: length }).strict(),
+  z.object({ kind: z.literal('loft-sheet'), target: id, sector: z.number().int().min(0).max(11) }).strict(),
+  z.object({ kind: z.literal('loft-cap'), target: id, end: z.enum(['top','bottom']) }).strict(),
+  z.object({ kind: z.literal('fitted-panel'), finishedWaist: length, finishedHip: length, hem: length,
+    length, hipDrop: length, dartIntake: z.number().min(5).max(70), dartDepth: length, opening: length }).strict(),
+]);
+const endpoint = z.object({
+  panel: id, copy: z.number().int().min(0).max(15),
+  edge: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/),
+  window: z.object({ center: z.number().min(0.1).max(0.9), spanMm: z.number().min(15).max(1000),
+    part: z.enum(['before','opening','after']) }).strict().optional(),
+}).strict();
+const piece = z.object({
+  id,
+  label,
+  form,
+  quantity: z.number().int().min(1).max(16),
+  mirror: z.boolean().optional(),
+  material: z.enum(['Main', 'Contrast', 'Lining', 'Interfacing']),
+  dimensionSource: z.enum(['example', 'supplied', 'calibrated-trace']).optional(),
+}).strict();
+const finish = z.object({
+  edge: endpoint,
+  treatment: z.enum(['finish', 'hem', 'open', 'bind']),
+  allowanceMm: z.number().min(0).max(50).optional(),
+}).strict();
+const join = z.object({
+  a: endpoint,
+  b: endpoint,
+  orientation: z.enum(['same', 'opposite']),
+  mode: z.enum(['match', 'gather', 'ease', 'stretch']),
+  ratio: z.number().min(0.3).max(5).optional(),
+  toleranceMm: z.number().positive().max(1.5).optional(),
+  turningGapMm: z.number().min(50).max(500).optional(),
+  overlay: z.boolean().optional(),
+  zipperMm: z.number().min(100).max(900).optional(),
+}).strict();
+export const componentDesignSchema = z.object({
+  version: z.literal(1),
+  panels: z.array(piece).min(1).max(40),
+  joins: z.array(join).max(180),
+  finishes: z.array(finish).max(200),
+  lofts: z.array(loftSchema).max(4).optional(),
+  fill: z.literal('loose-fiber').optional(),
+  fit: z.object({
+    kind: z.literal('woven-skirt'),
+    confirmed: z.boolean(),
+    bodyWaist: z.number().min(450).max(2200), bodyHip: z.number().min(520).max(2400),
+    waistEase: z.number().min(0).max(250), hipEase: z.number().min(0).max(400),
+    length: z.number().min(250).max(1450), hipDrop: z.number().min(95).max(400),
+    zipper: z.number().min(140).max(400),
+  }).strict().optional(),
+  measuredStretchPercent: z.number().min(0).max(200).optional(),
+}).strict();
+
+export type Design = z.infer<typeof componentDesignSchema>;
+export type ComponentPanel = Design['panels'][number];
+export type ComponentForm = ComponentPanel['form'];
+export type Endpoint = Design['joins'][number]['a'];
+export const endpointKey = (e: Endpoint) => [e.panel, e.copy, e.edge, ...(e.window ? [e.window.part] : [])].join(':');
+
+export const componentSizesSchema = z.array(z.object({
+  label: z.string().trim().min(1).max(24),
+  design: componentDesignSchema,
+}).strict()).max(5);
+export type ComponentSizes = z.infer<typeof componentSizesSchema>;

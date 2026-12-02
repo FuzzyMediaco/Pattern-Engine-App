@@ -1,0 +1,138 @@
+[
+  {
+    "id": "BASE-PANELS",
+    "spec": {
+      "constructionId": "panel",
+      "objectName": "Custom joined polygon panels",
+      "category": "Custom",
+      "subSilhouette": "Custom joined polygon panels",
+      "primaryColor": "Plum",
+      "unitSystem": "mm",
+      "baseSize": "Custom",
+      "scaleMm": {
+        "width": 160,
+        "height": 200
+      },
+      "targetDimensionsSummary": "Design size 100%",
+      "seamAllowanceMm": 10,
+      "fabricType": "Canvas",
+      "closures": [],
+      "features": [],
+      "gradingStyle": "single-size",
+      "sourceType": "prompt",
+      "proficiencyLevel": 1,
+      "additionalNotes": "",
+      "options": {
+        "fabricWidthMm": 1500
+      },
+      "customPieces": [
+        {
+          "name": "Front",
+          "shape": "rectangle",
+          "width": 160,
+          "height": 200,
+          "count": 1,
+          "edgeTreatments": {
+            "0": "opening"
+          }
+        },
+        {
+          "name": "Back",
+          "shape": "rectangle",
+          "width": 160,
+          "height": 200,
+          "count": 1,
+          "edgeTreatments": {
+            "0": "opening"
+          }
+        }
+      ],
+      "panelJoins": [
+        {
+          "a": 0,
+          "edgeA": 1,
+          "b": 1,
+          "edgeB": 3
+        },
+        {
+          "a": 0,
+          "edgeA": 2,
+          "b": 1,
+          "edgeB": 2
+        },
+        {
+          "a": 0,
+          "edgeA": 3,
+          "b": 1,
+          "edgeB": 1
+        }
+      ]
+    }
+  },
+  {
+    "id": "BASE-TRACKSUIT",
+    "spec": {
+      "constructionId": "tracksuit",
+      "objectName": "Measured tracksuit",
+      "category": "Plush",
+      "subSilhouette": "Measured tracksuit",
+      "primaryColor": "Plum",
+      "unitSystem": "mm",
+      "baseSize": "Body A",
+      "scaleMm": {
+        "width": 400,
+        "height": 550
+      },
+      "targetDimensionsSummary": "Measured body A",
+      "seamAllowanceMm": 10,
+      "fabricType": "Sweatshirt knit",
+      "closures": [],
+      "features": [],
+      "gradingStyle": "single-size",
+      "sourceType": "prompt",
+      "proficiencyLevel": 4,
+      "additionalNotes": "",
+      "measurements": {
+        "biceps": 300,
+        "chest": 900,
+        "hips": 930,
+        "hip": 930,
+        "hpsToBust": 255,
+        "hpsToWaistBack": 415,
+        "neck": 355,
+        "shoulderToShoulder": 385,
+        "shoulderSlope": 12,
+        "waistToArmpit": 185,
+        "waistToHips": 185,
+        "waist": 745,
+        "shoulderToWrist": 580,
+        "shoulderToElbow": 325,
+        "wrist": 155,
+        "head": 550,
+        "crossSeam": 745,
+        "crossSeamFront": 335,
+        "knee": 370,
+        "seat": 975,
+        "seatBack": 510,
+        "waistBack": 380,
+        "waistToFloor": 1010,
+        "waistToKnee": 600,
+        "waistToSeat": 260,
+        "waistToUpperLeg": 310,
+        "heel": 310,
+        "hand": 190,
+        "palmLength": 96,
+        "indexLength": 68,
+        "middleLength": 77,
+        "ringLength": 71,
+        "littleLength": 55,
+        "thumbLength": 58,
+        "fingerCirc": 58,
+        "garmentLength": 1030
+      },
+      "options": {
+        "fabricWidthMm": 1500
+      }
+    }
+  }
+]

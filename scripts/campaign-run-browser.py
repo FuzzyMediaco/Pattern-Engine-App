@@ -25,14 +25,14 @@ def write_json(path, data):
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False) + '\n')
 
 
-async def save_output(page, kind, destination):
+async def save_output(page, kind, destination, paper="letter"):
     if kind in ('project', 'svg'):
         destination.write_text(await page.evaluate('k => campaign[k]()', kind))
         return
     # Start listening before jsPDF clicks its download link. A gate can reject immediately.
     pending = asyncio.create_task(page.wait_for_event('download', timeout=600_000))
     try:
-        await page.evaluate('k => campaign[k]()', kind)
+        await page.evaluate('([kind, paper]) => campaign[kind](paper)', [kind, paper])
         download = await pending
         await download.save_as(destination)
     finally:
@@ -88,11 +88,12 @@ async def update_tech_pack(browser, item, output, js, bundle_hash):
     print(item['path'], 'guide saved' if 'techPack' in result['files'] else 'guide blocked', flush=True)
 
 
-async def generate(browser, item, output, js, bundle_hash):
+async def generate(browser, item, output, js, bundle_hash, paper):
     dest = output / item['path']
     dest.mkdir(parents=True, exist_ok=True)
     # A formerly printable project may now be on hold. Remove only generated artifacts for this case.
-    for name in (*OUTPUTS.values(), 'metrics.json', 'pdf-measurements.json'):
+    outputs = {**OUTPUTS, 'print': 'tiled-' + paper + '.pdf'}
+    for name in (*outputs.values(), 'metrics.json', 'pdf-measurements.json'):
         (dest / name).unlink(missing_ok=True)
     result = {
         'id': item['id'], 'slot': item['slot'], 'browserBundleSha256': bundle_hash,
@@ -104,9 +105,9 @@ async def generate(browser, item, output, js, bundle_hash):
         page = await production_page(context, js)
         result['metrics'] = await page.evaluate('spec => campaign.draft(spec)', item['spec'])
         result['drafted'] = True
-        for kind, name in OUTPUTS.items():
+        for kind, name in outputs.items():
             try:
-                await save_output(page, kind, dest / name)
+                await save_output(page, kind, dest / name, paper)
                 result['files'][kind] = name
             except Exception as error:
                 result['errors'][kind] = str(error).splitlines()[0]
@@ -125,6 +126,7 @@ async def run():
     parser.add_argument('bundle', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('--jobs', type=int, default=3)
+    parser.add_argument('--paper', choices=('letter', 'a4', 'a0'), default='letter')
     parser.add_argument('--tech-packs-only', action='store_true')
     args = parser.parse_args()
     js = args.bundle.read_text()
@@ -139,8 +141,10 @@ async def run():
 
         async def worker():
             for item in cases:
-                operation = update_tech_pack if args.tech_packs_only else generate
-                await operation(browser, item, args.output, js, bundle_hash)
+                if args.tech_packs_only:
+                    await update_tech_pack(browser, item, args.output, js, bundle_hash)
+                else:
+                    await generate(browser, item, args.output, js, bundle_hash, args.paper)
 
         try:
             await asyncio.gather(*(worker() for _ in range(max(1, min(8, args.jobs)))))

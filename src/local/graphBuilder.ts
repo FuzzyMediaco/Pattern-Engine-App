@@ -12,7 +12,7 @@ import type {
 import { cornerFillet, distance } from './geometryTools.ts';
 
 export type EdgeRef = ConstructionRef;
-export const rim = (piece: string, copy: number, start: number, end: number): EdgeRef => ({
+export const rim = (piece: string, copy: number, start: number, end: number): Extract<EdgeRef, { kind: 'rim' }> => ({
   kind: 'rim',
   piece,
   copy,
@@ -50,7 +50,7 @@ function boundary(piece: PatternPiece) {
   const corners = points.map((_, i) => cornerFillet(points, i));
   edges = points.map((p, i) => {
     const j = (i + 1) % points.length;
-    if (piece.catalogDrawing) return trace([p, points[j]]);
+    if (piece.catalogDrawing || piece.geometry) return trace([p, points[j]]);
     const a = corners[i],
       b = corners[j];
     const pts = Array.from({ length: 9 }, (_, k) => quad(a.start, a.mid, a.end, 0.5 + k / 16));
@@ -117,6 +117,15 @@ export function locateRef(ref: EdgeRef, p: PatternPiece, fraction: number) {
   }
   throw new Error('Empty seam interval.');
 }
+/** Sample an actual seam, including precise positions at fractional endpoints. */
+export function traceRef(ref: EdgeRef, piece: PatternPiece) {
+  return sections(ref, piece).flatMap(({ edge, from, length }, i) => [
+    ...(i ? [] : [at(edge, from)]),
+    ...edge.points.filter((_, n) => edge.lengths[n] > from + 1e-9 && edge.lengths[n] < from + length - 1e-9),
+    at(edge, from + length),
+  ]);
+}
+
 export class GraphBuilder {
   readonly data: ConstructionSize;
   constructor(
@@ -129,6 +138,7 @@ export class GraphBuilder {
       size,
       brief: {
         constructionId: spec.constructionId,
+        ...(spec.componentDesign && { componentDesign: structuredClone(spec.componentDesign) }),
         options: { ...spec.options },
         features: [...(spec.features || [])],
         closures: [...(spec.closures || [])],
@@ -168,7 +178,7 @@ export class GraphBuilder {
     b: EdgeRef,
     step: string,
     options: Partial<
-      Pick<ConstructionJoin, 'easeRatio' | 'orientation' | 'insertion' | 'overlay' | 'lane'>
+      Pick<ConstructionJoin, 'easeRatio' | 'orientation' | 'insertion' | 'overlay' | 'lane' | 'toleranceMm' | 'mechanics' | 'registerEnds'>
     > = {},
   ) {
     this.data.joins.push({ id: label, a, b, step, orientation: 'opposite', easeRatio: 1, ...options });

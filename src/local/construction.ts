@@ -26,6 +26,9 @@ import { declareNative } from './nativeGraph.ts';
 import { declareCatalog } from './catalogQuality.ts';
 import { buildExpanded, declareExpanded } from './expandedRecipes.ts';
 import { instructionAtLevel } from './skillGuide.ts';
+import { draftComponents } from './developable/draft';
+import { componentSizesSchema, type Design } from './developable/design';
+import { componentStepDiagram } from './developable/guide';
 import { buildBag } from './bags.ts';
 import { mm, numeric, pt, type Plan } from './blocks.ts';
 import { draftCatalogPattern } from './catalog.ts';
@@ -166,7 +169,7 @@ function addGrades(
   return { ...piece, gradedContours: contours };
 }
 
-function guideSteps(steps: AssemblyStep[], pieces: PatternPiece[], level: number): AssemblyStep[] {
+function guideSteps(steps: AssemblyStep[], pieces: PatternPiece[], level: number, joins?: NonNullable<UniversalPatternBundle['constructionGraph']>['sizes'][number]['joins']): AssemblyStep[] {
   return steps.map((step) => {
     const base = step.sourceInstruction || step.instruction.split('\n\nWorkshop note: ')[0];
     const instruction = instructionAtLevel(base, step.title, level);
@@ -176,9 +179,9 @@ function guideSteps(steps: AssemblyStep[], pieces: PatternPiece[], level: number
     return {
       ...illustrated,
       diagramSvg:
-        native || !step.diagramSvg
+        (joins ? componentStepDiagram(step, pieces, joins) : undefined) || (native || !step.diagramSvg
           ? buildPieceAccurateStepDiagramSvg(illustrated, pieces, level)
-          : step.diagramSvg,
+          : step.diagramSvg),
     };
   });
 }
@@ -194,13 +197,17 @@ export function updateLocalGuide(
     ...(pattern.draftSpec ? { draftSpec: { ...pattern.draftSpec, proficiencyLevel } } : {}),
     techPack: {
       ...pattern.techPack,
-      assemblySteps: guideSteps(pattern.techPack.assemblySteps, pattern.pieces, proficiencyLevel),
+      assemblySteps: guideSteps(pattern.techPack.assemblySteps, pattern.pieces, proficiencyLevel,
+        pattern.draftSpec?.componentDesign
+          ? pattern.constructionGraph?.sizes.find((size) => size.size === pattern.baseSize)?.joins
+          : undefined),
     },
   };
 }
 
 export function draftLocalPattern(input: ConfirmedDraftSpec): UniversalPatternBundle {
   const id = input.constructionId;
+  if (id === 'components') return draftComponentSizes(input);
   if (id === 'tracksuit') {
     const combined = draftTracksuit(input, draftLocalPattern);
     return updateLocalGuide(finalizeCertification(combined), input.proficiencyLevel ?? 4);
@@ -330,10 +337,55 @@ export function draftLocalPattern(input: ConfirmedDraftSpec): UniversalPatternBu
   return updateLocalGuide(certify(bundle, grades.grades, false), spec.proficiencyLevel!);
 }
 
+function componentTopology(design: Design) {
+  return JSON.stringify({
+    panels: design.panels.map(p => [p.id, p.label, p.quantity, p.mirror, p.material, p.form.kind]),
+    joins: design.joins.map(j => [j.a, j.b, j.orientation, j.mode, !!j.turningGapMm, !!j.overlay, !!j.zipperMm]),
+    finishes: design.finishes.map(f => [f.edge, f.treatment]),
+  });
+}
+
+function draftComponentSizes(input: ConfirmedDraftSpec) {
+  const base = draftComponents(input);
+  const parsed = componentSizesSchema.safeParse(input.componentSizes ?? []);
+  if (!parsed.success) throw new Error('Check the alternate component size labels and measurements.');
+  if (input.componentSizes) base.spec.componentSizes = parsed.data;
+  const other = input.gradingStyle === 'multi-size' ? parsed.data : [];
+  const labels = [base.spec.baseSize, ...other.map(s => s.label)];
+  if (new Set(labels.map(s => s.toLowerCase())).size !== labels.length)
+    throw new Error('Use a distinct name for each component size.');
+  const signatures = new Set<string>([JSON.stringify(base.bundle.pieces.map(p => p.pathD))]);
+  const topology = componentTopology(base.spec.componentDesign);
+  const sizes = new Map([[base.spec.baseSize, base]]);
+  for (const [i, item] of other.entries()) {
+    if (componentTopology(item.design) !== topology)
+      throw new Error(item.label + ' must keep the same components, copy counts, seams and finishes as the base size.');
+    const next = draftComponents({ ...input, componentDesign: item.design, baseSize: item.label });
+    const signature = JSON.stringify(next.bundle.pieces.map(p => p.pathD));
+    if (signatures.has(signature)) throw new Error('Enter distinct component dimensions for size ' + item.label + '.');
+    signatures.add(signature);
+    sizes.set(item.label, next);
+    const [dash, color] = lineStyles[i % lineStyles.length];
+    for (const [n, piece] of base.bundle.pieces.entries()) {
+      piece.gradedContours.push({
+        ...next.bundle.pieces[n].gradedContours[0],
+        strokeColor: color, dashArray: dash === 'none' ? '8 2' : dash,
+      });
+    }
+  }
+  base.bundle.availableSizes = labels;
+  return updateLocalGuide(
+    certify(base.bundle, [...sizes].map(([size, { spec }]) => ({ size, spec })), false,
+      graph => sizes.get(graph.data.size)!.declare(graph)),
+    base.spec.proficiencyLevel ?? 4,
+  );
+}
+
 function certify(
   bundle: UniversalPatternBundle,
   sizes: { size: string; spec: ConfirmedDraftSpec }[],
   catalog: boolean,
+  declare?: (graph: GraphBuilder) => void,
 ) {
   bundle.constructionGraph = { version: 1, sizes: [] };
   for (const { size, spec } of sizes) {
@@ -344,7 +396,8 @@ function certify(
       size,
     );
     try {
-      if (catalog) declareCatalog(graph, spec);
+      if (declare) declare(graph);
+      else if (catalog) declareCatalog(graph, spec);
       else if (!declareExpanded(graph, spec)) declareNative(graph, spec);
     } catch (error) {
       graph.block('Unresolved construction: ' + (error as Error).message);

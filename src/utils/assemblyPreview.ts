@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { componentAssembly } from './componentAssembly';
 import { flatSewnForm } from './flatSewnForms';
 import { sewnDetails, sewnForm, type FabricPose } from './sewnForms';
 import type { PatternPiece, UniversalPatternBundle } from '../types/pattern';
@@ -9,6 +10,13 @@ export function scaleForPattern(pieces: PatternPiece[]): number {
 
 function getAssemblyInstances(piece: PatternPiece): FabricPose[] {
   const spec3D = piece.assembly3D;
+  if (piece.geometry) return Array.from({ length: piece.cutQty }, (_, copy) => {
+    const dx = ((copy % 4) - (Math.min(piece.cutQty, 4) - 1) / 2) * 0.46;
+    const dy = Math.floor(copy / 4) * 0.42;
+    return { position: new THREE.Vector3(dx, dy + 0.72, 0),
+      rotation: new THREE.Euler(0, piece.mirror && copy % 2 ? Math.PI : 0, 0),
+      explode: new THREE.Vector3(dx * 0.5, dy * 0.35, 0.1 * (copy + 1)) };
+  });
   const instances: FabricPose[] = [];
   const radCount = THREE.MathUtils.clamp(Math.round(spec3D?.radialInstances || 1), 1, 32);
   const radRadius = spec3D?.radialRadius || 0;
@@ -70,15 +78,9 @@ function buildSculptedPieceGeometry(
   seamLineGeometry: THREE.BufferGeometry;
 } {
   const spec3D = piece.assembly3D;
-  const pts =
-    piece.verticesMm && piece.verticesMm.length >= 3
-      ? piece.verticesMm
-      : [
-          { x: 0, y: 0 },
-          { x: piece.widthMm, y: 0 },
-          { x: piece.widthMm, y: piece.heightMm },
-          { x: 0, y: piece.heightMm },
-        ];
+  const pts = piece.verticesMm;
+  if (!pts || pts.length < 3 || pts.some((p) => !Number.isFinite(p.x) || !Number.isFinite(p.y)))
+    throw new Error('This piece has no valid outline for an assembly preview.');
 
   const cx = piece.widthMm / 2;
   const cy = piece.heightMm / 2;
@@ -202,7 +204,7 @@ function buildSculptedPieceGeometry(
 }
 
 export function buildAssemblyPiece(pattern: UniversalPatternBundle, piece: PatternPiece, unit: number) {
-  const sewn = sewnForm(pattern, piece, unit) ?? flatSewnForm(pattern, piece, unit);
+  const sewn = componentAssembly(pattern, piece, unit) ?? sewnForm(pattern, piece, unit) ?? flatSewnForm(pattern, piece, unit);
   if (sewn) return sewn;
   const { x, y, z } = piece.assembly3D?.scale ?? { x: 1, y: 1, z: 1 };
   return {

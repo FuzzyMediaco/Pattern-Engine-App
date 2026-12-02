@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { componentDesignSchema, componentSizesSchema } from './developable/design';
+import { geometrySchema } from './developable/geometry';
 import type { UniversalPatternBundle } from '../types/pattern';
 import { safePreviewUrl, sanitizeDiagramSvg } from './librarySvg.ts';
 
@@ -67,6 +69,7 @@ const constructionGraph = z.object({
         size: name,
         brief: z.object({
           constructionId: safeKey.optional(),
+          componentDesign: componentDesignSchema.optional(),
           options: z.record(safeKey, z.union([z.number(), z.boolean(), text])).optional(),
           features: strings.optional(),
           closures: strings.optional(),
@@ -85,6 +88,9 @@ const constructionGraph = z.object({
               step: name,
               orientation: z.enum(['same', 'opposite']),
               easeRatio: z.number().positive().max(100),
+              toleranceMm: z.number().positive().max(1.5).optional(),
+              registerEnds: z.boolean().optional(),
+              mechanics: z.enum(['match', 'ease', 'gather', 'stretch']).optional(),
               insertion: text.optional(),
               overlay: z.enum(['b', 'both']).optional(),
               lane: label.optional(),
@@ -176,6 +182,7 @@ const assembly = z.object({
   partSummary: text.optional(),
 });
 const piece = z.object({
+  geometry: geometrySchema.optional(),
   constructionMarks: marks.optional(),
   pieceKey,
   name,
@@ -204,6 +211,8 @@ const piece = z.object({
         foldEdgeStart: point.optional(),
         foldEdgeEnd: point.optional(),
         sizeLabel: name,
+        geometry: geometrySchema.optional(),
+        darts: z.array(z.object({ tip: point, leg1: point, leg2: point })).max(64).optional(),
         dashArray: label.regex(/^(?:none|[\s\d,.]+)$/),
         strokeColor: color,
         points,
@@ -267,6 +276,8 @@ const check = z.object({
   status: z.enum(['pass', 'adjusted', 'warn']),
 });
 const spec = z.object({
+  componentDesign: componentDesignSchema.optional(),
+  componentSizes: componentSizesSchema.optional(),
   constructionId: safeKey.optional(),
   measurements: z.record(safeKey, millimetres).optional(),
   options: z.record(safeKey, z.union([z.number(), z.boolean(), label])).optional(),

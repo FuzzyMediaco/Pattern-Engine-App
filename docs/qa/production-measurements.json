@@ -1,0 +1,313 @@
+[
+  {
+    "case": "FINAL-FIT",
+    "formats": {
+      "letter": {
+        "pages": 17,
+        "measuredCutContours": 2,
+        "maxVectorDimensionsMm": 0,
+        "maxVectorOutlineMm": 0.125,
+        "maxRasterDimensionsMm": 0.075,
+        "scaleSquareMm": [
+          100,
+          100
+        ]
+      },
+      "a4": {
+        "pages": 13,
+        "measuredCutContours": 2,
+        "maxVectorDimensionsMm": 0,
+        "maxVectorOutlineMm": 0.125,
+        "maxRasterDimensionsMm": 0,
+        "scaleSquareMm": [
+          100,
+          100.005
+        ]
+      },
+      "a0": {
+        "pages": 1,
+        "measuredCutContours": 2,
+        "maxVectorDimensionsMm": 0.001,
+        "maxVectorOutlineMm": 0.125,
+        "maxRasterDimensionsMm": 0,
+        "scaleSquareMm": [
+          100,
+          100
+        ]
+      }
+    },
+    "title": "Fitted woven skirt with invisible zipper",
+    "pieces": 2,
+    "cuts": 4,
+    "maxSewnDiscrepancyMm": 0,
+    "assemblySteps": 16,
+    "yardage": "Main fabric 0.65 m",
+    "materials": [
+      {
+        "item": "Main fabric",
+        "spec": "Cotton twill",
+        "quantity": "0.65 m \u00d7 1400 mm wide"
+      }
+    ]
+  },
+  {
+    "case": "FINAL-GRADE",
+    "formats": {
+      "letter": {
+        "pages": 17,
+        "measuredCutContours": 2,
+        "maxVectorDimensionsMm": 0,
+        "maxVectorOutlineMm": 0.125,
+        "maxRasterDimensionsMm": 0.075,
+        "scaleSquareMm": [
+          100,
+          100
+        ]
+      },
+      "a4": {
+        "pages": 17,
+        "measuredCutContours": 2,
+        "maxVectorDimensionsMm": 0,
+        "maxVectorOutlineMm": 0.125,
+        "maxRasterDimensionsMm": 0,
+        "scaleSquareMm": [
+          100,
+          100.005
+        ]
+      },
+      "a0": {
+        "pages": 1,
+        "measuredCutContours": 2,
+        "maxVectorDimensionsMm": 0.001,
+        "maxVectorOutlineMm": 0.125,
+        "maxRasterDimensionsMm": 0,
+        "scaleSquareMm": [
+          100,
+          100
+        ]
+      }
+    },
+    "title": "Fitted skirt in two measured sizes",
+    "pieces": 2,
+    "cuts": 4,
+    "maxSewnDiscrepancyMm": 0,
+    "assemblySteps": 16,
+    "yardage": "Main fabric 0.65 m",
+    "materials": [
+      {
+        "item": "Main fabric",
+        "spec": "Cotton twill",
+        "quantity": "0.65 m \u00d7 1400 mm wide"
+      }
+    ]
+  },
+  {
+    "case": "FINAL-COVER",
+    "formats": {
+      "letter": {
+        "pages": 32,
+        "measuredCutContours": 13,
+        "maxVectorDimensionsMm": 0,
+        "maxVectorOutlineMm": 0.125,
+        "maxRasterDimensionsMm": 0.093,
+        "scaleSquareMm": [
+          100,
+          99.995
+        ]
+      },
+      "a4": {
+        "pages": 32,
+        "measuredCutContours": 13,
+        "maxVectorDimensionsMm": 0,
+        "maxVectorOutlineMm": 0.125,
+        "maxRasterDimensionsMm": 0.104,
+        "scaleSquareMm": [
+          100,
+          100
+        ]
+      },
+      "a0": {
+        "pages": 2,
+        "measuredCutContours": 13,
+        "maxVectorDimensionsMm": 0.001,
+        "maxVectorOutlineMm": 0.125,
+        "maxRasterDimensionsMm": 0.104,
+        "scaleSquareMm": [
+          100,
+          100
+        ]
+      }
+    },
+    "title": "Fitted elliptical equipment stand cover",
+    "pieces": 13,
+    "cuts": 13,
+    "maxSewnDiscrepancyMm": 0,
+    "assemblySteps": 37,
+    "yardage": "Main fabric 1.00 m",
+    "materials": [
+      {
+        "item": "Main fabric",
+        "spec": "Cotton canvas",
+        "quantity": "1.00 m \u00d7 1400 mm wide"
+      }
+    ]
+  },
+  {
+    "case": "FINAL-PLUSH",
+    "formats": {
+      "letter": {
+        "pages": 24,
+        "measuredCutContours": 10,
+        "maxVectorDimensionsMm": 0,
+        "maxVectorOutlineMm": 0.125,
+        "maxRasterDimensionsMm": 0.088,
+        "scaleSquareMm": [
+          100,
+          99.995
+        ]
+      },
+      "a4": {
+        "pages": 21,
+        "measuredCutContours": 10,
+        "maxVectorDimensionsMm": 0,
+        "maxVectorOutlineMm": 0.125,
+        "maxRasterDimensionsMm": 0.113,
+        "scaleSquareMm": [
+          100,
+          100.005
+        ]
+      },
+      "a0": {
+        "pages": 2,
+        "measuredCutContours": 10,
+        "maxVectorDimensionsMm": 0.001,
+        "maxVectorOutlineMm": 0.125,
+        "maxRasterDimensionsMm": 0.113,
+        "scaleSquareMm": [
+          100,
+          100
+        ]
+      }
+    },
+    "title": "Offset four-section drop cushion",
+    "pieces": 10,
+    "cuts": 10,
+    "maxSewnDiscrepancyMm": 0,
+    "assemblySteps": 26,
+    "yardage": "Main fabric 0.70 m",
+    "materials": [
+      {
+        "item": "Main fabric",
+        "spec": "Cotton fleece",
+        "quantity": "0.70 m \u00d7 1400 mm wide"
+      }
+    ]
+  },
+  {
+    "case": "FINAL-CREATURE",
+    "formats": {
+      "letter": {
+        "pages": 25,
+        "measuredCutContours": 14,
+        "maxVectorDimensionsMm": 0,
+        "maxVectorOutlineMm": 0.125,
+        "maxRasterDimensionsMm": 0.072,
+        "scaleSquareMm": [
+          100,
+          100
+        ]
+      },
+      "a4": {
+        "pages": 21,
+        "measuredCutContours": 14,
+        "maxVectorDimensionsMm": 0,
+        "maxVectorOutlineMm": 0.125,
+        "maxRasterDimensionsMm": 0.169,
+        "scaleSquareMm": [
+          100,
+          100.005
+        ]
+      },
+      "a0": {
+        "pages": 2,
+        "measuredCutContours": 14,
+        "maxVectorDimensionsMm": 0.002,
+        "maxVectorOutlineMm": 0.125,
+        "maxRasterDimensionsMm": 0.169,
+        "scaleSquareMm": [
+          100,
+          100
+        ]
+      }
+    },
+    "title": "Two-limbed stuffed creature",
+    "pieces": 14,
+    "cuts": 14,
+    "maxSewnDiscrepancyMm": 0.01,
+    "assemblySteps": 38,
+    "yardage": "Main fabric 0.65 m \u00b7 Contrast fabric 0.20 m",
+    "materials": [
+      {
+        "item": "Main fabric",
+        "spec": "Cotton fleece",
+        "quantity": "0.65 m \u00d7 1400 mm wide"
+      },
+      {
+        "item": "Contrast fabric",
+        "spec": "Contrast",
+        "quantity": "0.20 m \u00d7 1400 mm wide"
+      }
+    ]
+  },
+  {
+    "case": "FINAL-OPEN",
+    "formats": {
+      "letter": {
+        "pages": 19,
+        "measuredCutContours": 9,
+        "maxVectorDimensionsMm": 0,
+        "maxVectorOutlineMm": 0.125,
+        "maxRasterDimensionsMm": 0.13,
+        "scaleSquareMm": [
+          100,
+          99.995
+        ]
+      },
+      "a4": {
+        "pages": 17,
+        "measuredCutContours": 9,
+        "maxVectorDimensionsMm": 0,
+        "maxVectorOutlineMm": 0.125,
+        "maxRasterDimensionsMm": 0.073,
+        "scaleSquareMm": [
+          100,
+          100.005
+        ]
+      },
+      "a0": {
+        "pages": 1,
+        "measuredCutContours": 9,
+        "maxVectorDimensionsMm": 0.001,
+        "maxVectorOutlineMm": 0.125,
+        "maxRasterDimensionsMm": 0.073,
+        "scaleSquareMm": [
+          100,
+          100
+        ]
+      }
+    },
+    "title": "Tapered oval slipcover",
+    "pieces": 9,
+    "cuts": 9,
+    "maxSewnDiscrepancyMm": 0,
+    "assemblySteps": 25,
+    "yardage": "Main fabric 0.55 m",
+    "materials": [
+      {
+        "item": "Main fabric",
+        "spec": "Linen blend",
+        "quantity": "0.55 m \u00d7 1400 mm wide"
+      }
+    ]
+  }
+]

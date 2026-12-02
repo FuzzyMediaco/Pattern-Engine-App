@@ -2,6 +2,7 @@ import { jsPDF } from 'jspdf';
 import { requireExportable } from './exportReadiness';
 import { techPackLayoutPanels } from './techPackLayout';
 import { stitchMarksPath } from './stitchMarks';
+import { loftCircumferenceLoss } from '../local/developable/loft';
 import { safePreviewUrl, sanitizeDiagramSvg } from '../local/librarySvg';
 import type { ConstructionMark, PaperFormat, PatternPiece, Point2D, UniversalPatternBundle } from '../types/pattern';
 
@@ -270,7 +271,7 @@ export function pieceDrawing(piece: PatternPiece, options: PrintOptions): string
   const size = Math.max(1.5, Math.min(4, piece.widthMm * 1.6 / Math.max(piece.name.length, label.length)));
   result.push(`<g text-anchor="middle" fill="${ink}" font-family="sans-serif" font-size="${size}">
     <text x="${piece.widthMm / 2}" y="${piece.heightMm / 2}" font-weight="bold">${xml(piece.name)}</text>
-    <text x="${piece.widthMm / 2}" y="${piece.heightMm / 2 + size * 1.4}">${xml(label)}</text></g>`);
+    <text x="${piece.widthMm / 2}" y="${piece.heightMm / 2 + size * 1.4}">${xml(label)}</text>${piece.geometry ? `<text x="${piece.widthMm/2}" y="${piece.heightMm/2 + size * 2.8}">${xml(piece.pieceKey)} · ${piece.widthMm.toFixed(1)} × ${piece.heightMm.toFixed(1)} mm stitch</text>` : ''}</g>`);
   return result.join('');
 }
 
@@ -557,6 +558,30 @@ export async function exportTechPackPdf(pattern: UniversalPatternBundle) {
     }
   }
   if (picture && pattern.finishedPreviewCaption) write(pattern.finishedPreviewCaption, 9);
+
+  const design = pattern.draftSpec?.componentDesign;
+  if (design?.fit) {
+    heading('Measurements and ease');
+    const sizes = [{ label: pattern.baseSize, design }, ...(pattern.draftSpec?.componentSizes ?? [])];
+    for (const size of sizes) {
+      const fit = size.design.fit;
+      if (!fit || !pattern.availableSizes.includes(size.label)) continue;
+      write(`${size.label}: confirmed body waist ${fit.bodyWaist} mm and hip ${fit.bodyHip} mm. Wearing ease adds ${fit.waistEase} mm at the waist and ${fit.hipEase} mm at the hip.`);
+      write(`Finished waist ${fit.bodyWaist + fit.waistEase} mm, hip ${fit.bodyHip + fit.hipEase} mm, length ${fit.length} mm. Measure the hip ${fit.hipDrop} mm below the waist. Use an invisible zipper with ${fit.zipper} mm of usable teeth.`);
+    }
+    write('Check ease, the hip depth, and access through the zipper in a sample before cutting the final fabric.', 9);
+  }
+  if (design?.lofts?.length) {
+    heading('Measured cross-sections');
+    for (const loft of design.lofts) {
+      const losses = loftCircumferenceLoss(loft);
+      for (const [i, station] of loft.stations.entries()) {
+        write(`Section ${i + 1} at ${station.height} mm: ${station.width} × ${station.depth} mm. Center offset ${station.across} mm across and ${station.forward} mm forward. Sewn perimeter ${Math.round(losses[i].measuredMm)} mm.`, 9);
+      }
+      write(`The sewn perimeter is up to ${Math.max(...losses.map(s => s.differencePercent)).toFixed(1)}% shorter than the smooth ellipse. Check clearance and shape in a sample.`, 9);
+    }
+  }
+  if (design?.fit || design?.lofts?.length) write('Validation level: computationally checked. Physical sample pending.', 9);
 
   heading('Materials and notions');
   write(pattern.techPack.fabricSummary);
