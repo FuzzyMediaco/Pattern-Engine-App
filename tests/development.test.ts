@@ -36,6 +36,15 @@ test('loft unrolling preserves all three measured triangle sides and controls ta
   assert.throws(()=>unfoldLoft(bad,0),/height|rise/);
 });
 
+test('component intake names measured designs and does not turn finished waist into a body measurement',()=>{
+  const plush=buildIntakeSpec('components','cross-section plush','mm');
+  assert.equal(plush.objectName,'Measured cross-section plush');
+  const garment=buildIntakeSpec('components','fitted skirt, finished waist 860 mm, body hip 108 cm','mm');
+  assert.equal(garment.componentDesign?.fit?.bodyWaist,760);
+  assert.equal(garment.componentDesign?.fit?.bodyHip,1080);
+  assert.equal(garment.componentDesign?.fit?.confirmed,false);
+});
+
 test('fitted skirt keeps body measurements and ease separate from the folded dart and usable zipper',()=>{
   const draft=draftLocalPattern({...spec,componentDesign:fittedSkirt(tape)});
   assert.deepEqual(exportBlockers(draft),[]);

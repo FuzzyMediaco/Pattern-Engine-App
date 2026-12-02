@@ -38,7 +38,7 @@ def verify(page, target, out, label, width):
     study.get_by_role('button', name='Back to assembly', exact=True).click()
     nav.get_by_role('button', name='Library & QA').click()
     page.get_by_role('button', name='Save project', exact=True).click()
-    saved = page.get_by_role('button', name='Open Cross-section plush', exact=False).first
+    saved = page.get_by_role('button', name='Open Measured cross-section plush', exact=False).first
     saved.wait_for()
     page.reload(wait_until='domcontentloaded')
     nav.get_by_role('button', name='Library & QA').click()

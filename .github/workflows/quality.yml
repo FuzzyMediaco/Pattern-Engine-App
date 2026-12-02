@@ -59,6 +59,7 @@ jobs:
         run: |
           npm run build
           python scripts/component-preview-check.py dist/Pattern-Engine.html --out artifacts/component-lab/ui
+          python scripts/production-browser-check.py dist/Pattern-Engine.html --out artifacts/production-lab/ui
       - name: Verify the component designs at true scale in three paper formats
         run: |
           for paper in letter a4 a0; do

@@ -141,7 +141,7 @@ function PatternEngineStudio() {
         const preview = renderAssemblyPreview(pattern);
         if (preview) {
           pattern.finishedPreviewImageUrl = preview;
-          pattern.finishedPreviewCaption = 'Assembly preview from the drafted pieces.';
+          pattern.finishedPreviewCaption = 'Approximate assembly based on the drafted pieces.';
         }
       }
       controller.signal.throwIfAborted();

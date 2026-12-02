@@ -561,10 +561,14 @@ export async function exportTechPackPdf(pattern: UniversalPatternBundle) {
 
   const design = pattern.draftSpec?.componentDesign;
   if (design?.fit) {
-    const fit = design.fit;
     heading('Measurements and ease');
-    write(`Confirmed body waist ${fit.bodyWaist} mm and hip ${fit.bodyHip} mm. Wearing ease adds ${fit.waistEase} mm at the waist and ${fit.hipEase} mm at the hip.`);
-    write(`Finished waist ${fit.bodyWaist + fit.waistEase} mm, hip ${fit.bodyHip + fit.hipEase} mm, length ${fit.length} mm. Measure the hip ${fit.hipDrop} mm below the waist. Use an invisible zipper with ${fit.zipper} mm of usable teeth.`);
+    const sizes = [{ label: pattern.baseSize, design }, ...(pattern.draftSpec?.componentSizes ?? [])];
+    for (const size of sizes) {
+      const fit = size.design.fit;
+      if (!fit || !pattern.availableSizes.includes(size.label)) continue;
+      write(`${size.label}: confirmed body waist ${fit.bodyWaist} mm and hip ${fit.bodyHip} mm. Wearing ease adds ${fit.waistEase} mm at the waist and ${fit.hipEase} mm at the hip.`);
+      write(`Finished waist ${fit.bodyWaist + fit.waistEase} mm, hip ${fit.bodyHip + fit.hipEase} mm, length ${fit.length} mm. Measure the hip ${fit.hipDrop} mm below the waist. Use an invisible zipper with ${fit.zipper} mm of usable teeth.`);
+    }
     write('Check ease, the hip depth, and access through the zipper in a sample before cutting the final fabric.', 9);
   }
   if (design?.lofts?.length) {

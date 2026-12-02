@@ -1,5 +1,5 @@
 import { fittedSkirt } from './developable/fit';
-import { starterDesign } from './developable/starters';
+import { starterDesign, starterNames, type Starter } from './developable/starters';
 import { expandedDetails, matchExpanded } from './expandedInfo';
 import type {
   ConfirmedDraftSpec,
@@ -358,13 +358,17 @@ export function buildIntakeSpec(
       : catalog
         ? `Pattern scale ${options.size ?? catalog.options.find((o) => o.key === 'size')?.value ?? 100}%`
         : `${formatLength(sizes.width, units)} wide × ${formatLength(sizes.height, units)} high${sizes.depth ? ` × ${formatLength(sizes.depth, units)} deep` : ''}`;
-  let componentDesign = id === 'components' ? structuredClone(prior?.componentDesign ?? starterDesign(
-    /fitted (?:pencil )?skirt/i.test(text) ? 'fitted' : /branched stuffed (?:creature|animal)/i.test(text) ? 'creature' : /cross[- ]section plush/i.test(text) ? 'stuffed' : /cross[- ]section cover/i.test(text) ? 'loft' : /stuffed ellipsoid/i.test(text) ? 'pod' : /fitted rounded cover/i.test(text) ? 'box' : /single bound panel/i.test(text) ? 'flat' : 'cover',
-  )) : undefined;
+  const starter = id === 'components' ? (Object.entries({
+    fitted: /fitted (?:pencil )?skirt/i, creature: /branched stuffed (?:creature|animal)/i,
+    stuffed: /cross[- ]section plush/i, loft: /cross[- ]section cover/i, pod: /stuffed ellipsoid/i,
+    box: /fitted rounded cover/i, flat: /single bound panel/i, cover: /tapered cover/i,
+  }) as [Starter,RegExp][]).find(([,pattern])=>pattern.test(text))?.[0] : undefined;
+  let componentDesign = id === 'components'
+    ? structuredClone(prior?.componentDesign ?? starterDesign(starter ?? 'cover')) : undefined;
   if (componentDesign?.fit) {
     const fit={...componentDesign.fit};
     for (const [key,names] of [
-      ['bodyWaist','(?:body )?waist'], ['bodyHip','(?:body )?hips?'], ['hipDrop','hip drop|waist to hip'],
+      ['bodyWaist','(?<!finished )(?:body )?waist'], ['bodyHip','(?<!finished )(?:body )?hips?'], ['hipDrop','hip drop|waist to hip'],
       ['length','skirt length|finished length'], ['zipper','zipper length|zip length'],
       ['waistEase','waist ease'], ['hipEase','hip ease'],
     ] as const) {
@@ -401,7 +405,7 @@ export function buildIntakeSpec(
     ...prior,
     constructionId: id,
     ...(componentDesign && { componentDesign }),
-    objectName: prior?.objectName || title,
+    objectName: prior?.objectName || (starter ? starterNames[starter] : title),
     category: def.category,
     subSilhouette: def.description,
     primaryColor: text.match(colorWords)?.[1] || prior?.primaryColor || 'Natural',

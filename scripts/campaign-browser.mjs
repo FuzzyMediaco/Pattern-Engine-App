@@ -111,7 +111,7 @@ globalThis.campaign = {
     const preview = renderAssemblyPreview(current);
     if (preview) {
       current.finishedPreviewImageUrl = preview;
-      current.finishedPreviewCaption = 'Assembly preview from the drafted pieces.';
+      current.finishedPreviewCaption = 'Approximate assembly based on the drafted pieces.';
     }
     const report = metrics(current);
     report.guideRewrites = measureGuideLevels(current);
