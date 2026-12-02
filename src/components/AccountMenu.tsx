@@ -63,6 +63,42 @@ function OwnerPanel(){
   </section>;
 }
 
+function PasswordForm(){
+  const {apply}=useAccountControls();
+  const [busy,setBusy]=useState(false),[error,setError]=useState('');
+  const inFlight=useRef(false);
+  async function submit(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();
+    if(inFlight.current)return;
+    const form=event.currentTarget;
+    const data=new FormData(form);
+    const currentPassword=String(data.get('currentPassword')??'');
+    const newPassword=String(data.get('newPassword')??'');
+    if(newPassword!==data.get('confirmPassword')){
+      setError('The new passwords do not match.');return;
+    }
+    inFlight.current=true;setBusy(true);setError('');
+    try{
+      const updated=await accountRequest<StudioSession>('password',{currentPassword,newPassword});
+      if(updated.account)throw Error('Could not confirm the password change. Try signing in again.');
+      form.reset();
+      apply(updated,'Password updated. Sign in with your new password.');
+    }catch(error){setError(errorText(error));}
+    finally{inFlight.current=false;setBusy(false);}
+  }
+  return <details className="account-password">
+    <summary className="account-link">Change password</summary>
+    <form className="account-form" onSubmit={submit}>
+      <label>Current password<input name="currentPassword" type="password" autoComplete="current-password" required minLength={10} maxLength={128}/></label>
+      <label>New password<input name="newPassword" type="password" autoComplete="new-password" required minLength={10} maxLength={128}/></label>
+      <label>Confirm new password<input name="confirmPassword" type="password" autoComplete="new-password" required minLength={10} maxLength={128}/></label>
+      <p className="account-muted">Use 10 to 128 characters. Changing your password signs you out on all devices.</p>
+      {error&&<p role="alert" className="account-error">{error}</p>}
+      <button className="account-primary" type="submit" disabled={busy}>{busy?'Updating…':'Update password'}</button>
+    </form>
+  </details>;
+}
+
 function AccountDialog({close}:{close:()=>void}){
   const {session,apply}=useAccountControls(),account=session.account!;
   const ref=useRef<HTMLDialogElement>(null);
@@ -113,7 +149,10 @@ function AccountDialog({close}:{close:()=>void}){
       {account.plans.length>0&&session.checkoutAvailable&&<button className="account-secondary" disabled={Boolean(busy)} onClick={()=>void change('portal')}>Manage billing</button>}
     </section>}
     {error&&<p role="alert" className="account-error">{error}</p>}
-    <footer><button className="account-link" disabled={Boolean(busy)} onClick={()=>void change('logout')}>{busy==='logout'?'Signing out…':'Sign out'}</button></footer>
+    <footer>
+      <PasswordForm/>
+      <button className="account-link" disabled={Boolean(busy)} onClick={()=>void change('logout')}>{busy==='logout'?'Signing out…':'Sign out'}</button>
+    </footer>
   </dialog>,document.body);
 }
 

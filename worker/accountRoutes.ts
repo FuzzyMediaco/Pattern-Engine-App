@@ -20,8 +20,11 @@ export interface CommercialEnv extends AccountEnv {
 
 export const accountCookie='__Host-pe_studio';
 const cookieSettings='Path=/; Secure; HttpOnly; SameSite=Lax';
+const clearSessionCookie=accountCookie+'=; '+cookieSettings+'; Max-Age=0';
 const emailSchema=z.string().trim().toLowerCase().email().max(254);
-const signUp=z.object({email:emailSchema,password:z.string().min(10).max(128),ownerClaim:z.string().optional()}).strict();
+const passwordSchema=z.string().min(10).max(128);
+const signUp=z.object({email:emailSchema,password:passwordSchema,ownerClaim:z.string().optional()}).strict();
+const passwordChange=z.object({currentPassword:passwordSchema,newPassword:passwordSchema}).strict();
 const grant=z.object({email:emailSchema,enabled:z.boolean()}).strict();
 export const accountJson=(value:unknown,status=200,cookie?:string)=>Response.json(value,{status,headers:{
   'Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff', ...(cookie && {'Set-Cookie':cookie}),
@@ -83,14 +86,15 @@ export async function accountRoute(request:Request,url:URL,env:CommercialEnv,bud
   const key=await sessionDigest(request);
   if(route==='logout'&&write) {
     if(key)await budget.revokeSession(key);
-    return session(null,undefined,accountCookie+'=; '+cookieSettings+'; Max-Age=0');
+    return session(null,undefined,clearSessionCookie);
   }
+  const address=request.headers.get('CF-Connecting-IP')??'unknown';
+  const allowAttempt=async (email:string)=>budget.accountAttempt(await digest(address),await digest(email));
   if((route==='login'||route==='signup')&&write) {
     const input=signUp.safeParse(await smallJson(request));
     if(!input.success)return accountJson({error:'Enter an email address and a password of 10 to 128 characters.'},400);
     const {email,password,ownerClaim}=input.data;
-    const address=request.headers.get('CF-Connecting-IP')??'unknown';
-    if(!await budget.accountAttempt(await digest(address),await digest(email)))
+    if(!await allowAttempt(email))
       return accountJson({error:'Too many sign-in attempts. Try again in 15 minutes.'},429);
     const result=await budget.signIn(route,email,password,ownerClaim);
     if(!result)return accountJson({error:route==='signup'
@@ -100,7 +104,19 @@ export async function accountRoute(request:Request,url:URL,env:CommercialEnv,bud
     return session(result.summary,result.workspaceId,accountCookie+'='+result.token+'; '+cookieSettings+'; Max-Age=2592000');
   }
   const member=key?await budget.member(key):null;
-  if(!member)return accountJson({error:'Sign in to Pattern Engine first.'},401);
+  if(!key || !member)return accountJson({error:'Sign in to Pattern Engine first.'},401);
+  if(route==='password'&&write) {
+    const input=passwordChange.safeParse(await smallJson(request));
+    if(!input.success) return accountJson({error:'Enter your current password and a new password of 10 to 128 characters.'},400);
+    const {currentPassword,newPassword}=input.data;
+    if(currentPassword===newPassword) return accountJson({error:'Choose a new password that differs from your current password.'},400);
+    if(!await allowAttempt(member.identity.email))
+      return accountJson({error:'Too many password attempts. Try again in 15 minutes.'},429);
+    const result=await budget.changePassword(key,currentPassword,newPassword);
+    if(result==='incorrect-password') return accountJson({error:'The current password is incorrect.'},400);
+    if(result==='signed-out') return accountJson({error:'Sign in to Pattern Engine first.'},401);
+    return session(null,undefined,clearSessionCookie);
+  }
   if(route==='admin'&&read || route==='admin/complimentary'&&write) {
     if(member.identity.role!=='owner')return accountJson({error:'Owner access is required.'},403);
     if(write) {

@@ -9,6 +9,10 @@ interface SqlStorage {
     toArray():Record<string,SqlStorageValue>[];
   };
 }
+interface AccountStorage {
+  sql:SqlStorage;
+  transactionSync<T>(callback:()=>T):T;
+}
 
 const iterations=100_000;
 const sessionMs=30*24*60*60*1000;
@@ -82,9 +86,13 @@ export function equalsSecret(a:string,b:string) {
   return difference===0;
 }
 
-function newSession(sql:SqlStorage,id:string,tokenHash:string,now:number) {
+function newSession(sql:SqlStorage,id:string,verifiedHash:string,tokenHash:string,now:number) {
   sql.exec('DELETE FROM studio_sessions WHERE expires <= ?',now);
-  sql.exec('INSERT INTO studio_sessions VALUES (?,?,?)',tokenHash,id,now+sessionMs);
+  // Password derivation yields to other requests. Issue a session only if
+  // the account still has the password hash that this request verified.
+  return sql.exec(`INSERT INTO studio_sessions (token,account_id,expires)
+    SELECT ?,id,? FROM studio_accounts WHERE id=? AND password_hash=? RETURNING token`,
+    tokenHash,now+sessionMs,id,verifiedHash).toArray().length>0;
 }
 export async function credentials(sql:SqlStorage,env:AccountEnv,mode:'signup'|'login',email:string,password:string,ownerClaim?:string) {
   if (!accountConfigured(env)) return null;
@@ -95,23 +103,49 @@ export async function credentials(sql:SqlStorage,env:AccountEnv,mode:'signup'|'l
   const token=random(32), tokenHash=await digest(token), now=Date.now();
   if(mode==='login') {
     if(!found||!equalsSecret(hash,String(found.password_hash))) return null;
-    newSession(sql,String(found.id),tokenHash,now);
+    if(!newSession(sql,String(found.id),hash,tokenHash,now)) return null;
     return {identity:account(found),token};
   }
   if(found || (isOwner && (!(env.ACCOUNT_OWNER_CLAIM && env.ACCOUNT_OWNER_CLAIM.length>=32) ||
       !equalsSecret(env.ACCOUNT_OWNER_CLAIM,ownerClaim??'')))) return null;
   const id=crypto.randomUUID(),role=isOwner?'owner':'member';
   const inserted=sql.exec(`INSERT OR IGNORE INTO studio_accounts VALUES(?,?,?,?,?,0,?) RETURNING id`,id,email,salt,hash,role,now).toArray()[0];
-  if(!inserted) return null;
-  newSession(sql,id,tokenHash,now);
+  if(!inserted || !newSession(sql,id,hash,tokenHash,now)) return null;
   return {identity:{id,email,role,complimentary:false} as AccountRecord,token};
 }
 
-export function sessionAccount(sql:SqlStorage,hash:string) {
-  const row=sql.exec(`SELECT studio_accounts.* FROM studio_sessions JOIN studio_accounts ON studio_accounts.id=account_id
+function sessionRow(sql:SqlStorage,hash:string) {
+  return sql.exec(`SELECT studio_accounts.* FROM studio_sessions JOIN studio_accounts ON studio_accounts.id=account_id
     WHERE token=? AND expires>?`,hash,Date.now()).toArray()[0];
+}
+export function sessionAccount(sql:SqlStorage,hash:string) {
+  const row=sessionRow(sql,hash);
   return row?account(row):null;
 }
+
+export async function changePassword(storage:AccountStorage,env:AccountEnv,
+  sessionHash:string,currentPassword:string,newPassword:string) {
+  const {sql}=storage;
+  if(!accountConfigured(env)) return 'signed-out';
+  const row=sessionRow(sql,sessionHash);
+  if(!row) return 'signed-out';
+  const id=String(row.id);
+  const previousHash=String(row.password_hash);
+  const confirmedHash=await passwordHash(currentPassword,String(row.salt),env.ACCOUNT_SECRET!);
+  if(!equalsSecret(confirmedHash,previousHash)) return 'incorrect-password';
+  const salt=random(16);
+  const hash=await passwordHash(newPassword,salt,env.ACCOUNT_SECRET!);
+
+  return storage.transactionSync(()=>{
+    const updated=sql.exec(`UPDATE studio_accounts SET salt=?,password_hash=? WHERE id=? AND password_hash=?
+      AND EXISTS (SELECT 1 FROM studio_sessions WHERE token=? AND account_id=studio_accounts.id AND expires>?)
+      RETURNING id`,salt,hash,id,previousHash,sessionHash,Date.now()).toArray();
+    if(!updated.length) return 'signed-out';
+    sql.exec('DELETE FROM studio_sessions WHERE account_id=?',id);
+    return 'changed';
+  });
+}
+
 export function accountSummary(sql:SqlStorage,who:AccountRecord):StudioAccount {
   const now=Date.now();
   const plans=sql.exec(`SELECT plan_id FROM (

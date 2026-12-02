@@ -47,6 +47,8 @@
 .account-search{align-items:end}
 .account-search label{flex:1;min-width:0}
 .account-dialog footer{border-top:1px solid var(--mauve-border);margin-top:20px;padding-top:15px}
+.account-password{margin-bottom:14px}
+.account-password>.account-link{display:list-item}
 .account-entry :focus-visible,.account-dialog :focus-visible,.account-launch:focus-visible{outline:2px solid var(--mauve-accent);outline-offset:3px}
 @media(max-width:640px){
  .account-launch{padding:6px;min-width:34px;justify-content:center}.account-launch span{display:none}

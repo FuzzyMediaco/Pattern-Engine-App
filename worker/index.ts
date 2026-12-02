@@ -118,7 +118,7 @@ export default {
     const commerce=url.pathname.startsWith('/api/account/') || url.pathname==='/api/billing/webhook';
     if (production && commerce) {
       const result=await commercialGateway(request,env.PRIVATE_DESIGN,env.STUDIO_CUSTOM_ORIGIN);
-      if (publicAccount && result.ok && /^\/api\/account\/(?:session|login|signup|logout)$/.test(url.pathname)) {
+      if (publicAccount && result.ok && /^\/api\/account\/(?:session|login|signup|logout|password)$/.test(url.pathname)) {
         const body=await result.json() as Record<string,unknown>;
         return new Response(JSON.stringify({...body,required:true}),{status:result.status,headers:result.headers});
       }

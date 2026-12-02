@@ -3,7 +3,7 @@ import { DurableObject } from 'cloudflare:workers';
 import {trialLimitMicroUsd} from './externalTrial';
 import type {PlanId} from '../src/ai/plans';
 import type {StripeBillingEvent} from './stripeBilling';
-import {initializeAccounts,accountSummary,credentials,ownerDashboard,sessionAccount,accountBudgetLane,billingCustomer,saveBillingCustomer,checkoutAttempt,recordBilling,type AccountEnv,type AccountUsage} from './accounts';
+import {initializeAccounts,accountSummary,credentials,changePassword,ownerDashboard,sessionAccount,accountBudgetLane,billingCustomer,saveBillingCustomer,checkoutAttempt,recordBilling,type AccountEnv,type AccountUsage} from './accounts';
 
 export const dailyNeurons = 50_000;
 // At $0.011 per 1,000 neurons this is at most $19.80 in model
@@ -87,6 +87,9 @@ export class InferenceBudget extends DurableObject {
   async signIn(mode:'signup'|'login',email:string,password:string,claim?:string) {
     const created=await credentials(this.sql,this.env as AccountEnv,mode,email,password,claim);
     return created?{summary:accountSummary(this.sql,created.identity),token:created.token,workspaceId:created.identity.id}:null;
+  }
+  async changePassword(digest:string,currentPassword:string,newPassword:string) {
+    return changePassword(this.ctx.storage,this.env as AccountEnv,digest,currentPassword,newPassword);
   }
   member(digest:string) {
     const identity=sessionAccount(this.sql,digest);
