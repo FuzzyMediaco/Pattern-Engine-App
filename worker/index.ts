@@ -1,4 +1,7 @@
-import {forwardProviderRequest, isProductionStudio, productionProviderStatus} from './providerGateway';
+import {commercialGateway, forwardProviderRequest, isProductionStudio, productionProviderStatus} from './providerGateway';
+import {accountRoute,billingWebhook,sessionDigest,type CommercialEnv} from './accountRoutes';
+import {accountConfigured} from './accounts';
+import {findPlan} from '../src/ai/plans';
 import {transcribeVoice} from './transcription';
 import {digest,reviewOwner,reviewHash} from './reviewTicket';
 import {SilhouetteConflict} from '../src/ai/plushSilhouette';
@@ -18,7 +21,7 @@ import { explicitBriefChecks, preservePreviousChecks } from '../src/ai/briefCons
 import { buildCloudSpec, checkBrief, checkRevisionPlausibility, normalizeSectionHeights, reconcileAppendageDirections, reconcileAttachmentBanks, reconcileEyePair, restoreConfirmedDimensions, restoreUnrequestedBodyDimensions, reconcileExplicitChoices, reconcilePolygonCorners } from '../src/ai/compile';
 
 export { InferenceBudget };
-interface Env extends ExternalTrialEnv {
+interface Env extends ExternalTrialEnv, CommercialEnv {
   PRIVATE_DESIGN?: Fetcher;
   STUDIO_CUSTOM_ORIGIN?: string;
   OPENAI_API_KEY?: string;
@@ -74,36 +77,56 @@ export default {
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
     const cloudflare = env.AI_SPEND_CAP_ENABLED === 'true' && Boolean(env.AI && env.AI_BUDGET);
     const production = isProductionStudio(url,env.STUDIO_CUSTOM_ORIGIN);
+    const publicAccount=production && env.ACCOUNT_REQUIRED==='true';
+    const commerce=url.pathname.startsWith('/api/account/') || url.pathname==='/api/billing/webhook';
+    if (production && commerce) {
+      const result=await commercialGateway(request,env.PRIVATE_DESIGN,env.STUDIO_CUSTOM_ORIGIN);
+      if (publicAccount && result.ok && /^\/api\/account\/(?:session|login|signup|logout)$/.test(url.pathname)) {
+        const body=await result.json() as Record<string,unknown>;
+        return new Response(JSON.stringify({...body,required:true}),{status:result.status,headers:result.headers});
+      }
+      return result;
+    }
     if (production && url.pathname === '/api/design/status' && request.method === 'GET')
-      return productionProviderStatus(request,env.PRIVATE_DESIGN,cloudflare,env.STUDIO_CUSTOM_ORIGIN);
+      return productionProviderStatus(request,env.PRIVATE_DESIGN,cloudflare&&!publicAccount,env.STUDIO_CUSTOM_ORIGIN,publicAccount);
     if (production && url.pathname === '/api/design/trial-budget' && request.method === 'GET')
-      return forwardProviderRequest(request,env.PRIVATE_DESIGN,'/api/design/trial-budget',env.STUDIO_CUSTOM_ORIGIN);
+      return publicAccount ? json({error:'Unavailable.'},404) :
+        forwardProviderRequest(request,env.PRIVATE_DESIGN,'/api/design/trial-budget',env.STUDIO_CUSTOM_ORIGIN);
     if (production && url.pathname === '/api/design/transcribe' && request.method === 'POST')
-      return forwardProviderRequest(request,env.PRIVATE_DESIGN,'/api/design/transcribe',env.STUDIO_CUSTOM_ORIGIN);
+      return forwardProviderRequest(request,env.PRIVATE_DESIGN,'/api/design/transcribe',env.STUDIO_CUSTOM_ORIGIN,undefined,publicAccount);
     const available = {
       openai: Boolean(env.OPENAI_API_KEY),
       anthropic: Boolean(env.ANTHROPIC_API_KEY),
     };
     const opening = trialOpening(url,env.EXTERNAL_AI_TRIAL_CARRYOVER);
+    const budget=env.AI_BUDGET.getByName('pattern-engine-inference');
+    if(url.pathname.startsWith('/api/account/')) return accountRoute(request,url,env,budget);
+    if(url.pathname==='/api/billing/webhook') return billingWebhook(request,env,budget);
     const trialAvailable = Boolean(opening !== undefined && env.AI_BUDGET && externalTrialConfigured(env) && (available.openai || available.anthropic));
     const trialAccess = trialAvailable && await externalTrialAuthorized(request,env);
+    const session=accountConfigured(env)?await sessionDigest(request):undefined;
+    const account=session?await budget.member(session):null;
+    const canUseProvider=(id:'openai'|'anthropic')=>Boolean(account && (account.identity.role==='owner' || account.identity.complimentary ||
+      account.summary.plans.some(plan=>findPlan(plan)?.provider===id)));
     if (url.pathname==='/api/design/trial-budget' && request.method==='GET') {
       if (!opening || !env.AI_BUDGET || !(await trialPassMatches(request,env))) return json({error:'Unavailable.'},404);
-      const budget=env.AI_BUDGET.getByName('pattern-engine-inference');
       const inferenceEnabled=trialAvailable && (available.openai && !billingPaused(env,'openai') || available.anthropic && !billingPaused(env,'anthropic'));
       return json({...await budget.inspectExternal(opening),inferenceEnabled});
     }
     if (url.pathname === '/api/design/status' && request.method === 'GET') {
-      const unlocked = (['openai','anthropic'] as const).filter(id => trialAccess && available[id]);
+      const unlocked = (['openai','anthropic'] as const).filter(id => trialAvailable && available[id] && (trialAccess || canUseProvider(id)));
       const pausedProviders = unlocked.filter(id => billingPaused(env,id));
       const providers = [...(cloudflare ? ['cloudflare'] : []),...unlocked.filter(id => !pausedProviders.includes(id))];
       if (!providers.length && !trialAvailable) return json({enabled:false});
       return json({enabled:providers.length>0,providers,trialAvailable,...(unlocked.includes('openai') && !billingPaused(env,'openai') ? {transcriptionAvailable:true} : {}),...(pausedProviders.length ? {pausedProviders} : {})});
     }
     if(url.pathname==='/api/design/transcribe' && request.method==='POST'){
-      if(!trialAccess)return json({error:'Unlock the owner trial to transcribe a recording.'},403);
+      if(!trialAvailable || !(trialAccess || canUseProvider('openai')))return json({error:'OpenAI access is required to transcribe a recording.'},403);
       if(!env.OPENAI_API_KEY||billingPaused(env,'openai'))return json({error:'OpenAI transcription is unavailable for this trial.'},503);
-      try {return json(await transcribeVoice(request,env.OPENAI_API_KEY,env.AI_BUDGET.getByName('pattern-engine-inference'),opening??null));}
+      try {return json(await transcribeVoice(request,env.OPENAI_API_KEY,{
+        reserveExternal: (amount,receipt)=>budget.reserveExternal(amount,receipt,account && !trialAccess?{accountId:account.identity.id,provider:'openai'}:undefined),
+        settleExternal: (id,amount)=>budget.settleExternal(id,amount),
+      },opening??null));}
       catch(error){return error instanceof ExternalTrialError?json({error:error.message},error.status):json({error:'OpenAI transcription was interrupted.'},502);}
     }
     if (url.pathname !== '/api/design' || request.method !== 'POST') return json({error:'Route unavailable.'},404);
@@ -113,9 +136,10 @@ export default {
         throw new RequestError(403, 'Use the Pattern Engine workspace to submit a design.');
       const data = await parseBody(request);
       const provider = data.provider ?? 'cloudflare';
-      if (production && provider !== 'cloudflare') return forwardProviderRequest(request,env.PRIVATE_DESIGN,'/api/design',env.STUDIO_CUSTOM_ORIGIN,data);
-      if (provider !== 'cloudflare' && !trialAccess)
-        throw new RequestError(403,'Unlock the private provider trial to use this model.');
+      if (production && provider !== 'cloudflare') return forwardProviderRequest(request,env.PRIVATE_DESIGN,'/api/design',env.STUDIO_CUSTOM_ORIGIN,data,publicAccount);
+      if (publicAccount) throw new RequestError(403,'Choose a provider available to your account.');
+      if (provider !== 'cloudflare' && !(trialAvailable && (trialAccess || canUseProvider(provider))))
+        throw new RequestError(403,'Sign in with access to this provider.');
       if (provider === 'cloudflare' ? !cloudflare : !available[provider])
         throw new RequestError(503,'The selected provider is unavailable.');
       if (provider !== 'cloudflare' && billingPaused(env,provider))
@@ -123,7 +147,6 @@ export default {
       // Worker IP is a rate key. The quota database receives a daily pseudonym only.
       const address = request.headers.get('CF-Connecting-IP') ?? 'unknown';
       const owner = await digest(new Date().toISOString().slice(0,10) + ':' + address);
-      const budget = env.AI_BUDGET.getByName('pattern-engine-inference');
       const reserve = async (neurons: number) => {
         if (request.signal.aborted) throw new RequestError(408, 'The design request was canceled.');
         const date = Math.floor(Date.now()/86_400_000);
@@ -140,7 +163,8 @@ export default {
         const attempt = (description:string) => callExternalModel({
           provider,key:provider==='openai' ? env.OPENAI_API_KEY! : env.ANTHROPIC_API_KEY!,
           anthropicWorkspaceId:env.ANTHROPIC_WORKSPACE_ID,
-          signal:request.signal,reserve:(id,max)=>reserveExternalTrial(budget,id,max,opening ?? null),observe,
+          signal:request.signal,reserve:(id,max)=>reserveExternalTrial(budget,id,max,opening ?? null,
+            account && !trialAccess?{accountId:account.identity.id,provider}:undefined),observe,
         },schema,{system:description,text:prompt.text},images,Math.max(1500,maximum));
         try {
           return await attempt(prompt.system);
@@ -153,7 +177,8 @@ export default {
       const modelName = (model:Model) => provider==='cloudflare' ? model.id : externalModels[provider];
       // Bind tickets to the original provider and origin of the review, even
       // if two services produce byte-for-byte identical construction plans.
-      const ticketOwner = await reviewOwner(url.origin,provider,owner,trialAccess ? env.EXTERNAL_AI_TRIAL_TOKEN : undefined);
+      const ticketOwner = await reviewOwner(url.origin,provider,owner,trialAccess ? env.EXTERNAL_AI_TRIAL_TOKEN : undefined,
+        account?.identity.id);
 
       if (data.stage==='guide') {
         const result=await run(models.routine,stepAnswerSchema,{

@@ -19,7 +19,8 @@
   },
   "vars": {
     "AI_SPEND_CAP_ENABLED": "false",
-    "EXTERNAL_AI_TRIAL_ENABLED": "false"
+    "EXTERNAL_AI_TRIAL_ENABLED": "false",
+    "ACCOUNT_REQUIRED": "true"
   },
   "durable_objects": {
     "bindings": [

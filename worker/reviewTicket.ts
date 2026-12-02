@@ -19,8 +19,8 @@ export function reviewHash(proposal:Proposal,locks:SavedDesign['locks']){
 /** Called after endpoint authentication. The owner's authorized trial pass is
  * stable across carrier/proxy network changes. The public service retains its
  * original anonymous IP pseudonym. Both are confined to one origin/provider. */
-export function reviewOwner(origin:string,provider:string,rateKey:string,authorizedPass?:string) {
-  const principal=provider==='cloudflare' ? ['public-ip',rateKey] : ['private-pass',authorizedPass];
-  if(provider!=='cloudflare' && !authorizedPass)throw Error('The review requires the authenticated trial owner.');
+export function reviewOwner(origin:string,provider:string,rateKey:string,authorizedPass?:string,accountId?:string) {
+  const principal=accountId?['account',accountId]:provider==='cloudflare' ? ['public-ip',rateKey] : ['private-pass',authorizedPass];
+  if(provider!=='cloudflare' && !authorizedPass && !accountId)throw Error('The review requires an authenticated account.');
   return digest(JSON.stringify(['pattern-engine-review-v2',origin,provider,...principal]));
 }

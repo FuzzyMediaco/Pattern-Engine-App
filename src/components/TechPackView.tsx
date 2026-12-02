@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {SewingGuide} from './SewingGuide';
 import {guideIdentity} from '../local/sewingGuide';
+import type {LibraryWorkspace} from '../local/library';
 import type {DesignConnection} from '../ai/client';
 import { PrintStatus } from './PrintStatus';
 import { SkillControl } from './SkillControl';
@@ -10,16 +11,17 @@ import { exportTechPackPdf } from '../utils/patternExporter';
 import { safePreviewUrl, sanitizeDiagramSvg } from '../local/librarySvg';
 
 interface Props {
+  workspace: LibraryWorkspace;
   guideService?: {provider:'openai'|'anthropic';connection:DesignConnection};
   pattern: UniversalPatternBundle | null;
   blockers: string[];
   level:number; onLevelChange:(n:number)=>void; onUpdateGuide:()=>void; busy:boolean; onStart:()=>void;
 }
 
-export const TechPackView: React.FC<Props> = ({ pattern, blockers, level, onLevelChange, onUpdateGuide, busy, onStart, guideService }) => {
+export const TechPackView: React.FC<Props> = ({ workspace, pattern, blockers, level, onLevelChange, onUpdateGuide, busy, onStart, guideService }) => {
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
-  const progressKey = useMemo(() => pattern ? guideIdentity(pattern) : undefined, [pattern]);
+  const progressKey = useMemo(() => pattern ? guideIdentity(pattern,workspace) : undefined, [pattern,workspace]);
   const preview = useMemo(() => safePreviewUrl(pattern?.finishedPreviewImageUrl), [pattern?.finishedPreviewImageUrl]);
   const layout = useMemo(() => pattern ? sanitizeDiagramSvg(pattern.techPack.cuttingLayoutSvg) : '', [pattern]);
 
@@ -85,7 +87,7 @@ export const TechPackView: React.FC<Props> = ({ pattern, blockers, level, onLeve
       <PrintStatus pattern={pattern} blockers={blockers}/>
       {exportError && <p role="alert" className="text-sm text-urgent">{exportError}</p>}
 
-      {progressKey && <SewingGuide key={progressKey} storageKey={progressKey} pattern={pattern} service={guideService} blocked={blockers.length>0}/>}
+      {progressKey && <SewingGuide key={progressKey} storageKey={workspace===null?null:progressKey} pattern={pattern} service={guideService} blocked={blockers.length>0}/>}
       <details className="guide-skill"><summary>Instruction level · {pattern.proficiencyLevel}/10</summary>
       <SkillControl level={level} onChange={onLevelChange} onApply={onUpdateGuide} applied={pattern.proficiencyLevel} busy={busy}/></details>
       {/* Fabric and supplies & Notions */}

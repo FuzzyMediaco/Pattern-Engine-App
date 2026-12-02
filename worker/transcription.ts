@@ -32,6 +32,10 @@ export async function transcribeVoice(request:Request,key:string,budget:Ledger,o
   const form=new FormData();
   form.append('file',new File([bytes],'voice.wav',{type:'audio/wav'}));
   form.append('model',transcriptModel);
+  // Static terms only. Do not upload the project, reference, an expected
+  // measurement, or a guessed subject alongside the consented recording.
+  form.append('prompt','A sewing design brief. Preserve the spoken numbers, units and colors. Transcribe only what is audible.');
+  for(const term of ['plush','gusset','seam allowance','bodice','waistband'])form.append('keywords[]',term);
   const id=await budget.reserveExternal(minuteMicroUsd,opening);
   if(!id)throw new ExternalTrialError(429,'The shared owner trial budget is unavailable for transcription.');
   const response=await fetcher('https://api.openai.com/v1/audio/transcriptions',{

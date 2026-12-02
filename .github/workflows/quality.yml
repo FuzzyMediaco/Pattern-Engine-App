@@ -32,6 +32,8 @@ jobs:
           node scripts/cloud-worker-e2e.mjs
           node scripts/external-provider-worker-e2e.mjs
           node scripts/check-provider-gateway.mjs
+          node scripts/account-worker-e2e.mjs
+          node scripts/voice-worker-e2e.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: pattern-engine-offline-html

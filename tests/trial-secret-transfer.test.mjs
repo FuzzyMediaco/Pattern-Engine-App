@@ -38,3 +38,29 @@ test('encrypted operator transfer updates only the chosen studio and erases its 
   assert.throws(()=>openCode('unrelated.example'),/Unknown/);
   await assert.rejects(wrapSecrets(meta,{...values,EXTERNAL_AI_TRIAL_CARRYOVER:'{"disputed":true}'}));
 });
+
+test('account bootstrap refuses to replace an existing password pepper, and stays on the dedicated service',async()=>{
+  const namespace='b'.repeat(32);
+  let title,stored,settings=[],installed;
+  const cloud={request:async req=>{
+    if(req.method==='POST'){title=req.body.title;return {result:{id:namespace}};}
+    if(req.method==='PUT'){stored=req.body;return {};}
+    if(req.method==='GET'&&req.path.endsWith('/transfer')) return stored;
+    if(req.method==='GET'&&req.path.endsWith('/settings'))return {result:{bindings:settings}};
+    if(req.method==='GET')return {result:{title}};
+    if(req.method==='DELETE'){stored=null;return {};}
+    if(req.method==='PATCH'){installed=Object.keys(req.body.secrets).sort();return {};}
+    throw Error('Unexpected test operation');
+  }};
+  const exec=code=>Function('cloudflare','accountId','return ('+code+')()')(cloud,'test-account');
+  const meta=await exec(openCode(trialHost));
+  const input={ACCOUNT_OWNER_EMAIL:'test@example.test',ACCOUNT_OWNER_CLAIM:'x'.repeat(48),ACCOUNT_SECRET:'y'.repeat(48)};
+  await assert.rejects(wrapSecrets({...meta,target:'pattern-engine.fuzzymedia.workers.dev'},input,'accounts'),/existing provider Worker/);
+  await assert.rejects(wrapSecrets(meta,{...input,ACCOUNT_SECRET:input.ACCOUNT_OWNER_CLAIM},'accounts'),/distinct/);
+  const code=transferCode(meta,await wrapSecrets(meta,input,'accounts'),false,'accounts');
+  assert.ok(!code.includes(input.ACCOUNT_SECRET)&&!code.includes(input.ACCOUNT_OWNER_CLAIM));
+  settings=[{name:'ACCOUNT_SECRET'}];await assert.rejects(exec(code),/must be preserved/);
+  assert.equal(installed,undefined);
+  settings=[];await exec(code);
+  assert.deepEqual(installed,Object.keys(input).sort());assert.equal(stored,null);
+});

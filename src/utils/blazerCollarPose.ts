@@ -72,10 +72,20 @@ export function fitBlazerCollar(pieces:PatternPiece[],joins:ConstructionJoin[],m
   maps.set(felt.name,feltMap);
   const standMap=correctBoundary(rolled(standNeck,0),register(stand,joins.filter(j=>j.id.includes('stand end to facing gorge'))),25);
   maps.set(stand.name,standMap);
-  const shift=center(felt)-center(upper);
+  const fall=joins.find(j=>j.id==='Fell right outer collar to undercollar');
+  if(!fall) return;
+  const topFall=locateRef(fall.a,upper,.5).point,feltFall=locateRef(fall.b,felt,.5).point;
+  // The separate stand removes a strip from the top collar at the neck.
+  // Matching bounding boxes would move the upper fall inward by that strip
+  // and expose the felt. Register the two fell edges in the cutting plane.
+  const shift={x:feltFall.x-topFall.x,y:feltFall.y-topFall.y};
   const upperBase:Pose=p=>{
-    const q=feltMap({x:p.x,y:p.y+shift}),out=new Vector3(q.x,0,q.z).normalize();
-    return q.addScaledVector(out,1.6);
+    const at={x:p.x+shift.x,y:p.y+shift.y},q=feltMap(at);
+    const along=feltMap({x:at.x+.4,y:at.y}).sub(q),fall=feltMap({x:at.x,y:at.y+.4}).sub(q);
+    const normal=along.cross(fall).normalize();
+    // Orient the outer face up the shoulder and away from the neck.
+    if(normal.dot(new Vector3(q.x,100,q.z))<0)normal.multiplyScalar(-1);
+    return q.addScaledVector(normal,1.8);
   };
   const upperSeams=joins.filter(j=>j.id.startsWith('Stand to upper collar') || j.id.startsWith('Fell ') ||
     j.id.includes('upper collar to facing gorge'));

@@ -1,4 +1,6 @@
+import {useStudioAccount} from './components/AccountGate';
 import {sewingEvidence} from './ai/sewingEvidence';
+import {AccountMenu} from './components/AccountMenu';
 import { sameDraftGeometry } from './ai/draftComparison';
 import { useDesignService } from './hooks/useDesignService';
 import { providerNames, designContext, resizeReference, sendPlan, sendReview, transcribeVoiceClip } from './ai/client';
@@ -20,7 +22,7 @@ import { TechPackView } from './components/TechPackView';
 import { formatLength } from './local/intakeDimensions';
 import { getRecipeInfo } from './local/recipeInfo';
 import { processLocalIntake } from './local/intake';
-import { listPatterns, savePattern } from './local/library';
+import { libraryWorkspace, listPatterns, savePattern } from './local/library';
 import { runDraftJob } from './local/draftClient';
 import { exportBlockers } from './utils/exportReadiness';
 import { renderAssemblyPreview } from './utils/assemblyPreview';
@@ -46,6 +48,7 @@ type IntakeTurn = {
 };
 
 function PatternEngineStudio() {
+  const workspace = libraryWorkspace(useStudioAccount());
   const isOnline = useOnlineStatus();
   const service = useDesignService(isOnline);
   const provider = service.provider;
@@ -89,7 +92,7 @@ function PatternEngineStudio() {
   }
 
   async function refreshLibrary() {
-    setSavedPatterns(await listPatterns());
+    setSavedPatterns(await listPatterns(workspace));
   }
 
   useEffect(() => {
@@ -129,7 +132,7 @@ function PatternEngineStudio() {
 
   async function persist(pattern: UniversalPatternBundle, announce: boolean) {
     try {
-      await savePattern(pattern);
+      await savePattern(pattern,workspace);
       await refreshLibrary();
       if (announce) showToast('Pattern saved to your device library.');
     } catch {
@@ -563,6 +566,7 @@ function PatternEngineStudio() {
               Offline app
             </a>
           )}
+          <AccountMenu />
           <OfflineIndicator />
           <PWAInstallButton />
         </div>
@@ -632,7 +636,7 @@ function PatternEngineStudio() {
               : 'hidden'
           }
         >
-          <TechPackView guideService={provider==='openai'||provider==='anthropic'?{provider,connection}:undefined} pattern={activePattern} blockers={printBlockers} level={proficiencyLevel} onLevelChange={setProficiencyLevel} onUpdateGuide={() => void generate()} busy={isDrafting} onStart={() => {setActiveTab('studio');setMobilePane('intake');}} />
+          <TechPackView workspace={workspace} guideService={provider==='openai'||provider==='anthropic'?{provider,connection}:undefined} pattern={activePattern} blockers={printBlockers} level={proficiencyLevel} onLevelChange={setProficiencyLevel} onUpdateGuide={() => void generate()} busy={isDrafting} onStart={() => {setActiveTab('studio');setMobilePane('intake');}} />
         </div>
 
         {/* Local projects and comparisons */}
@@ -644,6 +648,7 @@ function PatternEngineStudio() {
           }
         >
           <LocalLibrary
+            workspace={workspace}
             activePattern={activePattern}
             patterns={savedPatterns}
             onLoad={loadPattern}

@@ -25,7 +25,9 @@ test('an accepted clip sends only the new recording to OpenAI and reconciles mod
     assert.equal(init?.redirect,'manual');
     assert.equal(new Headers(init?.headers).get('authorization'),'Bearer '+key);
     const form=init?.body as FormData;
-    assert.deepEqual([...form.keys()],['file','model']);
+    assert.deepEqual([...new Set(form.keys())],['file','model','prompt','keywords[]']);
+    assert.deepEqual(form.getAll('keywords[]'),['plush','gusset','seam allowance','bodice','waistband']);
+    assert.doesNotMatch(String(form.get('prompt')),/octopus|twelve|cream/i);
     assert.equal(form.get('model'),'gpt-transcribe');
     const file=form.get('file') as File;
     assert.equal(file.name,'voice.wav');assert.equal(voiceDuration(await file.arrayBuffer()),1.25);

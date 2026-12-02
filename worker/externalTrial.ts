@@ -1,4 +1,5 @@
 import type {TrialTransfer} from './trialTransfer';
+import type {AccountUsage} from './accounts';
 // Provider prices are integer USD millionths per token at the Standard global
 // endpoints. No paid tools, cache writes, fast lanes or regional surcharges.
 // https://developers.openai.com/api/docs/pricing.md
@@ -23,7 +24,7 @@ export function billingPaused(env: ExternalTrialEnv, provider: ExternalProvider)
 }
 
 interface TrialLedger {
-  reserveExternal(amountMicroUsd: number, opening?: TrialTransfer|null): Promise<string | null>;
+  reserveExternal(amountMicroUsd: number, opening?: TrialTransfer|null, usage?:AccountUsage): Promise<string | null>;
   settleExternal(id: string, amountMicroUsd: number): Promise<boolean>;
 }
 
@@ -65,12 +66,13 @@ const inputCeilings: Record<ExternalModelId, number> = {
   'claude-sonnet-5-5': 1_000_000,
 };
 
-export async function reserveExternalTrial(budget: TrialLedger, model: ExternalModelId, maxOutputTokens: number, opening: TrialTransfer|null = null) {
+export async function reserveExternalTrial(budget: TrialLedger, model: ExternalModelId, maxOutputTokens: number, opening: TrialTransfer|null = null, usage?:AccountUsage) {
   if (!Object.hasOwn(inputCeilings,model) || !Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 1 || maxOutputTokens > 128_000)
     throw new ExternalTrialError(503, 'External AI needs a supported model and a bounded output.');
   const inputCeiling = inputCeilings[model];
-  const reservation = await budget.reserveExternal(price(model,inputCeiling,maxOutputTokens),opening);
-  if (!reservation) throw new ExternalTrialError(429, 'The owner trial has reached its available budget or call limit.');
+  const reservation = await budget.reserveExternal(price(model,inputCeiling,maxOutputTokens),opening,usage);
+  if (!reservation) throw new ExternalTrialError(429, usage
+    ? 'This service has reached its available usage budget or call limit.' : 'The owner trial has reached its available budget or call limit.');
   return async (inputTokens: number, outputTokens: number) => {
     if (!Number.isSafeInteger(inputTokens) || inputTokens < 0 ||
         !Number.isSafeInteger(outputTokens) || outputTokens < 0)

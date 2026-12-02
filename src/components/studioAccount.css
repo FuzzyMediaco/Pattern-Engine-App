@@ -1,0 +1,56 @@
+.account-entry,.account-dialog{color:var(--mauve-ink);font-family:var(--font-sans)}
+.account-entry{display:grid;min-height:100svh;align-items:center;justify-items:center;padding:32px 20px;background:var(--mauve-bg)}
+.account-entry-card{width:min(100%,390px)}
+.account-wordmark{width:180px;height:auto;margin-bottom:36px;display:block}
+.account-entry h1,.account-dialog h2{font-family:var(--font-display);font-weight:650;line-height:1.15;letter-spacing:-.035em}
+.account-entry h1{font-size:clamp(1.9rem,5vw,2.35rem);margin:0 0 12px}
+.account-muted,.account-members span,.account-offers span,.account-dialog-heading p,.account-offline{color:var(--mauve-muted)}
+.account-entry-card>p,.account-plans>p{line-height:1.5}
+.account-form{display:grid;gap:17px;margin:26px 0 15px}
+.account-form label,.account-search label{display:grid;gap:6px;font-size:.88rem;font-weight:600}
+.account-form input,.account-search input{width:100%;min-height:44px;padding:9px 12px;border:1px solid var(--mauve-border);border-radius:8px;color:var(--mauve-ink);background:var(--mauve-surface);font-size:1rem;font-weight:400}
+.account-form summary{cursor:pointer;color:var(--mauve-muted);font-size:.86rem}
+.account-form details[open]>label{margin-top:10px}
+.account-primary,.account-secondary,.account-launch,.account-tabs button,.account-switch button,.account-close{font-weight:600;cursor:pointer}
+.account-primary,.account-secondary{padding:10px 15px;border-radius:8px;line-height:1.2;min-height:42px}
+.account-primary{background:var(--mauve-accent-deep);color:#fff}
+.account-secondary,.account-launch{background:var(--mauve-surface);color:var(--mauve-ink);border:1px solid var(--mauve-border)}
+.account-dialog button:disabled,.account-entry button:disabled{cursor:default;opacity:.6}
+.account-link,.account-offline{display:inline-block;text-decoration:underline;text-underline-offset:.2em;cursor:pointer}
+.account-link{color:var(--mauve-accent-deep);font-weight:600}
+.account-offline{display:block;width:fit-content;margin-top:24px;font-size:.82rem}
+.account-error{color:var(--mauve-ink);border-inline-start:3px solid var(--mauve-accent);padding-inline-start:10px;font-size:.9rem}
+.account-launch{display:inline-flex;align-items:center;gap:6px;border-radius:8px;padding:6px 10px;font-size:.8rem;min-height:34px}
+.account-dialog{position:fixed;margin:auto;padding:24px;width:min(590px,calc(100vw - 28px));max-height:90dvh;overflow:auto;overscroll-behavior:contain;border:1px solid var(--mauve-border);border-radius:16px;background:var(--mauve-surface);box-shadow:0 24px 90px #271c243b}
+.account-dialog::backdrop{background:#2017218a}
+.account-dialog-heading,.account-search,.account-members li,.account-offers li{display:flex;align-items:center;gap:14px;justify-content:space-between}
+.account-dialog-heading h2{font-size:1.75rem;margin:0}
+.account-dialog-heading p,.account-members strong{overflow-wrap:anywhere}
+.account-close{display:grid;place-items:center;width:40px;height:40px;border-radius:50%}
+.account-tabs,.account-switch{display:flex;gap:6px;margin:20px 0}
+.account-tabs{border-bottom:1px solid var(--mauve-border)}
+.account-tabs button{color:var(--mauve-muted);padding:8px 3px;margin-right:15px}
+.account-tabs button[aria-current=page]{color:var(--mauve-ink);box-shadow:inset 0 -2px var(--mauve-accent)}
+.account-switch button{border:1px solid var(--mauve-border);border-radius:8px;padding:6px 13px;font-size:.9rem}
+.account-switch button[aria-pressed=true]{background:var(--mauve-tinted);border-color:var(--mauve-accent);color:var(--mauve-ink)}
+.account-plans,.account-owner{margin-top:24px}
+.account-plans h3,.account-owner h3{font-size:1.12rem;font-weight:650;margin:0 0 7px}
+.account-offers,.account-members{padding:0;margin:14px 0;list-style:none}
+.account-offers li,.account-members li{border-top:1px solid var(--mauve-border);padding:12px 0;font-size:.875rem}
+.account-offers h4,.account-members strong{font-weight:650}
+.account-members span,.account-offers li>div:first-child>span{display:block;font-size:.8rem}
+.account-active{color:var(--mauve-accent-deep);font-weight:650}
+.account-price{margin-inline-start:auto;text-align:right;white-space:nowrap}
+.account-owner .account-totals{display:grid;grid-template-columns:1fr 1fr;gap:15px 22px;margin:18px 0 24px;font-variant-numeric:tabular-nums}
+.account-totals dt{font-size:.82rem;color:var(--mauve-muted)}
+.account-totals dd{font-size:1.35rem;font-weight:600}
+.account-search{align-items:end}
+.account-search label{flex:1;min-width:0}
+.account-dialog footer{border-top:1px solid var(--mauve-border);margin-top:20px;padding-top:15px}
+.account-entry :focus-visible,.account-dialog :focus-visible,.account-launch:focus-visible{outline:2px solid var(--mauve-accent);outline-offset:3px}
+@media(max-width:640px){
+ .account-launch{padding:6px;min-width:34px;justify-content:center}.account-launch span{display:none}
+ .account-dialog{padding:18px}.account-offers li{display:grid;grid-template-columns:1fr auto;gap:6px}.account-offers li>button,.account-offers .account-active{grid-column:1 / -1;justify-self:start}.account-price{font-size:.85rem}
+}
+.account-primary{background:#803f60;color:#fff}
+@media(prefers-color-scheme:dark){.account-primary{background:#e5acc9;color:#2a1623}}

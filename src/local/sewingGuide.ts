@@ -73,7 +73,7 @@ export function seamWalk(pattern: UniversalPatternBundle, join: ConstructionJoin
   }
 }
 
-export function guideIdentity(pattern: UniversalPatternBundle) {
+export function guideIdentity(pattern: UniversalPatternBundle, workspace?: string | null) {
   let hash = 2166136261;
   const add = (value: string) => {
     for (let i = 0; i < value.length; i++) hash = Math.imul(hash ^ value.charCodeAt(i), 16777619);
@@ -89,7 +89,14 @@ export function guideIdentity(pattern: UniversalPatternBundle) {
     add(JSON.stringify([s.title, s.sourceInstruction ?? s.instruction, s.pieceKeysUsed, s.joinIds]));
   const graph = pattern.constructionGraph?.sizes.find((size) => size.size === pattern.baseSize);
   add(JSON.stringify([graph?.joins, graph?.finishes, graph?.openings]));
-  return 'pattern-engine.sewing-guide.v1.' + pattern.id + '.' + (hash >>> 0).toString(16);
+  return (
+    (workspace
+      ? 'pattern-engine.member.' + workspace + '.sewing-guide.v1.'
+      : 'pattern-engine.sewing-guide.v1.') +
+    pattern.id +
+    '.' +
+    (hash >>> 0).toString(16)
+  );
 }
 
 export interface SewingProgress {

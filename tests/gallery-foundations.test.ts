@@ -79,4 +79,21 @@ test('the blazer closes its curved centre back and registers hardware and the do
   const back=blazerAssembly(draft,piece('Back'),1)!.seamLineGeometry.getAttribute('position');
   for(let i=Math.ceil(centerBack.start);i<=Math.floor(centerBack.end);i++)
     assert.ok(Math.abs(back.getX(i))<.01,'the two physical copies coincide along the curved seam');
+  const seam=seams.find(s=>s.id==='Felt to shell, left front neck')!;
+  const pointAt=(side:'a'|'b',end:'start'|'end',view:'relaxed'|'construction')=>{
+    const ref=seam[side];assert.ok(ref.kind==='rim');
+    const host=draft.pieces.find(p=>p.pieceKey===ref.piece)!;
+    const mesh=blazerAssembly(draft,host,1,view)!,pos=mesh.seamLineGeometry.getAttribute('position');
+    const idx=ref[end],i=Math.floor(idx)%host.verticesMm.length,j=(i+1)%host.verticesMm.length,t=idx-Math.floor(idx);
+    const xyz=[pos.getX(i)*(1-t)+pos.getX(j)*t,pos.getY(i)*(1-t)+pos.getY(j)*t,pos.getZ(i)*(1-t)+pos.getZ(j)*t];
+    mesh.geometry.dispose();mesh.seamLineGeometry.dispose();return xyz;
+  };
+  for(const end of ['start','end'] as const) {
+    const gap=(view:'relaxed'|'construction')=>{
+      const a=pointAt('a',end,view),b=pointAt('b',end==='start'?'end':'start',view);
+      return Math.hypot(...a.map((v,i)=>v-b[i]));
+    };
+    assert.ok(gap('relaxed')<2,'the walked felt seam lands at the worn shell neckline');
+    assert.ok(gap('construction')>35,'the original exploded-inspection collar pose stays independently available');
+  }
 });

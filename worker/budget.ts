@@ -1,6 +1,9 @@
 import type {TrialTransfer} from './trialTransfer';
 import { DurableObject } from 'cloudflare:workers';
 import {trialLimitMicroUsd} from './externalTrial';
+import type {PlanId} from '../src/ai/plans';
+import type {StripeBillingEvent} from './stripeBilling';
+import {initializeAccounts,accountSummary,credentials,ownerDashboard,sessionAccount,accountBudgetLane,billingCustomer,saveBillingCustomer,checkoutAttempt,recordBilling,type AccountEnv,type AccountUsage} from './accounts';
 
 export const dailyNeurons = 50_000;
 // At $0.011 per 1,000 neurons this is at most $19.80 in model
@@ -23,14 +26,17 @@ export class InferenceBudget extends DurableObject {
       singleton INTEGER PRIMARY KEY CHECK(singleton=1), receipt TEXT NOT NULL, exposure INTEGER NOT NULL
     )`);
     this.sql.exec('CREATE INDEX IF NOT EXISTS external_trial_opened ON external_trial_calls(opened)');
+    initializeAccounts(this.sql);
   }
 
   /** One lifetime budget shared by both external providers. All Worker routes
    * must resolve the same Durable Object name, independent of IP or provider. */
-  reserveExternal(amountMicroUsd: number, opening: TrialTransfer|null = null): string | null {
+  reserveExternal(amountMicroUsd: number, opening: TrialTransfer|null = null, usage?:AccountUsage): string | null {
     if (!Number.isSafeInteger(amountMicroUsd) || amountMicroUsd <= 0 || amountMicroUsd > trialLimitMicroUsd) return null;
     return this.ctx.storage.transactionSync(() => {
       const now = Date.now();
+      const lane=usage?accountBudgetLane(this.sql,usage,amountMicroUsd,now):'trial';
+      if(!lane)return null;
       const prior=this.sql.exec('SELECT receipt, exposure FROM external_trial_opening WHERE singleton=1').toArray()[0];
       if (prior && prior.receipt!==JSON.stringify(opening)) return null;
       const carried=opening ? opening.heldMicroUsd+opening.billedMicroUsd : 0;
@@ -38,9 +44,9 @@ export class InferenceBudget extends DurableObject {
       if (opening && !prior) {
         this.sql.exec('INSERT INTO external_trial_opening VALUES (1, ?, ?)',JSON.stringify(opening),carried);
       }
-      const account = this.sql.exec(`SELECT COALESCE(SUM(COALESCE(billed, held)), 0) AS exposure,
-        COALESCE(MAX(billed > held), 0) AS disputed FROM external_trial_calls`).one();
-      if (account.disputed || Number(account.exposure) + carried + amountMicroUsd > trialLimitMicroUsd) return null;
+      const account = this.sql.exec(`SELECT COALESCE(SUM(CASE WHEN lane IS NULL OR lane='trial' THEN COALESCE(billed,held) ELSE 0 END),0) AS exposure,
+        COALESCE(MAX(billed > held), 0) AS disputed FROM external_trial_calls LEFT JOIN studio_reservations USING (id)`).one();
+      if (account.disputed || lane==='trial' && Number(account.exposure) + carried + amountMicroUsd > trialLimitMicroUsd) return null;
       // A dropped connection releases its concurrency slot after five minutes.
       // Its full dollar reservation remains held until an actual usage receipt.
       const traffic = this.sql.exec(`SELECT COUNT(*) AS hourly,
@@ -49,6 +55,7 @@ export class InferenceBudget extends DurableObject {
       if (Number(traffic.hourly) >= 120 || Number(traffic.active) >= 4) return null;
       const id = crypto.randomUUID();
       this.sql.exec('INSERT INTO external_trial_calls(id, opened, held) VALUES (?, ?, ?)', id, now, amountMicroUsd);
+      if(usage) this.sql.exec('INSERT INTO studio_reservations VALUES (?,?,?,?,?)',id,usage.accountId,usage.provider,now,lane);
       return id;
     });
   }
@@ -58,7 +65,7 @@ export class InferenceBudget extends DurableObject {
     const prior=this.sql.exec('SELECT receipt FROM external_trial_opening WHERE singleton=1').toArray()[0];
     const row=this.sql.exec(`SELECT COALESCE(SUM(billed),0) AS paid,
       COALESCE(SUM(CASE WHEN billed IS NULL THEN held ELSE 0 END),0) AS held,
-      COALESCE(MAX(billed > held),0) AS disputed FROM external_trial_calls`).one();
+      COALESCE(MAX(billed > held),0) AS disputed FROM external_trial_calls LEFT JOIN studio_reservations USING (id) WHERE lane IS NULL OR lane='trial'`).one();
     const billedMicroUsd=opening.billedMicroUsd+Number(row.paid);
     const heldMicroUsd=opening.heldMicroUsd+Number(row.held);
     const frozen=opening.disputed||Boolean(row.disputed)||Boolean(prior&&prior.receipt!==JSON.stringify(opening));
@@ -75,6 +82,39 @@ export class InferenceBudget extends DurableObject {
       this.sql.exec('UPDATE external_trial_calls SET billed=? WHERE id=?', amountMicroUsd, id);
       return true;
     });
+  }
+
+  async signIn(mode:'signup'|'login',email:string,password:string,claim?:string) {
+    const created=await credentials(this.sql,this.env as AccountEnv,mode,email,password,claim);
+    return created?{summary:accountSummary(this.sql,created.identity),token:created.token,workspaceId:created.identity.id}:null;
+  }
+  member(digest:string) {
+    const identity=sessionAccount(this.sql,digest);
+    return identity?{identity,summary:accountSummary(this.sql,identity)}:null;
+  }
+  revokeSession(digest:string) { this.sql.exec('DELETE FROM studio_sessions WHERE token=?',digest); }
+  setComplimentary(email:string,enabled:boolean) {
+    return Boolean(this.sql.exec("UPDATE studio_accounts SET complimentary=? WHERE email=? AND role='member' RETURNING id",enabled?1:0,email).toArray().length);
+  }
+  dashboard(cursor:string,email?:string) { return ownerDashboard(this.sql,cursor,email); }
+  accountAttempt(address:string,email:string) {
+    const now=Date.now(),window=15*60_000,bucket=Math.floor(now/window),expires=(bucket+1)*window;
+    return this.ctx.storage.transactionSync(()=>{
+      this.sql.exec('DELETE FROM quotas WHERE expires<=?',now);
+      const keys=[['login-network:'+bucket+':'+address,40],['login-address:'+bucket+':'+email,12]] as const;
+      if(keys.some(([id,limit])=>Number(this.sql.exec('SELECT used FROM quotas WHERE id=?',id).toArray()[0]?.used??0)>=limit))return false;
+      for(const [id] of keys)this.sql.exec('INSERT INTO quotas VALUES (?,1,?) ON CONFLICT(id) DO UPDATE SET used=used+1',id,expires);
+      return true;
+    });
+  }
+
+  customerFor(accountId:string){return billingCustomer(this.sql,accountId);}
+  saveCustomer(accountId:string,customerId:string){return saveBillingCustomer(this.sql,accountId,customerId);}
+  checkoutFor(accountId:string,planId:PlanId,provider:'openai'|'anthropic'){
+    return this.ctx.storage.transactionSync(()=>checkoutAttempt(this.sql,accountId,planId,provider));
+  }
+  reconcileBilling(event:StripeBillingEvent){
+    return this.ctx.storage.transactionSync(()=>recordBilling(this.sql,event));
   }
 
   reserve(owner: string, neurons: number) {

@@ -66,7 +66,7 @@ export function VoiceClip({serviceName,transcribe,insert}:Props) {
   }
   const button='rounded-lg border border-edge px-2.5 py-1.5 text-xs font-medium disabled:opacity-50';
   return <div className="space-y-2 text-xs text-ink">
-    <p>Record or choose up to one minute. The clip stays here until you send it to OpenAI. You can edit the transcript before sending your design brief to {serviceName}.</p>
+    <p>Record or choose up to one minute. The clip stays here until you send it to OpenAI. Check measurements and colors in the editable transcript before sending your brief to {serviceName}.</p>
     <div className="flex flex-wrap items-center gap-2">
       <input type="file" accept="audio/*" aria-label="Choose voice recording" ref={picker} hidden onChange={e=>{
         const f=e.currentTarget.files?.[0];e.currentTarget.value='';if(f)void prepare(f,++attempt.current);

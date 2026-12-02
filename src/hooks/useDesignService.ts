@@ -10,6 +10,12 @@ export function useDesignService(online: boolean) {
   const [checking, setChecking] = useState(false);
   const trialPass = useRef('');
   const request = useRef<AbortController | null>(null);
+  const [accountVersion,setAccountVersion]=useState(0);
+  useEffect(()=>{
+    const refresh=()=>setAccountVersion(i=>i+1);
+    window.addEventListener('studio-account-changed',refresh);
+    return ()=>window.removeEventListener('studio-account-changed',refresh);
+  },[]);
 
   useEffect(() => {
     setStatus(offlineStatus);
@@ -22,7 +28,7 @@ export function useDesignService(online: boolean) {
       if (!controller.signal.aborted) setStatus(next);
     }).catch(() => { if (!controller.signal.aborted) setStatusError(true); });
     return () => { request.current?.abort(); };
-  }, [online]);
+  }, [online,accountVersion]);
 
   async function setTrialAccess(pass: string) {
     if (/^sk-/i.test(pass)) {

@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Download, FolderOpen, Save, Trash2, Upload } from 'lucide-react';
 import type { UniversalPatternBundle } from '../types/pattern';
-import { deletePattern, importPattern, savePattern } from '../local/library';
+import { deletePattern, importPattern, savePattern, type LibraryWorkspace } from '../local/library';
 import { comparePatterns } from '../local/libraryCompare';
 import { readSvgReference } from '../local/libraryReference';
 import { ReferenceReview, visualReference, type Reference } from './ReferenceReview';
@@ -9,6 +9,7 @@ import { maxProjectBytes, readProjectFile } from '../local/libraryFormat';
 import { downloadTextFile } from '../utils/patternExporter';
 
 interface Props {
+  workspace: LibraryWorkspace;
   activePattern: UniversalPatternBundle | null;
   patterns: UniversalPatternBundle[];
   onLoad: (pattern: UniversalPatternBundle) => void;
@@ -31,7 +32,7 @@ function exportJson(title: string, suffix: string, value: unknown) {
   downloadTextFile(name + '-' + suffix + '.json', JSON.stringify(value, null, 2), 'application/json');
 }
 
-export function LocalLibrary({ activePattern, patterns, onLoad, onRefresh, onNotice }: Props) {
+export function LocalLibrary({ workspace, activePattern, patterns, onLoad, onRefresh, onNotice }: Props) {
   const [referenceFile, setReferenceFile] = useState<UniversalPatternBundle | null>(null);
   const [referenceId, setReferenceId] = useState('');
   const [external, setExternal] = useState<Reference | null>(null);
@@ -97,7 +98,7 @@ export function LocalLibrary({ activePattern, patterns, onLoad, onRefresh, onNot
             e.currentTarget.value = '';
             if (file)
               void run(async () => {
-                const pattern = await importPattern(await readProjectFile(file));
+                const pattern = await importPattern(await readProjectFile(file), workspace);
                 await onRefresh();
                 onLoad(pattern);
                 onNotice('Opened “' + pattern.title + '” from this device.');
@@ -117,7 +118,7 @@ export function LocalLibrary({ activePattern, patterns, onLoad, onRefresh, onNot
                 disabled={busy}
                 onClick={() =>
                   void run(async () => {
-                    await savePattern(activePattern);
+                    await savePattern(activePattern,workspace);
                     await onRefresh();
                     onNotice('Project saved on this device.');
                   })
@@ -159,7 +160,7 @@ export function LocalLibrary({ activePattern, patterns, onLoad, onRefresh, onNot
                       disabled={busy}
                       onClick={() =>
                         void run(async () => {
-                          await deletePattern(pattern.id);
+                          await deletePattern(pattern.id,workspace);
                           setDeleting('');
                           await onRefresh();
                           onNotice('Saved copy deleted.');

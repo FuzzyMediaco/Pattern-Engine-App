@@ -1,0 +1,53 @@
+{
+  "provider": "anthropic",
+  "model": "claude-sonnet-5-5",
+  "httpStatus": 200,
+  "step": {
+    "title": "Olive Bomber Toile Sample",
+    "stepNumber": 4,
+    "step": "Sew seam S1",
+    "instruction": "Place Blouson body panel 1, copy 1, interface1 against Blouson body panel 2, copy 1, interface1 with right sides together (place the two outer faces against each other). Match the start of the first edge to the end of the second edge. Stitch the marked seam using the 10 mm allowance.\n\nMatch the marked ends before stitching the line.",
+    "skill": 4,
+    "seamAllowanceMm": 10,
+    "pieces": [
+      {
+        "id": "shell1",
+        "name": "Blouson body panel 1",
+        "cuts": 1
+      },
+      {
+        "id": "shell2",
+        "name": "Blouson body panel 2",
+        "cuts": 1
+      }
+    ],
+    "seams": [
+      {
+        "id": "S1",
+        "a": {
+          "piece": "shell1",
+          "copy": 1
+        },
+        "b": {
+          "piece": "shell2",
+          "copy": 1
+        },
+        "orientation": "opposite",
+        "mechanics": "match"
+      }
+    ]
+  },
+  "question": "Which two physical pieces do I pick up, which edges meet, and what do I align first for this step?",
+  "answer": {
+    "answer": "Pick up Blouson body panel 1 (shell1, copy 1) and Blouson body panel 2 (shell2, copy 1). Place them with right sides together, so the two outer faces touch. The edges that meet are the marked interface1 edge on each panel, which form seam S1. The seam is registered as opposite orientation, so the edges run in opposite directions. Align first by matching the start of panel 1's marked edge to the end of panel 2's marked edge. Then match the other marked ends the same way (panel 1's end to panel 2's start) before you stitch. Smooth the layers flat, then pin at the marked ends so the cloth cannot shift. Check that the raw edges line up along the whole seam and that the panels have not twisted. Then stitch the marked seam line using the 10 mm allowance. The step does not give a stitch length, pin spacing, or finishing instructions, so I can't specify those.",
+    "seamIds": [
+      "S1"
+    ],
+    "pieceIds": [
+      "shell1",
+      "shell2"
+    ]
+  },
+  "photosSent": 0,
+  "outcome": "answered"
+}

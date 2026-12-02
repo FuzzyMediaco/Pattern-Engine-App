@@ -1,0 +1,13 @@
+{
+  "kind": "voice-octopus",
+  "host": "https://pattern-engine-provider-trial.fuzzymedia.workers.dev",
+  "sourceCommit": "7746dc3bb218ca32ad7ab37b765b87a4b01ac8d8",
+  "priorSettledMicroUsd": 1339900,
+  "settledMicroUsd": 1375461,
+  "deltaMicroUsd": 35561,
+  "priorHeldMicroUsd": 6237500,
+  "heldMicroUsd": 6237500,
+  "availableMicroUsd": 42387039,
+  "limitMicroUsd": 50000000,
+  "workflowExitCode": 1
+}

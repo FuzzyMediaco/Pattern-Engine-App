@@ -162,7 +162,10 @@ function placements(pattern:UniversalPatternBundle,worn:boolean) {
     if (lining && liningSeam) {
       const anchor=end(liningSeam.a,lining);
       const corrected=ridge(front,shoulder.a,p=>frontMap(p,-6,false));
-      maps.set(lining.name,p=>corrected({x:p.x-anchor.x+f.x,y:p.y-anchor.y+f.y}));
+      maps.set(lining.name,p=>{
+        const v=corrected({x:p.x-anchor.x+f.x,y:p.y-anchor.y+f.y});
+        v.y-=2;return v;
+      });
     }
   }
   for(const [child,parent,id] of [['Front canvas','Front','left front canvas shoulder basting'],
@@ -418,6 +421,24 @@ export function blazerAssembly(pattern:UniversalPatternBundle,piece:PatternPiece
   }
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
   geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.computeVertexNormals();
+  if (isRelaxedPose(pose) && ['Front','Side','Back','Topsleeve','Undersleeve','Pocket'].includes(piece.name)) {
+    // Adjacent drafting strips can use different column counts. Take the
+    // tangent on the same continuous cloth surface, preserving the lapel roll
+    // and cuff folds instead of shading each tessellation strip as a facet.
+    const normals=geometry.getAttribute('normal'),normalCache=new Map<string,THREE.Vector3>();
+    for (let i=0;i<normals.count;i++) {
+      const x=uv[i*2]*120,y=uv[i*2+1]*120,key=x.toFixed(2)+','+y.toFixed(2);
+      let normal=normalCache.get(key);
+      if (!normal) {
+        const dx=position({x:x+.18,y}).sub(position({x:x-.18,y}));
+        const dy=position({x,y:y+.18}).sub(position({x,y:y-.18}));
+        normal=dy.cross(dx).normalize();
+        if(!normal.lengthSq())normal.fromBufferAttribute(normals,i);
+        normalCache.set(key,normal);
+      }
+      normals.setXYZ(i,normal.x,normal.y,normal.z);
+    }
+  }
   const seamLineGeometry=new THREE.BufferGeometry().setFromPoints([...points,points[0]].map(p=>position(p).multiplyScalar(unit)));
   const instances:FabricPose[]=Array.from({length:piece.cutQty},(_,index)=>({
     // The two inner welts form the two lips of one pocket on the left facing.

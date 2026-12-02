@@ -1,0 +1,40 @@
+{
+  "calls": [
+    {
+      "timestamp": 1796248670802,
+      "stage": "transcribe",
+      "model": "gpt-transcribe",
+      "provider": "openai",
+      "seconds": 7
+    },
+    {
+      "timestamp": 1796248678229,
+      "stage": "plan",
+      "model": "gpt-6.2-sol",
+      "provider": "openai",
+      "inputTokens": 1784,
+      "outputTokens": 405,
+      "valid": true
+    },
+    {
+      "timestamp": 1796248691713,
+      "stage": "plan",
+      "model": "gpt-6.2-sol",
+      "provider": "openai",
+      "inputTokens": 3266,
+      "outputTokens": 1125,
+      "valid": true
+    },
+    {
+      "timestamp": 1796248700169,
+      "stage": "review",
+      "model": "gpt-6.2-sol",
+      "provider": "openai",
+      "inputTokens": 3323,
+      "outputTokens": 299,
+      "valid": true
+    }
+  ],
+  "tokenMicroUsd": 35036,
+  "speechMicroUsd": 525
+}

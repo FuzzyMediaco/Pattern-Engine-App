@@ -1,0 +1,2 @@
+# The original Studio SVGs are byte-verified export evidence.
+*.svg -text whitespace=-trailing-space

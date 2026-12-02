@@ -37,8 +37,8 @@ function solveSleeve(panels:Panel[],side:number,out:Map<string,SleevePose>) {
   const center=(row:number)=>raw.slice(row*width,(row+1)*width).reduce((v,p)=>v.add(p),new Vector3()).divideScalar(width);
   const shoulder=center(0),elbow=center(perRow),cuff=center(height);
   const reach=shoulder.distanceTo(cuff),axis=cuff.clone().sub(elbow).normalize();
-  const turn=new Quaternion().setFromEuler(new Euler(-.14,0,-side*.36,'XYZ'));
-  const bend=axis.multiplyScalar(-reach*.072).applyQuaternion(turn);
+  const turn=new Quaternion().setFromEuler(new Euler(-.14,0,-side*.32,'XYZ'));
+  const bend=axis.multiplyScalar(-reach*.038).applyQuaternion(turn);
   for(let i=0;i<vertices;i++){
     const t=Math.floor(i/width)/height;
     const desired=raw[i].clone().sub(shoulder).applyQuaternion(turn).add(shoulder).addScaledVector(bend,t);
@@ -52,20 +52,25 @@ function solveSleeve(panels:Panel[],side:number,out:Map<string,SleevePose>) {
     const a=at(row,col),b=at(row,col+1);link(a,b,1,row===perRow);
     if(row===height)continue;
     const c=at(row+1,col),d=at(row+1,col+1);
-    link(a,c,1,col%sides===0);link(b,c);link(a,d,.045);
+    link(a,c,1,col%sides===0);
+    const forward=chain[Math.floor(col/sides)].forward;
+    link(b,c,forward?1:.045);link(a,d,forward?.045:1);
     if(row%4===0 && col<width/2)link(a,at(row,col+width/2),.003);
   }
   const sewingLines=lengths.filter(link=>link.sewn);
-  for(let pass=0;pass<640;pass++){
+  for(let pass=0;pass<1150;pass++){
     // Finish on the printed section and seam lengths. Local bending inside
     // a panel can accommodate a small diagonal residual between landmarks.
-    const constraints=pass<500?lengths:sewingLines;
+    const constraints=pass<500||pass>=890?lengths:sewingLines;
+    if(pass===890)for(let i=0;i<vertices;i++){
+      if((i%width)%sides===0 || Math.floor(i/width)===perRow)pins[i]=0;
+    }
     // Reverse the sweep order on alternate passes to avoid a left/right bias.
     for(let k=0;k<constraints.length;k++){
       const {a,b,len,strength}=constraints[pass%2?k:constraints.length-1-k];
       const w=pins[a]+pins[b];if(!w)continue;
       const p=posed[a],q=posed[b],dx=q.x-p.x,dy=q.y-p.y,dz=q.z-p.z;
-      const now=Math.hypot(dx,dy,dz);if(now<1e-8)continue;
+      const now=Math.sqrt(dx*dx+dy*dy+dz*dz);if(now<1e-8)continue;
       const correction=(now-len)/now/w*strength;
       if(pins[a]){p.x+=dx*correction;p.y+=dy*correction;p.z+=dz*correction;}
       if(pins[b]){q.x-=dx*correction;q.y-=dy*correction;q.z-=dz*correction;}

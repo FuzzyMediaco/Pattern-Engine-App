@@ -36,12 +36,18 @@ test('external patch pocket develops a measured placement, finish, open mouth, a
   assert.equal(g.finishes.find(f=>f.ref.piece===patch.pieceKey)?.allowanceMm,20);
   assert.ok(g.openings.some(o=>o.label.includes('pocket mouth')));
   assert.ok(host.constructionMarks?.some(m=>m.kind==='placement' && m.label==='Pocket bottom'));
+  assert.deepEqual(patch.constructionMarks?.find(m=>m.label==='Pocket mouth stitching')?.points,[{x:0,y:8},{x:160,y:8}]);
+  assert.deepEqual(patch.constructionMarks?.find(m=>m.label==='Pocket attachment stitching')?.points,
+    [{x:2,y:0},{x:2,y:108},{x:158,y:108},{x:158,y:0}]);
   const assembly=composedAssembly(made,patch,1)!;
   assert.ok(assembly);
   const corners=assembly.geometry.getAttribute('position');
   assert.equal(corners.getY(0),210);assert.equal(corners.getY(2),100);
   assert.equal(corners.getX(1)-corners.getX(0),160);
   assert.equal(corners.getZ(0),136);
+  const uv=assembly.geometry.getAttribute('uv');
+  assert.ok(Math.abs(uv.getX(1)-uv.getX(0)-1.6)<1e-6);
+  assert.ok(Math.abs(uv.getY(2)-uv.getY(0)-1.1)<1e-6);
   const titles=made.techPack.assemblySteps.map(s=>s.title);
   assert.ok(titles.indexOf('Prepare the patch pocket')<titles.indexOf('Attach the external patch pocket'));
   assert.ok(titles.indexOf('Attach the external patch pocket')<titles.indexOf('Sew seam S1'));

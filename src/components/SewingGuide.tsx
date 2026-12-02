@@ -10,7 +10,7 @@ import { StepQuestion } from './StepQuestion';
 export type GuideService = { provider: 'openai' | 'anthropic'; connection: DesignConnection };
 interface Props {
   pattern: UniversalPatternBundle;
-  storageKey: string;
+  storageKey: string | null;
   service?: GuideService;
   blocked: boolean;
 }
@@ -19,12 +19,12 @@ export function SewingGuide({ pattern, storageKey, service, blocked }: Props) {
   const steps = pattern.techPack.assemblySteps;
   const [progress, setProgress] = useState<SewingProgress>(() => {
     try {
-      return loadGuideProgress(localStorage.getItem(storageKey), steps.length);
+      return loadGuideProgress(storageKey === null ? null : localStorage.getItem(storageKey), steps.length);
     } catch {
       return loadGuideProgress(null, steps.length);
     }
   });
-  const [storageAvailable, setStorageAvailable] = useState(true);
+  const [storageAvailable, setStorageAvailable] = useState(storageKey !== null);
   const [joinId, setJoinId] = useState('');
   const [showAll, setShowAll] = useState(false);
   const { index, completed, focused } = progress;
@@ -33,6 +33,7 @@ export function SewingGuide({ pattern, storageKey, service, blocked }: Props) {
   const diagram = useMemo(() => (step ? sanitizeDiagramSvg(step.diagramSvg) : ''), [step]);
   const join = operation?.joins.find((j) => j.id === joinId) ?? operation?.joins[0];
   useEffect(() => {
+    if (storageKey === null) return;
     const receive = (e: StorageEvent) => {
       if (e.key === storageKey) setProgress(loadGuideProgress(e.newValue, steps.length));
     };
@@ -42,7 +43,7 @@ export function SewingGuide({ pattern, storageKey, service, blocked }: Props) {
   function update(partial: Partial<SewingProgress>, toggle?: number) {
     let stored = progress;
     try {
-      const raw = localStorage.getItem(storageKey);
+      const raw = storageKey === null ? null : localStorage.getItem(storageKey);
       if (raw) stored = loadGuideProgress(raw, steps.length);
     } catch {
       /* Keep operating with session state where storage is unavailable. */
@@ -54,7 +55,7 @@ export function SewingGuide({ pattern, storageKey, service, blocked }: Props) {
         : [...stored.completed, toggle];
     setProgress(next);
     try {
-      localStorage.setItem(storageKey, JSON.stringify(next));
+      if (storageKey !== null) localStorage.setItem(storageKey, JSON.stringify(next));
     } catch {
       setStorageAvailable(false);
     }
@@ -90,7 +91,9 @@ export function SewingGuide({ pattern, storageKey, service, blocked }: Props) {
       </div>
       {!storageAvailable && (
         <p role="status">
-          Progress is available for this session. This browser could not save it on this device.
+          {storageKey === null
+            ? 'Progress is available for this session until this account’s workspace is confirmed.'
+            : 'Progress is available for this session. This browser could not save it on this device.'}
         </p>
       )}
       {focused ? (

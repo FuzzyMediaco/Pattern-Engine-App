@@ -9,6 +9,16 @@ const targets=[trialHost,'pattern-engine.fuzzymedia.workers.dev'];
 const allowedKeys=['OPENAI_API_KEY','ANTHROPIC_API_KEY','ANTHROPIC_WORKSPACE_ID',
   'EXTERNAL_AI_TRIAL_TOKEN','EXTERNAL_AI_TRIAL_CARRYOVER','EXTERNAL_AI_PAUSED_PROVIDER'];
 
+const accountKeys=['ACCOUNT_OWNER_CLAIM','ACCOUNT_OWNER_EMAIL','ACCOUNT_SECRET'];
+const billingKeys=['STRIPE_SECRET_KEY','STRIPE_WEBHOOK_SECRET','STRIPE_PRICE_IDS'];
+
+function namesFor(profile) {
+  if (profile==='trial') return allowedKeys;
+  if (profile==='accounts') return accountKeys;
+  if (profile==='billing') return billingKeys;
+  throw Error('Unknown Pattern Engine configuration profile.');
+}
+
 async function openSession(api,account,target) {
   const pair=await crypto.subtle.generateKey({name:'RSA-OAEP',modulusLength:3072,
     publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['encrypt','decrypt']);
@@ -37,20 +47,35 @@ function validateMeta(meta){
 const context = ({namespace,nonce,target,expires})=>JSON.stringify([namespace,nonce,target,expires]);
 const base64 = input=>Buffer.from(input).toString('base64');
 
-export async function wrapSecrets(meta,values) {
+export async function wrapSecrets(meta,values,profile='trial') {
   validateMeta(meta);
   if (meta.expires<=Date.now()) throw Error('The private transfer has expired.');
-  if (Object.keys(values).some(k=>!allowedKeys.includes(k))||
-      (!values.ANTHROPIC_API_KEY&&!values.OPENAI_API_KEY)||
-      !/^[A-Za-z0-9._~-]{32,512}$/.test(values.EXTERNAL_AI_TRIAL_TOKEN??''))
-    throw Error('Provide the selected service credentials and the owner-only trial pass.');
-  if (values.EXTERNAL_AI_PAUSED_PROVIDER && !['openai','anthropic'].includes(values.EXTERNAL_AI_PAUSED_PROVIDER))
-    throw Error('Unknown paused provider.');
-  const carry=JSON.parse(values.EXTERNAL_AI_TRIAL_CARRYOVER);
-  if (carry.version!==1||carry.target!==meta.target||carry.disputed!==false||
-      !/^[a-f0-9]{64}$/.test(carry.sourceSha256)||
-      ![carry.calls,carry.heldMicroUsd,carry.billedMicroUsd].every(n=>Number.isSafeInteger(n)&&n>=0))
-    throw Error('This Worker requires its sealed, undisputed budget transfer receipt.');
+  const names=namesFor(profile);
+  if (Object.keys(values).some(k=>!names.includes(k)||typeof values[k]!=='string')) throw Error('Unrecognized private setting.');
+  if (profile!=='trial' && (meta.target!==trialHost || names.some(k=>!values[k]))) throw Error('Supply the complete private configuration on the existing provider Worker.');
+  if (profile==='accounts') {
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(values.ACCOUNT_OWNER_EMAIL) ||
+        [values.ACCOUNT_OWNER_CLAIM,values.ACCOUNT_SECRET].some(s=>!/^[-_a-zA-Z0-9]{40,256}$/.test(s)) ||
+        values.ACCOUNT_OWNER_CLAIM===values.ACCOUNT_SECRET) throw Error('Generate distinct owner claim and private password pepper.');
+  } else if (profile==='billing') {
+    if (!/^rk_(?:test|live)_/.test(values.STRIPE_SECRET_KEY) || !/^whsec_/.test(values.STRIPE_WEBHOOK_SECRET))
+      throw Error('Use a project-restricted Stripe API key and endpoint signing secret.');
+    const ids=JSON.parse(values.STRIPE_PRICE_IDS);
+    if (!['claude','openai'].every(p=>['maker','studio','pro'].every(t=>/^price_[a-zA-Z0-9]+$/.test(ids[p+'-'+t]??''))) ||
+        Object.keys(ids).length!==6 || new Set(Object.values(ids)).size!==6) throw Error('Provide six distinct Stripe plan prices.');
+  } else {
+    if (Object.keys(values).some(k=>!allowedKeys.includes(k))||
+        (!values.ANTHROPIC_API_KEY&&!values.OPENAI_API_KEY)||
+        !/^[A-Za-z0-9._~-]{32,512}$/.test(values.EXTERNAL_AI_TRIAL_TOKEN??''))
+      throw Error('Provide the selected service credentials and the owner-only trial pass.');
+    if (values.EXTERNAL_AI_PAUSED_PROVIDER && !['openai','anthropic'].includes(values.EXTERNAL_AI_PAUSED_PROVIDER))
+      throw Error('Unknown paused provider.');
+    const carry=JSON.parse(values.EXTERNAL_AI_TRIAL_CARRYOVER);
+    if (carry.version!==1||carry.target!==meta.target||carry.disputed!==false||
+        !/^[a-f0-9]{64}$/.test(carry.sourceSha256)||
+        ![carry.calls,carry.heldMicroUsd,carry.billedMicroUsd].every(n=>Number.isSafeInteger(n)&&n>=0))
+      throw Error('This Worker requires its sealed, undisputed budget transfer receipt.');
+  }
   const pub=await crypto.subtle.importKey('jwk',meta.publicJwk,{name:'RSA-OAEP',hash:'SHA-256'},false,['encrypt']);
   const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},true,['encrypt']);
   const keyBytes=await crypto.subtle.exportKey('raw',key);
@@ -62,7 +87,7 @@ export async function wrapSecrets(meta,values) {
     wrappedKey:base64(await crypto.subtle.encrypt({name:'RSA-OAEP',label},pub,keyBytes))};
 }
 
-async function applyOrCleanup(api,account,meta,envelope,names,cleanup) {
+async function applyOrCleanup(api,account,meta,envelope,names,cleanup,profile) {
   // These checks also guard the delete in the error path. This program never
   // deletes an existing application namespace or lists secrets in its result.
   const prefix='/accounts/'+account+'/storage/kv/namespaces/'+meta.namespace;
@@ -85,7 +110,12 @@ async function applyOrCleanup(api,account,meta,envelope,names,cleanup) {
     key,bytes(envelope.ciphertext));
   const values=JSON.parse(new TextDecoder().decode(clear));
   if (Object.keys(values).some(k=>!names.includes(k)||typeof values[k]!=='string')||
-      JSON.parse(values.EXTERNAL_AI_TRIAL_CARRYOVER).target!==meta.target) fail();
+      (profile==='trial' && JSON.parse(values.EXTERNAL_AI_TRIAL_CARRYOVER).target!==meta.target)) fail();
+  if(profile!=='trial') {
+    if(meta.target!=='pattern-engine-provider-trial.fuzzymedia.workers.dev' || names.some(k=>!values[k]))fail();
+    const config=await api.request({method:'GET',path:'/accounts/'+account+'/workers/scripts/pattern-engine-provider-trial/settings'});
+    if(config.result.bindings.some(b=>names.includes(b.name)))throw Error('Existing private configuration must be preserved. Use a coordinated credential rotation.');
+  }
   const secrets=Object.fromEntries(Object.entries(values).map(([name,text])=>[name,{name,text,type:'secret_text'}]));
   try {
     await api.request({method:'PATCH',path:'/accounts/'+account+'/workers/scripts/'+meta.target.split('.')[0]+'/secrets-bulk',
@@ -104,17 +134,22 @@ export function openCode(target) {
   if (!targets.includes(target)) throw Error('Unknown studio Worker.');
   return 'async()=>('+openSession.toString()+')(cloudflare,accountId,'+JSON.stringify(target)+')';
 }
-export function transferCode(meta,envelope,cleanup=false) {
+export function transferCode(meta,envelope,cleanup=false,profile='trial') {
   validateMeta(meta);
   // Exclude the public key as the receiving side already has its private half.
   const parameters={namespace:meta.namespace,nonce:meta.nonce,target:meta.target,expires:meta.expires};
   return 'async()=>('+applyOrCleanup.toString()+')(cloudflare,accountId,'+
-    [parameters,envelope,allowedKeys,cleanup].map(x=>JSON.stringify(x)).join(',')+')';
+    [parameters,envelope,namesFor(profile),cleanup,profile].map(x=>JSON.stringify(x)).join(',')+')';
 }
 
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   const [action,arg,receiptFile]=process.argv.slice(2);
   if (action==='open') console.log(openCode(arg));
+  else if (action==='accounts'||action==='billing') {
+    const meta=JSON.parse(readFileSync(arg,'utf8'));
+    const values=Object.fromEntries(namesFor(action).map(k=>[k,process.env[k]]));
+    console.log(transferCode(meta,await wrapSecrets(meta,values,action),false,action));
+  }
   else if (action==='apply'||action==='cleanup') {
     const meta=JSON.parse(readFileSync(arg,'utf8'));
     if (action==='cleanup') console.log(transferCode(meta,null,true));
