@@ -126,3 +126,82 @@ test('a printable design must still meet independently measured brief constraint
   assert.throws(()=>checkBrief(enclosure,{enclosureBase:'open'}),/open base/);
   assert.doesNotThrow(()=>checkBrief(surface,{appendageCount:8,maxReachToHeight:.8,minWidthToHeight:.8}));
 });
+
+test('roundness guard catches a tapered plan without blocking an explicit less-round revision', async () => {
+  const { explicitBriefChecks } = await import('../src/ai/briefConstraints');
+  const checks = explicitBriefChecks('Make a round octopus',{});
+  assert.equal(checks.minWidthToHeight,.95);
+  const tapered = structuredClone(surface);
+  tapered.shape.stations[0][1]=1;
+  tapered.shape.stations[1][1]=.8;
+  tapered.shape.stations[2][1]=.7;
+  assert.throws(()=>checkBrief(tapered,checks),/narrower|widest/);
+  assert.deepEqual(explicitBriefChecks('Make the head less round',{}),{});
+});
+
+test('surface section normalization preserves relative spacing and refuses unordered heights', async () => {
+  const { normalizeSectionHeights } = await import('../src/ai/compile');
+  const p = structuredClone(surface);
+  p.shape.stations = [[.1,.88,.88,0,0],[.3,1,1,0,0],[.5,.97,.93,0,0],[.7,.62,.6,0,0],[.9,.15,.15,0,0]];
+  assert.equal(normalizeSectionHeights(p),true);
+  assert.ok(Math.abs(p.shape.stations[1][0]-.25) < 1e-9);
+  assert.equal(p.shape.stations.at(-1)?.[0],1);
+  assert.doesNotThrow(()=>draftLocalPattern(make(p,304.8)));
+  p.shape.stations[2][0]=p.shape.stations[1][0];
+  p.shape.stations[4][0]=.9;
+  assert.throws(()=>normalizeSectionHeights(p),/rise in order/);
+});
+
+test('attachment reconciliation reports the shape change and preserves locked envelope', async () => {
+  const { reconcileAttachmentBanks } = await import('../src/ai/compile');
+  const p = structuredClone(surface);
+  p.shape.stations[0][1]=.26;
+  p.shape.stations[0][2]=.26;
+  const old = structuredClone(p.dimensions);
+  assert.throws(()=>make(p),/needs more stitching room/);
+  const explanation = reconcileAttachmentBanks(p,{},'in');
+  assert.match(explanation ?? '',/Widened the bottom section/);
+  assert.deepEqual(p.dimensions,old);
+  assert.deepEqual(exportBlockers(draftLocalPattern(make(p,304.8))),[]);
+});
+
+test('a paired face must use visible, matching-height eyes on opposite sides of the body', () => {
+  const design: Proposal = structuredClone(surface);
+  if (design.shape.kind !== 'surface') throw Error('Expected a surface fixture.');
+  design.shape.embroidery = [
+    {name:'left eye',sector:1,triangle:4,size:.5},
+    {name:'right eye',sector:2,triangle:4,size:.5},
+  ];
+  assert.doesNotThrow(()=>checkBrief(design,{pairedEyes:true}));
+  design.shape.embroidery[1].sector=1;
+  assert.throws(()=>checkBrief(design,{pairedEyes:true}),/one visible eye on each side/);
+});
+
+test('eye repair places the requested pair on the face and reports the adjustment', async () => {
+  const { reconcileEyePair } = await import('../src/ai/compile');
+  const design: Proposal = structuredClone(surface);
+  if (design.shape.kind !== 'surface') throw Error('Expected a surface fixture.');
+  design.shape.embroidery = [
+    {name:'eye 1',sector:3,triangle:4,size:.2},
+    {name:'eye 2',sector:3,triangle:5,size:.2},
+  ];
+  assert.match(reconcileEyePair(design,{pairedEyes:true}) ?? '',/Moved the eye marks/);
+  assert.doesNotThrow(()=>checkBrief(design,{pairedEyes:true}));
+  assert.deepEqual(exportBlockers(draftLocalPattern(make(design,304.8))),[]);
+});
+
+test('a round stuffed body cannot have a full-width crown', () => {
+  const design = structuredClone(surface);
+  design.shape.stations.at(-1)![1] = 1;
+  assert.throws(()=>checkBrief(design,{roundEnds:true}),/narrower base and crown/);
+});
+
+test('an explicit locked measurement is restored and described before drafting', async () => {
+  const { restoreConfirmedDimensions } = await import('../src/ai/compile');
+  const design = structuredClone(surface);
+  design.dimensions.height = 300;
+  const changes = restoreConfirmedDimensions(design,{height:304.8},'in');
+  assert.equal(design.dimensions.height,304.8);
+  assert.match(changes[0],/Restored your confirmed height/);
+  assert.deepEqual(exportBlockers(draftLocalPattern(make(design,304.8))),[]);
+});

@@ -1,3 +1,4 @@
+import { CloudDesignParameters } from './CloudDesignParameters';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -46,6 +47,7 @@ interface Props {
   isDrafting: boolean;
   draftStage?: string;
   onCancelDraft?: () => void;
+  onCancelSend?: () => void;
   onUndoDesign?: () => void;
   activePattern?: UniversalPatternBundle | null;
   onRedraftAtLevel?: () => void;
@@ -86,6 +88,7 @@ export const IntakeRail: React.FC<Props> = ({
   isDrafting,
   draftStage,
   onCancelDraft,
+  onCancelSend,
   onUndoDesign,
   activePattern,
   onRedraftAtLevel,
@@ -538,9 +541,10 @@ export const IntakeRail: React.FC<Props> = ({
               open={!pendingSpec.intent || (pendingSpec.intent.kind==='plush-shell' && !pendingSpec.intent.heightConfirmed) ? true : undefined}>
               <summary>Measurements and fabric</summary>
               <div className="space-y-3">
-                {pendingSpec.intent ? <DesignParameters spec={pendingSpec} onChange={onSpecChange} />
+                {pendingSpec.cloudDesign ? <CloudDesignParameters spec={pendingSpec} onChange={onSpecChange} />
+                  : pendingSpec.intent ? <DesignParameters spec={pendingSpec} onChange={onSpecChange} />
                   : <ConstructionMeasurements spec={pendingSpec} onChange={onSpecChange} />}
-                {pendingSpec.intent && <details className="intake-measurements">
+                {(pendingSpec.intent || pendingSpec.cloudDesign) && <details className="intake-measurements">
                   <summary>Advanced component editing</summary>
                   <ConstructionMeasurements spec={pendingSpec} onChange={onSpecChange} />
                 </details>}
@@ -566,7 +570,8 @@ export const IntakeRail: React.FC<Props> = ({
         {isSending && (
           <div className="flex items-center gap-2 text-xs text-muted px-1">
             <Loader2 className="w-3.5 h-3.5 animate-spin text-berry" />
-            <span>Analyzing input...</span>
+            <span>{cloudMode ? 'Planning and checking the design…' : 'Analyzing input…'}</span>
+            {cloudMode && <button type="button" className="studio-quiet" onClick={onCancelSend}>Cancel</button>}
           </div>
         )}
       </div>

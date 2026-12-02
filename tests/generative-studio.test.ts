@@ -6,6 +6,7 @@ import { draftLocalPattern } from '../src/local/construction';
 import { checkConstruction } from '../src/local/constructionGraph';
 import { readProjectJson } from '../src/local/libraryFormat';
 import { exportBlockers } from '../src/utils/exportReadiness';
+import { buildStandaloneSvg } from '../src/utils/patternExporter';
 import { pieceColor } from '../src/utils/assemblyPreview';
 import { composedAssembly } from '../src/utils/composedAssembly';
 import type { ConfirmedDraftSpec } from '../src/types/pattern';
@@ -17,8 +18,13 @@ const outline=(p:ReturnType<typeof draftLocalPattern>)=>p.pieces.map(piece=>piec
 
 test('the requested octopus revisions draft different sewing geometry at the same finished height',async()=>{
   const first=(await intake('Make me a pattern of a stuffed octopus 12 inches tall')).confirmedSpec!;
-  const natural=(await intake('Make it look more like an actual octopus',first)).confirmedSpec!;
-  const newDesign=(await intake('Make a different octopus',natural)).confirmedSpec!;
+  const clarification = await intake('Make it look more like an actual octopus',first);
+  assert.equal(clarification.confirmedSpec,undefined);
+  assert.match(clarification.assistantReply,/Which feature/);
+  const natural=(await intake('longer curled arms',first)).confirmedSpec!;
+  const different = await intake('Make a different octopus',natural);
+  assert.equal(different.confirmedSpec,undefined);
+  const newDesign=(await intake('thicker arms',natural)).confirmedSpec!;
   const revise=(await intake('Make the head less round and give it longer curled arms',newDesign)).confirmedSpec!;
   const all=[first,natural,newDesign,revise].map(draftLocalPattern);
   assert.equal(new Set(all.map(p=>JSON.stringify(outline(p)))).size,4);
@@ -36,7 +42,7 @@ test('the requested octopus revisions draft different sewing geometry at the sam
     assert.ok(checkConstruction(project).checks.every(c=>c.passed));
   }
   assert.ok(revise.intent?.kind==='plush-shell'&&revise.intent.head==='elongated');
-  assert.ok(newDesign.intent?.kind==='plush-shell'&&revise.intent.armReach>newDesign.intent.armReach&&revise.intent.curl>newDesign.intent.curl);
+  assert.ok(newDesign.intent?.kind==='plush-shell'&&revise.intent.armReach>newDesign.intent.armReach);
   assert.notEqual(pieceColor(all[3].pieces.find(p=>p.fabricZone==='Contrast')!,all[3]),pieceColor(all[3].pieces[0],all[3]));
   assert.notDeepEqual(all[0].validation.seamParityChecks,all[3].validation.seamParityChecks);
   assert.deepEqual(outline(readProjectJson(JSON.stringify(all[3]))),outline(all[3]));
@@ -82,4 +88,22 @@ test('thicker and thinner arms change their cut pieces and retain measured attac
     assert.equal(pattern.draftSpec?.scaleMm.height,304.8);
     assert.equal(pattern.constructionGraph!.sizes[0].joins.filter(j=>j.registerEnds).length,16);
   }
+});
+
+test('embroidered eyes are marked on the real panels and included in the construction guide', async () => {
+  const spec = (await intake('Make a stuffed octopus 12 inches tall')).confirmedSpec!;
+  const pattern = draftLocalPattern(spec);
+  const details = pattern.draftSpec!.componentDesign!.embroidery!;
+  assert.equal(details.length,2);
+  for (const detail of details) {
+    const panel = pattern.pieces.find(piece=>piece.pieceKey===detail.panel)!;
+    assert.ok(panel.constructionMarks?.some(mark=>mark.label.includes('Embroidery '+detail.id)));
+    assert.ok(pattern.techPack.assemblySteps.some(step=>step.title==='Embroider '+(detail.label ?? detail.id)));
+    assert.ok(pattern.constructionGraph!.sizes[0].joins.some(join=>join.id==='Embroidery '+detail.id));
+  }
+  assert.deepEqual(exportBlockers(pattern),[]);
+  const svg = buildStandaloneSvg(pattern,{multiSize:false,showSeamAllowance:true});
+  assert.match(svg,/Embroidery left-eye/);
+  assert.match(svg,/Embroidery right-eye/);
+  assert.equal(readProjectJson(JSON.stringify(pattern)).draftSpec!.componentDesign!.embroidery!.length,2);
 });

@@ -188,3 +188,18 @@ test('a single toy dimension preserves the proposed silhouette only for a new dr
   const edited = (await intake('height 500 mm', custom)).confirmedSpec!;
   assert.deepEqual(edited.scaleMm, { width: 300, depth: 440, height: 500 });
 });
+
+test('offline photo intake asks for details rather than guessing a construction', async () => {
+  const { describeReferencePhoto } = await import('../src/local/intakePhoto');
+  const original = globalThis.Image;
+  class ReadableImage { src = ''; async decode() {} }
+  Object.assign(globalThis,{Image:ReadableImage});
+  try {
+    const result = await describeReferencePhoto('AA==','image/jpeg');
+    assert.deepEqual(result.suggestions,[]);
+    assert.equal(result.readable,true);
+    assert.match(result.description,/Describe the object/);
+  } finally {
+    Object.assign(globalThis,{Image:original});
+  }
+});

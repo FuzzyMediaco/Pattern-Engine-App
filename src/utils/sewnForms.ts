@@ -1,3 +1,4 @@
+import { embroideryOnLoft } from '../local/developable/embroidery';
 import * as THREE from 'three';
 import type { PatternPiece, UniversalPatternBundle } from '../types/pattern';
 
@@ -232,6 +233,37 @@ export function sewnDetails(
   unit: number,
 ): THREE.BufferGeometry[] {
   const spec = pattern.draftSpec;
+  const design = spec?.componentDesign;
+  const form = design?.panels.find(p=>p.id===piece.pieceKey)?.form;
+  const markings = design?.embroidery?.filter(d=>d.panel===piece.pieceKey) ?? [];
+  if (form?.kind === 'loft-sheet' && markings.length) {
+    const target = design?.lofts?.find(l=>l.id===form.target);
+    if (!target) return [];
+    return markings.map(mark => {
+      const {points,flat,vertices,ox,oy} = embroideryOnLoft(target,form.sector,mark.triangle,mark.size);
+      const [a,b,c] = flat;
+      const den = (b.y-c.y)*(a.x-c.x)+(c.x-b.x)*(a.y-c.y);
+      const normal = new THREE.Vector3(...vertices[1]).sub(new THREE.Vector3(...vertices[0]))
+        .cross(new THREE.Vector3(...vertices[2]).sub(new THREE.Vector3(...vertices[0]))).normalize();
+      // The guide calls for filled embroidery. Show stitches within the same
+      // printed circular boundary; no independent decorative surface is added.
+      const center = points.slice(0,-1).reduce((sum,p)=>({x:sum.x+p.x/24,y:sum.y+p.y/24}),{x:0,y:0});
+      const spiral = Array.from({length:145},(_,i)=>{
+        const edge = points[i%24];
+        const fraction = i/144;
+        return {x:center.x+(edge.x-center.x)*fraction,y:center.y+(edge.y-center.y)*fraction};
+      });
+      return new THREE.BufferGeometry().setFromPoints(spiral.map(p=>{
+        const x=p.x+ox,y=p.y+oy;
+        const u=((b.y-c.y)*(x-c.x)+(c.x-b.x)*(y-c.y))/den;
+        const v=((c.y-a.y)*(x-c.x)+(a.x-c.x)*(y-c.y))/den;
+        const point = new THREE.Vector3(...vertices[0]).multiplyScalar(u)
+          .addScaledVector(new THREE.Vector3(...vertices[1]),v)
+          .addScaledVector(new THREE.Vector3(...vertices[2]),1-u-v);
+        return point.addScaledVector(normal,.4).multiplyScalar(unit);
+      }));
+    });
+  }
   if (spec?.constructionId !== 'octopus' || piece.pieceKey !== 'head-gore') return [];
   const underside = pattern.pieces.find((p) => p.pieceKey === 'base');
   if (!underside) return [];

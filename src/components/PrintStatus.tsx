@@ -14,7 +14,7 @@ export function PrintStatus({
   const review = cloud?.review;
   const headline = blockers.length ? 'Printing needs a correction' :
     !cloud ? 'Construction checked · Before you cut' :
-    review?.status === 'passed' ? 'Construction checked · Digital review passed' :
+    review?.status === 'passed' ? 'Construction checked · Review the appearance' :
     review?.status === 'needs-work' ? 'Construction checked · Visual issues to review' :
     'Construction checked · Visual review unavailable';
   return (
@@ -37,6 +37,7 @@ export function PrintStatus({
             The software checked the drafted edges and their specified joins. Your fabric and
             printer can change the result.
           </p>
+          {review?.status === 'passed' && <p>AI reviewed the approximate assembly. Compare it with your request and make a sample before cutting final fabric.</p>}
           {review?.findings.length ? <ul>{review.findings.map((finding,index) =>
             <li key={index}>{finding}</li>)}</ul> : null}
           <p>

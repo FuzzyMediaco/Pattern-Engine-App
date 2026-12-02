@@ -1,0 +1,167 @@
+{
+  "stage": "plan",
+  "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+  "result": {
+    "kind": "plan",
+    "proposal": {
+      "version": 1,
+      "name": "Octopus Plush",
+      "material": "cotton",
+      "color": "#D2B48C",
+      "dimensions": {
+        "height": 304.8,
+        "width": 259.08,
+        "depth": 259.08
+      },
+      "shape": {
+        "kind": "surface",
+        "sides": 10,
+        "stations": [
+          [
+            0,
+            0.5,
+            0.5,
+            0,
+            0
+          ],
+          [
+            0.25,
+            0.8,
+            0.8,
+            0,
+            0
+          ],
+          [
+            0.5,
+            0.9,
+            0.9,
+            0,
+            0
+          ],
+          [
+            0.75,
+            0.8,
+            0.8,
+            0,
+            0
+          ],
+          [
+            1,
+            0.5,
+            0.5,
+            0,
+            0
+          ]
+        ],
+        "limbs": [
+          {
+            "name": "arm1",
+            "sector": 0,
+            "center": 0.5,
+            "root": 0.8,
+            "reach": 120,
+            "tip": 0.5,
+            "curl": -45
+          },
+          {
+            "name": "arm2",
+            "sector": 1,
+            "center": 0.5,
+            "root": 0.8,
+            "reach": 120,
+            "tip": 0.5,
+            "curl": 45
+          },
+          {
+            "name": "arm3",
+            "sector": 2,
+            "center": 0.5,
+            "root": 0.8,
+            "reach": 120,
+            "tip": 0.5,
+            "curl": -45
+          },
+          {
+            "name": "arm4",
+            "sector": 3,
+            "center": 0.5,
+            "root": 0.8,
+            "reach": 120,
+            "tip": 0.5,
+            "curl": 45
+          },
+          {
+            "name": "arm5",
+            "sector": 4,
+            "center": 0.5,
+            "root": 0.8,
+            "reach": 120,
+            "tip": 0.5,
+            "curl": -45
+          },
+          {
+            "name": "arm6",
+            "sector": 5,
+            "center": 0.5,
+            "root": 0.8,
+            "reach": 120,
+            "tip": 0.5,
+            "curl": 45
+          },
+          {
+            "name": "arm7",
+            "sector": 6,
+            "center": 0.5,
+            "root": 0.8,
+            "reach": 120,
+            "tip": 0.5,
+            "curl": -45
+          },
+          {
+            "name": "arm8",
+            "sector": 7,
+            "center": 0.5,
+            "root": 0.8,
+            "reach": 120,
+            "tip": 0.5,
+            "curl": 45
+          }
+        ],
+        "contrast": true,
+        "gap": 80,
+        "embroidery": [
+          {
+            "name": "eye1",
+            "sector": 4,
+            "triangle": 4,
+            "size": 0.2
+          },
+          {
+            "name": "eye2",
+            "sector": 4,
+            "triangle": 5,
+            "size": 0.2
+          }
+        ]
+      }
+    },
+    "grounding": {
+      "observations": [
+        "The octopus has a round body with a contrasting underside.",
+        "The body is almost as broad as tall.",
+        "The widest section of the body lies between 0.25 and 0.75 of its height.",
+        "The body is 12 inches tall.",
+        "The body is tan in color."
+      ],
+      "uncertainties": [
+        "The thickness of the curled arms is not specified."
+      ]
+    },
+    "changes": [
+      "Added dimensions based on the provided height and width-to-height ratio.",
+      "Added stations to define the shape of the body.",
+      "Added limbs to define the curled arms.",
+      "Added embroidery to define the eyes."
+    ]
+  }
+}

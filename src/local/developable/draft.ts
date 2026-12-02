@@ -6,6 +6,7 @@ import { hasCrossingBoundary } from '../offsetBoundaries';
 import { componentDesignSchema, type ComponentPanel, type Design, type Endpoint } from './design';
 import { loftCircumferenceLoss, type Loft } from './loft';
 import { buildForm } from './forms';
+import { embroideryOnLoft } from './embroidery';
 import { type Point, geometryPath, pt, sampleGeometry, translateGeometry } from './geometry';
 
 function bounds(points: Point[]) {
@@ -124,6 +125,11 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
     });
   }
   step('Cut and transfer marks', 'Cut the listed copies on grain. Transfer the seam labels, both ends of each seam and any marked turning gap.', [...surfaces.keys()]);
+  for (const detail of design.embroidery ?? []) {
+    const panel = design.panels.find(p=>p.id===detail.panel);
+    if (!panel || panel.form.kind !== 'loft-sheet') throw Error('Embroidery needs a developed shell panel.');
+    step('Embroider '+(detail.label ?? detail.id), 'Transfer the printed outline to the right side. Fill the marked shape with closely spaced embroidery stitches before joining this panel. Secure the thread on the wrong side.', [panel.id]);
+  }
   for (const panel of design.panels.filter(p=>p.form.kind==='fitted-panel'))
     step('Sew darts on '+panel.label, 'Transfer both dart legs and the point to the wrong side of each copy. Bring the legs together, stitch from waist to point, and tie off the thread at the point. Press the dart toward the centre. Check the waist edge with the dart folded before binding.', [panel.id]);
   // Raw edges can be finished flat. Hems and binding follow structural assembly.
@@ -255,6 +261,16 @@ export function draftComponents(input: ConfirmedDraftSpec) {
     for (const [i, f] of design.finishes.entries()) {
       const { ref } = locate(f.edge, surfaces);
       g.finish(ref, f.treatment === 'open' ? 'opening' : f.treatment === 'bind' ? 'finish' : f.treatment, 'Edge ' + f.edge.edge, f.treatment==='bind' && design.fit ? 'Bind the stitched waist' : 'Finish edge ' + (i + 1), f.allowanceMm);
+    }
+    for (const detail of design.embroidery ?? []) {
+      const panel = design.panels.find(p=>p.id===detail.panel);
+      if (!panel || panel.form.kind !== 'loft-sheet') throw Error('Embroidery needs a developed shell panel.');
+      const form = panel.form;
+      const target = design.lofts?.find(l=>l.id===form.target);
+      if (!target) throw Error('The embroidery panel has no measured body surface.');
+      const points = embroideryOnLoft(target,panel.form.sector,detail.triangle,detail.size).points;
+      const mark = line(panel.id,0,points);
+      g.join('Embroidery '+detail.id,mark,mark,'Embroider '+(detail.label ?? detail.id),{orientation:'same',overlay:'both'});
     }
     const assembled = new Set<string>();
     for (const [i, j] of design.joins.entries()) {

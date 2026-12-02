@@ -41,6 +41,14 @@ function developSurface(plan: Proposal, shape: Extract<Proposal['shape'], { kind
       throw Error('Leave at least 15 mm vertically between body sections ' + i + ' and ' + (i+1) + '.');
   }
   const design = loftDesign(loft, true);
+  if (shape.embroidery?.length) {
+    design.embroidery = shape.embroidery.map((detail,index) => {
+      if (detail.sector >= sides || detail.triangle >= (stations.length-1)*2)
+        throw Error(detail.name + ' needs a valid body panel and surface triangle.');
+      return {id:'detail-'+(index+1),label:detail.name,panel:'body-panel-'+(detail.sector+1),
+        triangle:detail.triangle,size:detail.size};
+    });
+  }
   design.joins[sides-1].turningGapMm = gap;
   design.panels[sides].label = 'Crown';
   design.panels[sides+1].label = 'Underside';
@@ -60,7 +68,9 @@ function developSurface(plan: Proposal, shape: Extract<Proposal['shape'], { kind
     const maxRoot = Math.min(160, 2*(Math.min(limb.center,1-limb.center)*bank - setback));
     const safeRoot = Math.max(20,2*allowance+10);
     if (maxRoot < safeRoot)
-      throw Error(limb.name + ' needs more stitching room next to its attachment. Move it toward the center or widen the bottom section.');
+      throw Error(limb.name + ' needs more stitching room next to its attachment. Its base edge is ' + bank.toFixed(1) +
+        ' mm; it needs at least ' + ((safeRoot+2*setback)/(2*Math.min(limb.center,1-limb.center))).toFixed(1) +
+        ' mm. Widen the bottom cross-section or move the attachment toward the center.');
     const mouth = safeRoot + limb.root*(maxRoot-safeRoot);
     const safeTip = Math.max(8,2*allowance+2);
     const tip = safeTip + limb.tip*(Math.min(120,mouth-2)-safeTip);
@@ -192,6 +202,7 @@ export function geometrySignature(design?: Design) {
   return design && JSON.stringify({
     panels: design.panels.map(({label: _label, material: _material, ...panel}) => panel),
     joins: design.joins, lofts: design.lofts, finishes: design.finishes,
+    embroidery: design.embroidery?.map(({label: _label,...detail})=>detail),
   });
 }
 
@@ -234,15 +245,36 @@ export function describeCloudRevision(previous: Proposal, next: Proposal, units:
 export function checkBrief(plan: Proposal, checks: BriefChecks) {
   const {height,width} = plan.dimensions;
   const shape = plan.shape;
-  if (checks.minWidthToHeight !== undefined && width/height < checks.minWidthToHeight)
+  if (checks.minWidthToHeight !== undefined && width/height + 1e-9 < checks.minWidthToHeight)
     throw Error('The proposed body is narrower than the interpreted brief. Its width must be at least '+checks.minWidthToHeight+' times its height.');
   if (shape.kind === 'surface') {
+    if (checks.roundEnds) {
+      const widest = Math.max(...shape.stations.map(section=>section[1]));
+      const base = shape.stations[0][1], crown = shape.stations.at(-1)![1];
+      if (base > .8*widest || crown > .8*widest)
+        throw Error('A round stuffed body needs narrower base and crown sections. Keep each end at or below 80% of the widest section.');
+    }
+    if (checks.widestSection) {
+      const max = Math.max(...shape.stations.map(station=>station[1]));
+      if (!shape.stations.some(station=>station[0] >= checks.widestSection!.min && station[0] <= checks.widestSection!.max && station[1] >= max*.98))
+        throw Error('The widest body section needs to be within the specified middle range. Give a station between '+checks.widestSection.min+' and '+checks.widestSection.max+' a width of at least '+max.toFixed(3)+', no smaller than the base.');
+    }
+    if (checks.embroideryCount !== undefined && (shape.embroidery?.length ?? 0) !== checks.embroideryCount)
+      throw Error('The design needs '+checks.embroideryCount+' embroidered details on the body.');
+    if (checks.pairedEyes) {
+      const eyes = (shape.embroidery ?? []).filter(detail=>/eye/i.test(detail.name));
+      if (eyes.length !== 2) throw Error('Add two eye embroidery details on the front of the body.');
+      const angles = eyes.map(eye=>(eye.sector+.5)*2*Math.PI/shape.sides);
+      if (angles.some(angle=>Math.sin(angle)<.1) || Math.cos(angles[0])*Math.cos(angles[1])>=0 ||
+          eyes[0].triangle !== eyes[1].triangle || eyes.some(eye=>eye.size<.4))
+        throw Error('Place one visible eye on each side of the front center, on matching-height triangles, with size at least 0.4.');
+    }
     if (checks.appendageCount !== undefined && shape.limbs.length !== checks.appendageCount)
       throw Error('The brief needs '+checks.appendageCount+' appendages.');
     for (const limb of shape.limbs) {
-      if (checks.maxReachToHeight !== undefined && limb.reach/height > checks.maxReachToHeight)
+      if (checks.maxReachToHeight !== undefined && limb.reach/height - 1e-9 > checks.maxReachToHeight)
         throw Error(limb.name+' is too long for the brief. Keep its centerline to '+Math.floor(checks.maxReachToHeight*height)+' mm or less.');
-      if (checks.minReachToHeight !== undefined && limb.reach/height < checks.minReachToHeight)
+      if (checks.minReachToHeight !== undefined && limb.reach/height + 1e-9 < checks.minReachToHeight)
         throw Error(limb.name+' is too short for the brief. Give it a centerline of at least '+Math.ceil(checks.minReachToHeight*height)+' mm.');
     }
   } else {
@@ -253,4 +285,97 @@ export function checkBrief(plan: Proposal, checks: BriefChecks) {
     if (checks.corners !== undefined && (shape.silhouette !== 'polygon' || shape.contour.length !== checks.corners))
       throw Error('The requested face has '+checks.corners+' polygon corners.');
   }
+}
+
+/** Reparameterize the provided section heights onto the confirmed envelope.
+ * The relative spacing and all widths are preserved. */
+export function normalizeSectionHeights(plan: Proposal) {
+  if (plan.shape.kind !== 'surface') return false;
+  const stations = plan.shape.stations;
+  const start = stations[0][0], end = stations.at(-1)![0];
+  if (start === 0 && end === 1) return false;
+  if (end <= start || stations.some((station,i)=>i>0 && station[0]<=stations[i-1][0]))
+    throw Error('The body cross-sections must rise in order from base to crown.');
+  for (const station of stations) station[0] = (station[0]-start)/(end-start);
+  stations[0][0] = 0;
+  stations[stations.length-1][0] = 1;
+  return true;
+}
+
+/** Reconcile a too-small bottom ring against the exact attachment geometry.
+ * Keep the confirmed envelope, section heights, limb dimensions and all
+ * other sections unchanged. Return the measured change for the designer. */
+export function reconcileAttachmentBanks(plan: Proposal, checks: BriefChecks, units: UnitSystem) {
+  if (plan.shape.kind !== 'surface' || !plan.shape.limbs.length) return;
+  const base = plan.shape.stations[0];
+  const originalWidth = base[1], originalDepth = base[2];
+  let maximum = Math.min(1/originalWidth,1/originalDepth);
+  if (checks.widestSection) {
+    const range = checks.widestSection;
+    const middle = plan.shape.stations.filter(station=>station[0]>=range.min && station[0]<=range.max);
+    if (!middle.length) return;
+    maximum = Math.min(maximum,Math.max(...middle.map(station=>station[1]))/originalWidth);
+  }
+  if (checks.roundEnds) {
+    const widest = Math.max(...plan.shape.stations.map(station=>station[1]));
+    maximum = Math.min(maximum,.8*widest/originalWidth);
+  }
+  const probe = (factor: number) => {
+    const candidate = structuredClone(plan);
+    if (candidate.shape.kind !== 'surface') return;
+    candidate.shape.stations[0][1] = originalWidth*factor;
+    candidate.shape.stations[0][2] = originalDepth*factor;
+    try {
+      checkBrief(candidate,checks);
+      buildCloudSpec({version:1,proposal:candidate,locks:{},grounding:{observations:[],uncertainties:[]}},units,'prompt');
+      return candidate;
+    } catch { return; }
+  };
+  if (maximum <= 1 || !probe(maximum)) return;
+  let lo = 1, hi = maximum;
+  for (let i=0;i<16;i++) {
+    const mid = (lo+hi)/2;
+    if (probe(mid)) hi=mid; else lo=mid;
+  }
+  const repaired = probe(hi);
+  if (!repaired || repaired.shape.kind !== 'surface') return;
+  plan.shape.stations[0] = repaired.shape.stations[0];
+  return 'Widened the bottom section by '+Math.ceil((hi-1)*100)+'% to fit the attached pieces. Check the updated shape.';
+}
+
+/** Align an explicitly requested matched eye pair on the front of a shell. */
+export function reconcileEyePair(plan: Proposal, checks: BriefChecks) {
+  if (!checks.pairedEyes || plan.shape.kind !== 'surface') return;
+  const shape = plan.shape;
+  const eyes = (shape.embroidery ?? []).filter(detail=>/eye/i.test(detail.name));
+  if (eyes.length !== 2) return;
+  const sectors = Array.from({length:shape.sides},(_,sector)=>{
+    const angle = (sector+.5)*2*Math.PI/shape.sides;
+    return {sector,x:Math.cos(angle),z:Math.sin(angle)};
+  }).filter(point=>point.z>0 && Math.abs(point.x)>.15);
+  const left = sectors.filter(point=>point.x>0).sort((a,b)=>b.z-a.z)[0];
+  const right = sectors.filter(point=>point.x<0).sort((a,b)=>b.z-a.z)[0];
+  if (!left || !right) return;
+  const triangle = Math.min(eyes[0].triangle,eyes[1].triangle);
+  eyes[0].sector = left.sector;
+  eyes[1].sector = right.sector;
+  for (const eye of eyes) {
+    eye.triangle = triangle;
+    eye.size = Math.max(.4,eye.size);
+  }
+  checkBrief(plan,{pairedEyes:true});
+  return 'Moved the eye marks to matching positions on the front of the body.';
+}
+
+/** Restore user-confirmed dimensions when a proposal attempts to change them. */
+export function restoreConfirmedDimensions(plan: Proposal, locks: SavedDesign['locks'], units: UnitSystem) {
+  const adjustments: string[] = [];
+  for (const axis of ['height','width','depth'] as const) {
+    const measured = locks[axis];
+    if (measured !== undefined && Math.abs(plan.dimensions[axis]-measured) > 1e-7) {
+      plan.dimensions[axis] = measured;
+      adjustments.push('Restored your confirmed '+axis+' of '+formatLength(measured,units)+'.');
+    }
+  }
+  return adjustments;
 }

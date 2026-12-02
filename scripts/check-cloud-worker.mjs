@@ -17,7 +17,7 @@ const request = (worker, origin, photos, photoConsent) => worker.dispatchFetch(e
   }),
 });
 
-const disabled = new Miniflare(convertV4MiniflareOptions({ ...local, bindings:{AI_FREE_PLAN_CONFIRMED:'false'} }));
+const disabled = new Miniflare(convertV4MiniflareOptions({ ...local, bindings:{AI_SPEND_CAP_ENABLED:'false'} }));
 try {
   assert.deepEqual(await (await disabled.dispatchFetch(endpoint+'/status')).json(),{enabled:false});
   assert.equal((await request(disabled,'http://localhost',[],false)).status,503);
@@ -25,7 +25,7 @@ try {
 
 // A text binding can enable the request guards but cannot perform inference.
 const guarded = new Miniflare(convertV4MiniflareOptions({
-  ...local, bindings:{AI_FREE_PLAN_CONFIRMED:'true', AI:'local gate fixture'},
+  ...local, bindings:{AI_SPEND_CAP_ENABLED:'true', AI:'local gate fixture'},
 }));
 try {
   const invalid = [{mimeType:'image/jpeg',base64:'AAAAAAAAAAAAAAAAAAAAAAAA'}];

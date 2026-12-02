@@ -15,7 +15,7 @@ async function send(data: DesignRequest, signal: AbortSignal) {
   if (!canUseCloud()) throw Error('Cloud AI needs the hosted studio.');
   const response = await fetch('/api/design', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, cache: 'no-store',
-    body: JSON.stringify(data), signal: AbortSignal.any([signal, AbortSignal.timeout(90_000)]),
+    body: JSON.stringify(data), signal: AbortSignal.any([signal, AbortSignal.timeout(180_000)]),
   });
   const result = await response.json().catch(() => null);
   if (!response.ok) throw Error(typeof result?.error === 'string' ? result.error : 'Cloud AI is unavailable.');

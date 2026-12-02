@@ -58,6 +58,8 @@ export const componentDesignSchema = z.object({
   finishes: z.array(finish).max(200),
   lofts: z.array(loftSchema).max(4).optional(),
   fill: z.literal('loose-fiber').optional(),
+  embroidery: z.array(z.object({ id, label: label.optional(), panel: id, triangle: z.number().int().min(0).max(15),
+    size: z.number().min(.2).max(.7) }).strict()).max(20).optional(),
   fit: z.object({
     kind: z.literal('woven-skirt'),
     confirmed: z.boolean(),

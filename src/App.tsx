@@ -315,7 +315,7 @@ function PatternEngineStudio() {
         }
         const prior = currentDesign?.cloudDesign?.proposal;
         const measured = prior ? describeCloudRevision(prior,model.proposal,unitSystem) : [];
-        if (measured.length) model.changes = measured;
+        if (measured.length) model.changes = [...measured, ...model.changes.filter(change => change.startsWith('Adjusted the section heights') || change.startsWith('Widened the bottom section') || change.startsWith('Moved the eye marks') || change.startsWith('Restored your confirmed'))];
         if (reply.ticket) review.current = { ticket: reply.ticket, spec: next, context, photos };
         if (currentDesign?.componentDesign) setDesignHistory(items => [...items.slice(-11),{spec:currentDesign,pattern:activePattern}]);
         lastDesign.current = next;
@@ -369,7 +369,7 @@ function PatternEngineStudio() {
           role: 'assistant',
           isError: true,
           retryable: true,
-          text: error instanceof Error ? error.message : 'Unable to read this request.',
+          text: controller.signal.aborted ? 'Design request canceled.' : error instanceof Error ? error.message : 'Unable to read this request.',
           timestamp: new Date().toISOString(),
         },
       ]);
@@ -429,6 +429,7 @@ function PatternEngineStudio() {
     isDrafting,
     draftStage,
     onCancelDraft: () => job.current?.abort(),
+    onCancelSend: () => cloudTurn.current?.abort(),
     activePattern,
     onRedraftAtLevel: () => void generate(),
     isStudioOpen,

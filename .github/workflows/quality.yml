@@ -29,6 +29,7 @@ jobs:
         run: |
           npx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/pattern-worker"
           node scripts/check-cloud-worker.mjs "$RUNNER_TEMP/pattern-worker/index.js"
+          node scripts/cloud-worker-e2e.mjs
 
   campaign:
     runs-on: ubuntu-latest

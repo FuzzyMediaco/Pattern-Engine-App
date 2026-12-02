@@ -2,15 +2,16 @@ import { designRequestSchema, intakeDecisionSchema, planForMethod, type Proposal
 import { callModel, intakePrompt, models, planPrompt, reviewerOutput, reviewPrompt, ShapeError, type AiBinding, type Model } from './models';
 import { InferenceBudget } from './budget';
 import { isBoundedJpeg } from './images';
-import { buildCloudSpec, checkBrief } from '../src/ai/compile';
+import { explicitBriefChecks } from '../src/ai/briefConstraints';
+import { buildCloudSpec, checkBrief, normalizeSectionHeights, reconcileAttachmentBanks, reconcileEyePair, restoreConfirmedDimensions } from '../src/ai/compile';
 
 export { InferenceBudget };
 interface Env {
   ASSETS: Fetcher;
   AI: AiBinding;
   AI_BUDGET: DurableObjectNamespace<InferenceBudget>;
-  // Only set after confirming Cloudflare enforces zero overage at account level.
-  AI_FREE_PLAN_CONFIRMED?: string;
+  // Set only when the owner has authorized the model spending limit.
+  AI_SPEND_CAP_ENABLED?: string;
 }
 const maxBytes = 950_000;
 const json = (value: unknown, status = 200) => Response.json(value, {
@@ -60,7 +61,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
-    const enabled = env.AI_FREE_PLAN_CONFIRMED === 'true' && Boolean(env.AI && env.AI_BUDGET);
+    const enabled = env.AI_SPEND_CAP_ENABLED === 'true' && Boolean(env.AI && env.AI_BUDGET);
     if (url.pathname === '/api/design/status' && request.method === 'GET') return json({ enabled });
     if (url.pathname !== '/api/design' || request.method !== 'POST') return json({ error: 'Route unavailable.' }, 404);
     if (!enabled) return json({ error: 'Cloud AI is unavailable here. Offline drafting is available.' }, 503);
@@ -84,47 +85,74 @@ export default {
 
       if (data.stage === 'plan') {
         if (!data.context.request && !data.photos.length) throw new RequestError(400, 'Describe the design or add a reference.');
-        let intakeModel: Model = data.photos.length ? models.vision : models.routine;
+        const intakeModel: Model = data.photos.length ? models.vision : models.routine;
         const prompt = intakePrompt(data.context);
-        const incompatible = (decision: typeof intakeDecisionSchema._output) => {
-          const checks = decision.checks;
-          return decision.method === 'surface'
-            ? checks.enclosureBase !== undefined || checks.reinforce !== undefined || checks.corners !== undefined
-            : decision.method === 'enclosure' &&
-                (checks.appendageCount !== undefined || checks.minReachToHeight !== undefined || checks.maxReachToHeight !== undefined);
-        };
-        let decision = await callModel(env.AI,intakeModel,intakeDecisionSchema,prompt,data.photos,380,reserve,observe);
-        if (incompatible(decision) && !data.photos.length) {
-          intakeModel = models.complex;
-          decision = await callModel(env.AI,intakeModel,intakeDecisionSchema,prompt,[],380,reserve,observe);
+        const decision = await callModel(env.AI,intakeModel,intakeDecisionSchema,prompt,data.photos,380,reserve,observe);
+        // The models sometimes emit cover-only fields on an otherwise valid
+        // plush response (and vice versa). They are outside this operation's
+        // vocabulary, so discard them while retaining all applicable checks.
+        if (decision.method === 'surface') {
+          delete decision.checks.enclosureBase;
+          delete decision.checks.reinforce;
+          delete decision.checks.corners;
+        } else if (decision.method === 'enclosure') {
+          delete decision.checks.appendageCount;
+          delete decision.checks.minReachToHeight;
+          delete decision.checks.maxReachToHeight;
+          delete decision.checks.widestSection;
+          delete decision.checks.embroideryCount;
+          delete decision.checks.pairedEyes;
+          delete decision.checks.roundEnds;
         }
-        if (incompatible(decision))
-          throw new RequestError(422,'The model returned checks for a different construction. State the shell or cover features you want to keep.');
         const method = decision.method;
         if (method === 'question' || method === 'unsupported') {
           return json({stage:'plan',model:intakeModel.id,result:{kind:method,
             message: decision.message || 'Describe the essential construction or choose a supported panel assembly.',
             choices: decision.choices,grounding:decision.grounding}});
         }
+        decision.checks = explicitBriefChecks(data.context.request,decision.checks);
         const context = { ...data.context, grounding: decision.grounding };
         const schema = planForMethod(method);
         let model = data.photos.length ? models.vision : models.complex;
         let result = await callModel(env.AI,model,schema,planPrompt(context,undefined,method,decision.checks),data.photos,2100,reserve,observe);
-        try {
-          checkBrief(result.proposal,decision.checks);
-          buildCloudSpec({version:1,proposal:result.proposal,locks:context.locks,grounding:result.grounding},context.units,'prompt');
-        } catch (error) {
-          const finding = error instanceof Error ? error.message : 'The proposed geometry could not be developed.';
-          model = models.complex;
-          result = await callModel(env.AI,model,schema,planPrompt(context,{
-            proposal:result.proposal,findings:[finding],
-          },method,decision.checks),[],2100,reserve,observe);
+        for (let attempt = 0; attempt <= 2; attempt++) {
           try {
+            const restored = restoreConfirmedDimensions(result.proposal,context.locks,context.units);
+            if (restored.length) result.changes = [...restored,...result.changes].slice(0,6);
+            if (normalizeSectionHeights(result.proposal))
+              result.changes = ['Adjusted the section heights to the specified body height.', ...result.changes].slice(0,6);
             checkBrief(result.proposal,decision.checks);
             buildCloudSpec({version:1,proposal:result.proposal,locks:context.locks,grounding:result.grounding},context.units,'prompt');
-          } catch (repairError) {
-            throw new RequestError(422, repairError instanceof Error ? repairError.message :
-              'The proposal needs different measurements or a supported sewing interface.');
+            break;
+          } catch (error) {
+            let finding = error instanceof Error ? error.message : 'The proposed geometry could not be developed.';
+            if (/Place one visible eye on each side/.test(finding)) {
+              const adjustment = reconcileEyePair(result.proposal,decision.checks);
+              if (adjustment) {
+                result.changes = [adjustment,...result.changes].slice(0,6);
+                // Run all other geometry checks against the adjusted plan.
+                try {
+                  checkBrief(result.proposal,decision.checks);
+                  buildCloudSpec({version:1,proposal:result.proposal,locks:context.locks,grounding:result.grounding},context.units,'prompt');
+                  break;
+                } catch (remaining) {
+                  finding = remaining instanceof Error ? remaining.message : finding;
+                }
+              }
+            }
+            if (/needs more stitching room next to its attachment/.test(finding) &&
+                !/\b(?:narrower|smaller|slimmer)\b[^.!?]{0,20}\b(?:base|bottom)\b/i.test(context.request)) {
+              const adjustment = reconcileAttachmentBanks(result.proposal,decision.checks,context.units);
+              if (adjustment) {
+                result.changes = [adjustment,...result.changes].slice(0,6);
+                break;
+              }
+            }
+            if (attempt === 2) throw new RequestError(422,finding);
+            model = models.complex;
+            result = await callModel(env.AI,model,schema,planPrompt(context,{
+              proposal:result.proposal,findings:[finding],
+            },method,decision.checks),[],2100,reserve,observe);
           }
         }
         const ticket = await budget.issue(owner, await planHash(result.proposal),0,JSON.stringify(decision.checks));
