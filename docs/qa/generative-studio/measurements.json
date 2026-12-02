@@ -1,0 +1,195 @@
+{
+  "initial": {
+    "parameters": {
+      "version": 1,
+      "kind": "plush-shell",
+      "subject": "octopus",
+      "height": 304.8,
+      "bodyWidth": 274.32,
+      "bodyDepth": 259.08,
+      "head": "rounded",
+      "armReach": 198.12,
+      "curl": 48,
+      "arms": 8,
+      "contrast": true,
+      "proportion": "balanced",
+      "heightConfirmed": true
+    },
+    "templates": 26,
+    "registeredAttachmentSeams": 16,
+    "maximumSeamDeltaMm": 0,
+    "armLengthRangeMm": [
+      182.3,
+      194.2
+    ],
+    "actualA0Pdf": {
+      "passed": true,
+      "pages": 2,
+      "contours": 26,
+      "maximumOutlineDifferenceMm": 0.125,
+      "maxVectorDimensionErrorMm": 0.002
+    }
+  },
+  "natural": {
+    "parameters": {
+      "version": 1,
+      "kind": "plush-shell",
+      "subject": "octopus",
+      "height": 304.8,
+      "bodyWidth": 274.32,
+      "bodyDepth": 259.08,
+      "head": "oval",
+      "armReach": 229.8192,
+      "curl": 86,
+      "arms": 8,
+      "contrast": true,
+      "proportion": "natural",
+      "heightConfirmed": true
+    },
+    "templates": 26,
+    "registeredAttachmentSeams": 16,
+    "maximumSeamDeltaMm": 0,
+    "armLengthRangeMm": [
+      172.4,
+      245.9
+    ]
+  },
+  "different": {
+    "parameters": {
+      "version": 1,
+      "kind": "plush-shell",
+      "subject": "octopus",
+      "height": 304.8,
+      "bodyWidth": 274.32,
+      "bodyDepth": 259.08,
+      "head": "oval",
+      "armReach": 266.59027199999997,
+      "curl": 62,
+      "arms": 8,
+      "contrast": true,
+      "proportion": "spread",
+      "heightConfirmed": true
+    },
+    "templates": 26,
+    "registeredAttachmentSeams": 16,
+    "maximumSeamDeltaMm": 0,
+    "armLengthRangeMm": [
+      199.9,
+      285.3
+    ]
+  },
+  "revised": {
+    "parameters": {
+      "version": 1,
+      "kind": "plush-shell",
+      "subject": "octopus",
+      "height": 304.8,
+      "bodyWidth": 255.1176,
+      "bodyDepth": 259.08,
+      "head": "elongated",
+      "armReach": 322.5742291199999,
+      "curl": 94,
+      "arms": 8,
+      "contrast": true,
+      "proportion": "spread",
+      "heightConfirmed": true
+    },
+    "templates": 26,
+    "registeredAttachmentSeams": 16,
+    "maximumSeamDeltaMm": 0,
+    "armLengthRangeMm": [
+      241.9,
+      345.2
+    ],
+    "actualA0Pdf": {
+      "passed": true,
+      "pages": 3,
+      "contours": 26,
+      "maximumOutlineDifferenceMm": 0.125,
+      "maxVectorDimensionErrorMm": 0.001
+    }
+  },
+  "photo": {
+    "parameters": {
+      "version": 1,
+      "kind": "plush-shell",
+      "subject": "octopus",
+      "height": 304.8,
+      "bodyWidth": 274.32,
+      "bodyDepth": 259.08,
+      "head": "rounded",
+      "armReach": 266.59027199999997,
+      "curl": 100,
+      "arms": 8,
+      "contrast": true,
+      "proportion": "spread",
+      "heightConfirmed": true
+    },
+    "templates": 26,
+    "registeredAttachmentSeams": 16,
+    "maximumSeamDeltaMm": 0,
+    "armLengthRangeMm": [
+      199.9,
+      285.3
+    ],
+    "actualA0Pdf": {
+      "passed": true,
+      "pages": 2,
+      "contours": 26,
+      "maximumOutlineDifferenceMm": 0.125,
+      "maxVectorDimensionErrorMm": 0.001
+    }
+  },
+  "axolotl": {
+    "parameters": {
+      "version": 1,
+      "kind": "plush-shell",
+      "subject": "axolotl",
+      "height": 220,
+      "bodyWidth": 246.40000000000003,
+      "bodyDepth": 539,
+      "head": "rounded",
+      "armReach": 121.00000000000001,
+      "curl": 88,
+      "arms": 4,
+      "contrast": true,
+      "proportion": "balanced",
+      "heightConfirmed": true
+    },
+    "templates": 22,
+    "registeredAttachmentSeams": 10,
+    "maximumSeamDeltaMm": 0,
+    "armLengthRangeMm": [
+      100.4,
+      217.8
+    ],
+    "actualA0Pdf": {
+      "passed": true,
+      "pages": 2,
+      "contours": 22,
+      "maximumOutlineDifferenceMm": 0.125,
+      "maxVectorDimensionErrorMm": 0.001
+    }
+  },
+  "padded-cover": {
+    "parameters": {
+      "version": 1,
+      "kind": "padded-cover",
+      "width": 380,
+      "length": 420,
+      "depth": 150,
+      "padded": true
+    },
+    "templates": 3,
+    "registeredAttachmentSeams": 0,
+    "maximumSeamDeltaMm": 0,
+    "armLengthRangeMm": null,
+    "actualA0Pdf": {
+      "passed": true,
+      "pages": 3,
+      "contours": 3,
+      "maximumOutlineDifferenceMm": 0.125,
+      "maxVectorDimensionErrorMm": 0.001
+    }
+  }
+}

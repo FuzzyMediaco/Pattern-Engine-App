@@ -8,7 +8,7 @@ export const plushSubject = (text: string) =>
 const referenceWords = /\b(?:like (?:this|that|the (?:photo|reference))|photo|reference)\b/i;
 const paddedTop = /\b(?:padded|quilted) (?:top|face|panel)|(?:pad|quilt) (?:the |its )?top\b/i;
 const roundedCover = /\bfitted rounded cover\b/i;
-const changes = /\b(?:different|another|redo|revise|make it|change|longer|shorter|curled|curlier)\b/i;
+const changes = /\b(?:different|another|redo|revise|make it|change|longer|shorter|curled|curlier|narrower|wider|less round|rounder|elongated)\b/i;
 
 export function generativeKind(text: string, prior: ConfirmedDraftSpec | null | undefined, hasPhoto: boolean, matched?: string) {
   if (/\b(?:costume|animatronic|electronic|robotic|motorized|articulated|wearable)\b/i.test(text)) return;
@@ -128,7 +128,7 @@ export function planGenerativeTurn(
   const reference=photo.count>0 && photo.readable && (referenceWords.test(text)||!!existing||!!legacy);
   const useOctopusCues=reference && kind==='octopus' && photo.compatible;
   if (reference && !useOctopusCues && !notes.length) {
-    return {spec:prior ?? specWithIntent(spec,intent),
+    return {
       reply:'I kept the active design and its measurements. The outline is ambiguous. Crop to the subject or tell me which feature to use.',
       choices:['Longer curled arms','Rounder head']};
   }

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import fitz
 from playwright.sync_api import sync_playwright
+from PIL import Image, ImageDraw
 
 
 def send(page, prompt):
@@ -36,6 +37,7 @@ def capture(page, nav, folder, name, capture_output=True):
         if not paper.is_visible():
             page.get_by_role('button', name='Options', exact=True).click()
         paper.select_option('a0')
+        page.screenshot(path=folder/(name+'-export.png'))
         download(page, page.get_by_role('button', name='SVG', exact=True), folder / (name+'.svg'))
         download(page, page.get_by_role('button', name='Print PDF', exact=True), folder / (name+'.pdf'))
         with fitz.open(folder / (name+'.pdf')) as document:
@@ -118,19 +120,43 @@ def run(browser, target, folder, viewport, theme, photo, detailed, block_workers
         page.get_by_label('Trim left').fill('2')
         page.get_by_role('button',name='Use cropped photo').click()
         send(page,'Make it like this')
+        page.get_by_text('I kept the',exact=False).last.wait_for()
+        assert not page.get_by_text('kimono',exact=False).count()
+        if not page.get_by_role('button',name='Preview pattern',exact=True).count():
+            page.get_by_text('The outline is ambiguous',exact=False).wait_for()
+            send(page,'Rounder head with contrast underside')
         draft(page)
         subject=capture(page,nav,folder,'photo',detailed)
         assert subject['draftSpec']['intent']['subject']=='octopus'
         assert subject['draftSpec']['intent']['contrast']
         assert subject['draftSpec']['scaleMm']['height']==304.8
         assert 'kimono' not in subject['title'].lower()
+    if detailed:
+        open_design(nav)
+        send(page,'Stuffed axolotl 22 cm tall with curled legs')
+        draft(page)
+        axolotl=capture(page,nav,folder,'axolotl')
+        assert sum(p['name'].startswith('Tail') for p in axolotl['pieces'])==2
+        open_design(nav)
+        send(page,'Fitted rounded cover width 38 cm, length 42 cm, depth 15 cm')
+        draft(page)
+        plain=capture(page,nav,folder,'plain-cover',False)
+        open_design(nav)
+        send(page,'Add a padded top')
+        draft(page)
+        padded=capture(page,nav,folder,'padded-cover')
+        assert shapes(plain)==shapes(padded)[:2] and padded['pieces'][2]['name']=='Top padding'
+        open_design(nav)
+        send(page,'Make an animatronic octopus with moving joints')
+        page.get_by_text('needs its own engineered structure',exact=False).wait_for()
+        assert not page.get_by_role('button',name='Preview pattern',exact=True).count()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
     assert not page.evaluate('navigator.onLine')
     assert not external,external
     assert not errors,errors
     ctx.close()
     if detailed:
-        for name in ('initial','revised',*(['photo'] if photo else [])):
+        for name in ('initial','revised','axolotl','padded-cover',*(['photo'] if photo else [])):
             subprocess.run(['python','scripts/measure-pattern-pdf.py',
                 '--pdf',str(folder/(name+'.pdf')),'--svg',str(folder/(name+'.svg')),
                 '--project',str(folder/(name+'.json')),'--output',str(folder/(name+'-measurements.json'))],check=True)
@@ -146,6 +172,19 @@ if __name__=='__main__':
     parser.add_argument('--quick',action='store_true')
     args=parser.parse_args()
     target=args.html.resolve(strict=True).as_uri()
+    if not args.photo:
+        # Original synthetic screenshot with an intentionally ambiguous subject.
+        args.out.mkdir(exist_ok=True,parents=True)
+        args.photo=args.out/'synthetic-reference.png'
+        image=Image.new('RGB',(300,420),'#fffefa')
+        paint=ImageDraw.Draw(image)
+        paint.rectangle((0,0,300,54),fill='#171b22')
+        paint.rectangle((0,370,300,419),fill='#283053')
+        paint.ellipse((96,116,204,243),fill='#bc925f')
+        for x in (66,91,116,141,159,184,209,234):
+            paint.line([(150,211),(x,262),(x+12,292)],fill='#cca577',width=13)
+        image.save(args.photo)
+
     with sync_playwright() as p:
         browser=p.firefox.launch()
         matrix=[(390,844,'dark',True)]

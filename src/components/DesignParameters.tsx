@@ -13,18 +13,26 @@ export function DesignParameters({spec,onChange}:{spec:ConfirmedDraftSpec;onChan
     try {
       onChange(specWithIntent(spec,intent));
       setError('');
+      return true;
     } catch(e) {
       setError(e instanceof Error?e.message:'Check the design measurements.');
+      return false;
     }
   }
-  function field(label:string,value:number,apply:(value:number)=>void,asDegrees=false) {
+  function field(label:string,value:number,apply:(value:number)=>boolean,asDegrees=false) {
     const scale=asDegrees?1:unit;
     return <label className="studio-field-label" key={label}>{label} ({asDegrees?'°':spec.unitSystem})
       <input key={value} className="studio-input" inputMode="decimal" defaultValue={+(value/scale).toFixed(3)}
+        onInput={event=>event.currentTarget.setCustomValidity('')}
         onBlur={event=>{
-          const n=Number(event.currentTarget.value);
-          if(event.currentTarget.value.trim()&&Number.isFinite(n))apply(n*scale);
-          else setError('Enter a numeric value for '+label.toLowerCase()+'.');
+          const field=event.currentTarget;
+          const n=Number(field.value);
+          if(field.value.trim()&&Number.isFinite(n)) {
+            field.setCustomValidity(apply(n*scale) ? '' : 'Check this measurement.');
+          } else {
+            field.setCustomValidity('Enter a numeric measurement.');
+            setError('Enter a numeric value for '+label.toLowerCase()+'.');
+          }
         }} />
     </label>;
   }
