@@ -8,7 +8,7 @@ The work is tracked in [draft PR #4](https://github.com/FuzzyMediaco/Pattern-Eng
 
 The production deployment remained `f2dba5a6-a194-428d-b194-5ebab68bc115`, serving Worker version `ec4b4c52-26c9-40f0-88ec-a2de87db269b` at 100%. The production offline HTML hash remained `f1fc937311f33a62c68b16f5ac229b06842e8bdd317f4179cf0eb764221d025f`. The candidate was checked locally. Its expected hosted preview returned 404 when checked.
 
-[Production studio](https://pattern-engine.fuzzymedia.workers.dev/) · [Offline HTML](https://pattern-engine.fuzzymedia.workers.dev/Pattern-Engine.html) · [Evidence](../docs/qa/cloud-design/README.md)
+[Production studio](https://pattern-engine.fuzzymedia.workers.dev/) · [Evidence](../docs/qa/cloud-design/README.md)
 
 ## Objective and preferences
 

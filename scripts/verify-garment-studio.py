@@ -1,6 +1,6 @@
 """Verify existing printed garments, both assembly views and the actual step-by-step guide.
 
-Supply the built portable studio. Browsers are offline throughout. Assembly inputs
+Serve the built website locally. Each browser signs in with the test account. Assembly inputs
 are the previously published garments; the current exporter must preserve their cuts.
 """
 import argparse
@@ -10,6 +10,8 @@ import json
 import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+from hosted_studio_fixture import open_studio
 from runpy import run_path
 
 import fitz
@@ -150,15 +152,14 @@ def capture(browser, url, case, screen, theme, before, out):
     project = json.loads(blob)
     raw = out/case/'project.json'
     raw.write_bytes(blob)
-    context = browser.new_context(viewport=DEVICES[screen],color_scheme=theme,offline=True,
+    context = browser.new_context(viewport=DEVICES[screen],color_scheme=theme,service_workers='block',
                                   reduced_motion='reduce',accept_downloads=True)
     page = context.new_page()
     page.set_default_timeout(90000)
-    errors,external=[],[]
+    errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
-    page.on('request',lambda req:external.append(req.url) if req.url.startswith(('http://','https://')) else None)
     try:
-        page.goto(url,wait_until='domcontentloaded')
+        external = open_studio(page, url)
         nav = page.get_by_role('navigation',name='Mobile navigation' if screen=='phone' else 'Main navigation')
         nav.get_by_role('button',name='Library & QA').click()
         page.get_by_label('Import project JSON').set_input_files(raw)
@@ -206,22 +207,22 @@ def capture(browser, url, case, screen, theme, before, out):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('html',type=Path)
+    parser.add_argument('url', help='Local studio website URL')
     parser.add_argument('--out',type=Path,required=True)
     parser.add_argument('--prior',action='store_true',help='Capture the baseline without requiring the new controls')
     parser.add_argument('--case',choices=['bomber','wedding-dress','blazer'],action='append')
     parser.add_argument('--screen',choices=DEVICES,action='append')
     parser.add_argument('--theme',choices=['light','dark'],action='append')
     args=parser.parse_args()
-    target=args.html.resolve(strict=True)
-    report={'portableSha256':sha(target.read_bytes()),'stage':'before' if args.prior else 'after','cases':[]}
+    target=args.url
+    report={'studioUrl':target,'stage':'before' if args.prior else 'after','cases':[]}
     with sync_playwright() as pw:
         browser=pw.chromium.launch(args=['--use-angle=swiftshader','--enable-unsafe-swiftshader'])
         try:
             for case in args.case or ['bomber','wedding-dress','blazer']:
                 for screen in args.screen or DEVICES:
                     for theme in args.theme or ['light','dark']:
-                        result=capture(browser,target.as_uri(),case,screen,theme,args.prior,args.out)
+                        result=capture(browser,target,case,screen,theme,args.prior,args.out)
                         report['cases'].append(result)
                         print(f'{case} {screen} {theme} passed',flush=True)
         finally:

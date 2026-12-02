@@ -1,14 +1,14 @@
 {
   "name": "pattern-engine",
+  "workers_dev": true,
+  "preview_urls": false,
   "compatibility_date": "2026-11-27",
   "assets": {
     "directory": "./dist",
     "html_handling": "none",
     "not_found_handling": "single-page-application",
     "binding": "ASSETS",
-    "run_worker_first": [
-      "/api/*"
-    ]
+    "run_worker_first": true
   },
   "main": "worker/index.ts",
   "services": [
@@ -21,7 +21,8 @@
     "AI_SPEND_CAP_ENABLED": "false",
     "EXTERNAL_AI_TRIAL_ENABLED": "false",
     "ACCOUNT_REQUIRED": "true",
-    "STUDIO_CUSTOM_ORIGIN": "https://patternengine.app"
+    "STUDIO_CUSTOM_ORIGIN": "https://patternengine.app",
+    "STUDIO_REDIRECT_LEGACY": "true"
   },
   "durable_objects": {
     "bindings": [
@@ -45,11 +46,14 @@
   "env": {
     "provider-trial": {
       "name": "pattern-engine-provider-trial",
-      "workers_dev": true,
+      "workers_dev": false,
+      "preview_urls": false,
       "services": [],
       "vars": {
         "AI_SPEND_CAP_ENABLED": "false",
-        "STUDIO_CUSTOM_ORIGIN": "https://patternengine.app"
+        "STUDIO_CUSTOM_ORIGIN": "https://patternengine.app",
+        "STRIPE_AUTOMATIC_TAX": "true",
+        "STRIPE_PORTAL_CONFIGURATION": "bpc_1UiMHpKUWukQY91AGmqJ3pcB"
       },
       "durable_objects": {
         "bindings": [

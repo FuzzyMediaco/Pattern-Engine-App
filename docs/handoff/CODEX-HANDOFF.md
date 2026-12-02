@@ -1,5 +1,7 @@
 # Pattern Engine: Codex handoff
 
+**Historical quality campaign brief.** The website-only release supersedes the installation, offline access and deployment instructions recorded below. Current access and development instructions are in the [repository README](../../README.md).
+
 Written 2026-11-27 by Claude for Codex. Read this whole file before changing anything.
 
 ## 0. The job in one paragraph

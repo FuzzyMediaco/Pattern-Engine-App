@@ -1,10 +1,10 @@
 import {useEffect, useRef, useState} from 'react';
-import {cloudStatus, offlineStatus} from '../ai/client';
+import {cloudStatus, unavailableCloudStatus} from '../ai/client';
 import type {DesignProvider} from '../ai/protocol';
 
-export function useDesignService(online: boolean) {
-  const [status, setStatus] = useState(offlineStatus);
-  const [selection, setSelection] = useState<DesignProvider | 'offline'>('cloudflare');
+export function useDesignService() {
+  const [status, setStatus] = useState(unavailableCloudStatus);
+  const [selection, setSelection] = useState<DesignProvider | 'on-device'>('cloudflare');
   const [accessError, setAccessError] = useState('');
   const [statusError, setStatusError] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -18,17 +18,16 @@ export function useDesignService(online: boolean) {
   },[]);
 
   useEffect(() => {
-    setStatus(offlineStatus);
+    setStatus(unavailableCloudStatus);
     setStatusError(false);
     setChecking(false);
-    if (!online) return;
     const controller = new AbortController();
     request.current = controller;
     void cloudStatus(controller.signal, trialPass.current).then(next => {
       if (!controller.signal.aborted) setStatus(next);
     }).catch(() => { if (!controller.signal.aborted) setStatusError(true); });
     return () => { request.current?.abort(); };
-  }, [online,accountVersion]);
+  }, [accountVersion]);
 
   async function setTrialAccess(pass: string) {
     if (/^sk-/i.test(pass)) {
@@ -42,7 +41,7 @@ export function useDesignService(online: boolean) {
     setAccessError('');
     // The access pass lives in memory. A lock takes effect even if the server is unreachable.
     trialPass.current = '';
-    setSelection('offline');
+    setSelection('on-device');
     setStatus(current => ({...current, pausedProviders: [], providers: current.providers.filter(p => p === 'cloudflare')}));
     try {
       const next = await cloudStatus(controller.signal, pass);
@@ -62,7 +61,7 @@ export function useDesignService(online: boolean) {
     }
   }
 
-  const provider = online && selection !== 'offline' && status.providers.includes(selection) ? selection : null;
-  return {provider, providers: online ? status.providers : [], setSelection, trialPass, status,
+  const provider = selection !== 'on-device' && status.providers.includes(selection) ? selection : null;
+  return {provider, providers: status.providers, setSelection, trialPass, status,
     accessError, statusError, checking, setTrialAccess};
 }

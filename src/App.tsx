@@ -16,8 +16,6 @@ import { DraftingCanvas } from './components/DraftingCanvas';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { IntakeRail } from './components/IntakeRail';
 import { LocalLibrary } from './components/LocalLibrary';
-import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
-import { useOnlineStatus } from './hooks/usePWAInstall';
 import { TechPackView } from './components/TechPackView';
 import { formatLength } from './local/intakeDimensions';
 import { getRecipeInfo } from './local/recipeInfo';
@@ -49,8 +47,7 @@ type IntakeTurn = {
 
 function PatternEngineStudio() {
   const workspace = libraryWorkspace(useStudioAccount());
-  const isOnline = useOnlineStatus();
-  const service = useDesignService(isOnline);
+  const service = useDesignService();
   const provider = service.provider;
   const connection = {trialPass: service.trialPass.current, legacyCloudflare: service.status.legacyCloudflare};
   const cloudTurn = useRef<AbortController | null>(null);
@@ -404,14 +401,14 @@ function PatternEngineStudio() {
     provider,
     providers: service.providers,
     transcribeClip: provider && service.status.transcriptionAvailable && service.providers.includes('openai') ? (audio:ArrayBuffer,signal:AbortSignal)=>transcribeVoiceClip(audio,signal,connection) : undefined,
-    pausedProviders: isOnline ? service.status.pausedProviders : [],
-    onProviderChange: (choice: DesignProvider | 'offline') => {
+    pausedProviders: service.status.pausedProviders,
+    onProviderChange: (choice: DesignProvider | 'on-device') => {
       review.current = undefined;
       setLastTurnPayload(null);
       service.setSelection(choice);
     },
-    trialAvailable: isOnline && service.status.trialAvailable,
-    trialUnlocked: isOnline && (service.status.pausedProviders.length > 0 || service.providers.some(p => p !== 'cloudflare')),
+    trialAvailable: service.status.trialAvailable,
+    trialUnlocked: service.status.pausedProviders.length > 0 || service.providers.some(p => p !== 'cloudflare'),
     checkingTrial: service.checking,
     trialError: service.accessError,
     statusError: service.statusError,
@@ -557,18 +554,7 @@ function PatternEngineStudio() {
               <span>Show Studio Grid</span>
             </button>
           )}
-          {import.meta.env.PROD && import.meta.env.MODE !== 'portable' && isOnline && (
-            <a
-              href="./Pattern-Engine.html"
-              download="Pattern-Engine.html"
-              className="rounded-lg border border-line bg-paper px-3 py-2 text-xs font-medium text-berry"
-            >
-              Offline app
-            </a>
-          )}
           <AccountMenu />
-          <OfflineIndicator />
-          <PWAInstallButton />
         </div>
       </header>
 

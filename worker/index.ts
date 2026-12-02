@@ -1,4 +1,4 @@
-import {commercialGateway, forwardProviderRequest, isProductionStudio, productionProviderStatus} from './providerGateway';
+import {commercialGateway, forwardProviderRequest, isProductionStudio, productionOrigin, productionProviderStatus} from './providerGateway';
 import {accountRoute,billingWebhook,sessionDigest,type CommercialEnv} from './accountRoutes';
 import {accountConfigured} from './accounts';
 import {findPlan} from '../src/ai/plans';
@@ -24,6 +24,7 @@ export { InferenceBudget };
 interface Env extends ExternalTrialEnv, CommercialEnv {
   PRIVATE_DESIGN?: Fetcher;
   STUDIO_CUSTOM_ORIGIN?: string;
+  STUDIO_REDIRECT_LEGACY?: string;
   OPENAI_API_KEY?: string;
   ANTHROPIC_API_KEY?: string;
   ANTHROPIC_WORKSPACE_ID?: string;
@@ -74,6 +75,42 @@ async function parseBody(request: Request) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    let pathname: string;
+    try { pathname = decodeURIComponent(url.pathname); }
+    catch { return json({error:'Invalid request path.'},400); }
+    if (/^\/pattern-engine\.html\/*$/i.test(pathname))
+      return json({error:'Pattern Engine is available in the online studio.'},410);
+    if (pathname==='/sw.js' && (request.method==='GET' || request.method==='HEAD')) {
+      const asset=await env.ASSETS.fetch(request);
+      const headers=new Headers(asset.headers);
+      headers.set('Cache-Control','no-store');
+      return new Response(asset.body,{status:asset.status,headers});
+    }
+    if (env.ACCOUNT_REQUIRED === 'true' && env.STUDIO_CUSTOM_ORIGIN && url.origin!==env.STUDIO_CUSTOM_ORIGIN) {
+      if (url.origin!==productionOrigin)
+        return json({error:'Open the Pattern Engine website to continue.'},404);
+      if (env.STUDIO_REDIRECT_LEGACY==='true') {
+        const target=new URL(env.STUDIO_CUSTOM_ORIGIN);
+        if (target.protocol!=='https:' || !isProductionStudio(target,env.STUDIO_CUSTOM_ORIGIN) ||
+          (request.method!=='GET' && request.method!=='HEAD'))
+          return json({error:'Open the Pattern Engine website to continue.'},421);
+        target.pathname=url.pathname;
+        target.search=url.search;
+        return new Response(null,{status:308,headers:{Location:target.href,'Cache-Control':'no-store'}});
+      }
+    }
+    if (env.ACCOUNT_REQUIRED==='true' && pathname.startsWith('/studio-assets/')) {
+      const sessionUrl=new URL('/api/account/session',url.origin);
+      const sessionRequest=new Request(sessionUrl,{headers:{cookie:request.headers.get('Cookie')??''}});
+      const result=await commercialGateway(sessionRequest,env.PRIVATE_DESIGN,env.STUDIO_CUSTOM_ORIGIN);
+      if (!result.ok) return json({error:'Could not verify the studio session.'},503);
+      const session=await result.json() as {account?:unknown};
+      if (!session.account) return json({error:'Sign in to load the studio.'},401);
+      const asset=await env.ASSETS.fetch(request);
+      const headers=new Headers(asset.headers);
+      headers.set('Cache-Control','private, no-store');
+      return new Response(asset.body,{status:asset.status,headers});
+    }
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
     const cloudflare = env.AI_SPEND_CAP_ENABLED === 'true' && Boolean(env.AI && env.AI_BUDGET);
     const production = isProductionStudio(url,env.STUDIO_CUSTOM_ORIGIN);

@@ -1,7 +1,7 @@
-import { readFile, readdir } from 'node:fs/promises';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-export async function bundledNotices() {
+async function bundledNotices() {
   const lock = JSON.parse(await readFile('package-lock.json', 'utf8'));
   const sections = [await readFile('archive/pattern-engine/THIRD-PARTY-NOTICES.txt', 'utf8')];
   for (const [path, pkg] of Object.entries(lock.packages)) {
@@ -26,3 +26,5 @@ export async function bundledNotices() {
   }
   return sections.join('\n\n' + '-'.repeat(60) + '\n\n');
 }
+
+await writeFile('dist/THIRD-PARTY-NOTICES.txt', await bundledNotices());

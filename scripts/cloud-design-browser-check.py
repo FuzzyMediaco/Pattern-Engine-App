@@ -5,6 +5,8 @@ import subprocess
 from runpy import run_path
 from pathlib import Path
 
+from hosted_studio_fixture import open_studio
+
 from PIL import Image, ImageDraw
 from playwright.sync_api import expect, sync_playwright
 
@@ -107,7 +109,7 @@ def run(browser, target, out, width, theme):
                                       'grounding': {'observations':observations,'uncertainties':[]}}})
 
     page.route('**/api/design', answer)
-    page.goto(target, wait_until='domcontentloaded')
+    unexpected = open_studio(page, target)
     nav = page.get_by_role('navigation', name='Mobile navigation' if width<768 else 'Main navigation')
     selector = page.get_by_role('combobox',name='Design service')
     expect(selector).to_have_value('cloudflare')
@@ -118,7 +120,7 @@ def run(browser, target, out, width, theme):
         page.get_by_role('button',name='Unlock providers').click()
         pause_notice = page.get_by_text('OpenAI paused for billing.', exact=True)
         expect(pause_notice).to_be_visible()
-        expect(selector).to_have_value('offline')
+        expect(selector).to_have_value('on-device')
         expect(selector.locator('option[value="openai"]')).to_have_js_property('disabled', True)
         selector.select_option('anthropic')
         expect(selector).to_have_value('anthropic')
@@ -176,7 +178,8 @@ def run(browser, target, out, width, theme):
     open_design(nav)
     send(page,'Make a machine-washable spacesuit')
     page.get_by_text('Use the component studio to plan separate fabric panels.',exact=True).wait_for()
-    assert not errors
+    assert not unexpected, unexpected
+    assert not errors, errors
     context.close()
     if width>=768:
         for name in ('initial','revised','reference'):

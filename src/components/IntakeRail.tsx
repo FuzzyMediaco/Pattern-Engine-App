@@ -36,7 +36,7 @@ interface Props {
   providers: DesignProvider[];
   transcribeClip?:(clip:ArrayBuffer,signal:AbortSignal)=>Promise<string>;
   pausedProviders: Exclude<DesignProvider,'cloudflare'>[];
-  onProviderChange: (choice: DesignProvider | 'offline') => void;
+  onProviderChange: (choice: DesignProvider | 'on-device') => void;
   trialAvailable: boolean;
   trialUnlocked: boolean;
   checkingTrial: boolean;
@@ -660,10 +660,10 @@ export const IntakeRail: React.FC<Props> = ({
 
         {providers.length || pausedProviders.length ? <label className="flex flex-wrap items-center gap-2 text-xs text-muted">
           <span>Design service</span>
-          <select className="rounded border border-line bg-paper px-2 py-1 text-ink" value={provider ?? 'offline'}
+          <select className="rounded border border-line bg-paper px-2 py-1 text-ink" value={provider ?? 'on-device'}
             aria-label="Design service" disabled={isSending || isDrafting || checkingTrial}
-            onChange={event => onProviderChange(event.target.value as DesignProvider | 'offline')}>
-            <option value="offline">On-device</option>
+            onChange={event => onProviderChange(event.target.value as DesignProvider | 'on-device')}>
+            <option value="on-device">On-device</option>
             {providers.map(name => <option key={name} value={name}>{providerNames[name]}</option>)}
             {pausedProviders.map(name => <option key={name} value={name} disabled>{providerNames[name]} · paused for billing</option>)}
           </select>

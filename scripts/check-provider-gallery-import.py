@@ -1,4 +1,4 @@
-"""Reopen the published portable projects offline in Studio and compare the resulting cutting files."""
+"""Reopen the published project files in the signed-in studio and compare the resulting cutting files."""
 
 import argparse
 import gzip
@@ -7,8 +7,10 @@ import json
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from hosted_studio_fixture import open_studio
+
 import fitz
-from playwright.sync_api import Error as BrowserError, sync_playwright
+from playwright.sync_api import sync_playwright
 
 
 def sha256(content):
@@ -29,25 +31,16 @@ def download(page, name):
     return Path(transfer.value.path()).read_bytes()
 
 
-def test_project(browser, html, folder):
+def test_project(browser, url, folder):
     context = browser.new_context(
-        viewport={"width": 1440, "height": 960}, offline=True, accept_downloads=True
+        viewport={"width": 1440, "height": 960}, service_workers='block', accept_downloads=True
     )
     try:
         page = context.new_page()
         page.set_default_timeout(20000)
         errors = []
-        external = []
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.on(
-            "request",
-            lambda r: (
-                external.append(r.url)
-                if r.url.startswith(("http://", "https://"))
-                else None
-            ),
-        )
-        page.goto(html, wait_until="domcontentloaded")
+        external = open_studio(page, url)
         nav = page.get_by_role("navigation", name="Main navigation")
         nav.get_by_role("button", name="Library & QA").click()
         raw = gzip.decompress((folder / "project.json.gz").read_bytes())
@@ -73,15 +66,6 @@ def test_project(browser, html, folder):
         assert exported and exported == path_geometry(
             (folder / "pattern.svg").read_bytes()
         )
-        # Chromium can report navigator.onLine=true for a local file even
-        # while the browser transport is disconnected. Verify the transport.
-        probe = context.new_page()
-        try:
-            probe.goto("http://127.0.0.1:3143/", timeout=5000)
-        except BrowserError as err:
-            assert "net::ERR_INTERNET_DISCONNECTED" in str(err), str(err)
-        else:
-            raise AssertionError("Offline browser reached the network")
         assert not errors, errors
         assert not external, external
         return {
@@ -91,7 +75,7 @@ def test_project(browser, html, folder):
             "svgPathCount": len(exported),
             "a0Pages": expected_pages,
             "openedAssembly": True,
-            "offline": True,
+            "signedIn": True,
         }
     finally:
         context.close()
@@ -99,7 +83,7 @@ def test_project(browser, html, folder):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("html", type=Path, help="Built self-contained HTML release.")
+    parser.add_argument("url", help="Local studio website URL")
     parser.add_argument(
         "--gallery", type=Path, default=Path("docs/qa/live-provider-gallery")
     )
@@ -110,10 +94,10 @@ def main():
     )
     parser.add_argument("--report", type=Path)
     args = parser.parse_args()
-    target = args.html.resolve(strict=True)
+    target = args.url
     report = {
         "browser": "Chromium",
-        "htmlSha256": sha256(target.read_bytes()),
+        "studioUrl": target,
         "samples": [],
     }
     ids = args.case or [
@@ -130,10 +114,10 @@ def main():
         )
         try:
             for name in ids:
-                row = test_project(browser, target.as_uri(), args.gallery / name)
+                row = test_project(browser, target, args.gallery / name)
                 report["samples"].append(row)
                 print(
-                    f"{name} reopened offline with {row['shapes']} shapes, {row['svgPathCount']} SVG paths and {row['a0Pages']} A0 pages",
+                    f"{name} reopened after sign-in with {row['shapes']} shapes, {row['svgPathCount']} SVG paths and {row['a0Pages']} A0 pages",
                     flush=True,
                 )
         finally:

@@ -1,6 +1,6 @@
 /** Both hosted entry points spend through the original provider Worker's
  * pinned Durable Object. Production has neither external model secret. */
-const productionOrigin = 'https://pattern-engine.fuzzymedia.workers.dev';
+export const productionOrigin = 'https://pattern-engine.fuzzymedia.workers.dev';
 const providerOrigin = 'https://pattern-engine-provider-trial.fuzzymedia.workers.dev';
 
 /** Trust a custom domain only after an operator binds it to this Worker.

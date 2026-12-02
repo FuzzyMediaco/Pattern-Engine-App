@@ -1,10 +1,24 @@
+import { lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import App from './App.tsx';
-import {AccountGate} from './components/AccountGate';
+import { AccountGate } from './components/AccountGate';
 import './index.css';
 
-if (import.meta.env.PROD && import.meta.env.MODE !== 'portable' && 'serviceWorker' in navigator) {
-  void import('virtual:pwa-register').then(({ registerSW }) => registerSW({ immediate: true }));
+const Studio = lazy(() => import('./App'));
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  // Returning installations may still be controlled by the original Workbox
+  // worker. Ask the browser to fetch its retirement script; new visitors never
+  // register a worker.
+  void navigator.serviceWorker.getRegistration().then((registration) => {
+    const url = registration?.active?.scriptURL;
+    if (url === new URL('/sw.js', location.origin).href) return registration?.update();
+  }).catch(() => {});
 }
 
-createRoot(document.getElementById('root')!).render(<AccountGate><App /></AccountGate>);
+createRoot(document.getElementById('root')!).render(
+  <AccountGate>
+    <Suspense fallback={<main role="status">Opening your studio…</main>}>
+      <Studio />
+    </Suspense>
+  </AccountGate>,
+);

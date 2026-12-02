@@ -14,7 +14,7 @@ workspace='1efef45e-89dd-4de8-a8ef-8801a4ea6722'
 account=lambda email,role='member',comp=False:{'email':email,'role':role,'complimentary':comp,'plans':[]}
 
 with sync_playwright() as engine:
-    browser=engine.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+    browser=engine.chromium.launch()
     ctx=browser.new_context(service_workers='block',viewport={'width':390,'height':844},color_scheme='dark')
     page=ctx.new_page()
     state={'account':None,'member':account(member),'checkout':False}
@@ -28,7 +28,12 @@ with sync_playwright() as engine:
     def handle(route):
         endpoint=route.request.url.split('/api/account/',1)[1].split('?')[0]
         body=route.request.post_data_json if route.request.method=='POST' else {}
-        if endpoint=='session':return route.fulfill(json=session())
+        if endpoint=='session':
+            if state.get('no_connection'):return route.abort('internetdisconnected')
+            if state.get('malformed'):return route.fulfill(json={'account':{},'required':False})
+            data=session()
+            if state.get('optional'):data['required']=False
+            return route.fulfill(json=data)
         if endpoint in ('signup','login'):
             if body['password']!='test-only-password':
                 return route.fulfill(status=401,json={'error':'The email or password is incorrect.'})
@@ -48,10 +53,30 @@ with sync_playwright() as engine:
         if endpoint=='portal':
             return route.fulfill(json={'url':'https://billing.stripe.com/p/session/fixture'})
         raise AssertionError(endpoint)
-    page.route('**/api/account/**',handle)
+    ctx.route('**/api/account/**',handle)
+    old_marker='pattern-engine-offline-workspace-v1'
+    page.add_init_script(f"localStorage.setItem('{old_marker}','legacy:{workspace}')")
+    state['optional']=True
     page.goto(args.url)
     expect(page.get_by_role('heading',name='Sign in to your studio')).to_be_visible()
-    if args.out:page.screenshot(path=str(args.out/'signin-phone-dark.png'))
+    assert page.evaluate("(key)=>localStorage.getItem(key)",old_marker) is None
+    expect(page.get_by_role('navigation',name='Mobile navigation')).to_have_count(0)
+    expect(page.get_by_role('link',name='offline',exact=False)).to_have_count(0)
+    state.pop('optional')
+    state['malformed']=True
+    page.evaluate("window.dispatchEvent(new Event('focus'))")
+    expect(page.get_by_role('heading',name='Studio access is unavailable')).to_be_visible()
+    expect(page.get_by_role('navigation',name='Mobile navigation')).to_have_count(0)
+    state.pop('malformed')
+    page.get_by_role('button',name='Retry').click()
+    expect(page.get_by_role('heading',name='Sign in to your studio')).to_be_visible()
+    if args.out:
+        page.screenshot(path=str(args.out/'signin-phone-dark.png'))
+        page.set_viewport_size({'width':1200,'height':900})
+        page.emulate_media(color_scheme='light')
+        page.screenshot(path=str(args.out/'signin-desktop-light.png'))
+        page.set_viewport_size({'width':390,'height':844})
+        page.emulate_media(color_scheme='dark')
     page.get_by_role('button',name='New to Pattern Engine',exact=False).click()
     page.get_by_role('textbox',name='Email',exact=True).fill(member)
     page.locator('input[autocomplete="new-password"]').fill('test-only-password')
@@ -67,15 +92,34 @@ with sync_playwright() as engine:
     expect(dialog.get_by_role('button',name='Owner dashboard')).to_have_count(0)
     if args.out:page.screenshot(path=str(args.out/'membership-phone-dark.png'))
     dialog.get_by_role('button',name='Close account').click()
-    assert page.evaluate("localStorage.getItem('pattern-engine-offline-workspace-v1')")==workspace
-    ctx.set_offline(True)
+    assert page.evaluate("(key)=>localStorage.getItem(key)",old_marker) is None
+    expect(page.locator('a[href$="Pattern-Engine.html"]')).to_have_count(0)
+    expect(page.get_by_role('button',name='Install App')).to_have_count(0)
+    # Simulate a captive portal or an unreachable account service even while
+    # navigator.onLine still reports true. A previously valid session cannot grant access.
+    state['no_connection']=True
+    page.evaluate("window.dispatchEvent(new Event('focus'))")
+    expect(page.get_by_role('heading',name='Studio access is unavailable')).to_be_visible()
     expect(menu).to_have_count(0)
-    expect(page.get_by_role('navigation',name='Mobile navigation')).to_be_visible()
+    state.pop('no_connection')
+    page.get_by_role('button',name='Retry').click()
+    expect(menu).to_be_visible()
+    ctx.set_offline(True)
+    expect(page.get_by_role('alert')).to_contain_text('Reconnect to the internet')
+    if args.out:page.screenshot(path=str(args.out/'disconnected-phone-dark.png'))
+    expect(menu).to_have_count(0)
+    expect(page.get_by_role('navigation',name='Mobile navigation')).to_have_count(0)
     ctx.set_offline(False)
+    expect(menu).to_be_visible()
+    second=ctx.new_page()
+    second.goto(args.url)
+    expect(second.get_by_role('button',name='Studio account',exact=True)).to_be_visible()
     menu.click()
     dialog.get_by_role('button',name='Sign out').click()
     expect(page.get_by_role('heading',name='Sign in to your studio')).to_be_visible()
-    assert page.evaluate("localStorage.getItem('pattern-engine-offline-workspace-v1')") is None
+    expect(second.get_by_role('heading',name='Sign in to your studio')).to_be_visible()
+    expect(second.get_by_role('navigation',name='Mobile navigation')).to_have_count(0)
+    second.close()
     page.set_viewport_size({'width':1200,'height':900})
     page.emulate_media(color_scheme='light')
     page.get_by_role('button',name='New to Pattern Engine',exact=False).click()
@@ -118,5 +162,13 @@ with sync_playwright() as engine:
     expect(dialog.get_by_text('Active plan',exact=True)).to_be_visible()
     dialog.get_by_role('button',name='Manage billing').click()
     expect(page).to_have_url('https://billing.stripe.com/p/session/fixture')
+    # A revoked cookie must also lock an already open, focused tab without any user click.
+    page.clock.install()
+    page.goto(args.url)
+    expect(menu).to_be_visible()
+    state['account']=None
+    page.clock.fast_forward(61000)
+    expect(page.get_by_role('heading',name='Sign in to your studio')).to_be_visible()
+    expect(menu).to_have_count(0)
     browser.close()
-    print('Verified member signup, login, free access, offline profile, logout, both provider catalogs, checkout safeguards and owner member controls.')
+    print('Verified member signup, login, signed-in access, disconnect/reconnect, failed session checks, cross-tab logout, both provider catalogs, checkout safeguards and owner member controls.')

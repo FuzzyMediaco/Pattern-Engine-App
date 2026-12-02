@@ -1,4 +1,4 @@
-import DraftWorker from './drafting.worker?worker&inline';
+import DraftWorker from './drafting.worker?worker';
 import type { UniversalPatternBundle } from '../types/pattern';
 import type { DraftJob } from './draftJob';
 
@@ -65,16 +65,12 @@ async function draftOnPage(job: DraftJob, signal: AbortSignal, progress: (stage:
   return result;
 }
 
-// Android Downloads can run the document while blocking blob Workers on the
-// content provider origin. The same bundled solver remains available offline.
 export async function runDraftJob(job: DraftJob, signal: AbortSignal, progress: (stage: string) => void = () => {}) {
   signal.throwIfAborted();
-  if (globalThis.location?.protocol !== 'content:') {
-    try {
-      return await draftInWorker(job, signal);
-    } catch (error) {
-      if (!(error instanceof WorkerUnavailable)) throw error;
-    }
+  try {
+    return await draftInWorker(job, signal);
+  } catch (error) {
+    if (!(error instanceof WorkerUnavailable)) throw error;
   }
   return draftOnPage(job, signal, progress);
 }

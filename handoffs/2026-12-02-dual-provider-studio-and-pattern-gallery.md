@@ -1,5 +1,7 @@
 # OpenAI, Anthropic and the five-pattern studio gallery
 
+This handoff records the earlier private provider trial. The hosted website now requires an authenticated account, and the private backend is reached through the production Worker’s service binding. See the [current operations guide](../docs/ops/provider-trial-cutover.md).
+
 December 2, 2026. This is a release-candidate handoff for [PR #4](https://github.com/FuzzyMediaco/Pattern-Engine-App/pull/4) in the canonical Pattern-Engine-App repository. The implementation commit is `1c32c75` on the PR branch `codex/cloud-generative-design`. It follows `82949c5`. Production main was `a1646d4` at verification. The earlier architecture and production work from PR #2 is already merged. [Earlier studio handoff](2026-12-02-ai-plush-repair.md) · [Construction gallery](../docs/qa/dual-provider-gallery/README.md) · [Octopus before and after](../docs/qa/dual-provider-gallery/plush/README.md)
 
 ## What the owner requested

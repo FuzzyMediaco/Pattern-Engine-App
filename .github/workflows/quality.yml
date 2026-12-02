@@ -1,4 +1,4 @@
-name: Offline pattern quality
+name: Pattern Engine quality
 
 on:
   pull_request:
@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: offline-quality-${{ github.ref }}
+  group: studio-quality-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -34,12 +34,7 @@ jobs:
           node scripts/check-provider-gateway.mjs
           node scripts/account-worker-e2e.mjs
           node scripts/voice-worker-e2e.mjs
-      - uses: actions/upload-artifact@v4
-        with:
-          name: pattern-engine-offline-html
-          path: dist/Pattern-Engine.html
-          retention-days: 30
-
+          node scripts/check-online-studio.mjs
   campaign:
     runs-on: ubuntu-latest
     timeout-minutes: 180
@@ -65,18 +60,14 @@ jobs:
           python -m playwright install --with-deps chromium firefox
       - name: Verify independent PDF inspection
         run: python -m unittest discover -s tests -p 'test_*.py'
-      - name: Generate the original and current patterns in offline browser contexts
+      - name: Generate the original and current patterns in isolated drafting fixtures
         run: |
           npm run campaign -- --phase before --source "$RUNNER_TEMP/engine-before"
           npm run campaign -- --strict
-      - name: Smoke-test the standalone component editor offline
+      - name: Verify the hosted editor, retirement of cached installs and design workflows
         run: |
           npm run build
-          python scripts/component-preview-check.py dist/Pattern-Engine.html --out artifacts/component-lab/ui
-          python scripts/production-browser-check.py dist/Pattern-Engine.html --out artifacts/production-lab/ui
-          python scripts/generative-browser-check.py dist/Pattern-Engine.html --out artifacts/generative-lab --quick
-      - name: Check the integrated design workflow with fixed HTTP fixtures
-        run: |
+          python scripts/check-website-build.py dist
           npm run preview -- --port 3010 > "$RUNNER_TEMP/pattern-preview.log" 2>&1 &
           preview_pid=$!
           trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
@@ -84,6 +75,11 @@ jobs:
             if curl -fsS http://localhost:3010/ >/dev/null; then break; fi
             sleep 1
           done
+          python scripts/check-account-browser.py http://localhost:3010/
+          python scripts/voice-browser-check.py http://localhost:3010/ --audio docs/qa/garment-studio-release/openai-voice-octopus/synthetic-brief.wav
+          python scripts/component-preview-check.py http://localhost:3010/ --out artifacts/component-lab/ui
+          python scripts/production-browser-check.py http://localhost:3010/ --out artifacts/production-lab/ui
+          python scripts/generative-browser-check.py http://localhost:3010/ --out artifacts/generative-lab --quick
           python scripts/cloud-design-browser-check.py http://localhost:3010/ --out artifacts/cloud-design
       - name: Verify the component designs at true scale in three paper formats
         run: |
@@ -104,7 +100,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: offline-pattern-quality
+          name: pattern-quality
           path: |
             docs/qa/campaign-*.json
             docs/qa/reference-scores.json

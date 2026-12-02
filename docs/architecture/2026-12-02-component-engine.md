@@ -1,6 +1,6 @@
 # Pattern Engine component drafting
 
-2 December 2026. This change adds a component-based drafting path to the existing offline application. It builds measured stitch outlines and connects their named edges. The recipe catalog remains available through the same intake and quiz.
+2 December 2026. This change adds a component-based drafting path to the studio. It builds measured stitch outlines and connects their named edges. The recipe catalog remains available through the same intake and quiz.
 
 ## Baseline audit
 
@@ -14,7 +14,7 @@ The source is `FuzzyMediaco/Pattern-Engine-App` at main commit `3789249ef61da6b9
 | Intake and storage | Text and the quiz resolve a construction and confirmed measurements. Browser-local image heuristics offer silhouettes and colors. IndexedDB stores project bundles and portable JSON imports apply a Zod schema. |
 | 3D and guide | Known families map some parts from measured pattern geometry. Other previews apply display poses and deformation heuristics. Guides already link to real pieces and graph joins. Many diagrams use generalized edge hints. |
 | Printing and material | The existing SVG, jsPDF and material layout share printed piece data. Placement uses grain-aligned non-overlapping bounding boxes. The independent inspector reassembles actual PDF tiles and measures the cut ink, 100 mm square and 4 in square. |
-| Browser and bundling | Drafting runs in a Web Worker. Offline HTML contains the browser bundle and local assets. The PWA caches its own origin. Strict TypeScript had no failures when enabled on the audited tree. |
+| Browser and bundling | The authenticated website loads the drafting Web Worker after sign-in. Strict TypeScript had no failures when enabled on the audited tree. |
 
 The fresh baseline passed 72 JavaScript/TypeScript tests, lint, build and seven independent PDF tests. The standard campaign passed 50 briefs and 68 PDFs across 31 distinct families. A supplemental run exported the measured tracksuit and custom panel pair, bringing coverage to 33 families with actual exports. The unchanged parameter sweep passed all 2,640 existing trials. The baseline and new results record pieces, measurements, seam counts, guide steps, yardage and physical PDF errors. [Baseline and component results](../qa/component-lab-results.json)
 

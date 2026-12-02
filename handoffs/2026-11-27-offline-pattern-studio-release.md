@@ -4,7 +4,7 @@
 
 **Live and verified.** PR #1 merged into `main` as `d07dc6d45ccda1b0650c8886a76e815c424c7cc3` at 2026-11-27T22:04:38Z. Cloudflare automatically deployed the merged application. Both production URLs below were verified. Subsequent handoff-only commits serve the same app bytes.
 
-[Open the studio](https://pattern-engine.fuzzymedia.workers.dev/) · [Download the self-contained HTML](https://pattern-engine.fuzzymedia.workers.dev/Pattern-Engine.html) · [Merged release PR #1](https://github.com/FuzzyMediaco/Pattern-Engine-App/pull/1) · [Campaign archive on Drive](https://drive.google.com/file/d/1GoqkehyaXX0Nl8rin29Gur25dHD6WkX0/view)
+[Open the studio](https://pattern-engine.fuzzymedia.workers.dev/) · [Merged release PR #1](https://github.com/FuzzyMediaco/Pattern-Engine-App/pull/1) · [Campaign archive on Drive](https://drive.google.com/file/d/1GoqkehyaXX0Nl8rin29Gur25dHD6WkX0/view)
 
 ## Owner’s brief and decisions
 

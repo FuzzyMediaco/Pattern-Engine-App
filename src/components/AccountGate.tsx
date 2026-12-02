@@ -1,32 +1,25 @@
 import {createContext,Fragment,useContext,useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import wordmark from '../../brand/pattern-engine/wordmark-horizontal.svg?inline';
 import reversedWordmark from '../../brand/pattern-engine/wordmark-horizontal-reversed.svg?inline';
-import type {StudioSession} from '../ai/plans';
+import {z} from 'zod';
+import {plans,type StudioSession} from '../ai/plans';
 import './studioAccount.css';
 
-const offline:StudioSession={required:false,account:null,checkoutAvailable:false};
-const onlineWorkspace=()=>!import.meta.env.VITE_PORTABLE && ['https:','http:'].includes(window.location.protocol);
-const offlineHref='./Pattern-Engine.html';
-const workspaceKey='pattern-engine-offline-workspace-v1';
-const validWorkspace=(id:unknown):id is string=>typeof id==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
-function offlineWorkspace():StudioSession|null {
-  if(navigator.onLine)return null;
-  try{
-    const marker=localStorage.getItem(workspaceKey)??'';
-    const legacyWorkspace=marker.startsWith('legacy:');
-    const workspaceId=legacyWorkspace?marker.slice(7):marker;
-    return validWorkspace(workspaceId)?{...offline,workspaceId,...(legacyWorkspace&&{legacyWorkspace:true})}:null;
-  }
-  catch{return null;}
-}
-function remember(next:StudioSession){
-  try{
-    if(next.account && validWorkspace(next.workspaceId))localStorage.setItem(workspaceKey,
-      (next.account.role==='owner'&&next.legacyWorkspace?'legacy:':'')+next.workspaceId);
-    else localStorage.removeItem(workspaceKey);
-  }catch{/* Private browsing may disable local storage. */}
-}
+const sessionResponse=z.object({
+  required:z.boolean(),checkoutAvailable:z.boolean(),
+  account:z.object({
+    email:z.email().max(254),role:z.enum(['owner','member']),complimentary:z.boolean(),plans:z.array(z.enum(plans.map(plan=>plan.id))),
+  }).nullable(),
+  workspaceId:z.uuid().optional(),legacyWorkspace:z.boolean().optional(),
+});
+const signedOut:StudioSession={required:true,account:null,checkoutAvailable:false};
+// Other tabs use this event to recheck the cookie. It contains no account or workspace identity.
+const sessionSignal='pattern-engine-session-change';
+const retiredWorkspaceKey='pattern-engine-offline-workspace-v1';
 
+function clearRetiredWorkspaceKey(){
+  try {localStorage.removeItem(retiredWorkspaceKey);} catch { /* Storage can be disabled. */ }
+}
 export async function accountRequest<T>(path:string,body?:object,signal?:AbortSignal):Promise<T> {
   const res=await fetch('/api/account/'+path,{
     method:body?'POST':'GET',cache:'no-store',credentials:'same-origin',redirect:'error',
@@ -34,16 +27,19 @@ export async function accountRequest<T>(path:string,body?:object,signal?:AbortSi
     ...(body && {body:JSON.stringify(body)}),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(15000)]):AbortSignal.timeout(15000),
   });
   const json=res.headers.get('content-type')?.includes('application/json');
-  // Vite can serve the HTML shell for an unmatched API during local UI work.
-  if(path==='session' && !json && ['localhost','127.0.0.1','[::1]'].includes(location.hostname))return offline as T;
   if(!json)throw Error('The account service is unavailable. Please try again.');
   const data=await res.json();
   if(!res.ok)throw Error(typeof data.error==='string'?data.error:'The account request could not be completed.');
+  if (['session','login','signup','logout'].includes(path)) {
+    const parsed=sessionResponse.safeParse(data);
+    if(!parsed.success)throw Error('The account service could not confirm your session. Please try again.');
+    return parsed.data as T;
+  }
   return data as T;
 }
 
 type StudioAccountContext={session:StudioSession;apply:(session:StudioSession)=>void};
-const AccountContext=createContext<StudioAccountContext>({session:offline,apply:()=>{}});
+const AccountContext=createContext<StudioAccountContext>({session:signedOut,apply:()=>{}});
 export function useStudioAccount(){return useContext(AccountContext).session;}
 export function useAccountControls(){return useContext(AccountContext);}
 
@@ -83,47 +79,78 @@ function Credentials({apply}:{apply:(session:StudioSession)=>void}){
       <button disabled={busy} className="account-primary" type="submit">{busy?'Working…':signup?'Create account':'Sign in'}</button>
     </form>
     <button type="button" disabled={busy} className="account-link" onClick={changeMode}>{signup?'Already registered? Sign in':'New to Pattern Engine? Create an account'}</button>
-    <a className="account-offline" href={offlineHref} download="Pattern-Engine.html">Download the offline studio</a>
   </section></main>;
 }
 
 export function AccountGate({children}:{children:ReactNode}){
-  const [session,setSession]=useState<StudioSession|null>(()=>onlineWorkspace()?offlineWorkspace():offline);
+  const [session,setSession]=useState<StudioSession|null>(null);
   const [error,setError]=useState(''),[version,setVersion]=useState(0);
-  const revision=useRef(0),prior=useRef<StudioSession|null>(session);
+  const revision=useRef(0), lastSession=useRef<StudioSession|null>(null);
+  const onWebsite=['https:','http:'].includes(location.protocol);
+
   function apply(next:StudioSession){
     revision.current++;
-    remember(next);prior.current=next;setSession(next);setError('');
+    lastSession.current=next;
+    setSession(navigator.onLine?next:null);
+    setError(navigator.onLine?'':'Reconnect to the internet to open your studio.');
     window.dispatchEvent(new Event('studio-account-changed'));
+    try {localStorage.setItem(sessionSignal,crypto.randomUUID());} catch { /* Focus and periodic checks also verify the session. */ }
   }
+
   useEffect(()=>{
-    if(!onlineWorkspace())return;
-    let active=true,pending:AbortController|undefined;
+    clearRetiredWorkspaceKey();
+    if(!onWebsite)return;
+    let disposed=false,pending:AbortController|undefined;
     async function refresh(){
-      pending?.abort();const controller=new AbortController();pending=controller;const since=revision.current;
+      pending?.abort();
       if(!navigator.onLine){
-        const local=offlineWorkspace();prior.current=local;setSession(local);setError(local?'':'Reconnect to sign in, or open your downloaded offline studio.');
+        setSession(null);setError('Reconnect to the internet to open your studio.');
         return;
       }
-      if(prior.current?.workspaceId && !prior.current.account){prior.current=null;setSession(null);}
+      const controller=new AbortController();pending=controller;
+      const since=revision.current;
       try{
         const next=await accountRequest<StudioSession>('session',undefined,controller.signal);
-        if(!active||controller.signal.aborted||since!==revision.current)return;
-        const changed=prior.current && JSON.stringify(prior.current)!==JSON.stringify(next);
-        remember(next);prior.current=next;setSession(next);setError('');
-        if(changed)window.dispatchEvent(new Event('studio-account-changed'));
-      }catch(e){if(active&&!controller.signal.aborted&&since===revision.current)setError(e instanceof Error?e.message:'Could not check studio access.');}
+        if(disposed||controller.signal.aborted||since!==revision.current)return;
+        if(lastSession.current && JSON.stringify(lastSession.current)!==JSON.stringify(next)){
+          window.dispatchEvent(new Event('studio-account-changed'));
+        }
+        lastSession.current=next;
+        setSession(next);setError('');
+      }catch{
+        if(disposed||controller.signal.aborted||since!==revision.current)return;
+        setSession(null);setError('We could not verify your sign-in. Check your connection and try again.');
+      }
     }
-    const otherTab=(e:StorageEvent)=>{if(e.key===workspaceKey)void refresh();};
-    void refresh();window.addEventListener('focus',refresh);window.addEventListener('online',refresh);
-    window.addEventListener('offline',refresh);window.addEventListener('storage',otherTab);
-    return ()=>{active=false;pending?.abort();window.removeEventListener('focus',refresh);window.removeEventListener('online',refresh);
-      window.removeEventListener('offline',refresh);window.removeEventListener('storage',otherTab);};
-  },[version]);
+    // A session can expire or be revoked while this tab stays open.
+    const onVisible=()=>{if(document.visibilityState==='visible')void refresh();};
+    const onStorage=(e:StorageEvent)=>{
+      if(e.key!==sessionSignal)return;
+      setSession(null);
+      void refresh();
+    };
+    const onRestore=(e:PageTransitionEvent)=>{if(e.persisted){setSession(null);void refresh();}};
+    void refresh();
+    const timer=window.setInterval(()=>{
+      if(lastSession.current?.account)onVisible();
+    },60000);
+    window.addEventListener('focus',refresh);window.addEventListener('online',refresh);
+    window.addEventListener('offline',refresh);window.addEventListener('storage',onStorage);
+    window.addEventListener('pageshow',onRestore);document.addEventListener('visibilitychange',onVisible);
+    return ()=>{
+      disposed=true;pending?.abort();window.clearInterval(timer);
+      window.removeEventListener('focus',refresh);window.removeEventListener('online',refresh);
+      window.removeEventListener('offline',refresh);window.removeEventListener('storage',onStorage);
+      window.removeEventListener('pageshow',onRestore);document.removeEventListener('visibilitychange',onVisible);
+    };
+  },[version,onWebsite]);
+
+  if(!onWebsite)return <main className="account-entry"><section className="account-entry-card"><Wordmark/>
+    <h1>Open Pattern Engine online</h1><a className="account-link" href="https://patternengine.app/">Go to the studio website</a></section></main>;
   if(!session)return <main className="account-entry"><section className="account-entry-card"><Wordmark/>
     <h1>{error?'Studio access is unavailable':'Opening your studio…'}</h1>
-    {error&&<><p role="alert">{error}</p><button className="account-primary" onClick={()=>{setError('');setVersion(v=>v+1);}}>Retry</button>
-      <a className="account-offline" href={offlineHref} download="Pattern-Engine.html">Download the offline studio</a></>}</section></main>;
-  return <AccountContext.Provider value={{session,apply}}>{session.required&&!session.account
-    ? <Credentials apply={apply}/> : <Fragment key={session.workspaceId??(session.account?'authenticated':'local')}>{children}</Fragment>}</AccountContext.Provider>;
+    {error&&<><p role="alert">{error}</p><button className="account-primary" onClick={()=>{setError('');setVersion(v=>v+1);}}>Retry</button></>}</section></main>;
+  return <AccountContext.Provider value={{session,apply}}>{session.account
+    ? <Fragment key={session.account.email+'/'+(session.workspaceId??'')}>{children}</Fragment>
+    : <Credentials apply={apply}/>}</AccountContext.Provider>;
 }
