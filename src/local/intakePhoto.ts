@@ -21,6 +21,7 @@ const hintNames: Record<string, string[]> = {
 
 interface PhotoAnalysis {
   description: string;
+  readable?: boolean;
   suggestions: string[];
   color?: string;
 }
@@ -63,6 +64,7 @@ export async function describeReferencePhoto(base64: string, mimeType: string): 
           : 'The photo has no clear matching outline. Name the construction and enter real-world measurements.'),
       color,
       suggestions,
+      readable:true,
     };
   } catch {
     return {

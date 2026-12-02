@@ -39,9 +39,9 @@ test('the physical scale of a shark is converted to its native construction opti
 
 test('soft toy counts, photos and measured clothing retain their meanings', async () => {
   const octopus = (await intake('14-inch octopus with six tentacles')).confirmedSpec!;
-  assert.equal(octopus.constructionId, 'octopus');
+  assert.equal(octopus.constructionId, 'components');
   assert.equal(octopus.scaleMm.height, 355.6);
-  assert.equal(octopus.options?.limbs, 6);
+  assert.equal(octopus.intent?.kind==='plush-shell' && octopus.intent.arms, 6);
   const skirt = (await intake('Gathered skirt, 28 in waist, hip 38 in and length 22 in'))
     .confirmedSpec!;
   assert.deepEqual(skirt.measurements, { waist: 711.2, hip: 965.2 });
@@ -181,10 +181,10 @@ test('photo confirmation carries only the last photo hint and honors a typed ove
 test('a single toy dimension preserves the proposed silhouette only for a new draft', async () => {
   const result = (await intake('an octopus 400 mm tall')).confirmedSpec!;
   assert.equal(result.scaleMm.height, 400);
-  assert.equal(result.scaleMm.width, 832);
+  assert.equal(result.scaleMm.width, 360);
   const custom = (await intake('an octopus 300 mm wide and 400 mm tall')).confirmedSpec!;
   assert.equal(custom.scaleMm.width, 300);
   assert.equal(custom.scaleMm.height, 400);
   const edited = (await intake('height 500 mm', custom)).confirmedSpec!;
-  assert.deepEqual(edited.scaleMm, { width: 300, height: 500 });
+  assert.deepEqual(edited.scaleMm, { width: 300, depth: 340, height: 500 });
 });

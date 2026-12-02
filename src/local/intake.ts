@@ -18,6 +18,7 @@ import {
 } from './intakeDimensions';
 import { getRecipeInfo, recipeInfo } from './recipeInfo';
 import { describeReferencePhoto } from './intakePhoto';
+import { generativeKind, planGenerativeTurn } from './generativeIntake';
 
 export interface IntakeParams {
   userText: string;
@@ -451,9 +452,11 @@ export async function processLocalIntake(params: IntakeParams) {
   let photoText = '';
   let photoOptions = pendingPhoto?.suggestions || [];
   let suggestedColor = pendingPhoto?.color;
+  let readablePhoto = false;
   if (hasPhoto) {
     const reports = [];
     for (const photo of photos) reports.push(await describeReferencePhoto(photo.base64, photo.mimeType));
+    readablePhoto = reports.some(report => report.readable);
     photoOptions = [...new Set(reports.flatMap(photo => photo.suggestions))].slice(0, 3);
     const colors = [...new Set(reports.flatMap(photo => photo.color ? [photo.color] : []))];
     suggestedColor = colors.length === 1 ? colors[0] : undefined;
@@ -510,6 +513,43 @@ export async function processLocalIntake(params: IntakeParams) {
     identifiedObject: undefined,
     photoHint: undefined as IntakeMessage['photoHint'],
   };
+  const composed = generativeKind(intendedText, previousSpec, hasPhoto && readablePhoto, id);
+  if (composed && (text || readablePhoto)) {
+    if (previousSpec?.constructionId==='components' && !previousSpec.intent &&
+        previousSpec.componentDesign?.panels.some(panel=>panel.form.kind==='swept-appendage')) {
+      return {...shared, assistantReply:'The current seam plan has hand-edited components. Use Edit dimensions and components to keep those edits, or start a new project to generate a new arrangement.',
+        quickOptions:[], readyToDraft:false, confirmedSpec:undefined};
+    }
+    if (/\b(?:rigid (?:wire|frame)|poseable with wire|load[- ]bearing)\b/i.test(text)) {
+      return {...shared, assistantReply:'I can draft the soft sewn shell. Choose a stuffed design or use a separately engineered insert.',
+        quickOptions:[], readyToDraft:false, confirmedSpec:undefined};
+    }
+    try {
+      const base = buildIntakeSpec(composed === 'octopus' ? 'octopus' : 'components', intendedText,
+        unitSystem, proficiencyLevel, previousSpec, source);
+      if (previousSpec && ((previousSpec.intent?.kind==='plush-shell'&&previousSpec.intent.subject===composed)
+          || (composed==='octopus'&&previousSpec.constructionId==='octopus'))) {
+        base.objectName=previousSpec.objectName;
+        base.fabricType=text.match(fabricWords)?.[1] ?? previousSpec.fabricType;
+        base.primaryColor=text.match(colorWords)?.[1] ?? previousSpec.primaryColor;
+        base.seamAllowanceMm=namedLength(text,'seam allowances?|sa',unitSystem) ?? previousSpec.seamAllowanceMm;
+      }
+      const plan=planGenerativeTurn(composed,intendedText,base,previousSpec,source,
+        {count:photos.length, readable:readablePhoto, compatible:photoOptions.some(label=>/octopus/i.test(label)), color: colorWords.test(intendedText) ? undefined : suggestedColor});
+      return {...shared, confirmedSpec:plan.spec, assistantReply:plan.reply, quickOptions:opts ? plan.choices ?? [] : [],readyToDraft:false};
+    } catch(error) {
+      return {...shared, confirmedSpec:undefined, assistantReply:error instanceof Error ? error.message : 'Check the design measurements.',
+        quickOptions:[],readyToDraft:false};
+    }
+  }
+  if (/\b(?:animatronic|robotic|motorized|articulated|moving joints|wearable)\b/i.test(intendedText) && /\b(?:octopus|axolotl|plush)\b/i.test(intendedText)) {
+    return {...shared, confirmedSpec:undefined, assistantReply:'I can draft a soft sewn shell. A moving or wearable construction needs its own engineered structure. Would you like a stuffed version?',
+      quickOptions:opts?['Stuffed octopus plush']:[],readyToDraft:false};
+  }
+  if (!id && hasPhoto && readablePhoto && previousSpec && /^(?:make it like this|use (?:this|the) (?:photo|reference))[.!?]*$/i.test(text)) {
+    return {...shared, confirmedSpec:previousSpec, assistantReply:'I kept the current construction and measurements. Tell me which feature from the reference to use, such as the body shape, pocket, or trim.',
+      quickOptions:[],readyToDraft:false};
+  }
   if (!id || (hasPhoto && !text)) {
     const alternatives = /\b(?:bag|purse|pack|backpack)\b/i.test(text)
       ? ['Boxed tote bag', 'Backpack', 'Zipper pouch', 'Custom pieces']

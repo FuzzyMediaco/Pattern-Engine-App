@@ -1,3 +1,4 @@
+import type { DesignIntent } from '../local/developable/compose';
 import type { ComponentSizes, Design } from '../local/developable/design';
 import type { Geometry } from '../local/developable/geometry';
 
@@ -80,6 +81,7 @@ export interface IntakeMessage {
 export interface ConfirmedDraftSpec {
   constructionId?: string;
   componentDesign?: Design;
+  intent?: DesignIntent;
   componentSizes?: ComponentSizes;
   measurements?: Record<string, number>;
   options?: Record<string, number | boolean | string>;

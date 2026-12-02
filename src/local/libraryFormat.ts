@@ -1,3 +1,4 @@
+import { designIntentSchema } from './developable/compose';
 import { z } from 'zod';
 import { componentDesignSchema, componentSizesSchema } from './developable/design';
 import { geometrySchema } from './developable/geometry';
@@ -276,6 +277,7 @@ const check = z.object({
   status: z.enum(['pass', 'adjusted', 'warn']),
 });
 const spec = z.object({
+  intent: designIntentSchema.optional(),
   componentDesign: componentDesignSchema.optional(),
   componentSizes: componentSizesSchema.optional(),
   constructionId: safeKey.optional(),

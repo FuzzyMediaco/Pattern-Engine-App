@@ -12,6 +12,8 @@ const form = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('frustum'), largeDiameter: length, smallDiameter: z.number().min(0).max(3500), axialLength: length }).strict(),
   z.object({ kind: z.literal('gore'), diameter: length, height: length, panels: z.number().int().min(4).max(16) }).strict(),
   z.object({ kind: z.literal('outline'), geometry: geometrySchema }).strict(),
+  z.object({ kind:z.literal('swept-appendage'), reach:z.number().min(40).max(1300), mouth:z.number().min(16).max(160),
+    tipWidth:z.number().min(8).max(120), curlDegrees:z.number().min(-165).max(165) }).strict(),
   z.object({ kind: z.literal('band'), profile: id, depth: length }).strict(),
   z.object({ kind: z.literal('loft-sheet'), target: id, sector: z.number().int().min(0).max(11) }).strict(),
   z.object({ kind: z.literal('loft-cap'), target: id, end: z.enum(['top','bottom']) }).strict(),

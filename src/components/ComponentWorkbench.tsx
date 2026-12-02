@@ -16,6 +16,7 @@ const dimensions: Record<string, string> = {
   largeDiameter: 'Large opening diameter', smallDiameter: 'Small opening diameter',
   finishedWaist:'Finished waist of this quarter',finishedHip:'Finished hip of this quarter',hem:'Finished hem of this quarter',
   hipDrop:'Waist to hip',length:'Panel length',dartIntake:'Dart intake',dartDepth:'Dart depth',opening:'Upper centre seam length',
+  reach:'Limb centerline length',mouth:'Stitch width at root',tipWidth:'Tip width',curlDegrees:'Curl (degrees)',
   axialLength: 'Finished length along the axis', depth: 'Wall depth', panels: 'Number of gores',
 };
 const human = (name: string) => name.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (first) => first.toUpperCase());
@@ -272,7 +273,7 @@ export default function ComponentWorkbench({ spec, onChange }: {
       </select></label>
       <div className="grid grid-cols-2 gap-2">
         {Object.entries(panel.form).filter(([key]) => key in dimensions).map(([key, number]) =>
-          <LengthField key={key} value={Number(number)} units={spec.unitSystem} label={panel.form.kind === 'gore' && key === 'height' ? 'Target stuffed height' : panel.form.kind === 'gore' && key === 'diameter' ? 'Target stuffed diameter' : dimensions[key]} count={key === 'panels'}
+          <LengthField key={key} value={Number(number)} units={spec.unitSystem} label={panel.form.kind === 'gore' && key === 'height' ? 'Target stuffed height' : panel.form.kind === 'gore' && key === 'diameter' ? 'Target stuffed diameter' : dimensions[key]} count={key === 'panels' || key === 'curlDegrees'}
             update={value => changePanel({ ...panel, form: { ...panel.form, [key]: value },
               ...(key === 'panels' && { quantity: value }), dimensionSource: 'supplied' })} />)}
       </div>

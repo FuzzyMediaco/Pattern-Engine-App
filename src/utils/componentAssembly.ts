@@ -1,3 +1,4 @@
+import { composedAssembly } from './composedAssembly';
 import {loftSurfaces,supportedLoft} from '../local/developable/loftAssembly';
 import * as THREE from 'three';
 import type { PatternPiece, UniversalPatternBundle } from '../types/pattern';
@@ -60,6 +61,8 @@ function developedFaces(pattern:UniversalPatternBundle){
 }
 
 export function componentAssembly(pattern: UniversalPatternBundle, piece: PatternPiece, unit: number) {
+  const composed=composedAssembly(pattern,piece,unit);
+  if(composed)return composed;
   const developed=developedFaces(pattern);
   if(developed){
     const face=developed.faces.find(f=>f.key===piece.pieceKey);

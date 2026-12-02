@@ -341,6 +341,8 @@ export function draftComponents(input: ConfirmedDraftSpec) {
         const edge=(name:string)=>locate({panel:panel.id,copy:0,edge:name},surfaces).ref;
         g.dimension(p.name+' waist after dart intake',form.finishedWaist,[{ref:edge('waistStart')},{ref:edge('waistEnd')}]);
         g.span(p.name+' measured length',p.pieceKey,'height',form.length);
+      } else if (form.kind === 'swept-appendage') {
+        g.dimension(p.name + ' root width', form.mouth, [{ref:locate({panel:panel.id,copy:0,edge:'root'},surfaces).ref}]);
       } else if (form.kind === 'loft-sheet' || form.kind === 'loft-cap') {
         const outline = buildForm(form, design.panels, design.lofts).geometry;
         const raw = bounds(sampleGeometry(outline).points);

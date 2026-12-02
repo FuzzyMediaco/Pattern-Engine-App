@@ -322,7 +322,7 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
 
   const pieceScale = scaleForPattern(pattern.pieces);
   const view = new THREE.Matrix4().makeRotationFromEuler(
-    new THREE.Euler(0.24, -0.37 - (viewIndex * Math.PI) / 2, 0, 'XYZ'),
+    new THREE.Euler(pattern.draftSpec?.intent?.kind==='plush-shell' ? .52 : .24, -0.37 - (viewIndex * Math.PI) / 2, 0, 'XYZ'),
   );
   const light = new THREE.Vector3(-0.35, 0.55, 0.76).normalize();
   const extent = new THREE.Box3();

@@ -71,9 +71,9 @@ export const OfflineIndicator: React.FC = () => {
   if (isOnline) return null;
 
   return (
-    <div className="fixed bottom-20 md:bottom-4 left-4 z-50 flex items-center gap-2 rounded-lg bg-action-hover px-3 py-2 text-xs font-medium text-white shadow-md">
+    <div className="flex items-center gap-1.5 text-xs text-muted" title="Drafting and printing are available offline">
       <WifiOff className="w-3.5 h-3.5" />
-      <span>Offline · Drafting and printing available</span>
+      <span>Offline</span>
     </div>
   );
 };

@@ -1,0 +1,67 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DOMImplementation, DOMParser, XMLSerializer } from '@xmldom/xmldom';
+import { processLocalIntake } from '../src/local/intake';
+import { draftLocalPattern } from '../src/local/construction';
+import { checkConstruction } from '../src/local/constructionGraph';
+import { readProjectJson } from '../src/local/libraryFormat';
+import { exportBlockers } from '../src/utils/exportReadiness';
+import { composedAssembly } from '../src/utils/composedAssembly';
+import type { ConfirmedDraftSpec } from '../src/types/pattern';
+
+Object.assign(globalThis,{DOMParser,XMLSerializer,document:{implementation:new DOMImplementation()}});
+const intake=(userText:string,previousSpec?:ConfirmedDraftSpec) =>
+  processLocalIntake({userText,previousSpec,history:[],rejectionCount:0,unitSystem:'in'});
+const outline=(p:ReturnType<typeof draftLocalPattern>)=>p.pieces.map(piece=>piece.pathD);
+
+test('the requested octopus revisions draft different sewing geometry at the same finished height',async()=>{
+  const first=(await intake('Make me a pattern of a stuffed octopus 12 inches tall')).confirmedSpec!;
+  const natural=(await intake('Make it look more like an actual octopus',first)).confirmedSpec!;
+  const newDesign=(await intake('Make a different octopus',natural)).confirmedSpec!;
+  const revise=(await intake('Make the head less round and give it longer curled arms',newDesign)).confirmedSpec!;
+  const all=[first,natural,newDesign,revise].map(draftLocalPattern);
+  assert.equal(new Set(all.map(p=>JSON.stringify(outline(p)))).size,4);
+  for(const project of all){
+    const spec=project.draftSpec!;
+    assert.equal(spec.scaleMm.height,304.8);
+    assert.equal(spec.componentDesign!.lofts![0].stations.at(-1)!.height,304.8);
+    assert.deepEqual(exportBlockers(project),[]);
+    const roots=spec.componentDesign!.joins.filter(j=>j.a.window?.part==='opening');
+    assert.equal(roots.length,16);
+    assert.equal(new Set(roots.map(j=>j.b.panel.replace(/-top$|-under$/,''))).size,8);
+    assert.equal(project.constructionGraph!.sizes[0].joins.filter(j=>j.registerEnds).length,16);
+    assert.ok(project.constructionGraph!.sizes[0].openings[0].minimumMm>=90);
+    assert.ok(project.validation.maxDeltaMm<.1);
+    assert.ok(checkConstruction(project).checks.every(c=>c.passed));
+  }
+  assert.ok(revise.intent?.kind==='plush-shell'&&revise.intent.head==='elongated');
+  assert.ok(newDesign.intent?.kind==='plush-shell'&&revise.intent.armReach>newDesign.intent.armReach&&revise.intent.curl>newDesign.intent.curl);
+  assert.notDeepEqual(all[0].validation.seamParityChecks,all[3].validation.seamParityChecks);
+  assert.deepEqual(outline(readProjectJson(JSON.stringify(all[3]))),outline(all[3]));
+  const models=all[3].pieces.map(piece=>composedAssembly(all[3],piece,1));
+  assert.ok(models.every(Boolean));
+  const heights=models.flatMap(m=>{
+    const pos=m!.geometry.getAttribute('position');
+    return Array.from({length:pos.count},(_,i)=>pos.getY(i));
+  });
+  assert.ok(Math.abs(Math.max(...heights)-Math.min(...heights)-304.8)<.001);
+});
+
+test('component composition drafts an axolotl with a tail and adds padding without changing a fitted cover',async()=>{
+  const axolotl=draftLocalPattern((await intake('Stuffed axolotl 22 cm tall with curled legs')).confirmedSpec!);
+  assert.equal(axolotl.pieces.filter(p=>p.pieceKey.endsWith('-top')&&p.pieceKey.startsWith('limb')).length,5);
+  assert.equal(axolotl.pieces.filter(p=>p.name.startsWith('Tail')).length,2);
+  assert.deepEqual(exportBlockers(axolotl),[]);
+  const base=(await intake('Fitted rounded cover width 38 cm, length 42 cm, depth 15 cm')).confirmedSpec!;
+  assert.deepEqual(base.scaleMm,{width:380,height:420,depth:150});
+  const padded=draftLocalPattern((await intake('Add a padded top',base)).confirmedSpec!);
+  const plain=draftLocalPattern(base);
+  assert.deepEqual(outline(padded).slice(0,2),outline(plain));
+  assert.equal(padded.pieces.at(-1)?.name,'Top padding');
+  assert.ok(padded.techPack.assemblySteps.findIndex(s=>s.instruction.includes('Baste')) <
+    padded.techPack.assemblySteps.findIndex(s=>s.instruction.includes('right sides together')));
+  assert.deepEqual(exportBlockers(padded),[]);
+  const unsupported=await intake('Make an animatronic octopus with moving joints',axolotl.draftSpec);
+  assert.equal(unsupported.confirmedSpec,undefined);
+  assert.match(unsupported.assistantReply,/soft sewn shell|engineered structure/i);
+});
