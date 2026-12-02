@@ -482,6 +482,8 @@ with zipfile.ZipFile(
         if artifact.is_file():
             bundle.write(artifact, row["id"] + "/before-after.webp")
     bundle.write(args.out / "results.json", "results.json")
+    if (args.out / "hosted-cloudflare.json").is_file():
+        bundle.write(args.out / "hosted-cloudflare.json", "hosted-cloudflare.json")
     if costs:
         bundle.write(args.out / "costs.json", "costs.json")
 # The owner requested five objects; additional evaluated constructions have
