@@ -1,0 +1,54 @@
+{
+  "tested": "offline deterministic compiler and actual print files",
+  "briefCampaign": {
+    "phase": "after",
+    "baseRevision": "82949c5a08b852ef6abc0033baee77f01fb7210d",
+    "sourceTreeSha256s": [
+      "c7681144abbbd5f4885c024ce8b668d07fc0d7ebcd71fe0da7793ceccb4d94fc"
+    ],
+    "briefCount": 50,
+    "independentSizeRuns": 68,
+    "counts": {
+      "passed": 50
+    }
+  },
+  "parameterSweep": {
+    "phase": "after",
+    "method": "80 deterministic stratified samples per construction. Nonidentical body and feature inputs. No geometry pass awarded for an absent construction graph.",
+    "attempts": 2640,
+    "generated": 2640,
+    "passed": 2640,
+    "failed": 0,
+    "unresolved": 0,
+    "unverified": 0,
+    "deterministicRepeats": 66,
+    "repeatMismatches": 0
+  },
+  "familiesTested": 33,
+  "threePaperFormatLabs": {
+    "component": {
+      "letter": {
+        "passed": 8
+      },
+      "a4": {
+        "passed": 8
+      },
+      "a0": {
+        "passed": 8
+      }
+    },
+    "production": {
+      "letter": {
+        "passed": 6
+      },
+      "a4": {
+        "passed": 6
+      },
+      "a0": {
+        "passed": 6
+      }
+    }
+  },
+  "physicalSamplesSewn": 0,
+  "paidProviderCalls": 0
+}

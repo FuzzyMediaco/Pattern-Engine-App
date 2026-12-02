@@ -1,0 +1,19 @@
+{
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+  "releaseShellSha256": "5ce804ecc7f57685f5c36111792fbe85240a6ce4b9483722df51821cc269c6ce",
+  "serviceWorkerSha256": "e998b03f2fab91a81a15efbaaf1cf410007299256fb4652274fa5db1c1d0902c",
+  "origin": "http://127.0.0.1:3486",
+  "serverStopped": true,
+  "persistentProfileBrowserRestarts": 2,
+  "cachedAssets": 20,
+  "offlineNavigationsFromServiceWorker": 2,
+  "savedProjectRestored": true,
+  "outlineCount": 26,
+  "confirmedHeightMm": 304.8,
+  "pdfBytes": 47448,
+  "svgBytes": 193356,
+  "pdfAndSvgMeasurementsPassed": true,
+  "pageErrors": [],
+  "offOriginRequests": [],
+  "installedOnAndroid": false
+}
