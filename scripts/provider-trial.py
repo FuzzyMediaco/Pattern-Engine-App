@@ -5,6 +5,8 @@ trial ledger. This runner accepts only the studio trial pass, never a provider k
 """
 import argparse
 import json
+import math
+import xml.etree.ElementTree as ET
 import os
 from pathlib import Path
 from runpy import run_path
@@ -32,6 +34,46 @@ def write(path, data):
 def identity(proposal):
     from hashlib import sha256
     return sha256(json.dumps(proposal, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+def measure_upright_stitches(project, svg_file):
+    """Read the exported dorsal quarter stitch rails independently of the design model."""
+    groups = {g.get('data-piece-key'):g for g in ET.parse(svg_file).iter() if g.get('data-piece-key')}
+    result = []
+    for piece in project['pieces']:
+        if not piece['pieceKey'].endswith('-dorsal-left'):
+            continue
+        group = groups[piece['pieceKey']]
+        if not any(el.get('d') == piece['pathD'] for el in group):
+            raise ValueError('Exported SVG omitted the matching stitch line for '+piece['pieceKey'])
+        geo = piece['geometry']
+        edges = {edge['id']:edge for edge in geo['edges']}
+        root = edges['root']['to']
+        tip = edges['tip']['center']
+        # The root cut runs transversely. Its normal points along the first
+        # sewing station in either orientation, including rotated geometry.
+        dx = root['x']-geo['start']['x']
+        dy = root['y']-geo['start']['y']
+        diameter = math.hypot(dx,dy)
+        ux,uy = -dy/diameter,dx/diameter
+        rail = [edge['to'] for edge in geo['edges'] if edge['id'].startswith('mid')]
+        # The final edge is the radius to the rounded nose. The preceding
+        # point is the end of the shaft, which must turn in on its own.
+        rail = [root]+rail[:-1]
+        if math.dist((rail[-1]['x'],rail[-1]['y']), (tip['x'],tip['y'])) > .01:
+            raise ValueError('Dorsal sewing rail does not finish at the cut nose center.')
+        def distance_along(point):
+            return (point['x']-root['x'])*ux + (point['y']-root['y'])*uy
+        if distance_along(rail[1]) < 0:
+            ux,uy = -ux,-uy
+        length = sum(math.hypot(b['x']-a['x'], b['y']-a['y']) for a,b in zip(rail,rail[1:]))
+        back = max(map(distance_along,rail))-distance_along(tip)
+        result.append({'piece':piece['pieceKey'],'shaftLengthMm':round(length,3),
+                       'returnTowardRootMm':round(back,3),'returnFraction':round(back/length,4),
+                       'laidFlatRootWidthMm':round(2*diameter,3),
+                       'laidFlatTipWidthMm':round(2*math.hypot(tip['x']-edges['tip']['to']['x'],
+                                                              tip['y']-edges['tip']['to']['y']),3)})
+    return result
+
 
 def check_brief(project, case):
     """Independent dimensions supplied in the six trial briefs."""
@@ -190,6 +232,13 @@ def run_case(browser, origin, provider, case, out, passphrase):
             verdict['review']=classify_review(project,verdict['calls'])
             verdict['print']=measure_exports(folder)
             verdict['briefDiscrepancies']=check_brief(project,case)
+            if case=='upright-octopus':
+                arms=measure_upright_stitches(project,folder/'pattern.svg')
+                verdict['exportedUprightArms']=arms
+                for arm in arms:
+                    if arm['returnFraction']<.08:
+                        verdict['briefDiscrepancies'].append({'field':arm['piece']+' inward return',
+                            'expected':'at least 8% of shaft length','actual':arm['returnFraction']})
             verdict['pieces']=len(project['pieces'])
             with fitz.open(folder/'pattern.pdf') as doc:
                 # Choose the first occupied cutting page after the page map.

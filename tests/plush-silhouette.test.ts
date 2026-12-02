@@ -59,3 +59,20 @@ test('an oval or selected limb retains its own construction, and contradictory n
   const named='Use a 60 degree upward curl toward the body.';
   assert.throws(()=>reconcilePlushSilhouette(read(),{inwardLimbTips:true},{},named),/specified angle/);
 });
+test('a narrow estimated root ring can be sized from all its physical slots while protecting an explicitly fixed ring',()=>{
+  const narrow=read();
+  if(narrow.shape.kind!=='surface')throw Error();
+  narrow.shape.stations[0][1]=.48;narrow.shape.stations[0][2]=.48;
+  const fixed=structuredClone(narrow),unchanged=structuredClone(narrow);
+  const changes=reconcilePlushSilhouette(narrow,checks,{height:305},brief);
+  assert.ok(changes.some(text=>text.includes('attachment ring')));
+  assert.ok(narrow.shape.stations[0][1]>.60 && narrow.shape.stations[0][1]<.8);
+  assert.equal(narrow.dimensions.height,305);
+  assert.throws(()=>reconcilePlushSilhouette(fixed,checks,{height:305},brief+' Keep the base unchanged.'),/too narrow/);
+  assert.deepEqual(fixed,unchanged);
+});
+test('an explicit negative overrides a contrary morphology suggestion',()=>{
+  assert.equal(explicitBriefChecks('No thick arms, please.',{thickLimbs:true}).thickLimbs,undefined);
+  assert.equal(explicitBriefChecks('Do not curl them toward the body.',{inwardLimbTips:true}).inwardLimbTips,undefined);
+  assert.equal(explicitBriefChecks('Avoid broad round shells.',{broadRoundBody:true}).broadRoundBody,undefined);
+});

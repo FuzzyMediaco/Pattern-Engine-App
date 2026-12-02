@@ -47,6 +47,11 @@ export function explicitBriefChecks(text: string, checks: BriefChecks): BriefChe
   if(lessRound)delete result.broadRoundBody;
   if(!mixed && /\b(?:thick|plump|chunky|stout|chubby)\b[^.!?]{0,26}\b(?:arms?|legs?|limbs?|tentacles?)\b/i.test(text))result.thickLimbs=true;
   if(!mixed && /\b(?:upward|upwards|upright|upturned|up)\b/i.test(text) && /\b(?:toward(?:s)?|back to)\s+(?:the |its |their )?(?:body|torso|shell|center|centre)\b/i.test(text))result.inwardLimbTips=true;
+  const reject="(?:without|no|avoid|never|not|do not|don[’']t)\\s+(?:a\\s+|an\\s+|any\\s+|too\\s+|make (?:them|it)\\s+|give (?:them|it)\\s+)?";
+  if(new RegExp('\\b'+reject+'(?:broad|wide|round|spherical)\\b','i').test(text))delete result.broadRoundBody;
+  if(new RegExp('\\b'+reject+'(?:thick|plump|chunky|stout|chubby)\\b','i').test(text) ||
+    /\b(?:thin|slim|slender|skinny)\b[^.!?]{0,18}\b(?:arms?|tentacles?|limbs?|legs?)\b/i.test(text))delete result.thickLimbs;
+  if(/\b(?:avoid|never|not|without|no|don[’']t)\s+(?:curl(?:ing|ed)?\s+)?(?:them\s+)?(?:inward|upward|back toward|toward the body)/i.test(text))delete result.inwardLimbTips;
   if(mixed){delete result.thickLimbs;delete result.inwardLimbTips;}
   return result;
 }

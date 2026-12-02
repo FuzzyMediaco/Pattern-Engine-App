@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import {intakeDecisionSchema} from '../src/ai/protocol';
+import {packedIntakeSchema,unpackIntake} from './intakeWire';
 
 type JsonSchema = {
   type?: string; description?: string; enum?: unknown[]; const?: unknown;
@@ -11,7 +13,8 @@ type JsonSchema = {
 /** Emit the shared subset of JSON Schema for hosted structured decoders.
  * Exact tuple lengths and measurement bounds are enforced again by the original Zod schema. */
 export function providerSchema<T>(schema: z.ZodType<T>, provider: 'openai' | 'anthropic') {
-  const source: JsonSchema = z.toJSONSchema(schema) as JsonSchema;
+  const packed=provider==='anthropic' && schema===(intakeDecisionSchema as z.ZodType);
+  const source: JsonSchema = z.toJSONSchema(packed?packedIntakeSchema:schema) as JsonSchema;
   function convert(node: JsonSchema): JsonSchema {
     const result: JsonSchema = {};
     const hints = [node.description];
@@ -42,7 +45,10 @@ export function providerSchema<T>(schema: z.ZodType<T>, provider: 'openai' | 'an
     if (description) result.description = description;
     return result;
   }
-  return {wire:convert(source), decode:(value:unknown)=>decodeResponse(value,source,provider==='anthropic')};
+  return {wire:convert(source), decode:(value:unknown)=>{
+    const normalized=decodeResponse(value,source,provider==='anthropic');
+    return packed?unpackIntake(normalized):normalized;
+  }};
 }
 
 function decodeResponse(value: unknown, schema: JsonSchema, anthropic: boolean): unknown {

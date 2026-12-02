@@ -29,7 +29,8 @@ async function fixtureProvider(request) {
   const images = attachments.filter(item=>item.type === (isOpenAI ? 'input_image' : 'image'));
   calls.push({provider,kind,imageCount:images.length});
   let result;
-  if (kind === 'intake') result = {method:'surface',message:'',choices:[],grounding,checks:{appendageCount:8}};
+  if (kind === 'intake') result = {method:'surface',message:'',choices:[],grounding,
+    checks:isOpenAI?{appendageCount:8}:{quantities:[{name:'appendageCount',value:8}],flags:[],choices:[],ranges:[]}};
   else if (kind === 'review') result = {verdict:'uncertain',findings:['The back attachments are obscured.']};
   else {
     result = structuredClone(basePlan);

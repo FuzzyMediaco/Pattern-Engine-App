@@ -90,6 +90,8 @@ async function classifyFailure(response: Response, provider: Provider) {
     message:name+' reports that its API account has no available credit. The owner can add API credits in billing. Your draft was kept.'};
   if (code==='insufficient_quota') return {reason:'quota',status:429,
     message:name+' reports that its API account has reached its billing quota. The owner can check its limits. Your draft was kept.'};
+  if (response.status===400 && /\bschema is too complex\b/i.test(error?.message??''))
+    return {reason:'schema_complexity',status:503,message:name+' rejected the studio’s structured response format. Your draft was kept. Continue offline while the integration is updated.'};
   if (response.status===400 && provider==='anthropic' &&
       error?.message?.includes('anthropic-workspace-id') && error.message.includes('not scoped to a workspace'))
     return {reason:'missing_workspace',status:503,message:'The Anthropic key needs a workspace. The owner can configure ANTHROPIC_WORKSPACE_ID in the Worker.'};

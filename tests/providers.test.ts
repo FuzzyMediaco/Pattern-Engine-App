@@ -150,10 +150,41 @@ test('upstream credit exhaustion and missing workspace return actionable diagnos
     ['openai',429,{code:'credit_balance_exhausted',message:'Private billing text'},402,'no available credit'],
     ['anthropic',400,{type:'invalid_request_error',message:'Your credit balance is too low to access the Anthropic API. Private billing text'},402,'no available credit'],
     ['anthropic',400,{type:'invalid_request_error',message:'This API key is not scoped to a workspace. Add anthropic-workspace-id. Private billing text'},503,'ANTHROPIC_WORKSPACE_ID'],
+    ['anthropic',400,{type:'invalid_request_error',message:'Schema is too complex. Private details.'},503,'structured response format'],
   ] as const){
     const invoke=callExternalModel({provider,key:'test',reserve:async()=>async()=>{throw Error('unreported usage');},observe:()=>{},
       fetcher:async()=>Response.json({error},{status})},shape,prompt,[],100);
     await assert.rejects(invoke,issue=>issue instanceof Error && 'status' in issue && issue.status===expectedStatus &&
       issue.message.includes(expectedMessage) && !issue.message.includes('Private'));
   }
+});
+
+test('Claude intake keeps every sewing check with zero optional object properties or union branches upstream',()=>{
+  const from=providerSchema(intakeDecisionSchema,'anthropic'),wire=from.wire;
+  function requiredOnly(node:typeof wire){
+    assert.equal(node.anyOf,undefined);
+    assert.equal(node.oneOf,undefined);
+    if(node.properties){
+      assert.deepEqual([...(node.required??[])].sort(),Object.keys(node.properties).sort());
+      for(const child of Object.values(node.properties))requiredOnly(child);
+    }
+    if(node.items&&typeof node.items==='object')requiredOnly(node.items);
+  }
+  requiredOnly(wire);
+  const canonical=Object.keys(intakeDecisionSchema.shape.checks.shape).sort();
+  const allReturnedNames=Object.values(wire.properties!.checks.properties!)
+    .flatMap(list=>typeof list.items==='object'?list.items.properties!.name.enum??[]:[]).sort();
+  assert.deepEqual(allReturnedNames,canonical);
+  const head={method:'surface',message:'',choices:[],grounding:{observations:[],uncertainties:[]}};
+  const checks={quantities:[{name:'appendageCount',value:8}],flags:[{name:'broadRoundBody',value:true},
+    {name:'thickLimbs',value:true},{name:'inwardLimbTips',value:true},{name:'hasSmile',value:false}],
+    choices:[],ranges:[{name:'widestSection',min:.2,max:.8}]};
+  const parsed=intakeDecisionSchema.parse(from.decode({...head,checks}));
+  assert.deepEqual(parsed.checks,{appendageCount:8,broadRoundBody:true,thickLimbs:true,inwardLimbTips:true,hasSmile:false,widestSection:{min:.2,max:.8}});
+  const other:unknown[]=[{...checks,flags:[...checks.flags,...checks.flags]},
+    {...checks,flags:[{name:'inventedCapability',value:true}]},{...checks,quantities:[{name:'eyeCount',value:-7}]},
+    {...checks,choices:[{name:'enclosureBase',value:'invented'}]},{broadRoundBody:true}];
+  for(const bad of other)assert.equal(intakeDecisionSchema.safeParse(from.decode({...head,checks:bad})).success,false);
+  const cover=intakeDecisionSchema.parse(from.decode({...head,method:'enclosure',checks:{...checks,choices:[{name:'enclosureBase',value:'open'}]}}));
+  assert.equal(cover.checks.enclosureBase,'open');
 });
