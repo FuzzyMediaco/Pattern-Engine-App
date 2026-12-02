@@ -16,6 +16,34 @@ function pointAt(piece: PatternPiece, index: number) {
   return { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) };
 }
 
+/** Monotone lip edges and dart legs on the actual cutting contour. Walk in
+ * millimeters along the edge, including fractional graph landmarks. */
+function rimTrace(piece:PatternPiece,rim:Rim) {
+  const steps=[rim.start];
+  for(let i=Math.floor(rim.start)+1;i<rim.end;i++)steps.push(i);
+  steps.push(rim.end);
+  const points=steps.map(i=>pointAt(piece,i));
+  let length=0;
+  const stations=points.map((p,i)=>{
+    if(i)length+=Math.hypot(p.x-points[i-1].x,p.y-points[i-1].y);
+    return {...p,t:length};
+  });
+  if(length<=0)throw Error('The marked seam has no length.');
+  for(const p of stations)p.t/=length;
+  const byX=[...stations].sort((a,b)=>a.x-b.x);
+  function sample(value:number,key:'x'|'t',rows:typeof stations) {
+    let lo=0,hi=rows.length-1;
+    while(hi-lo>1){
+      const mid=(lo+hi)>>1;
+      if(rows[mid][key]<value)lo=mid; else hi=mid;
+    }
+    const a=rows[lo],b=rows[hi],f=clamp((value-a[key])/(b[key]-a[key]||1),0,1);
+    return {x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f,t:a.t+(b.t-a.t)*f};
+  }
+  return {atX:(x:number)=>sample(x,'x',byX),walk:(t:number)=>sample(t,'t',stations),
+    xmin:byX[0].x,xmax:byX[byX.length-1].x};
+}
+
 function frame(piece: PatternPiece, rim: Rim) {
   const a = pointAt(piece, rim.start),
     b = pointAt(piece, rim.end);
@@ -172,7 +200,25 @@ function sharkPose(pattern: UniversalPatternBundle) {
     vector(-0.3, -0.45, 1),
   );
   projections.set(bottom.pieceKey, (p) => lower(p).add(vector(0, -width * 0.002, 0)));
-  const above = attachment('Jaw to body 1', jaw, vector(-0.1, -1, -0.35));
+  const cheek = attachment('Jaw to body 1', jaw, vector(-0.1, -1, -0.35));
+  const jawCentre=rims('Front jaw centre')[0];
+  const centreFrame=frame(jaw,jawCentre);
+  const upperJoin=rimTrace(jaw,rims('Jaw to body 1')[1]);
+  const above:Project=p=>{
+    const result=cheek(p);
+    const dCentre=Math.abs(centreFrame(p).normal);
+    const near=upperJoin.atX(p.x);
+    const dRoot=Math.hypot(p.x-near.x,p.y-near.y);
+    // Mirror skins meet exactly at the marked chin seam. Preserve the
+    // original body attachment, which already reaches z=0 at the snout.
+    result.z*=dCentre/(dCentre+dRoot || 1);
+    const root=cheek(near);
+    // The jaw is attached below the side panel. Select the down-facing fold
+    // of the free cloth. Folding above this same hinge buries the mouth and
+    // teeth inside the filled head even though their stitch lengths agree.
+    result.y=root.y-Math.abs(result.y-root.y);
+    return result;
+  };
   projections.set(jaw.pieceKey, above);
   const bellyFront = pointAt(belly, rims('Front belly dart')[0].start);
   const centerY = pointAt(belly, rims('Front belly dart')[0].end).y;
@@ -180,10 +226,12 @@ function sharkPose(pattern: UniversalPatternBundle) {
     jawLip = ends(jaw, lipRoot[0], above);
   const upperMid = jawLip[1].clone();
   upperMid.z = 0;
-  const mouthCorners = pointAt(mouth, lipRoot[1].start),
-    mouthMid = pointAt(mouth, lipRoot[1].end);
-  const lowerMid = pointAt(mouth, rims('Lower lip 1')[1].end);
-  const mouthWidth = Math.abs(mouthCorners.x - mouthMid.x);
+  const mouthMid = pointAt(mouth, lipRoot[1].end);
+  const lowerRoot=rims('Lower lip 1');
+  const lowerEnds=[pointAt(mouth,lowerRoot[1].start),pointAt(mouth,lowerRoot[1].end)];
+  const centreFirst=Math.abs(lowerEnds[0].x-mouthMid.x)<Math.abs(lowerEnds[1].x-mouthMid.x);
+  const lowerMid=lowerEnds[centreFirst ? 0 : 1];
+  const lowerSide=Math.sign(lowerEnds[centreFirst ? 1 : 0].x-mouthMid.x);
   const lowerJaw = upperMid.clone().add(vector(-width * 0.026, -Math.abs(lowerMid.y - mouthMid.y) * 0.7, 0));
   const row = (p: Point2D, pos: THREE.Vector3) => ({ x: p.x, distance: Math.abs(p.y - centerY), pos });
   const edgeRows = [row(bellyFront, lowerJaw)];
@@ -202,6 +250,7 @@ function sharkPose(pattern: UniversalPatternBundle) {
   addEdge('Lower fin at belly 1', 1, bottom, lower);
   addEdge('Belly side 1', 1, body, folded);
   edgeRows.sort((a, b) => a.x - b.x);
+  const darts=['Front belly dart','Rear belly dart'].map(id=>rimTrace(belly,rims(id)[0]));
   const underside: Project = (p) => {
     const index = edgeRows.findIndex((r) => r.x >= p.x);
     const upper = index < 0 ? edgeRows.length - 1 : Math.max(1, index);
@@ -209,33 +258,38 @@ function sharkPose(pattern: UniversalPatternBundle) {
       b = edgeRows[upper];
     const f = clamp((p.x - a.x) / (b.x - a.x || 1), 0, 1);
     const edge = a.pos.clone().lerp(b.pos, f);
-    const ratio = clamp((p.y - centerY) / (a.distance + (b.distance - a.distance) * f || 1), -1, 1);
+    const dart=darts.find(d=>p.x>=d.xmin && p.x<=d.xmax);
+    const takeup=dart ? Math.abs(dart.atX(p.x).y-centerY) : 0;
+    const outer=a.distance+(b.distance-a.distance)*f;
+    const ratio=Math.sign(p.y-centerY)*clamp((Math.abs(p.y-centerY)-takeup)/Math.max(.01,outer-takeup),0,1);
     const bulge = Math.sin(Math.PI * clamp((p.x - bellyFront.x) / (edgeRows.at(-1)!.x - bellyFront.x), 0, 1));
     return edge.set(edge.x, edge.y - halfGirth * 0.24 * bulge * (1 - ratio * ratio), Math.abs(edge.z) * ratio);
   };
   projections.set(belly.pieceKey, underside);
+  const upperMouth=rimTrace(mouth,lipRoot[1]), upperJaw=rimTrace(jaw,lipRoot[0]);
+  const lowerMouth=rimTrace(mouth,lowerRoot[1]), lowerBelly=rimTrace(belly,lowerRoot[0]);
   const inside: Project = (p) => {
-    const side = clamp((p.x - mouthMid.x) / mouthWidth, -1, 1);
-    const arch = 1 - Math.sqrt(Math.max(0, 1 - side * side));
-    const upper = upperMid.clone().lerp(jawLip[0], arch);
-    upper.z = side * jawLip[0].z;
-    const denominator = lowerMid.y - mouthMid.y;
-    const drop = clamp((p.y - mouthMid.y - arch * (mouthCorners.y - mouthMid.y)) / (denominator || 1), 0, 1);
-    return upper.addScaledVector(lowerJaw.clone().sub(upperMid).setZ(0), drop * (1 - side * side));
+    const side=Math.sign(p.x-mouthMid.x) || 1;
+    const dx=Math.abs(p.x-mouthMid.x);
+    const upper=upperMouth.atX(mouthMid.x+dx), lower=lowerMouth.atX(mouthMid.x+lowerSide*dx);
+    const top=above(upperJaw.walk(upper.t));
+    const base=underside(lowerBelly.walk(centreFirst ? lower.t : 1-lower.t));
+    const drop=clamp((p.y-upper.y)/(lower.y-upper.y||1),0,1);
+    const result=top.lerp(base,drop);
+    result.z=Math.abs(result.z)*side;
+    return result;
   };
   projections.set(mouth.pieceKey, inside);
   for (const teeth of [upperTeeth, lowerTeeth]) {
     const [toothRef, lip] = rims(teeth.name + ' attachment');
-    const from = pointAt(teeth, toothRef.start),
-      to = pointAt(teeth, toothRef.end);
-    const tipCentre = pointAt(teeth, toothRef.start + (toothRef.end - toothRef.start) / 2);
+    const base=rimTrace(teeth,toothRef), sewnLip=rimTrace(mouth,lip);
     const isUpper = teeth === upperTeeth;
     projections.set(teeth.pieceKey, (p) => {
-      const t = clamp((p.x - from.x) / (to.x - from.x), 0, 1);
-      const bodyPt = inside(pointAt(mouth, lip.end + (lip.start - lip.end) * t));
-      const crown = Math.sin(Math.PI * t);
-      const base = from.y * (1 - t) + to.y * t + (tipCentre.y - (from.y + to.y) / 2) * crown;
-      return bodyPt.add(vector(width * 0.002, (isUpper ? -1 : 1) * Math.abs(p.y - base) * 0.76, 0));
+      const neck=base.atX(p.x);
+      const bodyPt=inside(sewnLip.walk(1-neck.t));
+      // The felt tines are actual cut extensions beyond their stitched
+      // base. Both ends and all intermediate roots register on that lip.
+      return bodyPt.add(vector(width*.001,(isUpper ? -1 : 1)*Math.abs(p.y-neck.y)*.76,0));
     });
   }
   const tailMid = ends(body, root, folded);

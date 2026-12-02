@@ -115,6 +115,7 @@ const constructionGraph = z.object({
             z.object({
               label,
               targetMm: length,
+              markLabel: label.optional(),
               comparison: z.enum(['exact', 'minimum']),
               terms: z
                 .array(

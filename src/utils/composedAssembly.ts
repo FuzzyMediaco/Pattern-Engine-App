@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import type { PatternPiece, UniversalPatternBundle } from '../types/pattern';
 import type { Design } from '../local/developable/design';
 import { appendageAnchor, appendageStation, flankStations, type Appendage } from '../local/developable/appendage';
-import { type Loft } from '../local/developable/loft';
+import { unfoldLoft, type Loft } from '../local/developable/loft';
+import { patchPocketPlacement } from '../local/developable/patchPocket';
 import { stuffedLoftPoint } from '../local/developable/stuffedLoft';
 import { loftSurfaces } from '../local/developable/loftAssembly';
 import type { FabricPose } from './sewnForms';
@@ -60,7 +61,8 @@ function limb(form: Appendage, target: Loft, sector: number, under: boolean, uni
       const puff=radius*(Math.cos(angle*acrossBody)-Math.cos(angle));
       const restingHeight=radius*(1-Math.cos(angle));
       points.push(vector(x+span*section.normal.x,y+span*section.normal.y,restingHeight+(under?-puff:puff)));
-      texCoords.push(j/columns,row/lastRow);
+      texCoords.push((x+halfWidth*acrossBody*section.normal.x)/100,
+        (y+halfWidth*acrossBody*section.normal.y)/100);
     }
     if(row===0)continue;
     for(let j=0;j<columns;j++){
@@ -76,6 +78,56 @@ function limb(form: Appendage, target: Loft, sector: number, under: boolean, uni
   return {geometry,edge,explode:out.multiplyScalar(.35).add(new THREE.Vector3(0,under?-.07:.07,0))};
 }
 
+/** Pose the four registered skins of a lifting tube. The neutral cut rail
+ * follows the sagittal sweep, the short dorsal rail bends inwards and the
+ * long ventral rail bends outwards. Each section preserves its fabric arc
+ * length while it rounds from the flat root bank into a filled tube. */
+function uprightLimb(form: Appendage, quarter: NonNullable<Appendage['quarter']>, target: Loft,
+  sector: number, unit: number, attachment: number) {
+  const anchor=appendageAnchor(target,sector,attachment);
+  const out=new THREE.Vector3(...anchor.outward), across=new THREE.Vector3(...anchor.across);
+  const origin=new THREE.Vector3(...anchor.origin);
+  const right=quarter.endsWith('right'), dorsal=quarter.startsWith('dorsal');
+  const side=right?1:-1, upper=dorsal?1:-1;
+  const cutSign=right?-1:1;
+  const points:THREE.Vector3[]=[], triangles:number[]=[],uv:number[]=[];
+  const columns=8,tipSlices=8,stride=columns+1,last=flankStations+tipSlices;
+  for(let row=0;row<=last;row++) {
+    const t=Math.min(1,row/flankStations), section=appendageStation(form,t);
+    const tipAngle=Math.max(0,row-flankStations)*Math.PI/(2*tipSlices);
+    const width=section.halfWidth*Math.cos(tipAngle);
+    const forward=section.halfWidth*Math.sin(tipAngle);
+    const x=section.center.x+section.normal.y*forward, y=section.center.y-section.normal.x*forward;
+    const angle=Math.PI/2*Math.min(1,t*form.reach/section.halfWidth);
+    const radius=angle>1e-7?width/angle:0;
+    const maxDepth=radius*(1-Math.cos(angle));
+    const restingLift=Math.max(0,maxDepth*Math.abs(section.normal.y)-y);
+    for(let col=0;col<=columns;col++) {
+      const s=col/columns, phi=(1-s)*angle;
+      const span=side*(angle>1e-7?radius*Math.sin(phi):width*(1-s));
+      const depth=upper*radius*(Math.cos(phi)-Math.cos(angle));
+      const point=origin.clone().addScaledVector(out,x+depth*section.normal.x).addScaledVector(across,span);
+      point.y+=y+restingLift+depth*section.normal.y;
+      points.push(point.multiplyScalar(unit));
+      // Right-hand templates are physical mirror cuts of the left rail.
+      uv.push((x+upper*width*s*section.normal.x)/100,cutSign*(y+upper*width*s*section.normal.y)/100);
+      if(row>0 && col<columns) {
+        const i=(row-1)*stride+col;
+        triangles.push(i,i+1,i+stride,i+1,i+stride+1,i+stride);
+      }
+    }
+  }
+  if(right===dorsal)for(let i=0;i<triangles.length;i+=3) [triangles[i],triangles[i+2]]=[triangles[i+2],triangles[i]];
+  const edge=Array.from({length:columns+1},(_,col)=>points[col]);
+  for(let row=1;row<=last;row++)edge.push(points[row*stride+columns]);
+  for(let row=last-1;row>=0;row--)edge.push(points[row*stride]);
+  const geometry=buffer(points,triangles);
+  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  const explode=out.clone().multiplyScalar(.35).addScaledVector(across,side*.09);
+  explode.y=upper*.09;
+  return {geometry,edge,explode};
+}
+
 function fittedCover(pattern:UniversalPatternBundle,piece:PatternPiece,unit:number) {
   const spec=pattern.draftSpec, design=spec?.componentDesign;
   if((spec?.intent?.kind!=='padded-cover' && spec?.cloudDesign?.proposal.shape.kind!=='enclosure') || !design || !pattern.validation.passed)return;
@@ -84,6 +136,17 @@ function fittedCover(pattern:UniversalPatternBundle,piece:PatternPiece,unit:numb
   const profile=wall.form.profile;
   const face=pattern.pieces.find(panel=>panel.pieceKey===profile);
   if(!face?.geometry||!design.joins.some(join=>join.a.panel===face.pieceKey&&join.b.panel===wall.id))return;
+  if (piece.pieceKey===design.patchPocket?.panel) {
+    const pocket=patchPocketPlacement(design,spec.seamAllowanceMm);
+    if (!pocket) return;
+    const points=pocket.assembled.map(p=>new THREE.Vector3(p.x-face.widthMm/2,p.y,p.z-face.heightMm/2));
+    const front=points[1].clone().sub(points[0]);
+    const outward=new THREE.Vector3(-front.z,0,front.x).normalize();
+    // The folded patch lies against the registered wall. One millimeter of
+    // layer separation prevents z-fighting in the schematic.
+    for (const p of points) p.add(outward).multiplyScalar(unit);
+    return {geometry:buffer(points,[0,2,1,0,3,2]),edge:[...points,points[0]],explode:outward.multiplyScalar(.28)};
+  }
   const base = piece.pieceKey === 'base' && design.joins.some(j=>j.a.panel===piece.pieceKey && j.b.panel===wall.id);
   if(!base&&piece.pieceKey!==wall.id&&piece.pieceKey!==face.pieceKey&&
       !design.joins.some(j=>j.overlay&&j.a.panel===piece.pieceKey&&j.b.panel===face.pieceKey))return;
@@ -125,10 +188,18 @@ export function composedAssembly(pattern: UniversalPatternBundle, piece: Pattern
     const columns = 12, divisions = 4, rows = (target.stations.length-1)*divisions;
     const points: THREE.Vector3[] = [], triangles: number[] = [], uv: number[] = [];
     const stride=columns+1;
+    const flat=unfoldLoft(target,selected.sector).flat;
+    // The stitch panel's flat millimeter coordinates also set the nap and yarn scale.
     for (let row=0; row<=rows; row++) {
       for (let col=0; col<=columns; col++) {
         points.push(new THREE.Vector3(...stuffedLoftPoint(target,selected.sector,col/columns,row/divisions)).multiplyScalar(unit));
-        uv.push(col/columns,row/rows);
+        const station=Math.min(Math.floor(row/divisions),target.stations.length-2);
+        const v=row/divisions-station,u=col/columns;
+        const [a,b,c,d]=flat.slice(station*2,station*2+4);
+        const mix=(key:'x'|'y')=>v+u<=1
+          ? a[key]*(1-v-u)+b[key]*u+c[key]*v
+          : b[key]*(1-v)+c[key]*(1-u)+d[key]*(v+u-1);
+        uv.push(mix('x')/100,mix('y')/100);
         if (row<rows && col<columns) {
           const i=row*stride+col;
           triangles.push(i,i+stride,i+1,i+1,i+stride,i+stride+1);
@@ -142,21 +213,52 @@ export function composedAssembly(pattern: UniversalPatternBundle, piece: Pattern
     for(let row=rows-1; row>=0; row--) edge.push(points[row*stride]);
     const geometry=buffer(points,triangles);
     geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    // Use the neighboring panels at an attached seam and both adjacent slopes
+    // at a station. This interpolates the shading of the sewn cloth without
+    // rounding the measured panel vertices, moving a seam or altering a cap.
+    const point=(sector:number,u:number,row:number)=>new THREE.Vector3(...stuffedLoftPoint(target,sector,u,row));
+    const stationNormal=(u:number,k:number)=>{
+      const s=selected.sector;
+      const du=.005, last=target.stations.length-1;
+      const right=u===1 ? point((s+1)%target.sides,du,k) : point(s,u+du,k);
+      const left=u===0 ? point((s+target.sides-1)%target.sides,1-du,k) : point(s,u-du,k);
+      const along=point(s,u,Math.min(last,k+1)).sub(point(s,u,Math.max(0,k-1)));
+      return along.cross(right.sub(left)).normalize();
+    };
+    const normals=geometry.getAttribute('normal');
+    for(let col=0;col<=columns;col++){
+      const slope=target.stations.map((_,k)=>stationNormal(col/columns,k));
+      for(let row=0;row<=rows;row++){
+        const station=Math.min(Math.floor(row/divisions),slope.length-2);
+        const n=slope[station].clone().lerp(slope[station+1],row/divisions-station).normalize();
+        normals.setXYZ(row*stride+col,n.x,n.y,n.z);
+      }
+    }
     model={geometry,edge,explode:points[Math.floor(points.length/2)].clone().normalize().multiplyScalar(.3)};
   } else if(face){
     const points=face.vertices.map(p=>new THREE.Vector3(...p).multiplyScalar(unit));
     const center=points.reduce((sum,p)=>sum.add(p),new THREE.Vector3()).divideScalar(points.length);
-    model={geometry:buffer(points,face.indices),edge:face.outline.map(i=>points[i]),explode:center.normalize().multiplyScalar(.3)};
+    const geometry=buffer(points,face.indices);
+    if(selected?.kind==='loft-cap') {
+      geometry.setAttribute('uv',new THREE.Float32BufferAttribute(face.vertices.flatMap(p=>[p[0]/100,p[2]/100]),2));
+    }
+    model={geometry,edge:face.outline.map(i=>points[i]),explode:center.normalize().multiplyScalar(.3)};
   } else if(selected?.kind==='swept-appendage') {
-    const root=design.joins.find(j=>j.b.panel===piece.pieceKey&&j.b.edge==='root'&&j.a.window?.part==='opening');
+    const root=design.joins.find(j=>j.b.panel===piece.pieceKey&&j.b.edge==='root'&&j.a.window);
     if(!root)return;
     const support=design.panels.find(p=>p.id===root.a.panel)?.form;
     const under=support?.kind==='loft-cap'&&support.end==='bottom';
     const sector=support?.kind==='loft-sheet'&&root.a.edge==='bottom'?support.sector:under?Number(root.a.edge.slice(6)):NaN;
     if(!Number.isInteger(sector)||sector<0||sector>=target.sides)return;
-    const center = root.a.window!.center;
-    model=limb(under?{...selected,curlDegrees:-selected.curlDegrees}:selected,target,sector,under,unit,
-      under ? 1-center : center);
+    const opening=root.a.window!;
+    const center=under?1-opening.center:opening.center;
+    if(selected.quarter) {
+      const left=selected.quarter.endsWith('left');
+      if((opening.part!==(left!==under?'first-quarter':'second-quarter')) || under!==selected.quarter.startsWith('ventral'))return;
+      model=uprightLimb(selected,selected.quarter,target,sector,unit,center);
+    } else if(opening.part==='opening') {
+      model=limb(under?{...selected,curlDegrees:-selected.curlDegrees}:selected,target,sector,under,unit,center);
+    }
   }
   return model ? viewModel(model) : undefined;
 }

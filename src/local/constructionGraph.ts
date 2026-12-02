@@ -112,6 +112,14 @@ export function drawingMarks(graph: ConstructionSize, pieces: PatternPiece[]) {
         points: [q, { x: q.x + 3.5 * dir.x, y: q.y + 3.5 * dir.y }],
       });
   }
+  for (const measurement of graph.measures) {
+    if (!measurement.markLabel) continue;
+    for (const {ref} of measurement.terms) {
+      if (ref.kind==='line') result.get(ref.piece)?.push({
+        kind:'placement',label:measurement.markLabel,copy:ref.copy,points:ref.points,
+      });
+    }
+  }
   graph.joins.forEach((join) => {
     if (
       Math.max(
@@ -593,7 +601,8 @@ export function checkConstruction(bundle: UniversalPatternBundle): ConstructionR
         check(
           'dimensions',
           d.label,
-          Number.isFinite(d.targetMm) &&
+          (!d.markLabel || (d.terms.length>0 && d.terms.every(({ref})=>ref.kind==='line' && validRef(ref)))) &&
+            Number.isFinite(d.targetMm) &&
             Number.isFinite(actual) &&
             (d.comparison === 'minimum'
               ? actual >= d.targetMm - 0.01

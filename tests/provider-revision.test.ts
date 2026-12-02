@@ -54,6 +54,12 @@ test('a hem-sweep patch changes bridal cutting lines but preserves the wearer, f
   const modified=buildCloudSpec({...prior,proposal:result.proposal},'mm','prompt');
   assert.deepEqual(modified.cloudDesign?.garmentMeasurements,prior.garmentMeasurements);
   assert.deepEqual(modified.cloudDesign?.garmentMeasuredFields,prior.garmentMeasuredFields);
+  const neckline=(await edit({...ctx,request:'Lower the front neckline by 25 mm.'},
+    [{field:'necklineDropMm',index:-1,operation:'add',value:25}]))!.result;
+  if(neckline.kind!=='plan'||neckline.proposal.shape.kind!=='garment')throw Error('Expected edited neckline');
+  assert.equal(neckline.proposal.shape.necklineDropMm,60);
+  const front=buildCloudSpec({...prior,proposal:neckline.proposal},'mm','prompt',original);
+  assert.deepEqual(front.cloudDesign?.garmentMeasurements,prior.garmentMeasurements);
   assert.equal(result.proposal.dimensions.height,1390);
   const cut=(spec:typeof modified)=>draftLocalPattern(spec).pieces.map(piece=>piece.pathD);
   assert.notDeepEqual(cut(modified),cut(original));

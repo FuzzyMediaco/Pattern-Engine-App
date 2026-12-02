@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import {stepAnswerSchema,stepContextSchema} from './sewingStep';
+import {sewingEvidenceSchema} from './sewingEvidence';
 import { garmentMeasurementsSchema, garmentPlanSchema } from './garmentPlan';
 import { catalogPlanSchema } from './catalogPlan';
 
@@ -18,6 +20,7 @@ const limb = z.object({
   reach: z.number().min(55).max(850), tip: z.number().min(.15).max(.85),
   curl: z.number().min(-155).max(155),
   shoulderMm: z.number().min(16).max(200).optional(), curlAtTip: z.boolean().optional(),
+  curlPlane:z.enum(['flat','upright']).optional(),
 }).strict();
 const point = z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]);
 
@@ -25,13 +28,18 @@ export const designShapeSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('surface'), sides: z.number().int().min(6).max(12),
     stations: z.array(station).min(3).max(9), limbs: z.array(limb).max(12),
-    contrast: z.boolean(), gap: z.number().min(55).max(180),
+    contrast: z.boolean(), undersideColor:z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(), gap: z.number().min(55).max(180),
     embroidery: z.array(z.object({name:short,style:z.enum(['circle','arc']).optional(),sector:z.number().int().min(0).max(11),
-      triangle:z.number().int().min(0).max(15),size:z.number().min(.2).max(.7)}).strict()).max(12).optional(),
+      triangle:z.number().int().min(0).max(15),frontPosition:z.object({
+        lateral:z.number().min(-.85).max(.85),height:z.number().min(.04).max(.96),
+      }).strict().optional(),size:z.number().min(.2).max(.7),widthMm:z.number().min(3).max(120).optional()}).strict()).max(12).optional(),
   }).strict(),
   z.object({
     kind: z.literal('enclosure'), silhouette: z.enum(['rounded', 'ellipse', 'polygon']),
     corner: z.number().min(0).max(250), contour: z.array(point).max(12),
+    pocket: z.object({widthMm:z.number().min(55).max(900),heightMm:z.number().min(45).max(900),
+      topInsetMm:z.number().min(12).max(1200),centerFraction:z.number().min(0).max(1),contrast:z.boolean(),
+      color:z.string().regex(/^#[0-9a-fA-F]{6}$/).optional()}).strict().optional(),
     base: z.enum(['open', 'filled']), reinforce: z.boolean(), gap: z.number().min(55).max(200),
   }).strict(),
   garmentPlanSchema, catalogPlanSchema,
@@ -52,7 +60,7 @@ const reviewState = z.object({
 const matches = z.object({ height: mm.optional(), width: mm.optional(), depth: mm.optional() }).strict();
 export const savedDesignSchema = z.object({
   version: z.literal(1), proposal: proposalSchema, locks: matches, garmentMeasurements:garmentMeasurementsSchema.optional(),
-  garmentMeasuredFields:z.array(garmentMeasurementsSchema.keyof()).max(10).optional(),
+  garmentMeasuredFields:z.array(garmentMeasurementsSchema.keyof()).max(garmentMeasurementsSchema.keyof().options.length).optional(),
   provider: designProviderSchema.optional(), model: short.optional(),
   grounding, review: reviewState.optional(),
 }).strict();
@@ -81,11 +89,15 @@ const designContext = z.object({
 }).strict();
 export const designRequestSchema = z.discriminatedUnion('stage', [
   z.object({
+    stage:z.literal('guide'),provider:z.enum(['openai','anthropic']),question:z.string().trim().min(1).max(700),
+    step:stepContextSchema,photos:z.tuple([]),photoConsent:z.literal(false),
+  }).strict(),
+  z.object({
     stage: z.literal('plan'), provider: designProviderSchema.optional(), context: designContext, photoConsent: z.boolean(), photos: z.array(image).max(3),
   }).strict(),
   z.object({
     stage: z.literal('review'), provider: designProviderSchema.optional(), ticket: z.uuid(), context: designContext, proposal: proposalSchema,
-    renders: z.array(image).min(1).max(2), photoConsent: z.boolean(), photos: z.array(image).max(3),
+    sewingEvidence:sewingEvidenceSchema.optional(), renders: z.array(image).min(1).max(2), photoConsent: z.boolean(), photos: z.array(image).max(3),
   }).strict(),
 ]);
 export type DesignRequest = z.infer<typeof designRequestSchema>;
@@ -97,6 +109,7 @@ export const planReplySchema = z.object({
   stage: z.literal('plan'), result: planResponseSchema, model: short,
   ticket: z.uuid().optional(),
 }).strict();
+export const guideReplySchema=z.object({stage:z.literal('guide'),result:stepAnswerSchema,model:short}).strict();
 export const reviewReplySchema = z.object({
   stage: z.literal('review'), result: reviewResponseSchema, model: short,
   replacement: proposalSchema.optional(),
@@ -115,6 +128,7 @@ const briefChecksSchema = z.object({
   hasSmile: z.boolean().optional(),
   roundEnds: z.boolean().optional(),
   contrastUnderside: z.boolean().optional(),
+  externalPocket:z.boolean().optional(),
   enclosureBase: z.enum(['open','filled']).optional(),
   reinforce: z.boolean().optional(),
   corners: z.number().int().min(3).max(12).optional(),

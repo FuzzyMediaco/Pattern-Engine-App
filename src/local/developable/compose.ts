@@ -48,19 +48,40 @@ function shell(intent: PlushIntent): Loft {
   };
 }
 
-export function attachLimb(design: Design, host: Design['joins'][number], sector: number, label: string, reach: number, curl: number, mouth: number, contrast: boolean, taper = Math.max(11, mouth * .32), center = .5, profile: {shoulderMm?:number;curlAtTip?:boolean} = {}) {
+export function attachLimb(design: Design, host: Design['joins'][number], sector: number, label: string, reach: number, curl: number, mouth: number, contrast: boolean, taper = Math.max(11, mouth * .32), center = .5, profile: {shoulderMm?:number;curlAtTip?:boolean;curlPlane?:'flat'|'upright'} = {}) {
   const name = 'limb-' + (sector + 1);
   const top = name + '-top', under = name + '-under';
-  const form = { kind: 'swept-appendage' as const, reach, mouth, tipWidth: taper, curlDegrees: curl, ...profile };
+  const {curlPlane,...shaft}=profile;
+  const form = { kind: 'swept-appendage' as const, reach, mouth, tipWidth: taper, curlDegrees: curl, ...shaft };
+  const window = (e: Endpoint, part: NonNullable<Endpoint['window']>['part']): Endpoint => ({
+    ...e, window: { part, center: e === host.a ? center : 1 - center, spanMm: mouth },
+  });
+  if(curlPlane==='upright') {
+    const quarters=['dorsal-left','dorsal-right','ventral-left','ventral-right'] as const;
+    for(const quarter of quarters) design.panels.push({
+      id:name+'-'+quarter, label:label+' '+quarter.replace('-',' '), quantity:1,
+      material:contrast&&quarter.startsWith('ventral')?'Contrast':'Main',
+      form:{...form,curlDegrees:Math.abs(curl),quarter},
+    });
+    const [dl,dr,vl,vr]=quarters.map(q=>name+'-'+q);
+    const pair=(a:string,b:string,edge:string)=>seam(port(a,edge),port(b,edge));
+    return [
+      pair(dl,dr,'flank'),pair(dl,dr,'tip'),pair(vl,vr,'flank'),pair(vl,vr,'tip'),
+      pair(dl,vl,'mid'),pair(dr,vr,'mid'),
+      seam(window(host.a,'first-quarter'),port(dl,'root')),
+      seam(window(host.a,'second-quarter'),port(dr,'root')),
+      seam(window(host.b,'second-quarter'),port(vl,'root')),
+      seam(window(host.b,'first-quarter'),port(vr,'root')),
+      seam(window(host.a,'before'),window(host.b,'after')),
+      seam(window(host.a,'after'),window(host.b,'before')),
+    ];
+  }
 
   design.panels.push(
     { id: top, label: label + ' upper', quantity: 1, material: 'Main', form },
     { id: under, label: label + ' underside', quantity: 1, material: contrast ? 'Contrast' : 'Main',
       form: { ...form, curlDegrees: -curl } },
   );
-  const window = (e: Endpoint, part: 'before' | 'opening' | 'after'): Endpoint => ({
-    ...e, window: { part, center: e === host.a ? center : 1 - center, spanMm: mouth },
-  });
   // Leave a reinforced join on either side of the aperture. Each cloth half
   // attaches to a different bank of the same opening and retains both marks.
   return [

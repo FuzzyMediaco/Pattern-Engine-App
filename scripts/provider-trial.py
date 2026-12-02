@@ -18,10 +18,12 @@ ui = run_path(str(Path(__file__).with_name("generative-browser-check.py")))
 measure_project = run_path(str(Path(__file__).with_name('measure-pattern-pdf.py')))['measure_project']
 BRIEFS = {
     "octopus": "Design an original 12-inch-tall, tan stuffed octopus with a rounded mantle, eight substantial tapered arms with curled tips, two embroidered eyes and contrasting undersides. Keep the height exact. Choose other measurements as estimates.",
+    "upright-octopus": "Make me a soft tan stuffed octopus, 12 inches from its flat base to the top of its broad, round head. Give it two embroidered eyes and eight thick squishy arms with tapered tips that curl upward toward the body so I can see their cream undersides. Keep the tips below the crown, and leave an opening big enough to turn and stuff it. Estimate the other measurements.",
     "bomber": "Draft an unlined olive waist-length separating-zip bomber jacket with a low collar, long sleeves and elasticized wrists and waist. Use the documented example reference block A and a 580 mm sample jacket length for a toile.",
     "wedding-dress": "Draft an ivory floor-length fitted wedding dress with a shaped bodice, fitted waist and hip, flared hem, shoulder straps and back zipper. Use the documented example reference block A with a 1450 mm shoulder-to-hem length for a sample toile without a train.",
     "shark": "Create a four-colour stuffed shark at 88 percent of the foundation size with dorsal and paired pectoral fins, contrasting belly, a shaped tail and individually marked teeth. Use the supported four-colour shark foundation.",
     "blazer": "Draft a tailored wool two-button blazer with a lapel, two-piece sleeves and welt pocket construction using the supported blazer foundation. Use its reference sample block A for a test garment and identify all assumed measurements.",
+    "mixer-cover": "Draft an open-bottom canvas mixer cover 380 mm wide, 270 mm deep and 240 mm high, with 20 mm rounded corners. Add a contrasting front patch pocket 160 mm finished width by 110 mm deep, centered horizontally and 30 mm below the upper seam.",
 }
 def write(path, data):
     path.write_text(json.dumps(data, indent=2, allow_nan=False)+'\n')
@@ -30,6 +32,37 @@ def write(path, data):
 def identity(proposal):
     from hashlib import sha256
     return sha256(json.dumps(proposal, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+def check_brief(project, case):
+    """Independent dimensions supplied in the six trial briefs."""
+    proposal=project['draftSpec']['cloudDesign']['proposal']
+    shape=proposal['shape']
+    dimensions=proposal['dimensions']
+    if case=='mixer-cover':
+        expected={'width':380,'depth':270,'height':240,'widthMm':160,'heightMm':110,
+                  'topInsetMm':30,'centerFraction':.5,'contrast':True,'base':'open','corner':20}
+        actual={**dimensions,**shape.get('pocket',{}),'base':shape.get('base'),'corner':shape.get('corner')}
+    elif case in ('octopus','upright-octopus'):
+        expected={'height':304.8,'arms':8,'contrast':True}
+        actual={**dimensions,'arms':len(shape.get('limbs',[])),'contrast':shape.get('contrast')}
+        if case=='upright-octopus':
+            design=project['draftSpec']['componentDesign']
+            quarters=[panel for panel in design['panels'] if panel['form'].get('quarter')]
+            attachments=[j for j in design['joins'] if (j['a'].get('window') or {}).get('part','').endswith('quarter')]
+            expected.update(uprightArms=8,quarterSkins=32,contrastQuarters=16,registeredRootQuarters=32)
+            actual.update(uprightArms=sum(limb.get('curlPlane')=='upright' for limb in shape.get('limbs',[])),
+                quarterSkins=len(quarters),contrastQuarters=sum(p['material']=='Contrast' for p in quarters),
+                registeredRootQuarters=len(attachments))
+    elif case in ('bomber','wedding-dress'):
+        expected={'lengthMm':580 if case=='bomber' else 1450,'block':'A',
+                  'style':'bomber' if case=='bomber' else 'bridal-slip'}
+        actual=shape
+    else:
+        expected=({'foundation':'hi','scalePercent':88} if case=='shark'
+                  else {'foundation':'jaeger','referenceBlock':'A','buttons':'2'})
+        actual=shape.get('selection',{})
+    return [{'field':field,'expected':value,'actual':actual.get(field)}
+            for field,value in expected.items() if actual.get(field)!=value]
 
 
 def preflight(context, origin, provider, passphrase):
@@ -45,6 +78,8 @@ def preflight(context, origin, provider, passphrase):
         return {**result,'outcome':'status-unavailable'}
     if not status.get('trialAvailable'):
         return {**result, 'outcome':'trial-unavailable'}
+    if provider in status.get('pausedProviders',[]):
+        return {**result,'outcome':'provider-billing-paused'}
     if provider not in status.get('providers', []):
         # The server deliberately avoids exposing secret configuration to an unauthenticated client.
         return {**result, 'outcome':'provider-unavailable-or-owner-pass-rejected'}
@@ -85,6 +120,7 @@ def run_case(browser, origin, provider, case, out, passphrase):
     with browser.new_context(viewport={'width':1440,'height':960},accept_downloads=True,service_workers='block') as ctx:
         page=ctx.new_page()
         page.set_default_timeout(30000)
+        step='unlocking provider'
         def receipt(response):
             if response.url!=origin+'/api/design' or response.request.method!='POST': return
             request=response.request.post_data_json
@@ -114,11 +150,13 @@ def run_case(browser, origin, provider, case, out, passphrase):
             expect(selector.locator('option[value="'+provider+'"]')).to_be_attached(timeout=20000)
             selector.select_option(provider)
             tools.locator('summary').first.click()
+            step='requesting design'
             with page.expect_response(lambda r:r.url==origin+'/api/design' and r.request.method=='POST',timeout=200000) as answer:
                 ui['send'](page,BRIEFS[case])
             response=answer.value
             if response.status!=200:
-                verdict['outcome']='budget-or-rate-limit' if response.status==429 else 'provider-request-failed'
+                verdict['outcome']={402:'provider-billing-blocked',429:'budget-or-rate-limit'}.get(
+                    response.status,'provider-request-failed')
                 return verdict
             draft=response.json()
             kind=draft.get('result',{}).get('kind')
@@ -129,16 +167,19 @@ def run_case(browser, origin, provider, case, out, passphrase):
             proposal=draft['result']['proposal']
             verdict['proposedShape']=proposal['shape']['kind']
             verdict['initialProposalHash']=identity(proposal)
+            step='opening confirmed design'
             page.get_by_role('button',name='Preview pattern',exact=True).click()
             # A real plan can trigger visual review, one correction, and a second review.
             # The offline helper's 60 s timeout cannot cover the paid path.
             pdf=page.get_by_role('button',name='Print PDF',exact=True)
+            step='waiting for drafting and visual review'
             pdf.wait_for(timeout=600000)
             if not pdf.is_enabled():
                 verdict['outcome']='export-blocked'
                 page.screenshot(path=folder/'outcome.png')
                 return verdict
             nav=page.get_by_role('navigation',name='Main navigation')
+            step='exporting project and printing'
             project=ui['capture'](page,nav,folder,'pattern')
             saved=project['draftSpec']['cloudDesign']
             if saved.get('provider')!=provider or not saved.get('model') or not verdict['calls'] or any(
@@ -148,6 +189,7 @@ def run_case(browser, origin, provider, case, out, passphrase):
             verdict['model']=saved['model']
             verdict['review']=classify_review(project,verdict['calls'])
             verdict['print']=measure_exports(folder)
+            verdict['briefDiscrepancies']=check_brief(project,case)
             verdict['pieces']=len(project['pieces'])
             with fitz.open(folder/'pattern.pdf') as doc:
                 # Choose the first occupied cutting page after the page map.
@@ -156,10 +198,19 @@ def run_case(browser, origin, provider, case, out, passphrase):
             verdict['outcome']='drafted' if verdict['print']['passed'] else 'printed-measurements-failed'
             if verdict['outcome']=='drafted' and verdict['review']['status']!='passed':
                 verdict['outcome']='drafted-visual-review-'+verdict['review']['status']
+            if verdict['briefDiscrepancies']:
+                verdict['outcome']='brief-geometry-mismatch'
         except (OSError, ValueError, KeyError, AssertionError, PlaywrightError, ArithmeticError) as exc:
             # Playwright exception strings may contain the studio pass or request headers.
             verdict['outcome']='harness-error'
             verdict['errorType']=type(exc).__name__
+            verdict['failedAt']=step
+            if step!='unlocking provider' and not page.is_closed():
+                try:
+                    page.screenshot(path=folder/'interrupted-workflow.png',
+                                    mask=[page.locator('input[type=password]')],timeout=5000)
+                except PlaywrightError:
+                    pass
         finally:
             write(folder/'receipt.json',verdict)
     return verdict
@@ -188,7 +239,8 @@ if __name__=='__main__':
                 outcome=result['outcome']
                 summaries.append({'case':key,'outcome':outcome})
                 print(key,outcome,flush=True)
-                if outcome in {'trial-unavailable','status-unavailable','provider-unavailable-or-owner-pass-rejected','budget-or-rate-limit'}:
+                if outcome in {'trial-unavailable','status-unavailable','provider-unavailable-or-owner-pass-rejected',
+                               'provider-billing-blocked','provider-billing-paused','budget-or-rate-limit'}:
                     break
         finally:
             b.close()

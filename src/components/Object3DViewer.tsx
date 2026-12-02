@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { buildAssemblyPiece, scaleForPattern, pieceColor } from '../utils/assemblyPreview';
 import { sewnDetails, fabricInstanceScale } from '../utils/sewnForms';
+import {pieceFinish, swatchSize, textileAppearance, textileSwatch} from '../utils/textileSwatch';
 import type { Piece3DMaterialFinish, UniversalPatternBundle } from '../types/pattern';
 
 interface Object3DViewerProps {
@@ -52,78 +53,31 @@ function detectSoftwareWebGL(gl: WebGLRenderingContext | WebGL2RenderingContext)
   }
 }
 
-function createTextileTexture(
-  baseHex: string,
-  finish: Piece3DMaterialFinish | undefined,
-  maxAnisotropy: number
-): { texture: THREE.CanvasTexture; roughness: number; metalness: number; sheen: number } {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 256;
-  const ctx = canvas.getContext('2d')!;
-
-  ctx.fillStyle = baseHex || '#B8849C';
-  ctx.fillRect(0, 0, 256, 256);
-
-  const imgData = ctx.getImageData(0, 0, 256, 256);
-  const data = imgData.data;
-
-  const isTwill = finish === 'denim-twill';
-  const isPlush = finish === 'minky-plush';
-  const isSatin = finish === 'satin-silk';
-  const isKnit = finish === 'rib-knit';
-  const grainAmp = isSatin ? 4 : isPlush ? 16 : 9;
-
-  for (let y = 0; y < 256; y++) {
-    for (let x = 0; x < 256; x++) {
-      const idx = (y * 256 + x) * 4;
-      let delta = 0;
-      if (isTwill) {
-        delta = (((x + y) % 6 < 3 ? 1 : -1) * grainAmp);
-      } else if (isKnit) {
-        delta = (Math.sin(x * 0.45) * grainAmp * 0.85);
-      } else if (isPlush) {
-        delta = (Math.sin(x * 0.31) * Math.cos(y * 0.29) * grainAmp + Math.sin(x * 12.07 + y * 19.31) * 5);
-      } else {
-        delta = (((x % 4 === 0) !== (y % 4 === 0) ? 1 : -1) * grainAmp * 0.65);
-      }
-      data[idx] = Math.max(0, Math.min(255, data[idx] + delta));
-      data[idx + 1] = Math.max(0, Math.min(255, data[idx + 1] + delta));
-      data[idx + 2] = Math.max(0, Math.min(255, data[idx + 2] + delta));
+function createTextileTextures(finish: Piece3DMaterialFinish, maxAnisotropy: number) {
+  const height= textileSwatch(finish);
+  const appearance=textileAppearance[finish];
+  // Bake one seamless diffuse and pile-height swatch per stock. Dye is
+  // applied by the individual piece material, independent of the shared map.
+  const diffuse=new Uint8Array(swatchSize*swatchSize);
+  for(let i=0;i<height.length;i++)
+    diffuse[i]=Math.round(255*(1-appearance.contrast*(1-height[i]/255)));
+  const texture=(data:Uint8Array)=>{
+    const pixels=new Uint8Array(data.length*4);
+    for(let i=0;i<data.length;i++){
+      const pixel=i*4;
+      pixels[pixel]=pixels[pixel+1]=pixels[pixel+2]=data[i];
+      pixels[pixel+3]=255;
     }
-  }
-  ctx.putImageData(imgData, 0, 0);
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(3, 3);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = Math.min(4, Math.max(1, maxAnisotropy));
-
-  let roughness = 0.78;
-  let metalness = 0.02;
-  let sheen = 0.35;
-
-  if (finish === 'satin-silk') {
-    roughness = 0.32;
-    sheen = 0.85;
-  } else if (finish === 'minky-plush') {
-    roughness = 0.88;
-    sheen = 0.65;
-  } else if (finish === 'leather-trim') {
-    roughness = 0.44;
-    metalness = 0.06;
-    sheen = 0.25;
-  } else if (finish === 'felt-matte') {
-    roughness = 0.94;
-    sheen = 0.15;
-  } else if (finish === 'denim-twill' || finish === 'canvas-waxed') {
-    roughness = 0.82;
-    sheen = 0.2;
-  }
-
-  return { texture, roughness, metalness, sheen };
+    const map=new THREE.DataTexture(pixels,swatchSize,swatchSize,THREE.RGBAFormat);
+    map.wrapS=map.wrapT=THREE.RepeatWrapping;
+    map.magFilter=THREE.LinearFilter;
+    map.minFilter=THREE.LinearMipmapLinearFilter;
+    map.generateMipmaps=true;
+    map.anisotropy=Math.min(4,Math.max(1,maxAnisotropy));
+    map.needsUpdate=true;
+    return map;
+  };
+  return {diffuse:texture(diffuse),bump:texture(height)};
 }
 
 function createPedestalShadowTexture(): THREE.CanvasTexture {
@@ -162,8 +116,11 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
   const [showStudy,setShowStudy]=useState(false);
   const studyAvailable=!!supportedLoft(pattern);
   const designShape=pattern.draftSpec?.cloudDesign?.proposal.shape;
-  const assemblyLabel=designShape?.kind==='garment' && designShape.style==='bomber'
-    ? 'Assembly before elastic gathering' : 'Approximate assembly';
+  const hasElastic=designShape?.kind==='garment' && designShape.style==='bomber';
+  const [relaxedElastic,setRelaxedElastic]=useState(true);
+  const assemblyLabel=hasElastic
+    ? (relaxedElastic ? 'Approximate gathered assembly' : 'Assembly before elastic gathering')
+    : 'Approximate assembly';
   const [webglError, setWebglError] = useState<string | null>(null);
 
   // Refs synced to animation loop
@@ -218,7 +175,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
       probeGl.getExtension('WEBGL_lose_context')?.loseContext();
 
       renderer = new THREE.WebGLRenderer({
-        antialias: !software,
+        antialias: true,
         alpha: false,
         powerPreference: 'high-performance',
       });
@@ -226,12 +183,14 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
       renderer.setSize(container.clientWidth || 640, container.clientHeight || 480);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = fittedView ? .90 : 1.08;
-      renderer.shadowMap.enabled = !software;
+      renderer.toneMappingExposure = fittedView ? 1.02 : 1.08;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.autoUpdate = false;
+      renderer.shadowMap.needsUpdate = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color('#FAF6F8');
+      scene.background = new THREE.Color('#F6F2F3');
       scene.fog = new THREE.Fog('#FAF6F8', 6, 16);
 
       // Procedural PMREM studio environment so silk, plush, twill, and mauve trim catch soft reflections
@@ -239,25 +198,27 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
       const roomEnv = new RoomEnvironment();
       const envRT = pmrem.fromScene(roomEnv, 0.04);
       scene.environment = envRT.texture;
-      scene.environmentIntensity = fittedView ? .45 : .72;
+      scene.environmentIntensity = fittedView ? .29 : .65;
       roomEnv.dispose();
       pmrem.dispose();
 
       // 3-point warm key + cool fill + mauve rim light rig
-      const hemi = new THREE.HemisphereLight('#FFF9FC', '#CBB8C3', 0.78);
+      const hemi = new THREE.HemisphereLight('#FFF9F1', '#8E777D', 0.60);
       scene.add(hemi);
 
       const keyLight = new THREE.DirectionalLight('#FFF5F0', 1.45);
-      keyLight.position.set(2.8, 4.2, 3.4);
-      if (!software) {
-        keyLight.castShadow = true;
-        keyLight.shadow.mapSize.set(1024, 1024);
-        keyLight.shadow.bias = -0.0004;
-      }
+      keyLight.position.set(-2.0, 3.9, 1.9);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.setScalar(software ? 512 : 1024);
+      Object.assign(keyLight.shadow.camera,{left:-1,right:1,top:1.5,bottom:-1,near:.1,far:9});
+      keyLight.shadow.camera.updateProjectionMatrix();
+      keyLight.shadow.bias = -.0003;
+      keyLight.shadow.normalBias = .002;
+      keyLight.shadow.intensity = .50;
       scene.add(keyLight);
 
-      const rimLight = new THREE.DirectionalLight('#DFB5CB', 0.95);
-      rimLight.position.set(-2.6, 2.2, -2.8);
+      const rimLight = new THREE.DirectionalLight('#F1E3EB', 0.85);
+      rimLight.position.set(2.6, 2.2, -2.8);
       scene.add(rimLight);
 
       // Atelier Pedestal Disc + Contact Shadow
@@ -279,7 +240,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
       });
       const discMesh = new THREE.Mesh(discGeo, discMat);
       discMesh.position.y = -0.0175;
-      discMesh.receiveShadow = !software;
+      discMesh.receiveShadow = true;
       pedestalGroup.add(discMesh);
 
       const ringGeo = new THREE.RingGeometry(1.06, 1.075, 64);
@@ -295,6 +256,12 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         ringMesh.visible = false;
         shadowPlane.scale.setScalar(.68);
       }
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(16,16),
+        new THREE.ShadowMaterial({color:0x685868,opacity:.18,depthWrite:false}));
+      ground.rotation.x = -Math.PI/2;
+      ground.receiveShadow = true;
+      ground.visible = fittedView;
+      pedestalGroup.add(ground);
       scene.add(pedestalGroup);
 
       // Compute uniform scale so largest pattern piece sits nicely in the ~1.4m showcase space
@@ -303,30 +270,36 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
       const modelGroup = new THREE.Group();
       const pieceInstances: PieceInstanceEntry[] = [];
       const interactiveMeshes: THREE.Mesh[] = [];
-      const disposableGeos: THREE.BufferGeometry[] = [discGeo, ringGeo, shadowPlane.geometry];
-      const disposableMats: THREE.Material[] = [discMat, ringMat, shadowPlane.material as THREE.Material];
-      const disposableTextures: THREE.Texture[] = [envRT.texture, shadowTex];
+      const disposableGeos: THREE.BufferGeometry[] = [discGeo, ringGeo, shadowPlane.geometry, ground.geometry];
+      const disposableMats: THREE.Material[] = [discMat, ringMat, shadowPlane.material as THREE.Material, ground.material];
+      const disposableTextures: THREE.Texture[] = [shadowTex];
 
       const maxAniso = renderer.capabilities.getMaxAnisotropy();
+      const swatches=new Map<Piece3DMaterialFinish,ReturnType<typeof createTextileTextures>>();
 
       pattern.pieces.forEach((piece) => {
-        const spec3D = piece.assembly3D;
-        const { geometry, seamLineGeometry, instances, scale } = buildAssemblyPiece(pattern, piece, globalScaleFactor);
+        const { geometry, seamLineGeometry, instances, scale } = buildAssemblyPiece(pattern, piece, globalScaleFactor, relaxedElastic);
         disposableGeos.push(geometry, seamLineGeometry);
 
-        const texInfo = createTextileTexture(
-          pieceColor(piece, pattern),
-          spec3D?.materialFinish,
-          maxAniso
-        );
-        disposableTextures.push(texInfo.texture);
-
+        const finish=pieceFinish(pattern,piece);
+        let maps=swatches.get(finish);
+        if(!maps){
+          maps=createTextileTextures(finish,maxAniso);
+          swatches.set(finish,maps);
+          disposableTextures.push(maps.diffuse,maps.bump);
+        }
+        const stock=textileAppearance[finish];
+        const dye=new THREE.Color(pieceColor(piece,pattern));
         const mat = new THREE.MeshPhysicalMaterial({
-          map: texInfo.texture,
-          roughness: texInfo.roughness,
-          metalness: texInfo.metalness,
-          sheen: texInfo.sheen,
-          sheenColor: new THREE.Color('#F3DDE8'),
+          color:dye,
+          map:maps.diffuse,
+          bumpMap:maps.bump,
+          bumpScale:globalScaleFactor*stock.relief,
+          roughness:stock.roughness,
+          metalness:0,
+          sheen:stock.sheen,
+          sheenRoughness:finish==='satin-silk' ? .35 : .85,
+          sheenColor:dye.clone().lerp(new THREE.Color('#f4e9e4'),.15),
           emissive: new THREE.Color('#000000'),
           emissiveIntensity: 0,
           side: THREE.DoubleSide,
@@ -340,12 +313,12 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         });
         disposableMats.push(seamMat);
 
-        const details = sewnDetails(pattern, piece, globalScaleFactor);
+        const details = sewnDetails(pattern, piece, globalScaleFactor, relaxedElastic);
         disposableGeos.push(...details);
         for (const [index, { position: posOffset, rotation: rotEuler, explode: explodeVec, mirrorZ }] of instances.entries()) {
           const mesh = new THREE.Mesh(geometry, mat);
-          mesh.castShadow = !software;
-          mesh.receiveShadow = !software;
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
           mesh.position.copy(posOffset);
           mesh.rotation.copy(rotEuler);
           mesh.scale.copy(fabricInstanceScale(scale,instances[index]));
@@ -391,7 +364,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         const center = _box.getCenter(_vecB);
         modelGroup.position.x -= center.x;
         modelGroup.position.z -= center.z;
-        modelGroup.position.y -= _box.min.y - 0.04;
+        modelGroup.position.y -= _box.min.y - (fittedView ? .005 : .04);
       }
 
       // Compute full object ideal camera home target
@@ -411,7 +384,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         const horizontal = Math.atan(Math.tan(vertical) * camera.aspect);
         return Math.max(0.6, radius * 1.1 / Math.sin(Math.min(vertical, horizontal)));
       };
-      const homeDirection = stuffed ? new THREE.Vector3(.34,.48,.94).normalize() : new THREE.Vector3(garment ? .24 : .55,garment ? .14 : .36,.91).normalize();
+      const homeDirection = stuffed ? new THREE.Vector3(.34,.36,.94).normalize() : new THREE.Vector3(garment ? .24 : .55,garment ? .14 : .36,.91).normalize();
       // A flat arrangement of stuffed arms takes only a fraction of its
       // bounding sphere. Fit the sewn vertices in the home camera frame.
       const right = new THREE.Vector3().crossVectors(camera.up,homeDirection).normalize();
@@ -495,10 +468,16 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
       };
 
       // Update piece highlight visuals & exploded offset
+      let lastShadowPose='', lastShadowExplode=-1;
       const syncPieceStates = () => {
         const activeKey = selectedKeyRef.current;
         const expVal = explodeRef.current;
         const showSeams = showSeamRef.current;
+        if((activeKey ?? '')!==lastShadowPose || expVal!==lastShadowExplode) {
+          renderer.shadowMap.needsUpdate=true;
+          lastShadowPose=activeKey ?? '';
+          lastShadowExplode=expVal;
+        }
 
         const updatedMats = new Set<THREE.Material>();
 
@@ -748,6 +727,8 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         disposableGeos.forEach((g) => g.dispose());
         disposableMats.forEach((m) => m.dispose());
         disposableTextures.forEach((t) => t.dispose());
+        envRT.dispose();
+        keyLight.shadow.dispose();
         renderer.dispose();
         if (renderer.domElement.parentNode === container) {
           container.removeChild(renderer.domElement);
@@ -759,7 +740,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
       );
       return;
     }
-  }, [pattern]);
+  }, [pattern,relaxedElastic]);
 
   const studyButton=studyAvailable && <button type="button"
     className="absolute right-3 top-3 z-10 min-h-11 rounded-lg border border-edge bg-paper px-3 text-xs text-ink"
@@ -828,6 +809,10 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
               />
             </label>
 
+            {hasElastic && <label className="flex items-center gap-2 text-xs text-ink">
+              <input type="checkbox" checked={relaxedElastic} onChange={e=>setRelaxedElastic(e.target.checked)} />
+              Gather elastic
+            </label>}
             <span className="text-muted">|</span>
 
             <button

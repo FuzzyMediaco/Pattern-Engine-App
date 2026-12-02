@@ -9,6 +9,7 @@ const fields:Record<keyof GarmentMeasurements,string>={
   shoulder:'Shoulder breadth',arm:'Shoulder tip to wrist',wrist:'Wrist circumference',
   upperArm:'Upper arm circumference',waistToHip:'Waist to hip level',bustToWaist:'Bust level to waist',
   shoulderToWaist:'Shoulder to waist',
+  frontBustArc:'Front bust arc, side seam to side seam across the fullest bust',
 };
 
 export function GarmentSampleMeasurements({spec,onChange}:{spec:ConfirmedDraftSpec;onChange:(spec:ConfirmedDraftSpec)=>void}){
@@ -27,16 +28,18 @@ function BodyFields({spec,reference,onChange}:{spec:ConfirmedDraftSpec;reference
   const factor=mmPerUnit(spec.unitSystem);
   const used: (keyof GarmentMeasurements)[]=shape.style==='bomber'
     ? ['bust','waist','hip','shoulder','arm','upperArm','wrist']
-    : ['bust','waist','hip','waistToHip','bustToWaist','shoulderToWaist'];
+    : ['bust','frontBustArc','waist','hip','waistToHip','bustToWaist','shoulderToWaist'];
   function apply(){
     try{
-      const converted=Object.fromEntries(Object.entries(changes).map(([key,display])=>[key,display.trim()?Number(display)*factor:NaN]));
+      const converted=Object.fromEntries(Object.entries(changes).map(([key,display])=>[key,
+        display.trim()?Number(display)*factor:key==='frontBustArc'?undefined:NaN]));
       const checked=garmentMeasurementsSchema.safeParse({...reference,...converted});
       if(!checked.success){
         const key=checked.error.issues[0].path[0] as keyof GarmentMeasurements;
         throw Error('Check '+fields[key].toLowerCase()+' and the selected units.');
       }
-      const measuredFields=Array.from(new Set([...(design.garmentMeasuredFields??[]),...Object.keys(changes) as (keyof GarmentMeasurements)[]]));
+      const measuredFields=Array.from(new Set([...(design.garmentMeasuredFields??[]),...Object.keys(changes) as (keyof GarmentMeasurements)[]]))
+        .filter(key=>checked.data[key]!==undefined);
       const next=buildCloudSpec({...design,garmentMeasurements:checked.data,garmentMeasuredFields:measuredFields,review:undefined},spec.unitSystem,spec.sourceType,spec);
       onChange(next);
     }catch(e){setError(e instanceof Error?e.message:'These measurements do not fit this garment block.');}
@@ -44,8 +47,8 @@ function BodyFields({spec,reference,onChange}:{spec:ConfirmedDraftSpec;reference
   return <section aria-label="Garment measurements" className="space-y-3">
     <p className="text-sm font-semibold">{design.garmentMeasurements?'Personal toile measurements':'Fitting sample · block '+shape.block}</p>
     <p className="text-xs text-muted">Measure the body without wearing ease. Adjust the toile before cutting your fashion fabric.</p>
-    {used.map(key=><label key={key} className="studio-field-label">{fields[key]} ({spec.unitSystem}) · {design.garmentMeasuredFields?.includes(key)?'entered':'block '+shape.block}
-      <input className="studio-input" type="number" step="any" value={changes[key]??Number((reference[key]/factor).toFixed(3))}
+    {used.map(key=><label key={key} className="studio-field-label">{fields[key]} ({spec.unitSystem}) · {design.garmentMeasuredFields?.includes(key)?'entered':reference[key]===undefined?'optional':'block '+shape.block}
+      <input className="studio-input" type="number" step="any" value={changes[key]??(reference[key]===undefined?'':Number((reference[key]/factor).toFixed(3)))}
         onChange={e=>setChanges({...changes,[key]:e.currentTarget.value})}/></label>)}
     <p className="text-sm">Garment length {formatLength(shape.lengthMm,spec.unitSystem)} · Hem sweep {formatLength(shape.hemSweepMm,spec.unitSystem)}</p>
     <button type="button" className="studio-button" disabled={!Object.keys(changes).length} onClick={apply}>Apply to fitting pattern</button>

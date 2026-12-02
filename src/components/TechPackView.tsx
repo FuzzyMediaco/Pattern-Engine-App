@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from 'react';
+import {StepQuestion} from './StepQuestion';
+import type {DesignConnection} from '../ai/client';
 import { PrintStatus } from './PrintStatus';
 import { SkillControl } from './SkillControl';
 import { Printer } from 'lucide-react';
@@ -7,12 +9,13 @@ import { exportTechPackPdf } from '../utils/patternExporter';
 import { safePreviewUrl, sanitizeDiagramSvg } from '../local/librarySvg';
 
 interface Props {
+  guideService?: {provider:'openai'|'anthropic';connection:DesignConnection};
   pattern: UniversalPatternBundle | null;
   blockers: string[];
   level:number; onLevelChange:(n:number)=>void; onUpdateGuide:()=>void; busy:boolean; onStart:()=>void;
 }
 
-export const TechPackView: React.FC<Props> = ({ pattern, blockers, level, onLevelChange, onUpdateGuide, busy, onStart }) => {
+export const TechPackView: React.FC<Props> = ({ pattern, blockers, level, onLevelChange, onUpdateGuide, busy, onStart, guideService }) => {
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
   const [focusStep, setFocusStep] = useState<{id:string;index:number}>();
@@ -177,6 +180,9 @@ export const TechPackView: React.FC<Props> = ({ pattern, blockers, level, onLeve
             <span className="text-xs text-muted" aria-live="polite">Step {activeStep+1} of {steps.length}</span>
           </>}
         </div>}
+        {activeStep !== undefined && guideService && !blockers.length &&
+          <StepQuestion key={[pattern.id,activeStep,pattern.proficiencyLevel,guideService.provider].join('/')}
+            pattern={pattern} index={activeStep} service={guideService} />}
         <div className={activeStep === undefined ? 'grid grid-cols-1 md:grid-cols-2 gap-5' : 'grid max-w-3xl grid-cols-1'}>
           {steps.map((step, index) => (activeStep === undefined || index === activeStep) && (
             <div

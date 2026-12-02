@@ -84,7 +84,11 @@ def run(browser, target, folder, viewport, theme, photo, detailed, block_workers
         page.set_viewport_size({'width':width,'height':height-240})
         send_button=page.get_by_role('button',name='Send',exact=True)
         expect(page.locator('html')).to_have_attribute('data-studio-keyboard', '')
-        assert send_button.bounding_box()['y']+44<=page.viewport_size['height']+2
+        # The keyboard detection event can precede Firefox's first resized
+        # paint. Check the complete tap target in the resulting viewport.
+        expect(send_button).to_be_in_viewport(ratio=1)
+        send_rect=send_button.bounding_box()
+        assert send_rect['height']>=44 and send_rect['y']+send_rect['height']<=page.viewport_size['height']
         page.screenshot(path=folder/'composer-short.png')
         page.set_viewport_size({'width':width,'height':height})
         textbox.blur()

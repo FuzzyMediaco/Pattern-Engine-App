@@ -1,4 +1,4 @@
-import { designProviderSchema, type DesignProvider, planReplySchema, reviewReplySchema, type Axis, type Context, type DesignRequest, type SavedDesign, type VisionImage } from './protocol';
+import { designProviderSchema, type DesignProvider, planReplySchema, guideReplySchema, reviewReplySchema, type Axis, type Context, type DesignRequest, type SavedDesign, type VisionImage } from './protocol';
 import type { ConfirmedDraftSpec, IntakeMessage, UnitSystem } from '../types/pattern';
 
 export const canUseCloud = () => !import.meta.env.VITE_PORTABLE && /^https?:$/.test(window.location.protocol);
@@ -9,10 +9,11 @@ export const providerNames: Record<DesignProvider, string> = {
 
 export interface CloudStatus {
   providers: DesignProvider[];
+  pausedProviders: Exclude<DesignProvider,'cloudflare'>[];
   trialAvailable: boolean;
   legacyCloudflare?: boolean;
 }
-export const offlineStatus: CloudStatus = {providers: [], trialAvailable: false};
+export const offlineStatus: CloudStatus = {providers: [], pausedProviders: [], trialAvailable: false};
 
 export async function cloudStatus(signal: AbortSignal, trialPass?: string): Promise<CloudStatus> {
   if (!canUseCloud()) return offlineStatus;
@@ -25,7 +26,8 @@ export async function cloudStatus(signal: AbortSignal, trialPass?: string): Prom
   // Workers predating provider selection advertised a single Cloudflare service.
   const providers = data.providers === undefined ? (data.enabled === true ? ['cloudflare' as const] : []) :
     designProviderSchema.array().parse(data.providers);
-  return {providers, trialAvailable: data.trialAvailable === true, legacyCloudflare: data.providers === undefined && data.enabled === true};
+  const pausedProviders = designProviderSchema.exclude(['cloudflare']).array().parse(data.pausedProviders ?? []);
+  return {providers, pausedProviders, trialAvailable: data.trialAvailable === true, legacyCloudflare: data.providers === undefined && data.enabled === true};
 }
 
 export interface DesignConnection {
@@ -57,8 +59,25 @@ export async function sendPlan(data: Extract<DesignRequest, {stage: 'plan'}>, si
   return planReplySchema.parse(await send(data, signal, connection));
 }
 
+export async function askSewingStep(data:Extract<DesignRequest,{stage:'guide'}>,signal:AbortSignal,connection:DesignConnection) {
+  return guideReplySchema.parse(await send(data,signal,connection));
+}
+
 export async function sendReview(data: Extract<DesignRequest, {stage: 'review'}>, signal: AbortSignal, connection: DesignConnection = {}) {
   return reviewReplySchema.parse(await send(data, signal, connection));
+}
+
+// Measurements for an attached part belong to its own construction. Clauses
+// retain that subject across a list ("pocket, 160 mm wide and 110 mm deep").
+function belongsToObject(text:string, start:number, end:number) {
+  const before=text.slice(0,start).split(/[!?;\n]|\.(?=\s|$)/).at(-1) ?? '';
+  const after=text.slice(end).split(/[,.!?;\n]/)[0];
+  if (/^\s*(?:overall|in total|for the whole (?:object|project))\b/i.test(after)) return true;
+  const part='(?:patch pocket|pocket|sleeve|strap|handle|arm|leg|limb|fin|tail|wing|eye|collar|cuff|gusset|waistband|zipper|flap|hem|armhole)s?';
+  if (new RegExp('^\\s*(?:[-–]\\s*)?(?:of\\s+(?:the\\s+)?)?(?:finished\\s+)?'+part+'\\b','i').test(after)) return false;
+  const subjects=new RegExp('\\b('+part+'|overall|entire|whole|body|mantle|cover|organizer|bag|dress|jacket|toy|octopus|object|project)\\b','gi');
+  const last=Array.from(before.matchAll(subjects)).at(-1)?.[1];
+  return !last || !new RegExp('^'+part+'$','i').test(last);
 }
 
 // Only explicit physical quantities can lock or override a dimension. An
@@ -70,7 +89,10 @@ export function readLocks(text: string, previous?: ConfirmedDraftSpec): SavedDes
     { pattern: /(\d+(?:\.\d+)?)\s*-?\s*(mm|millimeters?|cm|centimeters?|inches|inch|in\b|[”″"])\s*(?:-?\s*)(height|tall|high|width|wide|depth|deep)\b/ig, a: 3, q: 1, u: 2 },
     { pattern: /\b(height|tall|high|width|wide|depth|deep)\s*(?:(?:is|of|to|at)\s+|[:=]\s*)?(\d+(?:\.\d+)?)\s*-?\s*(mm\b|millimeters?\b|cm\b|centimeters?\b|inches\b|inch\b|in\b|[”″"])/ig, a: 1, q: 2, u: 3 },
   ];
-  for (const {pattern,a,q,u} of expressions) for (const match of text.matchAll(pattern)) {
+  const found=expressions.flatMap(({pattern,a,q,u})=>
+    Array.from(text.matchAll(pattern),match=>({match,a,q,u}))).sort((left,right)=>left.match.index-right.match.index);
+  for (const {match,a,q,u} of found) {
+    if (!belongsToObject(text,match.index,match.index+match[0].length)) continue;
     const label = match[a].toLowerCase();
     const key: Axis = /height|tall|high/.test(label) ? 'height' : /width|wide/.test(label) ? 'width' : 'depth';
     const scale = /^(mm|milli)/i.test(match[u]) ? 1 : /^(cm|centi)/i.test(match[u]) ? 10 : 25.4;

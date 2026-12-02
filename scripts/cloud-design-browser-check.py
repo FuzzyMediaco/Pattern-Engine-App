@@ -49,10 +49,15 @@ def run(browser, target, out, width, theme):
     page = context.new_page()
     page.set_default_timeout(25000)
     trial_pass = 'fixture-owner-pass-used-only-by-this-local-browser-test'
+    billing_pause = width < 768
     def status(route):
         unlocked = route.request.headers.get('authorization') == 'Bearer ' + trial_pass
-        route.fulfill(json={'enabled':True, 'providers': ['cloudflare','openai','anthropic'] if unlocked else ['cloudflare'],
-                            'trialAvailable': True})
+        providers = ['cloudflare','openai','anthropic'] if unlocked else ['cloudflare']
+        result = {'enabled': True, 'providers': providers, 'trialAvailable': True}
+        if unlocked and billing_pause:
+            providers.remove('openai')
+            result['pausedProviders'] = ['openai']
+        route.fulfill(json=result)
     page.route('**/api/design/status', status)
     calls, errors = [], []
     correction_ticket = "3410d050-a473-4e15-b3b3-4494503b9ae5"
@@ -108,6 +113,19 @@ def run(browser, target, out, width, theme):
     expect(selector).to_have_value('cloudflare')
     tools = page.locator('details.intake-tools')
     tools.locator('summary').first.click()
+    if billing_pause:
+        page.get_by_label('Studio trial pass').fill(trial_pass)
+        page.get_by_role('button',name='Unlock providers').click()
+        pause_notice = page.get_by_text('OpenAI paused for billing.', exact=True)
+        expect(pause_notice).to_be_visible()
+        expect(selector).to_have_value('offline')
+        expect(selector.locator('option[value="openai"]')).to_have_js_property('disabled', True)
+        selector.select_option('anthropic')
+        expect(selector).to_have_value('anthropic')
+        page.get_by_role('button',name='Lock provider trial').click()
+        expect(pause_notice).to_have_count(0)
+        assert not calls
+        billing_pause = False
     page.get_by_label('Studio trial pass').fill(trial_pass)
     page.get_by_role('button',name='Unlock providers').click()
     expect(selector).to_have_value('openai')

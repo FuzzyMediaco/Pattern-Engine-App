@@ -1,3 +1,4 @@
+import type {TrialTransfer} from './trialTransfer';
 // Provider prices are integer USD millionths per token at the Standard global
 // endpoints. No paid tools, cache writes, fast lanes or regional surcharges.
 // https://developers.openai.com/api/docs/pricing.md
@@ -8,10 +9,21 @@ export const trialLimitMicroUsd = 50_000_000;
 export interface ExternalTrialEnv {
   EXTERNAL_AI_TRIAL_ENABLED?: string;
   EXTERNAL_AI_TRIAL_TOKEN?: string;
+  EXTERNAL_AI_TRIAL_CARRYOVER?: string;
+  EXTERNAL_AI_PAUSED_PROVIDER?: string;
+}
+
+type ExternalProvider = 'openai' | 'anthropic';
+
+export function billingPaused(env: ExternalTrialEnv, provider: ExternalProvider): boolean {
+  const configured = env.EXTERNAL_AI_PAUSED_PROVIDER?.trim().toLowerCase();
+  if (!configured) return false;
+  // An invalid operator setting must never allow unexpected charges.
+  return configured !== 'openai' && configured !== 'anthropic' || configured === provider;
 }
 
 interface TrialLedger {
-  reserveExternal(amountMicroUsd: number): Promise<string | null>;
+  reserveExternal(amountMicroUsd: number, opening?: TrialTransfer|null): Promise<string | null>;
   settleExternal(id: string, amountMicroUsd: number): Promise<boolean>;
 }
 
@@ -26,7 +38,11 @@ export function externalTrialConfigured(env: ExternalTrialEnv): boolean {
 }
 
 export async function externalTrialAuthorized(request: Request, env: ExternalTrialEnv): Promise<boolean> {
-  if (!externalTrialConfigured(env)) return false;
+  return externalTrialConfigured(env) && trialPassMatches(request,env);
+}
+
+export async function trialPassMatches(request: Request, env: ExternalTrialEnv): Promise<boolean> {
+  if (!/^[A-Za-z0-9._~-]{32,512}$/.test(env.EXTERNAL_AI_TRIAL_TOKEN ?? '')) return false;
   const value = request.headers.get('Authorization') ?? '';
   const match = /^Bearer ([A-Za-z0-9._~-]{32,512})$/i.exec(value);
   if (!match) return false;
@@ -49,11 +65,11 @@ const inputCeilings: Record<ExternalModelId, number> = {
   'claude-sonnet-5-5': 1_000_000,
 };
 
-export async function reserveExternalTrial(budget: TrialLedger, model: ExternalModelId, maxOutputTokens: number) {
+export async function reserveExternalTrial(budget: TrialLedger, model: ExternalModelId, maxOutputTokens: number, opening: TrialTransfer|null = null) {
   if (!Object.hasOwn(inputCeilings,model) || !Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 1 || maxOutputTokens > 128_000)
     throw new ExternalTrialError(503, 'External AI needs a supported model and a bounded output.');
   const inputCeiling = inputCeilings[model];
-  const reservation = await budget.reserveExternal(price(model,inputCeiling,maxOutputTokens));
+  const reservation = await budget.reserveExternal(price(model,inputCeiling,maxOutputTokens),opening);
   if (!reservation) throw new ExternalTrialError(429, 'The owner trial has reached its available budget or call limit.');
   return async (inputTokens: number, outputTokens: number) => {
     if (!Number.isSafeInteger(inputTokens) || inputTokens < 0 ||

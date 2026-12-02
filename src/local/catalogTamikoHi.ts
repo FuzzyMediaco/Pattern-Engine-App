@@ -173,7 +173,10 @@ function hi(g: GraphBuilder, s: ConfirmedDraftSpec) {
     const nose = face.edge(c, 3),
       frontBelly = belly.edge(0, c ? 9 : 2),
       upperLip = mouth.edge(0, c),
-      lowerLip = mouth.edge(0, 2 + c);
+      // Upper edges wind corner-to-center then center-to-corner. Lower
+      // edges go around the opposite way. Keep both lips of each physical
+      // cheek on the same half of the mouth lining.
+      lowerLip = mouth.edge(0, 3 - c);
     const mouthFraction = 1 - g.length(upperLip) / g.length(nose),
       lipFraction = g.length(lowerLip) / g.length(frontBelly);
     g.join(side('Upper lip'), part(g, nose, mouthFraction, 1), upperLip, op.jaw);

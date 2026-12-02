@@ -21,7 +21,7 @@ export default {
         let response: unknown;
         if (properties.method) response = {method:'surface',message:'',choices:[],
           checks:{appendageCount:8,embroideryCount:2,widestSection:{min:.2,max:.8}},grounding:{observations:[],uncertainties:[]}};
-        else if (properties.verdict) response = {verdict:'revise',findings:['Lengthen the arms.']};
+        else if (properties.verdict) response = {verdict:'revise',findings:['Lengthen the arms.'],correctionTargets:[{findingIndex:0,field:'reach'}]};
         else {
           const plan = structuredClone(base);
           if (call.messages[1].content.includes('Lengthen the arms.'))

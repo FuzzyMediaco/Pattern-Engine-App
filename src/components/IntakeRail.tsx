@@ -33,6 +33,7 @@ import type {
 interface Props {
   provider: DesignProvider | null;
   providers: DesignProvider[];
+  pausedProviders: Exclude<DesignProvider,'cloudflare'>[];
   onProviderChange: (choice: DesignProvider | 'offline') => void;
   trialAvailable: boolean;
   trialUnlocked: boolean;
@@ -78,7 +79,7 @@ interface Props {
 }
 
 export const IntakeRail: React.FC<Props> = ({
-  provider, providers, onProviderChange,
+  provider, providers, pausedProviders, onProviderChange,
   trialAvailable, trialUnlocked, checkingTrial, trialError, statusError, onTrialAccess,
   messages,
   unitSystem,
@@ -646,16 +647,18 @@ export const IntakeRail: React.FC<Props> = ({
         </label>}
         {photoError && <p role="alert" className="text-xs">{photoError}</p>}
 
-        {providers.length ? <label className="flex flex-wrap items-center gap-2 text-xs text-muted">
+        {providers.length || pausedProviders.length ? <label className="flex flex-wrap items-center gap-2 text-xs text-muted">
           <span>Design service</span>
           <select className="rounded border border-line bg-paper px-2 py-1 text-ink" value={provider ?? 'offline'}
             aria-label="Design service" disabled={isSending || isDrafting || checkingTrial}
             onChange={event => onProviderChange(event.target.value as DesignProvider | 'offline')}>
             <option value="offline">On-device</option>
             {providers.map(name => <option key={name} value={name}>{providerNames[name]}</option>)}
+            {pausedProviders.map(name => <option key={name} value={name} disabled>{providerNames[name]} · paused for billing</option>)}
           </select>
           {provider && <span>Sends project text and assembly views.</span>}
         </label> : <p className="text-xs text-muted">On-device drafting{statusError && ' · Online service unavailable'}{trialAvailable && ' · Unlock online providers in Project tools'}</p>}
+        {pausedProviders.length > 0 && <p className="text-xs text-muted">{pausedProviders.map(name => providerNames[name]).join(' and ')} paused for billing.</p>}
         <div className="intake-entry">
           <button type="button" className="studio-quiet" onClick={()=>fileInputRef.current?.click()}
             aria-label="Upload Reference Image" title="Add photo"><ImagePlus size={19}/></button>

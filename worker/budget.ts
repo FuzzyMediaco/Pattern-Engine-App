@@ -1,3 +1,4 @@
+import type {TrialTransfer} from './trialTransfer';
 import { DurableObject } from 'cloudflare:workers';
 import {trialLimitMicroUsd} from './externalTrial';
 
@@ -18,18 +19,28 @@ export class InferenceBudget extends DurableObject {
       id TEXT PRIMARY KEY, opened INTEGER NOT NULL,
       held INTEGER NOT NULL CHECK(held > 0), billed INTEGER CHECK(billed >= 0)
     )`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS external_trial_opening (
+      singleton INTEGER PRIMARY KEY CHECK(singleton=1), receipt TEXT NOT NULL, exposure INTEGER NOT NULL
+    )`);
     this.sql.exec('CREATE INDEX IF NOT EXISTS external_trial_opened ON external_trial_calls(opened)');
   }
 
   /** One lifetime budget shared by both external providers. All Worker routes
    * must resolve the same Durable Object name, independent of IP or provider. */
-  reserveExternal(amountMicroUsd: number): string | null {
+  reserveExternal(amountMicroUsd: number, opening: TrialTransfer|null = null): string | null {
     if (!Number.isSafeInteger(amountMicroUsd) || amountMicroUsd <= 0 || amountMicroUsd > trialLimitMicroUsd) return null;
     return this.ctx.storage.transactionSync(() => {
       const now = Date.now();
+      const prior=this.sql.exec('SELECT receipt, exposure FROM external_trial_opening WHERE singleton=1').toArray()[0];
+      if (prior && prior.receipt!==JSON.stringify(opening)) return null;
+      const carried=opening ? opening.heldMicroUsd+opening.billedMicroUsd : 0;
+      if (opening && (opening.disputed || !Number.isSafeInteger(carried) || carried<0)) return null;
+      if (opening && !prior) {
+        this.sql.exec('INSERT INTO external_trial_opening VALUES (1, ?, ?)',JSON.stringify(opening),carried);
+      }
       const account = this.sql.exec(`SELECT COALESCE(SUM(COALESCE(billed, held)), 0) AS exposure,
         COALESCE(MAX(billed > held), 0) AS disputed FROM external_trial_calls`).one();
-      if (account.disputed || Number(account.exposure) + amountMicroUsd > trialLimitMicroUsd) return null;
+      if (account.disputed || Number(account.exposure) + carried + amountMicroUsd > trialLimitMicroUsd) return null;
       // A dropped connection releases its concurrency slot after five minutes.
       // Its full dollar reservation remains held until an actual usage receipt.
       const traffic = this.sql.exec(`SELECT COUNT(*) AS hourly,
@@ -40,6 +51,19 @@ export class InferenceBudget extends DurableObject {
       this.sql.exec('INSERT INTO external_trial_calls(id, opened, held) VALUES (?, ?, ?)', id, now, amountMicroUsd);
       return id;
     });
+  }
+
+  /** Owner-only totals for checking a passive deployment before spending. */
+  inspectExternal(opening: TrialTransfer) {
+    const prior=this.sql.exec('SELECT receipt FROM external_trial_opening WHERE singleton=1').toArray()[0];
+    const row=this.sql.exec(`SELECT COALESCE(SUM(billed),0) AS paid,
+      COALESCE(SUM(CASE WHEN billed IS NULL THEN held ELSE 0 END),0) AS held,
+      COALESCE(MAX(billed > held),0) AS disputed FROM external_trial_calls`).one();
+    const billedMicroUsd=opening.billedMicroUsd+Number(row.paid);
+    const heldMicroUsd=opening.heldMicroUsd+Number(row.held);
+    const frozen=opening.disputed||Boolean(row.disputed)||Boolean(prior&&prior.receipt!==JSON.stringify(opening));
+    return {sourceSha256:opening.sourceSha256,receiptPinned:Boolean(prior),frozen,billedMicroUsd,heldMicroUsd,
+      availableMicroUsd:frozen?0:Math.max(0,trialLimitMicroUsd-billedMicroUsd-heldMicroUsd),limitMicroUsd:trialLimitMicroUsd};
   }
 
   settleExternal(id: string, amountMicroUsd: number): boolean {

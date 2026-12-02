@@ -128,6 +128,27 @@ class Shell {
       }
     }
     this.design.joins.push(...closure);
+    // One continuous bound edge stays one sewing operation even when the
+    // shoulder strap needs several stations to go over a rounded shoulder.
+    const finishes=this.design.finishes.splice(0);
+    for(const panel of this.design.panels){
+      if(panel.form.kind!=='developed-strip')continue;
+      const form=panel.form,boundary=developStrip(form.rows).boundary;
+      const items=finishes.filter(f=>f.edge.panel===panel.id).map(f=>({f,i:boundary.findIndex(e=>e.id===f.edge.edge)}))
+        .sort((a,b)=>a.i-b.i);
+      for(let i=0;i<items.length;){
+        const {f}=items[i];let end=i+1;
+        while(f.treatment==='bind' && end<items.length && items[end].i===items[end-1].i+1 &&
+          items[end].f.treatment==='bind' && items[end].f.allowanceMm===f.allowanceMm)end++;
+        if(end===i+1)this.design.finishes.push(f);
+        else{
+          const id='binding'+i;
+          (form.groups??=[]).push({id,start:items[i].i,end:items[end-1].i+1});
+          this.design.finishes.push({...f,edge:{...f.edge,edge:id}});
+        }
+        i=end;
+      }
+    }
     return this.design;
   }
 }
@@ -143,8 +164,34 @@ function ringPanels(shell:Shell,rings:V3[][],prefix:string,label:string) {
     shell.panel(prefix+(i+1),label+' '+(i+1),rings.map(row=>[row[i],row[(i+1)%count]]));
 }
 
+/** Bracket and solve measured seam lengths; an impossible interval is a fit diagnostic. */
+function solveLength(measure:(parameter:number)=>number,target:number,low:number,high:number,diagnostic:string) {
+  if(target<measure(low)||target>measure(high))throw Error(diagnostic);
+  for(let i=0;i<45;i++){
+    const mid=(low+high)/2;
+    if(measure(mid)<target)low=mid;else high=mid;
+  }
+  return (low+high)/2;
+}
+
+function distributeBust(ring:V3[],frontFinished:number,total:number) {
+  // The sides hold their positions. Fit the front and back arcs independently
+  // to the measured cloth lengths between the two side seams.
+  const adjust=(front:boolean,target:number)=>{
+    const edges=ring.map((p,i)=>[p,ring[(i+1)%ring.length]])
+      .filter(([a,b])=>front?a[2]+b[2]>0:a[2]+b[2]<0);
+    const length=(factor:number)=>edges.reduce((sum,[a,b])=>sum+Math.hypot(
+      a[0]-b[0],a[1]-b[1],factor*(a[2]-b[2])),0);
+    return solveLength(length,target,.05,3,
+      'The front bust arc and remaining back arc must each span the width of the torso. Check both measurements at the same bust level.');
+  };
+  const front=adjust(true,frontFinished),back=adjust(false,total-frontFinished);
+  return ring.map(([x,y,z]):V3=>[x,y,z*(z>=0?front:back)]);
+}
+
 function bridal(plan:GarmentPlan,b:GarmentMeasurements){
   const shell=new Shell(), length=plan.lengthMm;
+  if(plan.collarHeightMm!==undefined)throw Error('The bridal slip has shoulder straps. Use front neckline drop to shape its neckline.');
   if(length<950 || length>1650)throw Error('Choose a shoulder-to-hem sample length between 950 and 1650 mm.');
   if(plan.hemSweepMm < b.hip+plan.hipEaseMm+120)throw Error('The flared bridal skirt needs at least 120 mm more hem sweep than its finished hip.');
   const angles=[0,25,37,90,143,155,180,205,217,270,323,335];
@@ -162,16 +209,33 @@ function bridal(plan:GarmentPlan,b:GarmentMeasurements){
   const top=degCircle(angles,bust*.91,.66,bustY+80).map(([x,y,z],i):V3=>{
     const theta=angles[i];
     const isStrapEnd=[1,2,4,5,7,8,10,11].includes(i);
-    return [x,isStrapEnd?y+15:theta===0?y-20:theta===180?y-10:y-20,z];
+    return [x,isStrapEnd?y+15:theta===0?y+15-(plan.necklineDropMm??35):theta===180?y-10:y-20,z];
   });
+  if(b.frontBustArc!==undefined){
+    const frontFraction=b.frontBustArc/b.bust;
+    // Apportion design ease by the actual front/back body arcs. Blend the
+    // fullness out at the underbust and neck without changing their girths.
+    rings[4]=distributeBust(rings[4],Math.max(waist+30,bust-75)*(.5+.65*(frontFraction-.5)),Math.max(waist+30,bust-75));
+    rings[5]=distributeBust(rings[5],bust*frontFraction,bust);
+  }
   rings.push(top);
   ringPanels(shell,rings,'gore','Shaped gown panel');
   [[1,2,5,4],[11,10,7,8]].forEach(([a,b,c,d],i)=>{
     const start:Row=[top[a],top[b]],end:Row=[top[c],top[d]];
-    const middle:Row=start.map((p,j):V3=>[(p[0]+end[j][0])/2,length,0]) as Row;
-    const rows=[start,middle,end];
+    // Carry the strap up, over and down the shoulder. A single sharp apex
+    // introduced an artificial fold in both the sewn target and flat strap.
+    const rows:Row[]=Array.from({length:9},(_,k)=>{
+      if(k===0)return start;
+      if(k===8)return end;
+      const angle=Math.PI*k/8,blend=(1-Math.cos(angle))/2;
+      return start.map((front,j):V3=>{
+        const back=end[j],height=front[1]+blend*(back[1]-front[1]);
+        return [front[0]+blend*(back[0]-front[0]),height+(length-height)*Math.sin(angle),
+          front[2]+blend*(back[2]-front[2])];
+      }) as Row;
+    });
     shell.panel('strap'+(i+1),'Bridal shoulder strap '+(i+1),rows);
-    for (let k=0;k<2;k++)for(let side=0;side<2;side++) shell.finish(rows[k][side],rows[k+1][side],'bind',6);
+    for (let k=0;k<rows.length-1;k++)for(let side=0;side<2;side++) shell.finish(rows[k][side],rows[k+1][side],'bind',6);
   });
   angles.forEach((_,i)=>{
     const j=(i+1)%angles.length;
@@ -183,6 +247,7 @@ function bridal(plan:GarmentPlan,b:GarmentMeasurements){
 }
 function bomber(plan:GarmentPlan,b:GarmentMeasurements){
   const shell=new Shell(), h=plan.lengthMm;
+  if(plan.necklineDropMm!==undefined)throw Error('Use collar height for the bomber. The bridal front neckline setting belongs to the slip.');
   if(h<450||h>780)throw Error('The bomber block needs a shoulder-to-hem length from 450 to 780 mm.');
   if(plan.bustEaseMm<100 || plan.waistEaseMm<60)throw Error('Allow at least 100 mm chest ease and 60 mm waist ease for the blouson shell.');
   const finishedChest=b.bust+plan.bustEaseMm, finishedHip=b.hip+plan.hipEaseMm;
@@ -203,12 +268,18 @@ function bomber(plan:GarmentPlan,b:GarmentMeasurements){
   const top:V3[]=[...half,...half.slice(1,-1).reverse().map(([x,y,z]):V3=>[-x,y,z])];
   rings.push(top);
   ringPanels(shell,rings,'shell','Blouson body panel');
-  const neckline=[1,7,8,9,15].map(i=>top[i]);
-  const collar:Row[]=neckline.map(([x,y,z])=>[[x,y,z],[x*.92,y+28,z*.92]]);
+  // The collar walks the entire neck to the top of the zipper on both
+  // fronts. Taper its two upper tips away from the closed zipper so they can
+  // be finished separately without joining or crossing.
+  const neckline=[0,1,7,8,9,15,0].map(i=>top[i]);
+  const collarHeight=plan.collarHeightMm??28;
+  const collar:Row[]=neckline.map(([x,y,z],i)=>{
+    const tip=i===0?1:i===neckline.length-1?-1:0;
+    return [[x,y,z],[x*.92+tip*Math.min(12,collarHeight*.35),y+collarHeight,z*.92]];
+  });
   shell.panel('stand','Shaped stand collar',collar,'Contrast');
   for(let i=0;i<collar.length-1;i++) shell.finish(collar[i][1],collar[i+1][1],'bind',6);
   shell.finish(...collar[0],'bind',6); shell.finish(...collar.at(-1)!,'bind',6);
-  shell.finish(top[0],top[1],'bind',6);shell.finish(top[15],top[0],'bind',6);
   for(let side=0;side<2;side++){
     const sideSign=side===0?1:-1;
     const idx=(n:number)=>side===0?n:(16-n)%16;
@@ -224,8 +295,21 @@ function bomber(plan:GarmentPlan,b:GarmentMeasurements){
       return vectors.map(([x,y,z])=>[center[0]+sideSign*.60*distance+x*circumference/perimeter,
         center[1]-.80*distance+y*circumference/perimeter,center[2]+z*circumference/perimeter]);
     }
-    const armLength=b.arm-45;
-    const elbow=section(armLength*.52,Math.max(b.upperArm+50,finishedChest*.35));
+    const elbowGirth=Math.max(b.upperArm+50,finishedChest*.35);
+    // Measure from the anatomical shoulder tip across the extended shoulder
+    // onto the finished sleeve. The lengthwise midline of an unfolded pair of
+    // triangles equals the mean length of its two longitudinal boundaries.
+    const yokeInner=top[idx(1)].map((v,k)=>(v+top[idx(7)][k])/2) as V3;
+    const yokeOuter=top[idx(2)].map((v,k)=>(v+top[idx(6)][k])/2) as V3;
+    const yokeExtension=distance3(yokeInner,yokeOuter)*(upperWidth-b.shoulder/2)/(upperWidth-neckWidth);
+    function shoulderToWrist(axial:number) {
+      const elbow=section(axial*.52,elbowGirth),cuff=section(axial,b.wrist+120);
+      return yokeExtension+[0,opening.length-1].reduce((sum,i)=>sum+
+        (distance3(opening[i],elbow[i])+distance3(elbow[i],cuff[i]))/2,0);
+    }
+    const armLength=solveLength(shoulderToWrist,b.arm,b.arm*.25,b.arm*1.25,
+      'The shoulder, arm and cuff measurements cannot form this sleeve. Check shoulder tip to wrist with the elbow slightly bent.');
+    const elbow=section(armLength*.52,elbowGirth);
     const cuff=section(armLength,b.wrist+120);
     ringPanels(shell,[opening,elbow,cuff],'arm'+(side+1)+'s','Sleeve '+(side+1)+' panel');
     for(let i=0;i<cuff.length;i++)shell.finish(cuff[i],cuff[(i+1)%cuff.length],'hem',32);

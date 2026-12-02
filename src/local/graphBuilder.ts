@@ -197,8 +197,9 @@ export class GraphBuilder {
     targetMm: number,
     terms: ConstructionMeasure['terms'],
     comparison: ConstructionMeasure['comparison'] = 'exact',
+    markLabel?: string,
   ) {
-    this.data.measures.push({ label, targetMm, comparison, terms });
+    this.data.measures.push({ label, targetMm, comparison, terms, ...(markLabel && {markLabel}) });
   }
   span(label: string, key: string, axis: 'width' | 'height', targetMm: number) {
     this.data.measures.push({

@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { developStrip, type Row } from '../local/developable/panelStrip';
 import type { Design } from '../local/developable/design';
 import type { UniversalPatternBundle, PatternPiece } from '../types/pattern';
+import {relaxedCasing} from './elasticAssembly';
+import {bridalHemPose} from './bridalAssembly';
 
 /** The two columns in each row are stitch-line landmarks in the assembled pose.
  * The cutting sheet unfolds exactly these triangles, including their diagonals. */
@@ -45,22 +47,77 @@ function surfaceNormals(design: Design) {
   return adjacent;
 }
 
-export function garmentAssembly(pattern: UniversalPatternBundle, piece: PatternPiece, unit: number) {
+function posedPanelMesh(rows:Row[],unit:number,pose:(p:THREE.Vector3,u:number,row:number)=>THREE.Vector3,
+  perRow:number,restNormals:THREE.Vector3[]){
+  const {flat}=developStrip(rows);
+  const world=rows.flat().map(p=>new THREE.Vector3(...p));
+  const widest=Math.max(...rows.map(([a,b])=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])));
+  const width=Math.max(12,Math.min(72,Math.ceil(widest/2.2)));
+  const height=(rows.length-1)*perRow;
+  const points:THREE.Vector3[]=[],uv:number[]=[],indices:number[]=[];
+  const lighting:THREE.Vector3[]=[],blend:number[]=[];
+  for(let j=0;j<=height;j++){
+    const r=Math.min(Math.floor(j/perRow),rows.length-2),v=j/perRow-r;
+    for(let k=0;k<=width;k++){
+      const u=k/width;
+      const ids=u+v<=1?[2*r,2*r+1,2*r+2]:[2*r+1,2*r+2,2*r+3];
+      const weights=u+v<=1?[1-u-v,u,v]:[1-v,1-u,u+v-1];
+      const point=new THREE.Vector3(),normal=new THREE.Vector3();
+      let x=0,y=0;
+      ids.forEach((id,i)=>{
+        point.addScaledVector(world[id],weights[i]);normal.addScaledVector(restNormals[id],weights[i]);
+        x+=flat[id].x*weights[i];y+=flat[id].y*weights[i];
+      });
+      const posed=pose(point,u,r+v);
+      // Retain cross-seam lighting on undisturbed cloth. Let actual fold
+      // normals take over where the elastic or contour bends the material.
+      lighting.push(normal.normalize());blend.push(Math.min(1,point.distanceTo(posed)/7));
+      points.push(posed.multiplyScalar(unit));uv.push(x/100,y/100);
+      if(k<width&&j<height){
+        const a=j*(width+1)+k,b=a+width+1;
+        indices.push(a,a+1,b,a+1,b+1,b);
+      }
+    }
+  }
+  const geometry=new THREE.BufferGeometry().setFromPoints(points);
+  geometry.setIndex(indices);geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.computeVertexNormals();
+  const normals=geometry.getAttribute('normal'),local=new THREE.Vector3();
+  lighting.forEach((normal,i)=>{
+    local.fromBufferAttribute(normals,i);
+    normal.lerp(local,blend[i]).normalize();
+    normals.setXYZ(i,normal.x,normal.y,normal.z);
+  });
+  const edge:THREE.Vector3[]=[];
+  for(let i=0;i<=width;i++)edge.push(points[i]);
+  for(let j=1;j<=height;j++)edge.push(points[j*(width+1)+width]);
+  for(let i=width-1;i>=0;i--)edge.push(points[height*(width+1)+i]);
+  for(let j=height-1;j>=0;j--)edge.push(points[j*(width+1)]);
+  return {geometry,seamLineGeometry:new THREE.BufferGeometry().setFromPoints(edge)};
+}
+
+export function garmentAssembly(pattern: UniversalPatternBundle, piece: PatternPiece, unit: number,relaxedElastic=true) {
   const design = pattern.draftSpec?.componentDesign;
   const panel = design?.panels.find(item => item.id === piece.pieceKey);
   if (panel?.form.kind !== 'developed-strip' || panel.quantity !== 1) return;
-  const mesh = developedPanelMesh(panel.form.rows,unit);
+  const elastic=relaxedElastic?relaxedCasing(pattern,piece.pieceKey):undefined;
+  const pose=elastic??bridalHemPose(pattern,piece.pieceKey);
+  let mesh=developedPanelMesh(panel.form.rows,unit);
   const adjacent=surfaceNormals(design!);
   const normals=mesh.geometry.getAttribute('normal');
-  panel.form.rows.flat().forEach((vertex,i)=>{
-    const own=new THREE.Vector3().fromBufferAttribute(normals,i);
-    const smooth=own.clone();
-    for (const neighbor of adjacent.get(coordinateKey(vertex)) ?? []) {
-      if (own.dot(neighbor) > .72) smooth.add(neighbor);
-    }
-    smooth.normalize();
-    normals.setXYZ(i,smooth.x,smooth.y,smooth.z);
+  const restNormals=panel.form.rows.flat().map((vertex,i)=>{
+      const own=new THREE.Vector3().fromBufferAttribute(normals,i);
+      const smooth=own.clone();
+      for (const neighbor of adjacent.get(coordinateKey(vertex)) ?? []) {
+        if (own.dot(neighbor) > .72) smooth.add(neighbor);
+      }
+      smooth.normalize();
+      normals.setXYZ(i,smooth.x,smooth.y,smooth.z);
+      return smooth;
   });
+  if(pose){
+    mesh.geometry.dispose();mesh.seamLineGeometry.dispose();
+    mesh=posedPanelMesh(panel.form.rows,unit,pose,elastic?12:2,restNormals);
+  }
   mesh.geometry.computeBoundingBox();
   const center = mesh.geometry.boundingBox!.getCenter(new THREE.Vector3());
   const explode = new THREE.Vector3(center.x,0,center.z).normalize().multiplyScalar(.35);
@@ -70,13 +127,26 @@ export function garmentAssembly(pattern: UniversalPatternBundle, piece: PatternP
 }
 
 /** Placement of visible hardware and topstitching on the assembled sewing edges. */
-export function garmentStitches(pattern: UniversalPatternBundle, piece: PatternPiece, unit: number) {
+export function garmentStitches(pattern: UniversalPatternBundle, piece: PatternPiece, unit: number,relaxedElastic=true) {
   const design = pattern.draftSpec?.componentDesign;
   const form = design?.panels.find(panel=>panel.id===piece.pieceKey)?.form;
   if (!design || form?.kind !== 'developed-strip') return;
   const outlines: THREE.BufferGeometry[] = [];
   const vertices = form.rows.flat().map(point=>new THREE.Vector3(...point));
   const {boundary} = developStrip(form.rows);
+  const posed=relaxedElastic?relaxedCasing(pattern,piece.pieceKey):undefined;
+  const sampleLine=(points:THREE.Vector3[],across:number[])=>{
+    if(!posed)return points;
+    const sampled:THREE.Vector3[]=[];
+    for(let i=1;i<points.length;i++){
+      const n=Math.max(1,Math.ceil(points[i-1].distanceTo(points[i])/2));
+      for(let j=i===1?0:1;j<=n;j++){
+        const t=j/n;
+        sampled.push(posed(points[i-1].clone().lerp(points[i],t),across[i-1]+t*(across[i]-across[i-1])));
+      }
+    }
+    return sampled;
+  };
   const line = (points: THREE.Vector3[]) => outlines.push(new THREE.BufferGeometry()
     .setFromPoints(points.map(p=>p.clone().multiplyScalar(unit))));
   // Each separating tape has a visible edge on its own panel. The bridal
@@ -96,7 +166,7 @@ export function garmentStitches(pattern: UniversalPatternBundle, piece: PatternP
       const outward = new THREE.Vector3(point.x,0,point.z).normalize();
       return point.clone().addScaledVector(inset,2).add(outward);
     });
-    line(tape);
+    line(sampleLine(tape,ids.map(i=>i%2)));
   }
   const shape = pattern.draftSpec?.cloudDesign?.proposal.shape;
   if (shape?.kind !== 'garment' || shape.style !== 'bomber') return outlines;
@@ -125,7 +195,7 @@ export function garmentStitches(pattern: UniversalPatternBundle, piece: PatternP
     const normal = new THREE.Vector3().crossVectors(vertices[2*low+1].clone().sub(vertices[2*low]),
       vertices[2*low+2].clone().sub(vertices[2*low])).normalize();
     if (normal.dot(new THREE.Vector3(middle.x,0,middle.z))<0) normal.negate();
-    line(points.map(p=>p.addScaledVector(normal,.7)));
+    line(sampleLine(points.map(p=>p.addScaledVector(normal,.7)),[0,base?1-fraction:fraction,1]));
   }
   return outlines;
 }

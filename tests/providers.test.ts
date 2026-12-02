@@ -15,7 +15,7 @@ for (const provider of ['openai','anthropic'] as const) test(provider+' sends a 
   const answer = provider==='openai' ? {...decision,width:null} : decision;
   const block = JSON.stringify(answer);
   const model = externalModels[provider];
-  const result = await callExternalModel({provider,key:'fixture-only',reserve:async(id,limit)=>{
+  const result = await callExternalModel({provider,key:'fixture-only',anthropicWorkspaceId:'wrkspc_Fixture',reserve:async(id,limit)=>{
     assert.equal(id,model); assert.equal(limit,1900);order.push('reserve');
     return async(input,output)=>{assert.equal(input,101);assert.equal(output,20);order.push('settle');};
   }, observe:(usage,valid)=>{assert.equal(valid,true);assert.equal(usage.model,model);order.push('validate');},
@@ -28,6 +28,7 @@ for (const provider of ['openai','anthropic'] as const) test(provider+' sends a 
     if (provider==='openai') {
       assert.equal(String(url),'https://api.openai.com/v1/responses');
       assert.equal(headers.get('authorization'),'Bearer fixture-only');
+      assert.equal(headers.has('anthropic-workspace-id'),false);
       assert.equal(body.store,false);
       assert.deepEqual(body.prompt_cache_options,{mode:'explicit'});
       assert.ok(body.text.format.strict);
@@ -40,6 +41,7 @@ for (const provider of ['openai','anthropic'] as const) test(provider+' sends a 
     assert.equal(String(url),'https://api.anthropic.com/v1/messages');
     assert.equal(headers.get('x-api-key'),'fixture-only');
     assert.equal(headers.get('anthropic-version'),'2023-06-01');
+    assert.equal(headers.get('anthropic-workspace-id'),'wrkspc_Fixture');
     assert.equal(body.output_config.format.type,'json_schema');
     assert.deepEqual(body.output_config.format.schema.required,['method','message']);
     assert.equal(body.messages[0].content[0].source.data,'synthetic');
@@ -129,4 +131,29 @@ test('Claude enum capitalization repairs preserve free text and never select an 
   assert.equal(schema.safeParse(claude.decode({group:{...reply.group,fabric:'unknown'}})).success,false);
   const ambiguous=z.object({style:z.enum(['Twill','twill'])});
   assert.equal(ambiguous.safeParse(providerSchema(ambiguous,'anthropic').decode({style:'TWILL'})).success,false);
+});
+
+test('a plush can carry unrelated placeholders while its own constraints and unknown keys stay strict',async()=>{
+  const {validateModelOutput}=await import('../worker/models');
+  const decision={method:'surface',choices:[],message:'',grounding:{uncertainties:[],observations:[]},
+    checks:{appendageCount:8,eyeCount:2,corners:0,reinforce:false}};
+  const result=validateModelOutput(intakeDecisionSchema,decision);
+  assert.ok(result.success);
+  assert.deepEqual(result.data.checks,{appendageCount:8,eyeCount:2});
+  assert.equal(validateModelOutput(intakeDecisionSchema,{...decision,method:'enclosure'}).success,false);
+  assert.equal(validateModelOutput(intakeDecisionSchema,{...decision,checks:{...decision.checks,eyeCount:-1}}).success,false);
+  assert.equal(validateModelOutput(intakeDecisionSchema,{...decision,checks:{...decision.checks,unknown:0}}).success,false);
+});
+
+test('upstream credit exhaustion and missing workspace return actionable diagnostics without private text',async()=>{
+  for(const [provider,status,error,expectedStatus,expectedMessage] of [
+    ['openai',429,{code:'credit_balance_exhausted',message:'Private billing text'},402,'no available credit'],
+    ['anthropic',400,{type:'invalid_request_error',message:'Your credit balance is too low to access the Anthropic API. Private billing text'},402,'no available credit'],
+    ['anthropic',400,{type:'invalid_request_error',message:'This API key is not scoped to a workspace. Add anthropic-workspace-id. Private billing text'},503,'ANTHROPIC_WORKSPACE_ID'],
+  ] as const){
+    const invoke=callExternalModel({provider,key:'test',reserve:async()=>async()=>{throw Error('unreported usage');},observe:()=>{},
+      fetcher:async()=>Response.json({error},{status})},shape,prompt,[],100);
+    await assert.rejects(invoke,issue=>issue instanceof Error && 'status' in issue && issue.status===expectedStatus &&
+      issue.message.includes(expectedMessage) && !issue.message.includes('Private'));
+  }
 });

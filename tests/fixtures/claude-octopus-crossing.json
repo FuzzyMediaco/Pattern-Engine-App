@@ -1,0 +1,167 @@
+{
+  "version": 1,
+  "name": "Tan Curly-Arm Octopus",
+  "material": "minky",
+  "color": "#c8a57a",
+  "dimensions": {
+    "height": 304.8,
+    "width": 300,
+    "depth": 290
+  },
+  "shape": {
+    "kind": "surface",
+    "sides": 8,
+    "stations": [
+      [
+        0,
+        0.7,
+        0.7,
+        0,
+        0
+      ],
+      [
+        0.18,
+        0.9,
+        0.9,
+        0,
+        0
+      ],
+      [
+        0.42,
+        1,
+        1,
+        0,
+        0
+      ],
+      [
+        0.68,
+        0.88,
+        0.88,
+        0,
+        0
+      ],
+      [
+        0.88,
+        0.6,
+        0.6,
+        0,
+        0
+      ],
+      [
+        1,
+        0.3,
+        0.3,
+        0,
+        0
+      ]
+    ],
+    "limbs": [
+      {
+        "name": "Arm front right",
+        "sector": 0,
+        "center": 0.5,
+        "root": 0.75,
+        "reach": 250,
+        "tip": 0.25,
+        "curl": 60,
+        "shoulderMm": 90,
+        "curlAtTip": true
+      },
+      {
+        "name": "Arm right front",
+        "sector": 1,
+        "center": 0.5,
+        "root": 0.75,
+        "reach": 320,
+        "tip": 0.25,
+        "curl": -45,
+        "shoulderMm": 90,
+        "curlAtTip": true
+      },
+      {
+        "name": "Arm right back",
+        "sector": 2,
+        "center": 0.5,
+        "root": 0.75,
+        "reach": 270,
+        "tip": 0.25,
+        "curl": 100,
+        "shoulderMm": 90,
+        "curlAtTip": true
+      },
+      {
+        "name": "Arm back right",
+        "sector": 3,
+        "center": 0.5,
+        "root": 0.75,
+        "reach": 340,
+        "tip": 0.25,
+        "curl": -60,
+        "shoulderMm": 90,
+        "curlAtTip": true
+      },
+      {
+        "name": "Arm back left",
+        "sector": 4,
+        "center": 0.5,
+        "root": 0.75,
+        "reach": 260,
+        "tip": 0.25,
+        "curl": 120,
+        "shoulderMm": 90,
+        "curlAtTip": true
+      },
+      {
+        "name": "Arm left back",
+        "sector": 5,
+        "center": 0.5,
+        "root": 0.75,
+        "reach": 330,
+        "tip": 0.25,
+        "curl": -80,
+        "shoulderMm": 90,
+        "curlAtTip": true
+      },
+      {
+        "name": "Arm left front",
+        "sector": 6,
+        "center": 0.5,
+        "root": 0.75,
+        "reach": 280,
+        "tip": 0.25,
+        "curl": 85,
+        "shoulderMm": 90,
+        "curlAtTip": true
+      },
+      {
+        "name": "Arm front left",
+        "sector": 7,
+        "center": 0.5,
+        "root": 0.75,
+        "reach": 310,
+        "tip": 0.25,
+        "curl": -100,
+        "shoulderMm": 90,
+        "curlAtTip": true
+      }
+    ],
+    "contrast": true,
+    "gap": 80,
+    "embroidery": [
+      {
+        "name": "Right eye",
+        "sector": 1,
+        "triangle": 6,
+        "size": 0.5,
+        "widthMm": 14
+      },
+      {
+        "name": "Left eye",
+        "sector": 3,
+        "triangle": 6,
+        "size": 0.5,
+        "widthMm": 14
+      }
+    ]
+  }
+}

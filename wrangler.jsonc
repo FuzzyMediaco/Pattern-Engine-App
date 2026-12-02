@@ -36,5 +36,31 @@
   ],
   "observability": {
     "enabled": true
+  },
+  "env": {
+    "provider-trial": {
+      "name": "pattern-engine-provider-trial",
+      "workers_dev": true,
+      "vars": {
+        "AI_SPEND_CAP_ENABLED": "false"
+      },
+      "durable_objects": {
+        "bindings": [
+          {
+            "name": "AI_BUDGET",
+            "class_name": "InferenceBudget"
+          }
+        ]
+      },
+      "migrations": [
+        {
+          "tag": "inference-budget-v1",
+          "new_sqlite_classes": [
+            "InferenceBudget"
+          ]
+        }
+      ],
+      "keep_vars": true
+    }
   }
 }

@@ -38,12 +38,16 @@ export function explicitBriefChecks(text: string, checks: BriefChecks): BriefChe
   if (/\b(?:smile|smiling)\b/i.test(text) && !/\b(?:no|without|remove)\b[^.!?]{0,20}\b(?:smile|mouth)\b/i.test(text)) result.hasSmile = true;
   if (/\b(?:contrasting|contrast|two[- ]tone)\b[^.!?]{0,25}\b(?:under(?:side)?|bottom|belly)\b/i.test(text))
     result.contrastUnderside = !/\b(?:without|no|remove)\b[^.!?]{0,20}\b(?:contrasting|contrast)\b/i.test(text);
+  if (/\b(?:patch|external|exterior|outside|front)[- ]+pocket\b/i.test(text))
+    result.externalPocket=!/\b(?:without|no|remove|omit)\b[^.!?]{0,24}\bpocket\b/i.test(text);
   return result;
 }
 
 /** Carry the active design's basic construction through conversational edits. */
 export function preservePreviousChecks(text: string, prior: import('./protocol').SavedDesign | undefined, checks: BriefChecks) {
   const shape = prior?.proposal.shape;
+  if (shape?.kind==='enclosure' && shape.pocket && checks.externalPocket===undefined && !/\b(?:remove|omit|without|no)\b[^.!?]{0,30}\bpocket\b/i.test(text))
+    return {...checks,externalPocket:true};
   if (!shape || shape.kind !== 'surface') return checks;
   const next = {...checks};
   if (!/\b(?:more|fewer|less|add|remove|delete|without|no|one|two|three|four|five|six|seven|eight|nine|ten|\d+)\b[^.!?]{0,18}\b(?:arms?|limbs?|legs?|tentacles?|roots?)\b/i.test(text))
@@ -52,7 +56,10 @@ export function preservePreviousChecks(text: string, prior: import('./protocol')
   if (eyes.length && !/\b(?:without|remove|delete|no|add|more|fewer)\b[^.!?]{0,18}\beyes?\b/i.test(text)) {
     delete next.embroideryCount;
     next.eyeCount = eyes.length;
-    if (eyes.length === 2) next.pairedEyes = true;
+    if (eyes.length === 2) {
+      const intentionalDifference=/\b(?:asymmetr(?:ic|ical)|asymmetry|uneven|offset one eye|one eye higher|one eye lower)\b|\b(?:move|lower|raise|lift)\s+(?:only\s+)?(?:the\s+)?(?:left|right|one)\s+eye\b/i.test(text);
+      next.pairedEyes=!intentionalDifference;
+    }
   }
   if (shape.embroidery?.some(detail=>/smile|mouth/i.test(detail.name)) &&
       !/\b(?:without|remove|delete|no)\b[^.!?]{0,18}\b(?:smile|mouth)\b/i.test(text)) next.hasSmile = true;

@@ -1,4 +1,5 @@
 import type { AssemblyStep, ConfirmedDraftSpec, PatternPiece, UniversalPatternBundle } from '../../types/pattern';
+import {suggestUndersideColor} from '../contrastFabric';
 import { blocks } from '../../ai/garmentPlan';
 import { stitchMarksPath } from '../../utils/stitchMarks';
 import { computePolygonAreaSigned } from '../geometryTools';
@@ -7,6 +8,7 @@ import { hasCrossingBoundary } from '../offsetBoundaries';
 import { componentDesignSchema, type ComponentPanel, type Design, type Endpoint } from './design';
 import { loftCircumferenceLoss, type Loft } from './loft';
 import { buildForm } from './forms';
+import {patchPocketPlacement, declarePatchPocket, pocketPrep, pocketAttach} from './patchPocket';
 import { embroideryOnLoft } from './embroidery';
 import { type Point, geometryPath, pt, sampleGeometry, translateGeometry } from './geometry';
 
@@ -109,8 +111,14 @@ function locate(e: Endpoint, surfaces: Map<string, Surface>) {
     throw Error(surface.piece.name+' needs at least 12 mm of sewn seam on both sides of its branch opening.');
   const station=(f:number)=>locateRef(complete,surface.piece,f).index;
   const limits = e.window.part==='before' ? [range.start,station(from)]
-    : e.window.part==='after' ? [station(to),range.end] : [station(from),station(to)];
+    : e.window.part==='after' ? [station(to),range.end]
+    : e.window.part==='first-quarter' ? [station(from),station(e.window.center)]
+    : e.window.part==='second-quarter' ? [station(e.window.center),station(to)]
+    : [station(from),station(to)];
   return { ref:rim(e.panel,e.copy,limits[0],limits[1]),piece:surface.piece };
+}
+function openingBank(e:Endpoint) {
+  return e.window && e.window.part!=='before' && e.window.part!=='after';
 }
 function cutLabel(e: Endpoint, p: PatternPiece) {
   return `${p.name}, copy ${e.copy + 1}, ${e.edge}${e.window ? ' '+e.window.part+' the marked branch opening' : ''}`;
@@ -128,10 +136,15 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
     });
   }
   step('Cut and transfer marks', 'Cut the listed copies on grain. Transfer the seam labels, both ends of each seam and any marked turning gap.', [...surfaces.keys()]);
+  const placement=patchPocketPlacement(design,allowance);
+  if (placement) {
+    step(pocketPrep,'At the marked top, fold the 20 mm allowance twice to the wrong side, 10 mm each time, then stitch close to the inner fold. Press the other three allowances to the wrong side on the marked finished edges. Trim bulk at the lower corners.',[placement.patch]);
+    step(pocketAttach,'Keep the sidewall flat, right side up. Transfer all three printed pocket placement lines. Lay the pocket right side up with the sides and bottom on their corresponding lines. Edgestitch down one side, across the bottom and up the other side. Backstitch each upper corner. Keep the '+placement.openingWidth+' mm mouth free; test access before closing the wall.',[placement.patch,placement.wall]);
+  }
   if(garment){
     step('Fit the toile', (spec.additionalNotes ?? '')+' Mark the bust and waist levels on the toile. Baste adjoining panels and the closure, try on over the intended underlayers and check breathing, reaching and sitting. Correct the paper pattern in matched pairs before using the final cloth.',[...surfaces.keys()]);
-    if(garment.style==='bomber')step('Prepare the multi-panel bomber', 'This unlined jacket uses sixteen shaped body panels and five panels per sleeve. Mark the sleeve, shoulder, front and back interfaces. Finish or bind raw seam allowances and press matching sections consistently. Fuse lightweight stay tape at both center-front zipper allowances.',[...surfaces.keys()]);
-    else step('Stabilize the gown', 'Staystitch the open neckline, armholes and strap ends inside the allowance. Baste the shoulder straps before fitting the bust level and armhole height. This unlined slip is intended to be worn over separate foundation garments.',[...surfaces.keys()]);
+    if(garment.style==='bomber')step('Prepare the multi-panel bomber', 'Mark the sleeve, shoulder, front and back interfaces. Baste the sleeve and check the distance from the wearer’s shoulder tip over the elbow to the finished wrist before closing the casing. Walk the stand collar around the neckline using the marked joins, starting at one front and ending at the other. Keep the two front ends free. Finish or bind raw seam allowances and fuse stay tape at both center-front zipper allowances.',[...surfaces.keys()]);
+    else step('Stabilize the gown', 'Staystitch the open neckline, armholes and strap ends inside the allowance. Baste the shoulder straps, mark both side seams and check the front bust arc at the fullest level over the intended foundation garments. Check that the neckline lies flat while moving before binding. This unlined slip is intended to be worn over separate foundation garments.',[...surfaces.keys()]);
   }
   for (const detail of design.embroidery ?? []) {
     const panel = design.panels.find(p=>p.id===detail.panel);
@@ -163,8 +176,10 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
       step('Sew seam S'+(i+1), `Install an invisible zipper with ${j.zipperMm} mm of usable teeth between ${cutLabel(j.a,a.piece)} and ${cutLabel(j.b,b.piece)}. Open it fully. With each tape against the right side of the fabric, align both top stops below the waist binding. Use a zipper foot to stitch the tapes. Close and check matching waist edges, then sew the seam below the lower stop.`, [j.a.panel,j.b.panel]);
       continue;
     }
-    if (j.a.window?.part === 'opening' || j.b.window?.part === 'opening') {
-      step('Sew seam S'+(i+1), `Place ${cutLabel(j.a,a.piece)} against ${cutLabel(j.b,b.piece)} with right sides together. ${j.orientation==='opposite'?'Match the start of each side to the end of the other.':'Match the starts and ends.'} Stitch around this half of the marked opening and reinforce both junctions with a few reverse stitches. Keep the passage open for turning and filling.`, [j.a.panel,j.b.panel]);
+    if (openingBank(j.a) || openingBank(j.b)) {
+      const quarter= [j.a,j.b].some(e=>e.window?.part.endsWith('quarter'));
+      const attachment=quarter?'Match this root quarter to its registered half of the bank. Align the dorsal center seam to the body-bank midpoint and the ventral center seam to the underside-bank midpoint. This orients the short curved rail upward.':'Stitch around this half of the marked opening.';
+      step('Sew seam S'+(i+1), `Place ${cutLabel(j.a,a.piece)} against ${cutLabel(j.b,b.piece)} with right sides together. ${j.orientation==='opposite'?'Match the start of each side to the end of the other.':'Match the starts and ends.'} ${attachment} Reinforce both junctions with a few reverse stitches. Keep the passage open for turning and filling.`, [j.a.panel,j.b.panel]);
       continue;
     }
     if (j.overlay) {
@@ -215,6 +230,12 @@ export function draftComponents(input: ConfirmedDraftSpec) {
   }));
   const fabric = spec.fabricType || 'Medium-weight woven fabric';
   const pieces = [...surfaces.values()].map((surface) => surface.piece);
+  const undersideColor=design.undersideColor ?? (spec.intent?.kind==='plush-shell' && pieces.some(p=>p.fabricZone==='Contrast')
+    ? suggestUndersideColor(spec.primaryColor) : undefined);
+  if(undersideColor){
+    for(const piece of pieces) if(piece.fabricZone==='Contrast')
+      piece.materialSpec=fabric+' · underside fabric '+undersideColor;
+  }
   const steps = instructions(design, surfaces, spec.seamAllowanceMm,spec);
   const garment=spec.cloudDesign?.proposal.shape;
   const body=garment?.kind==='garment'?(spec.cloudDesign?.garmentMeasurements??blocks[garment.block]):undefined;
@@ -250,6 +271,27 @@ export function draftComponents(input: ConfirmedDraftSpec) {
     },
   };
   const declare = (g: GraphBuilder) => {
+    if (garment?.kind==='garment' && body){
+      // Both endpoints are existing sewing-line vertices in the actual flat
+      // piece. The measured chord is also the line transferred onto the toile.
+      const bridal=garment.style==='bridal-slip';
+      const torso=pieces.filter(p=>(bridal?/^gore\d+$/:/^shell\d+$/).test(p.pieceKey));
+      function balance(label:string,row:number,target:number){
+        const terms=torso.map(piece=>{
+          const edges=piece.geometry?.edges;
+          const a=edges?.find(e=>e.id==='left'+row)?.to;
+          const b=edges?.find(e=>e.id==='right'+(row-1))?.to;
+          if(!a||!b)throw Error(piece.name+' has an incomplete '+label.toLowerCase()+' station.');
+          return {ref:line(piece.pieceKey,0,[a,b])};
+        });
+        g.dimension('Finished '+label.toLowerCase()+' circumference',target,terms,'exact',label+' line');
+      }
+      if(bridal){
+        balance('Hip',2,body.hip+garment.hipEaseMm);
+        balance('Waist',3,body.waist+garment.waistEaseMm);
+        balance('Bust',5,body.bust+garment.bustEaseMm);
+      } else balance('Chest',2,body.bust+garment.bustEaseMm);
+    }
     if (design.fit) {
       const fit=design.fit;
       if (!fit.confirmed) g.block('Confirm the measured waist, hip, fit and closure before printing.');
@@ -296,10 +338,12 @@ export function draftComponents(input: ConfirmedDraftSpec) {
       const form = panel.form;
       const target = design.lofts?.find(l=>l.id===form.target);
       if (!target) throw Error('The embroidery panel has no measured body surface.');
-      const points = embroideryOnLoft(target,panel.form.sector,detail.triangle,detail.size,detail.style,detail.anchor).points;
+      const points = embroideryOnLoft(target,panel.form.sector,detail.triangle,detail.size,detail.style,detail.anchor,detail.widthMm).points;
       const mark = line(panel.id,0,points);
       g.join('Embroidery '+detail.id,mark,mark,'Embroider '+(detail.label ?? detail.id),{orientation:'same',overlay:'both'});
     }
+    const pocket=patchPocketPlacement(design,spec.seamAllowanceMm);
+    if (pocket) declarePatchPocket(g,pocket);
     const assembled = new Set<string>();
     for (const [i, j] of design.joins.entries()) {
       const a = locate(j.a, surfaces).ref, b = locate(j.b, surfaces).ref;
@@ -335,7 +379,7 @@ export function draftComponents(input: ConfirmedDraftSpec) {
       const options = {
         orientation: j.orientation, easeRatio: ratio, toleranceMm: j.toleranceMm,
         mechanics: j.mode,
-        ...(j.zipperMm || j.a.window?.part==='opening' || j.b.window?.part==='opening' ? { registerEnds:true } : {}),
+        ...(j.zipperMm || openingBank(j.a) || openingBank(j.b) ? { registerEnds:true } : {}),
         overlay: j.overlay ? 'b' as const : undefined,
         insertion: j.mode === 'match' ? undefined : j.mode + ' the longer or shorter edge to the marked intervals.',
       };
@@ -386,7 +430,7 @@ export function draftComponents(input: ConfirmedDraftSpec) {
         g.dimension(p.name+' waist after dart intake',form.finishedWaist,[{ref:edge('waistStart')},{ref:edge('waistEnd')}]);
         g.span(p.name+' measured length',p.pieceKey,'height',form.length);
       } else if (form.kind === 'swept-appendage') {
-        g.dimension(p.name + ' root width', form.mouth, [{ref:locate({panel:panel.id,copy:0,edge:'root'},surfaces).ref}]);
+        g.dimension(p.name + ' root width', form.quarter?form.mouth/2:form.mouth, [{ref:locate({panel:panel.id,copy:0,edge:'root'},surfaces).ref}]);
       } else if (form.kind === 'developed-strip' || form.kind === 'loft-sheet' || form.kind === 'loft-cap') {
         const outline = buildForm(form, design.panels, design.lofts).geometry;
         const raw = bounds(sampleGeometry(outline).points);

@@ -37,17 +37,18 @@ export function useDesignService(online: boolean) {
     // The access pass lives in memory. A lock takes effect even if the server is unreachable.
     trialPass.current = '';
     setSelection('offline');
-    setStatus(current => ({...current, providers: current.providers.filter(p => p === 'cloudflare')}));
+    setStatus(current => ({...current, pausedProviders: [], providers: current.providers.filter(p => p === 'cloudflare')}));
     try {
       const next = await cloudStatus(controller.signal, pass);
       if (controller.signal.aborted) return;
       setStatus(next);
-      if (pass && !next.providers.some(p => p !== 'cloudflare')) {
+      if (pass && !next.pausedProviders.length && !next.providers.some(p => p !== 'cloudflare')) {
         setAccessError('Trial access was not granted. Check the Pattern Engine trial pass.');
         return;
       }
       trialPass.current = pass;
-      if (pass) setSelection(next.providers.find(p => p !== 'cloudflare')!);
+      // When a provider is paused, let the owner explicitly choose another service.
+      if (pass && !next.pausedProviders.length) setSelection(next.providers.find(p => p !== 'cloudflare')!);
     } catch {
       if (!controller.signal.aborted) setAccessError('Could not check trial access. Check your connection and try again.');
     } finally {

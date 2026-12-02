@@ -350,6 +350,8 @@ export interface ConstructionFinish {
 }
 export interface ConstructionMeasure {
   label: string;
+  /** Optional transfer line from the exact measurement references. */
+  markLabel?: string;
   targetMm: number;
   comparison: 'exact' | 'minimum';
   terms: {ref: ConstructionRef; factor?:number}[];

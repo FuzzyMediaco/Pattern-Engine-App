@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { ProviderUsage, VisionImage } from '../src/ai/protocol';
-import { ShapeError } from './models';
+import { ShapeError, validateModelOutput } from './models';
 import { providerSchema } from './providerSchema';
 
 export const externalModels = {
@@ -14,6 +14,7 @@ type Prompt = {system:string;text:string};
 export interface ExternalCalls {
   key: string;
   provider: Provider;
+  anthropicWorkspaceId?: string;
   signal?: AbortSignal;
   fetcher?: typeof fetch;
   reserve: (model:ModelId,maximum:number)=>Promise<(input:number,output:number)=>Promise<void>>;
@@ -75,6 +76,33 @@ export class ConstructionResponseError extends ShapeError {
   constructor(readonly locations: string[]) { super('The proposal contains invalid construction values.'); }
 }
 
+async function classifyFailure(response: Response, provider: Provider) {
+  const name = provider === 'openai' ? 'OpenAI' : 'Anthropic';
+  // Error messages may repeat private prompts. Translate only recognized
+  // provider conditions; neither raw text nor credentials enter the UI/logs.
+  const error = await response.json().then(value=>z.object({error:z.object({
+    code:z.string().nullish(), type:z.string().optional(), message:z.string().optional(),
+  })}).safeParse(value).data?.error).catch(()=>undefined);
+  const code = error?.code ?? error?.type;
+  const insufficientCredit = code === 'credit_balance_exhausted' || (provider === 'anthropic' &&
+    /^your credit balance is too low to access the anthropic api\b/i.test(error?.message ?? ''));
+  if (insufficientCredit) return {reason:'credit_balance',status:402,
+    message:name+' reports that its API account has no available credit. The owner can add API credits in billing. Your draft was kept.'};
+  if (code==='insufficient_quota') return {reason:'quota',status:429,
+    message:name+' reports that its API account has reached its billing quota. The owner can check its limits. Your draft was kept.'};
+  if (response.status===400 && provider==='anthropic' &&
+      error?.message?.includes('anthropic-workspace-id') && error.message.includes('not scoped to a workspace'))
+    return {reason:'missing_workspace',status:503,message:'The Anthropic key needs a workspace. The owner can configure ANTHROPIC_WORKSPACE_ID in the Worker.'};
+  if (response.status===401) return {reason:'authentication',status:503,message:name+' rejected the configured API key. Your draft was kept.'};
+  if (response.status===403 || response.status===404) return {reason:'access',status:503,
+    message:name+' did not grant this API key access to the selected model. Your draft was kept.'};
+  if (response.status===402) return {reason:'billing',status:402,message:name+' requires attention to its billing account. Your draft was kept.'};
+  if (response.status===429) return {reason:'rate_limit',status:429,
+    message:name+' reached its rate or billing limit. Your draft was kept.'};
+  return {reason:'provider_failure',status:502,
+    message:name+' could not complete this request. Your draft was kept.'};
+}
+
 /** Same-schema server-side inference. No retries, provider switch, or outbound
  * tool execution in this adapter. Each invocation is charged to the shared trial. */
 export async function callExternalModel<T>(calls: ExternalCalls, schema: z.ZodType<T>, prompt: Prompt,
@@ -90,19 +118,18 @@ export async function callExternalModel<T>(calls: ExternalCalls, schema: z.ZodTy
   else {
     headers.set('x-api-key',key);
     headers.set('anthropic-version','2023-06-01');
+    // Organization-scoped Developer keys require the target workspace.
+    // Workspace-scoped keys already carry it. Never accept a browser override.
+    if (calls.anthropicWorkspaceId) headers.set('anthropic-workspace-id',calls.anthropicWorkspaceId);
   }
   const endpoint = provider==='openai' ? 'https://api.openai.com/v1/responses' : 'https://api.anthropic.com/v1/messages';
   const response = await (calls.fetcher ?? fetch)(endpoint,{method:'POST',headers,body,signal,redirect:'manual'});
   if (!response.ok) {
-    // Provider bodies can echo user content. Keep only the numeric status.
+    const failure = await classifyFailure(response,provider);
     const id = response.headers.get('request-id') ?? response.headers.get('x-request-id');
     const requestId = id && /^[a-zA-Z0-9_-]{1,120}$/.test(id) ? id : undefined;
-    console.log(JSON.stringify({event:'external-ai-http',provider,status:response.status,requestId}));
-    if ([401,402,403,404].includes(response.status))
-      throw new ExternalProviderError(503,'The selected provider could not use its configured API key, model or billing account.');
-    if (response.status===429)
-      throw new ExternalProviderError(429,'The selected provider reached its rate or billing limit. Your draft was kept.');
-    throw new ExternalProviderError(502,'The selected provider could not complete this request. Your draft was kept.');
+    console.log(JSON.stringify({event:'external-ai-http',provider,status:response.status,reason:failure.reason,requestId}));
+    throw new ExternalProviderError(failure.status,failure.message);
   }
   const result = readEnvelope(provider,await response.json());
   if (result.input !== undefined && result.output !== undefined) await settle(result.input,result.output);
@@ -110,7 +137,7 @@ export async function callExternalModel<T>(calls: ExternalCalls, schema: z.ZodTy
   if (result.done) {
     try { decoded = decode(JSON.parse(result.text)); } catch { /* A refusal or truncation is not a plan. */ }
   }
-  const checked = schema.safeParse(decoded);
+  const checked = validateModelOutput(schema,decoded);
   calls.observe({model,resolvedModel:result.model,inputTokens:result.input,outputTokens:result.output},checked.success);
   if (!checked.success) {
     if (result.done && decoded !== undefined) {

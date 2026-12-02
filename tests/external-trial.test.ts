@@ -1,6 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { externalTrialAuthorized, externalTrialConfigured, reserveExternalTrial } from '../worker/externalTrial';
+import { billingPaused, externalTrialAuthorized, externalTrialConfigured, reserveExternalTrial } from '../worker/externalTrial';
+
+test('the billing pause applies only to the selected provider and fails closed on a misspelling', () => {
+  assert.equal(billingPaused({EXTERNAL_AI_PAUSED_PROVIDER:'openai'},'anthropic'),false);
+  assert.equal(billingPaused({EXTERNAL_AI_PAUSED_PROVIDER:'anthropic'},'anthropic'),true);
+  for (const provider of ['openai','anthropic'] as const) {
+    assert.equal(billingPaused({EXTERNAL_AI_PAUSED_PROVIDER:'typo'},provider),true);
+    assert.equal(billingPaused({},provider),false);
+  }
+});
 
 test('owner authorization requires an enabled trial, a strong configured pass and matching bearer header', async () => {
   const pass = 'fixture-token-held-only-by-the-owner-and-server';
@@ -30,4 +39,20 @@ test('both providers reserve full priced contexts, and only provider usage can r
   assert.deepEqual(settlements,[['call-1',9000],['call-2',54_000]]);
   await assert.rejects(()=>reserveExternalTrial({...ledger,reserveExternal:async()=>null},'gpt-6.2-sol',1000),
     error=>error instanceof Error && /available budget/.test(error.message));
+});
+
+test('external hosted use requires a sealed receipt tied to the exact TLS origin',async()=>{
+  const {trialOpening}=await import('../worker/trialTransfer');
+  const local=new URL('http://localhost:8787');
+  const hosted=new URL('https://pattern-engine-provider-trial.fuzzymedia.workers.dev/');
+  const receipt={version:1,sourceSha256:'a'.repeat(64),target:hosted.hostname,
+    calls:3,billedMicroUsd:100,heldMicroUsd:4222500,disputed:false};
+  assert.equal(trialOpening(local),null);
+  assert.deepEqual(trialOpening(hosted,JSON.stringify(receipt)),receipt);
+  for(const invalid of [undefined,'broken',JSON.stringify({inspection:receipt}),
+    JSON.stringify({...receipt,disputed:true}),JSON.stringify({...receipt,heldMicroUsd:-1})])
+    assert.equal(trialOpening(hosted,invalid),undefined);
+  assert.equal(trialOpening(new URL('https://example.com'),JSON.stringify(receipt)),undefined);
+  assert.equal(trialOpening(new URL('https://'+hosted.hostname+':8443'),JSON.stringify(receipt)),undefined);
+  assert.equal(trialOpening(local,JSON.stringify(receipt)),undefined);
 });

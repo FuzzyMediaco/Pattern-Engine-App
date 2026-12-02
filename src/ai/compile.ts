@@ -1,9 +1,12 @@
 import type { ConfirmedDraftSpec, SourceType, UnitSystem } from '../types/pattern';
 import { catalogCloudSpec } from './catalogPlan';
+import {suggestUndersideColor} from '../local/contrastFabric';
+import { attachPatchPocket } from '../local/developable/patchPocket';
 import { garmentDesign } from '../local/developable/garments';
 import { blocks } from './garmentPlan';
-import ClipperLib from 'clipper-lib';
-import { appendageAnchor, developAppendage } from '../local/developable/appendage';
+import { limbFootprint, footprintsOverlap, packCurlDirections } from './appendageLayout';
+import {locateFrontPosition,measureFacePosition} from '../local/developable/facePlacement';
+import { embroideryOnLoft } from '../local/developable/embroidery';
 import { attachLimb } from '../local/developable/compose';
 import type { ComponentForm, Design, Endpoint } from '../local/developable/design';
 import { buildForm, formRanges } from '../local/developable/forms';
@@ -17,8 +20,8 @@ import type { Axis, BriefChecks, Proposal, SavedDesign } from './protocol';
 const port = (panel: string, edge: string): Endpoint => ({ panel, edge, copy: 0 });
 const seam = (a: Endpoint, b: Endpoint): Design['joins'][number] => ({ a, b, mode: 'match', orientation: 'opposite' });
 
-function developSurface(plan: Proposal, shape: Extract<Proposal['shape'], { kind: 'surface' }>, allowance: number): Design {
-  const { sides, stations, limbs, contrast, gap } = shape;
+function surfaceLoft(plan: Proposal, shape: Extract<Proposal['shape'], { kind: 'surface' }>): Loft {
+  const { sides, stations } = shape;
   if (stations[0][0] !== 0 || stations.at(-1)?.[0] !== 1)
     throw Error('Start the surface at zero and end it at the full finished height.');
   // The model chooses shape in a normalized sketch frame. Develop the
@@ -43,19 +46,44 @@ function developSurface(plan: Proposal, shape: Extract<Proposal['shape'], { kind
     if (i && station.height-loft.stations[i-1].height < 15)
       throw Error('Leave at least 15 mm vertically between body sections ' + i + ' and ' + (i+1) + '.');
   }
+  return loft;
+}
+
+type SurfaceShape=Extract<Proposal['shape'],{kind:'surface'}>;
+type SurfaceMark=NonNullable<SurfaceShape['embroidery']>[number];
+
+function placedMark(loft:Loft,mark:SurfaceMark) {
+  const placed=mark.frontPosition?locateFrontPosition(loft,mark.frontPosition):{sector:mark.sector,triangle:mark.triangle,anchor:undefined};
+  // A deliberate normalized position can lie on an internal diagonal. Keep
+  // the intended stitch width independent of that arbitrary triangulation.
+  const widthMm=mark.widthMm ?? (mark.frontPosition?
+    embroideryOnLoft(loft,placed.sector,placed.triangle,mark.size,mark.style).widthMm:undefined);
+  return {...placed,widthMm};
+}
+
+function developSurface(plan: Proposal, shape: Extract<Proposal['shape'], { kind: 'surface' }>, allowance: number): Design {
+  const { sides, stations, limbs, contrast, gap } = shape;
+  const loft = surfaceLoft(plan,shape);
   const design = loftDesign(loft, true);
   if (shape.embroidery?.length) {
     design.embroidery = shape.embroidery.map((detail,index) => {
-      if (detail.sector >= sides || detail.triangle >= (stations.length-1)*2)
+      const {sector,triangle,anchor,widthMm}=placedMark(loft,detail);
+      if (sector >= sides || triangle >= (stations.length-1)*2)
         throw Error(detail.name + ' needs a valid body panel and surface triangle.');
-      return {id:'detail-'+(index+1),label:detail.name,style:detail.style,panel:'body-panel-'+(detail.sector+1),
-        triangle:detail.triangle,size:detail.size};
+      if (widthMm !== undefined) embroideryOnLoft(loft,sector,triangle,detail.size,detail.style,anchor,widthMm);
+      return {id:'detail-'+(index+1),label:detail.name,style:detail.style,panel:'body-panel-'+(sector+1),
+        triangle,size:detail.size,...(anchor && {anchor}),...(widthMm !== undefined && {widthMm})};
     });
   }
   design.joins[sides-1].turningGapMm = gap;
   design.panels[sides].label = 'Crown';
   design.panels[sides+1].label = 'Underside';
-  if (contrast) design.panels[sides+1].material = 'Contrast';
+  if (contrast) {
+    design.panels[sides+1].material = 'Contrast';
+    design.undersideColor=shape.undersideColor ?? suggestUndersideColor(plan.color);
+  } else if(shape.undersideColor) {
+    throw Error('Select contrast fabric for the underside before assigning a second swatch.');
+  }
   const footprints: { name: string; outline: {X: number;Y: number}[] }[] = [];
   const bySector = new Map(limbs.map(limb => [limb.sector, limb]));
   if (bySector.size !== limbs.length || limbs.some(limb => limb.sector >= sides))
@@ -66,32 +94,9 @@ function developSurface(plan: Proposal, shape: Extract<Proposal['shape'], { kind
     const sector = Number(link.b.edge.slice(6));
     const limb = bySector.get(sector);
     if (!limb) return [link];
-    const {bank,across,outward,origin} = appendageAnchor(loft,sector,limb.center);
-    const setback = Math.max(12, allowance+4);
-    const maxRoot = Math.min(160, 2*(Math.min(limb.center,1-limb.center)*bank - setback));
-    const safeRoot = Math.max(20,2*allowance+10);
-    if (maxRoot < safeRoot)
-      throw Error(limb.name + ' needs more stitching room next to its attachment. Its base edge is ' + bank.toFixed(1) +
-        ' mm; it needs at least ' + ((safeRoot+2*setback)/(2*Math.min(limb.center,1-limb.center))).toFixed(1) +
-        ' mm. Widen the bottom cross-section or move the attachment toward the center.');
-    const mouth = safeRoot + limb.root*(maxRoot-safeRoot);
-    const safeTip = Math.max(8,2*allowance+2);
-    const tip = safeTip + limb.tip*(Math.min(120,mouth-2)-safeTip);
-    const profile = {shoulderMm:limb.shoulderMm, curlAtTip:limb.curlAtTip};
-    const { geometry } = developAppendage({kind:'swept-appendage',reach:limb.reach,mouth,tipWidth:tip,curlDegrees:limb.curl,...profile});
-    const samples = sampleGeometry(geometry).points;
-    const outline = samples.map(p => ({
-      X:Math.round(1000*(origin[0]+p.x*outward[0]+p.y*across[0])),
-      Y:Math.round(1000*(origin[2]+p.x*outward[2]+p.y*across[2])),
-    }));
+    const {mouth,tip,profile,outline} = limbFootprint(loft,limb,allowance);
     for (const other of footprints) {
-      const solver = new ClipperLib.Clipper();
-      solver.AddPath(outline,ClipperLib.PolyType.ptSubject,true);
-      solver.AddPath(other.outline,ClipperLib.PolyType.ptClip,true);
-      const intersection: typeof outline[] = [];
-      const fill = ClipperLib.PolyFillType.pftNonZero;
-      if (solver.Execute(ClipperLib.ClipType.ctIntersection,intersection,fill,fill) &&
-          intersection.some(path => Math.abs(ClipperLib.Clipper.Area(path)) > 10_000_000))
+      if (footprintsOverlap(outline,other.outline))
         throw Error(limb.name + ' crosses ' + other.name + ' in the proposed layout. Space their attachments or adjust their curl.');
     }
     footprints.push({name:limb.name,outline});
@@ -116,7 +121,7 @@ function reflectedContour(geometry: Geometry): Geometry {
   return {version:1,start:reflect(geometry.start),edges};
 }
 
-function developEnclosure(plan: Proposal, shape: Extract<Proposal['shape'], { kind: 'enclosure' }>): Design {
+function developEnclosure(plan: Proposal, shape: Extract<Proposal['shape'], { kind: 'enclosure' }>, allowance:number): Design {
   const { width, depth, height } = plan.dimensions;
   let form: ComponentForm;
   if (shape.silhouette === 'polygon') {
@@ -171,7 +176,9 @@ function developEnclosure(plan: Proposal, shape: Extract<Proposal['shape'], { ki
       ...seam(port('reinforcement',edge),port('face',edge)), orientation: 'same' as const, overlay: true,
     })));
   }
-  return { version: 1, panels, joins, finishes, ...(shape.base === 'filled' && { fill: 'loose-fiber' }) };
+  const design:Design={ version: 1, panels, joins, finishes, ...(shape.base === 'filled' && {fill:'loose-fiber' as const}) };
+  if (shape.pocket) attachPatchPocket(design,'wall',shape.pocket,allowance);
+  return design;
 }
 
 export function buildCloudSpec(design: SavedDesign, units: UnitSystem, sourceType: SourceType, prior?: ConfirmedDraftSpec): ConfirmedDraftSpec {
@@ -199,10 +206,12 @@ export function buildCloudSpec(design: SavedDesign, units: UnitSystem, sourceTyp
       scaleMm:{width:span(0),height:span(1),depth:span(2)},targetDimensionsSummary:summarizeCloudDesign(plan,units),
       closures:[shape.style==='bomber'?'Separating zipper':'Invisible zipper'],
       additionalNotes:'Fit a toile using '+(supplied?'entered measurements and remaining values from block '+shape.block:'sample block '+shape.block)+': bust/chest '+block.bust+', waist '+block.waist+
-        ', hip '+block.hip+' mm. Adjust torso length, bust balance, shoulder and movement on the wearer before cutting fashion fabric.'};
+        ', hip '+block.hip+' mm.'+
+        (shape.style==='bridal-slip' && block.frontBustArc!==undefined?' Front bust arc '+block.frontBustArc+' mm before ease.':'')+
+        ' Adjust torso length, bust balance, shoulder and movement on the wearer before cutting fashion fabric.'};
   }
   const graph = plan.shape.kind === 'surface' ?
-    developSurface(plan, plan.shape, allowance) : developEnclosure(plan, plan.shape);
+    developSurface(plan, plan.shape, allowance) : developEnclosure(plan, plan.shape, allowance);
   return {
     constructionId: 'components', componentDesign: graph, cloudDesign: design,
     objectName: plan.name, category: plan.shape.kind === 'surface' ? 'Plush' : 'Home & Accessories',
@@ -230,6 +239,7 @@ export function geometrySignature(design?: Design) {
   return design && JSON.stringify({
     panels: design.panels.map(({label: _label, material: _material, ...panel}) => panel),
     joins: design.joins, lofts: design.lofts, finishes: design.finishes,
+    patchPocket: design.patchPocket,
     embroidery: design.embroidery?.map(({label: _label,...detail})=>detail),
   });
 }
@@ -246,10 +256,14 @@ export function describeCloudRevision(previous: Proposal, next: Proposal, units:
     if (a.sides !== b.sides) changes.push('Changed the shell from '+a.sides+' to '+b.sides+' panels.');
     if (JSON.stringify(a.stations) !== JSON.stringify(b.stations)) changes.push('Reshaped the body cross-sections.');
     if (a.limbs.length !== b.limbs.length) changes.push('Changed the appendage count to '+b.limbs.length+'.');
+    if (JSON.stringify(a.embroidery)!==JSON.stringify(b.embroidery)) {
+      const measured=(b.embroidery ?? []).filter(mark=>mark.widthMm!==undefined);
+      changes.push('Updated the printed embroidery guides.'+(measured.length ? ' '+measured.map(mark=>mark.name+' '+formatLength(mark.widthMm!,units)+' wide').join(', ')+'.':''));
+    }
     const previousBySector = new Map(a.limbs.map(limb=>[limb.sector,limb]));
     const updated = b.limbs.filter(limb => {
       const prior = previousBySector.get(limb.sector);
-      return !prior || (['center','root','reach','tip','curl'] as const).some(key => limb[key] !== prior[key]);
+      return !prior || (['center','root','reach','tip','curl','shoulderMm','curlAtTip','curlPlane'] as const).some(key => limb[key] !== prior[key]);
     });
     if (updated.length) {
       const sample = updated.find(limb=>previousBySector.get(limb.sector)?.reach !== limb.reach);
@@ -261,6 +275,8 @@ export function describeCloudRevision(previous: Proposal, next: Proposal, units:
   } else if (a.kind === 'enclosure' && b.kind === 'enclosure') {
     if (a.silhouette !== b.silhouette || a.corner !== b.corner || JSON.stringify(a.contour) !== JSON.stringify(b.contour))
       changes.push('Redrafted the face and matched sidewall to its perimeter.');
+    if (a.pocket && !b.pocket) changes.push('Removed the external patch pocket and its placement lines.');
+    if (b.pocket && JSON.stringify(a.pocket)!==JSON.stringify(b.pocket)) changes.push((a.pocket?'Adjusted':'Added')+' a patch pocket with a '+formatLength(b.pocket.widthMm,units)+' mouth, '+formatLength(b.pocket.heightMm,units)+' depth and measured placement on the front sidewall.');
     if (a.base !== b.base) changes.push(b.base === 'filled' ? 'Added a bottom panel and turning opening.' : 'Removed the bottom panel for an open cover.');
     if (a.reinforce !== b.reinforce) changes.push(b.reinforce ? 'Added a matching reinforcement layer.' : 'Removed the reinforcement layer.');
   }
@@ -300,16 +316,15 @@ export function checkBrief(plan: Proposal, checks: BriefChecks) {
     if (checks.pairedEyes) {
       const eyes = (shape.embroidery ?? []).filter(detail=>/eye/i.test(detail.name));
       if (eyes.length !== 2) throw Error('Add two eye embroidery details on the front of the body.');
-      const angles = eyes.map(eye=>(eye.sector+.5)*2*Math.PI/shape.sides);
-      const triangle = eyes[0].triangle;
-      const station = Math.floor(triangle/2);
-      const low = shape.stations[station]?.[0], high = shape.stations[station+1]?.[0];
-      const height = low === undefined || high === undefined ? -1 :
-        triangle%2 === 0 ? (2*low+high)/3 : (low+2*high)/3;
-      if (angles.some(angle=>Math.sin(angle)<.1) || Math.cos(angles[0])*Math.cos(angles[1])>=0 ||
-          eyes[0].triangle !== eyes[1].triangle || height < .35 || height > .8 ||
-          eyes.some(eye=>eye.size<.4 || eye.style==='arc'))
-        throw Error('Place one visible eye on each side of the front center, on matching-height triangles, with size at least 0.4.');
+      const loft=surfaceLoft(plan,shape);
+      const positions=eyes.map(eye=>measureFacePosition(loft,placedMark(loft,eye)));
+      const [a,b]=positions;
+      const tolerance=Math.max(1,plan.dimensions.width*.008);
+      if (positions.some((p,i)=>p.frontDepthMm<=0 || (!eyes[i].frontPosition && (p.height<.35 || p.height>.8 || Math.abs(p.lateral)>.78))) ||
+          a.lateralMm*b.lateralMm>=0 || Math.abs(a.lateralMm+b.lateralMm)>tolerance ||
+          Math.abs(a.heightMm-b.heightMm)>tolerance || eyes.some(eye=>eye.style==='arc' || (!eye.widthMm && eye.size<.4)))
+        throw Error('Place one visible eye on each side of the front center with matched height and equal lateral offsets. Current offsets are '+
+          a.lateralMm.toFixed(1)+' and '+b.lateralMm.toFixed(1)+' mm.');
     }
     if (checks.appendageCount !== undefined && shape.limbs.length !== checks.appendageCount)
       throw Error('The brief needs '+checks.appendageCount+' appendages.');
@@ -320,11 +335,14 @@ export function checkBrief(plan: Proposal, checks: BriefChecks) {
         throw Error(limb.name+' is too short for the brief. Give it a centerline of at least '+Math.ceil(checks.minReachToHeight*height)+' mm.');
     }
   } else if(shape.kind==='enclosure') {
+    if (checks.externalPocket!==undefined && Boolean(shape.pocket)!==checks.externalPocket)
+      throw Error(checks.externalPocket?'The brief needs a measured external patch pocket.':'Remove the external pocket to match the brief.');
     if (checks.enclosureBase !== undefined && shape.base !== checks.enclosureBase)
       throw Error(checks.enclosureBase === 'open' ? 'The brief calls for an open base.' : 'The brief calls for a filled base.');
     if (checks.reinforce !== undefined && shape.reinforce !== checks.reinforce)
       throw Error(checks.reinforce ? 'The brief calls for reinforcement.' : 'The brief omits reinforcement.');
-    if (checks.corners !== undefined && (shape.silhouette !== 'polygon' || shape.contour.length !== checks.corners))
+    const corners=shape.silhouette==='rounded'?4:shape.silhouette==='polygon'?shape.contour.length:0;
+    if (checks.corners !== undefined && corners!==checks.corners)
       throw Error('The requested face has '+checks.corners+' polygon corners.');
   }
 }
@@ -389,36 +407,63 @@ export function reconcileAttachmentBanks(plan: Proposal, checks: BriefChecks, un
   return 'Widened the bottom section by '+Math.ceil((hi-1)*100)+'% to fit the attached pieces. Check the updated shape.';
 }
 
+/** Only unconfirmed winding directions on a first AI proposal can be changed.
+ * An explicit directional request or saved design goes back to the designer. */
+export function reconcileAppendageDirections(plan:Proposal, checks:BriefChecks, units:UnitSystem, request:string) {
+  if(plan.shape.kind!=='surface' || !plan.shape.limbs.length ||
+     /\b(?:clockwise|counterclockwise|anticlockwise|alternat\w*|handedness)\b|(?:curl|bend|turn|sweep)\w*[^.,;!?]{0,30}\b(?:left|right|opposite|same direction)\b|[+−-]\d+(?:\.\d+)?\s*(?:°|degrees)/i.test(request))return;
+  const candidate=structuredClone(plan);
+  if(candidate.shape.kind!=='surface')return;
+  const shape=candidate.shape;
+  const directions=packCurlDirections(surfaceLoft(candidate,shape),shape.limbs,5);
+  if(!directions)return;
+  const changed=shape.limbs.filter((limb,i)=>limb.curl!==directions[i]);
+  if(!changed.length)return;
+  shape.limbs.forEach((limb,i)=>{limb.curl=directions[i];});
+  checkBrief(candidate,checks);
+  buildCloudSpec({version:1,proposal:candidate,locks:{},grounding:{observations:[],uncertainties:[]}},units,'prompt');
+  plan.shape=shape;
+  return 'Mirrored the curl direction of '+changed.map(limb=>limb.name).join(', ')+
+    ' to clear neighboring arms. Each arm retains its attachment, cut width, length and bend angle.';
+}
+
 /** Align an explicitly requested matched eye pair on the front of a shell. */
 export function reconcileEyePair(plan: Proposal, checks: BriefChecks) {
   if (!checks.pairedEyes || plan.shape.kind !== 'surface') return;
   const shape = plan.shape;
   const eyes = (shape.embroidery ?? []).filter(detail=>/eye/i.test(detail.name));
   if (eyes.length !== 2) return;
-  const sectors = Array.from({length:shape.sides},(_,sector)=>{
-    const angle = (sector+.5)*2*Math.PI/shape.sides;
-    return {sector,x:Math.cos(angle),z:Math.sin(angle)};
-  }).filter(point=>point.z>0 && Math.abs(point.x)>.15);
-  const left = sectors.filter(point=>point.x>0).sort((a,b)=>b.z-a.z)[0];
-  const right = sectors.filter(point=>point.x<0).sort((a,b)=>b.z-a.z)[0];
-  if (!left || !right) return;
-  const triangle = Array.from({length:(shape.stations.length-1)*2},(_,i)=>i)
-    .sort((a,b)=>{
-      const height = (i:number) => {
-        const low=shape.stations[Math.floor(i/2)][0], high=shape.stations[Math.floor(i/2)+1][0];
-        return i%2 === 0 ? (2*low+high)/3 : (low+2*high)/3;
-      };
-      return Math.abs(height(a)-.58)-Math.abs(height(b)-.58);
-    })[0];
-  eyes[0].sector = left.sector;
-  eyes[1].sector = right.sector;
-  for (const eye of eyes) {
-    eye.triangle = triangle;
-    eye.size = Math.max(.4,eye.size);
-    eye.style = 'circle';
+  const loft=surfaceLoft(plan,shape);
+  const original=eyes.map(eye=>{
+    const anchor=placedMark(loft,eye);
+    return {position:measureFacePosition(loft,anchor),width:anchor.widthMm??
+      embroideryOnLoft(loft,anchor.sector,anchor.triangle,Math.max(.4,eye.size),eye.style,anchor.anchor).widthMm};
+  });
+  const requested=original.map(m=>m.position);
+  const preferredHeight=requested.reduce((sum,m)=>sum+m.height,0)/2;
+  const height=preferredHeight>=.35 && preferredHeight<=.8?preferredHeight:.58;
+  const frontmost=requested.filter(p=>p.frontDepthMm>0 && Math.abs(p.lateral)>=.15 && Math.abs(p.lateral)<=.7)
+    .sort((a,b)=>Math.abs(a.lateral)-Math.abs(b.lateral))[0];
+  const desired=Math.abs(frontmost?.lateral??.38);
+  const sign=requested[0].lateral<0?-1:1;
+  // A real seam can run through the suggested spot. Search symmetrically for
+  // a nearby location which fits both specified widths with 2 mm clearance.
+  const offsets=[desired,...Array.from({length:24},(_,n)=>[desired-(n+1)*.015,desired+(n+1)*.015]).flat()];
+  for (const spread of offsets.filter(n=>n>=.15 && n<=.7)) {
+    const candidates=eyes.map((eye,i)=>{
+      const frontPosition={lateral:spread*(i===0?sign:-sign),height};
+      const placed=locateFrontPosition(loft,frontPosition);
+      return {...eye,sector:placed.sector,triangle:placed.triangle,size:Math.max(.4,eye.size),style:'circle' as const,
+        widthMm:original[i].width,frontPosition,anchor:placed.anchor};
+    });
+    try{
+      for(const mark of candidates) embroideryOnLoft(loft,mark.sector,mark.triangle,mark.size,mark.style,mark.anchor,mark.widthMm);
+    }catch{continue;}
+    candidates.forEach(({anchor,...mark},i)=>Object.assign(eyes[i],mark));
+    return 'Moved the eye marks to matching positions on the front of the body, '+Math.abs(measureFacePosition(loft,placedMark(loft,eyes[0])).lateralMm).toFixed(1)+' mm either side of center at '+(height*plan.dimensions.height).toFixed(1)+' mm height.';
   }
-  checkBrief(plan,{pairedEyes:true});
-  return 'Moved the eye marks to matching positions on the front of the body.';
+  // Leave the model proposal untouched when the measured widths cannot fit.
+  return;
 }
 
 /** Restore user-confirmed dimensions when a proposal attempts to change them. */

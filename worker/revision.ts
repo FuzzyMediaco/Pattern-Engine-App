@@ -1,21 +1,24 @@
 import { z } from 'zod';
-import { checkBrief, checkRevisionPlausibility, buildCloudSpec, restoreUnrequestedBodyDimensions } from '../src/ai/compile';
+import {suggestUndersideColor} from '../src/local/contrastFabric';
+import {measureFacePosition} from '../src/local/developable/facePlacement';
+import {embroideryOnLoft} from '../src/local/developable/embroidery';
+import { checkBrief, checkRevisionPlausibility, reconcileEyePair, buildCloudSpec, restoreUnrequestedBodyDimensions } from '../src/ai/compile';
 import { explicitBriefChecks, preservePreviousChecks } from '../src/ai/briefConstraints';
 import { planResponseSchema, proposalSchema, type BriefChecks, type Context, type Proposal } from '../src/ai/protocol';
 
 type PlanResult = z.infer<typeof planResponseSchema>;
 
 const fieldSchema = z.enum(['reach', 'curl', 'root', 'tip', 'center', 'section-width', 'section-depth',
-  'section-forward', 'section-across', 'height', 'width', 'depth', 'gap', 'corner', 'contrast', 'reinforce',
-  'shoulderMm','curlAtTip','lengthMm','bustEaseMm','waistEaseMm','hipEaseMm','hemSweepMm','scalePercent',
-  'chestEasePercent','waistEasePercent','hipsEasePercent','lengthBonusPercent','buttons']);
+  'section-forward', 'section-across', 'pocketWidthMm','pocketHeightMm','pocketTopInsetMm','pocketCenterFraction', 'height', 'width', 'depth', 'gap', 'corner', 'contrast', 'reinforce',
+  'embroideryWidthMm','embroideryFrontLateral','embroideryFrontHeight','shoulderMm','curlAtTip','uprightCurl','lengthMm','bustEaseMm','waistEaseMm','hipEaseMm','hemSweepMm','scalePercent',
+  'chestEasePercent','waistEasePercent','hipsEasePercent','lengthBonusPercent','buttons','necklineDropMm','collarHeightMm']);
 export const revisionPatchSchema = z.object({
   decision: z.enum(['edit', 'question', 'redesign']),
   operations: z.array(z.object({
     field: fieldSchema, index: z.number().int().min(-1).max(11),
     operation: z.enum(['set', 'multiply', 'add']), value: z.number().finite(),
   }).strict()).max(32),
-  message: z.string().max(400),
+  message: z.string().max(400), undersideColor:z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
 }).strict();
 export type RevisionPatch = z.infer<typeof revisionPatchSchema>;
 type Operation = RevisionPatch['operations'][number];
@@ -25,13 +28,18 @@ const editInstructions = [
   'Edit the active sewing design using the smallest operations that express this request. Millimeters throughout.',
   'A limb is identified by its attachment sector. Index -1 means all limbs. A section uses its zero-based station index.',
   'A body dimension, gap, rounded enclosure corner or boolean setting uses index -1. For contrast and reinforce use set with 0 or 1.',
+  'For a requested change of underside fabric colour, return the hex value in undersideColor at the patch level. Leave operations empty when the user asks only for colour. Leave undersideColor absent on ordinary shape revisions.',
   'Use multiply for relative changes: a curl multiplier preserves each arm’s handedness. Numerical additions to curl use signed degrees.',
-  'Reach is centerline length in mm. Root and tip fullness are fractions. Section-width/depth and offsets are normalized station values.',
+  'Reach is the sewn centerline length (55–850 mm). Root fullness runs from 0 to 1, tip fullness from 0.15 to 0.85. Each section-width/depth is 0.05 to 1 relative to the widest body section at the locked outer dimensions. Section offsets are from -0.5 to 0.5. To round out the middle of a body near its maximum girth, reshape neighboring sections without changing its envelope.',
   'Keep unmentioned body dimensions, topology, placements, fabrics, openings and existing features. Do not invent a different brief.',
+  'For an existing external patch pocket, use pocketWidthMm, pocketHeightMm, pocketTopInsetMm or pocketCenterFraction at index -1. Request redesign when the user adds or removes a pocket.',
   'For a garment, edit shoulder-to-hem lengthMm, bustEaseMm, waistEaseMm, hipEaseMm, or hemSweepMm at index -1. Leave the wearer’s measurements alone.',
+  'For the bridal slip use necklineDropMm for the front drop below the straps. For the bomber use collarHeightMm for its stand. The default drop is 35 mm and the default collar height is 28 mm.',
   'For a catalog blazer, use its percentage ease and length controls, or set button count. For a catalog shark use scalePercent. Never treat percentages as millimeters.',
-  'For limbs, set shoulderMm to the desired measured skin width or set curlAtTip to 1 or 0. If a shoulder width is absent, it has no numeric baseline for relative edits.',
+  'For limbs, set shoulderMm to the desired measured skin width or set curlAtTip to 1 or 0. Set uprightCurl to 1 for a four-panel upturned curl or 0 for sideways two-panel bends. If a shoulder width is absent, it has no numeric baseline for relative edits.',
   'Use redesign only for an explicit request to add/remove a component, change the construction or create a different design.',
+  'The prior visual review identifies discrepancies in the last assembled draft. Use those observations when the user asks you to fix a previous problem. Preserve details they did not ask to change.',
+  'For eyes or other embroidered details use embroideryWidthMm. Index -1 selects both named eyes, other indices select one embroidery item. A relative change uses the real printed width. Select a size that clears the sewing edge. For positional edits use embroideryFrontHeight (fraction from base to crown) or embroideryFrontLateral (signed fraction of local half-width). Index -1 moves the pair with equal, opposite lateral values or a common height; use unsigned lateral half-spacing when editing the pair.',
   'For unclear criticism, ask one concrete design question. Return no operations for a question or redesign.',
 ].join(' ');
 
@@ -41,7 +49,7 @@ function updateNumber(before: number, edit: Operation) {
   return before * edit.value;
 }
 
-function applyEdit(plan: Proposal, edit: Operation, changes: Map<string, [number,number]>) {
+function applyEdit(plan: Proposal, edit: Operation, context: Context, changes: Map<string, [number,number]>) {
   const field = edit.field;
   const put = (name:string, current:number) => {
     if (changes.has(name)) throw Error('Each part measurement can change only once in a revision.');
@@ -51,6 +59,12 @@ function applyEdit(plan: Proposal, edit: Operation, changes: Map<string, [number
   };
   const shape = plan.shape;
   if (shape.kind === 'garment') {
+    if(field==='necklineDropMm'||field==='collarHeightMm'){
+      const bridal=field==='necklineDropMm';
+      if(edit.index!==-1 || (shape.style==='bridal-slip')!==bridal)throw Error('Choose a feature belonging to this garment.');
+      shape[field]=put(field,shape[field]??(bridal?35:28));
+      return;
+    }
     if (edit.index !== -1 || !['lengthMm','bustEaseMm','waistEaseMm','hipEaseMm','hemSweepMm'].includes(field))
       throw Error('Choose the garment length, hem sweep, or garment ease to edit.');
     const key = field as 'lengthMm'|'bustEaseMm'|'waistEaseMm'|'hipEaseMm'|'hemSweepMm';
@@ -76,6 +90,13 @@ function applyEdit(plan: Proposal, edit: Operation, changes: Map<string, [number
     }
     throw Error('Choose a measurement supported by this foundation.');
   }
+  const pocketFields = {pocketWidthMm:'widthMm',pocketHeightMm:'heightMm',pocketTopInsetMm:'topInsetMm',pocketCenterFraction:'centerFraction'} as const;
+  if (Object.hasOwn(pocketFields,field)) {
+    if (shape.kind!=='enclosure' || !shape.pocket || edit.index!==-1) throw Error('Select an enclosure with an existing external pocket.');
+    const key=pocketFields[field as keyof typeof pocketFields];
+    shape.pocket[key]=put(field,shape.pocket[key]);
+    return;
+  }
   if (field === 'height' || field === 'width' || field === 'depth') {
     if (edit.index !== -1) throw Error('Choose the body for an overall dimension.');
     plan.dimensions[field] = put('body '+field+' (mm)', plan.dimensions[field]);
@@ -97,12 +118,44 @@ function applyEdit(plan: Proposal, edit: Operation, changes: Map<string, [number
     return;
   }
   if (shape.kind !== 'surface') throw Error('Choose an existing enclosure measurement or request a new component.');
-  if (field === 'reach' || field === 'curl' || field === 'root' || field === 'tip' || field === 'center' || field === 'shoulderMm' || field === 'curlAtTip') {
+  if (field === 'embroideryWidthMm' || field === 'embroideryFrontLateral' || field === 'embroideryFrontHeight') {
+    const marks=shape.embroidery??[];
+    const matching=marks.filter((mark,index)=>edit.index===-1 ? /eye/i.test(mark.name) : edit.index===index);
+    if (!matching.length) throw Error('Choose an existing embroidery mark to resize.');
+    const prior=context.prior!;
+    const design=buildCloudSpec(prior,context.units,'prompt').componentDesign;
+    const loft=design?.lofts?.[0];
+    if (!loft) throw Error('This mark needs a developed cloth surface.');
+    for (const mark of matching) {
+      const index=marks.indexOf(mark);
+      const sewn=design?.embroidery?.find(detail=>detail.id==='detail-'+(index+1));
+      const panel=design?.panels.find(panel=>panel.id===sewn?.panel);
+      if (!sewn || panel?.form.kind!=='loft-sheet') throw Error('The printed detail has no shell attachment.');
+      const placement={sector:panel.form.sector,triangle:sewn.triangle,anchor:sewn.anchor};
+      const actual=measureFacePosition(loft,placement);
+      const printed=sewn.widthMm ?? embroideryOnLoft(loft,placement.sector,sewn.triangle,sewn.size,sewn.style,sewn.anchor).widthMm;
+      const name='mark '+index+' ('+mark.name+') ';
+      if (field==='embroideryWidthMm') mark.widthMm=put(name+'width in mm',printed);
+      else {
+        const current=mark.frontPosition??{lateral:actual.lateral,height:actual.height};
+        const pair=field==='embroideryFrontLateral' && edit.index===-1;
+        const key=field==='embroideryFrontHeight'?'height':'lateral';
+        const value=put(name+field,pair?Math.abs(current.lateral):current[key]);
+        mark.widthMm??=printed;
+        mark.frontPosition={...current,[key]:pair?Math.sign(current.lateral)*Math.abs(value):value};
+      }
+    }
+    return;
+  }
+  if (field === 'reach' || field === 'curl' || field === 'root' || field === 'tip' || field === 'center' || field === 'shoulderMm' || field === 'curlAtTip' || field === 'uprightCurl') {
     const limbs = shape.limbs.filter(limb => edit.index === -1 || limb.sector === edit.index);
     if (!limbs.length) throw Error('Choose an attached limb visible on the current design.');
     for (const limb of limbs) {
       const name = 'sector '+limb.sector+' '+field;
-      if (field === 'curlAtTip') {
+      if (field === 'uprightCurl') {
+        if(edit.operation!=='set' || ![0,1].includes(edit.value))throw Error('Choose a sideways or upright curl.');
+        limb.curlPlane=put(name,Number(limb.curlPlane==='upright'))?'upright':'flat';
+      } else if (field === 'curlAtTip') {
         if (edit.operation !== 'set' || (edit.value !== 0 && edit.value !== 1)) throw Error('Select a curl profile for this limb.');
         limb.curlAtTip = Boolean(put(name,Number(limb.curlAtTip ?? false)));
       } else if (field === 'shoulderMm' && limb.shoulderMm === undefined) {
@@ -121,37 +174,132 @@ function applyEdit(plan: Proposal, edit: Operation, changes: Map<string, [number
   section[column] = put('section '+edit.index+' '+field,section[column]);
 }
 
+/** Station widths and offsets are relative: the drafting equation divides
+ * by the final span for each axis. Changing the coordinate gauge for the
+ * whole axis therefore retains the proposed physical result exactly. */
+function normalizeSectionCoordinates(plan:Proposal, prior:Proposal) {
+  if(plan.shape.kind!=='surface'||prior.shape.kind!=='surface')return false;
+  const previous=prior.shape.stations;
+  let normalized=false;
+  const stations=plan.shape.stations;
+  for(const [dimension,offset] of [[1,3],[2,4]] as const){
+    const max=Math.max(...stations.map(station=>station[dimension]));
+    if(max<=1 || max>1.5)continue;
+    for(const [i,station] of stations.entries()){
+      for(const axis of [dimension,offset]){
+        const value=station[axis]/max;
+        const old=previous[i]?.[axis];
+        station[axis]=old!==undefined && Math.abs(value-old)<1e-12 ? old : value;
+      }
+    }
+    normalized=true;
+  }
+  return normalized;
+}
+
+function adjustmentDiagnostic(issue:z.core.$ZodIssue) {
+  const [,group,index,field]=issue.path;
+  if(group==='stations' && typeof index==='number' && typeof field==='number') {
+    const names=['height fraction','width fraction','depth fraction','sideways offset','forward offset'];
+    const range=field===0?'0 to 1':field<3?'0.05 to 1':'−0.5 to 0.5';
+    return 'Body section '+(index+1)+' needs a '+names[field]+' between '+range+'.';
+  }
+  const labels:Record<string,string>={shoulderMm:'flat shoulder width',reach:'centerline length',root:'root fullness',
+    tip:'tip fullness',center:'attachment position',curl:'curl angle',lengthMm:'garment length',
+    necklineDropMm:'front neckline drop',collarHeightMm:'stand collar height',hemSweepMm:'hem sweep'};
+  const key=String(issue.path.at(-1));
+  const name=labels[key] ?? key.replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase();
+  const subject=group==='limbs' && typeof index==='number'?'Arm '+(index+1)+' '+name:'The '+name;
+  const suffix=key.endsWith('Mm') || key==='reach'?' mm':key==='curl'?' degrees':'';
+  if(issue.code==='too_big') return subject+' must be at most '+String(issue.maximum)+suffix+'.';
+  if(issue.code==='too_small')return subject+' must be at least '+String(issue.minimum)+suffix+'.';
+  return subject+' is outside the supported construction range.';
+}
 export async function planRevision(context: Context, infer: (prompt:ModelPrompt)=>Promise<RevisionPatch>):
   Promise<{result:PlanResult;checks:BriefChecks}|undefined> {
   const prior = context.prior;
   if (!prior) return;
-  const patch = revisionPatchSchema.parse(await infer({system:editInstructions,text:JSON.stringify({
-    request:context.request,design:prior.proposal,locks:context.locks,observations:prior.grounding,history:context.history,
-  })}));
   const checks = preservePreviousChecks(context.request,prior,explicitBriefChecks(context.request,{}));
+  const patch = revisionPatchSchema.parse(await infer({system:editInstructions,text:JSON.stringify({
+    request:context.request,design:prior.proposal,locks:context.locks,observations:prior.grounding,lastVisualReview:prior.review,history:context.history,
+    constraints:checks,roundEndsLimit:checks.roundEnds?'The base and crown widths must be at most 80% of the widest body station.':undefined,
+  })}));
   const question = (message: string) => ({checks,result:{
     kind:'question' as const, message, choices:[], grounding:prior.grounding,
   }});
   if (patch.decision === 'redesign' && !patch.operations.length) return;
-  if (patch.decision !== 'edit' || !patch.operations.length) return question(patch.message || 'Which part should change, and how?');
+  if (patch.decision !== 'edit' || (!patch.operations.length && !patch.undersideColor)) return question(patch.message || 'Which part should change, and how?');
   const proposal = structuredClone(prior.proposal);
   const changes = new Map<string,[number,number]>();
+  let swatchChange='';
   try {
-    for (const edit of patch.operations) applyEdit(proposal,edit,changes);
-    if (!changes.size) return question('Those adjustments leave the pattern unchanged. Which part or measurement should differ?');
+    for (const edit of patch.operations) applyEdit(proposal,edit,context,changes);
+    if(patch.undersideColor){
+      const shape=proposal.shape;
+      if(shape.kind!=='surface')throw Error('This adjustment requires a filled surface with a separate underside.');
+      const before=shape.undersideColor ?? suggestUndersideColor(proposal.color);
+      if(!shape.contrast || before.toLowerCase()!==patch.undersideColor.toLowerCase()){
+        shape.contrast=true;
+        shape.undersideColor=patch.undersideColor;
+        swatchChange='Changed the underside fabric swatch to '+patch.undersideColor+'.';
+      }
+    } else if(proposal.shape.kind==='surface' && !proposal.shape.contrast){
+      delete proposal.shape.undersideColor;
+    }
+    if (!changes.size && !swatchChange) return question('Those adjustments leave the pattern unchanged. Which part or measurement should differ?');
     if ((proposal.shape.kind==='surface' || proposal.shape.kind==='enclosure') &&
         restoreUnrequestedBodyDimensions(proposal,prior.proposal,context.request,context.units).length)
       throw Error('The edit also changed a body dimension outside your request.');
+    const normalized=normalizeSectionCoordinates(proposal,prior.proposal);
+    if(normalized && JSON.stringify(proposal)===JSON.stringify(prior.proposal))
+      return question('Those proportions produce the existing cutting outlines. Which part should change?');
     const parsed = proposalSchema.safeParse(proposal);
-    if (!parsed.success) throw Error('The requested edit exceeds the drafting range at '+parsed.error.issues[0].path.join('.')+'.');
+    if (!parsed.success) throw Error(adjustmentDiagnostic(parsed.error.issues[0]));
+    const registration:string[]=[];
+    const reshaped=patch.operations.some(edit=>edit.field.startsWith('section-'));
+    if(reshaped && checks.roundEnds && proposal.shape.kind==='surface' &&
+        !/\b(?:keep|preserve|retain|unchanged)\s+(?:the\s+)?(?:base|bottom|crown|cap)\b/i.test(context.request)) {
+      const stations=proposal.shape.stations;
+      const maximum=.8*Math.max(...stations.map(section=>section[1]));
+      for(const [i,label] of [[0,'base'],[stations.length-1,'crown']] as const){
+        const station=stations[i];
+        // Only true the end by a modest amount. A wholesale change to the
+        // attachment ring must go back to the designer for another proposal.
+        if(station[1]>maximum && station[1]<=maximum*1.15){
+          const priorWidth=station[1];
+          station[1]=maximum;
+          registration.push('Rounded the '+label+' width from '+Math.round(priorWidth*100)+'% to '+
+            Math.round(maximum*100)+'% of the body sketch width.');
+        }
+      }
+    }
     checkRevisionPlausibility(proposal,prior.proposal,context.request);
-    checkBrief(proposal,checks);
+    let faceFinding:string|undefined;
+    try { checkBrief(proposal,checks); }
+    catch (error) {
+      if (!(error instanceof Error) || !error.message.startsWith('Place one visible eye on each side')) throw error;
+      if (/\b(?:align|symmetric|symmetrical|matched|matching|evenly|symmetry)\b/i.test(context.request)) {
+        faceFinding=reconcileEyePair(proposal,checks);
+        checkBrief(proposal,checks);
+      } else {
+        // An unrelated edit to an older asymmetric face should retain that
+        // choice. Announce the inherited discrepancy rather than moving it.
+        if (patch.operations.some(edit=>edit.field==='embroideryFrontLateral' || edit.field==='embroideryFrontHeight')) throw error;
+        try {checkBrief(prior.proposal,{pairedEyes:true});}
+        catch {faceFinding='The existing eye placement is asymmetric. Ask to align the pair to change its placement.';}
+        if (!faceFinding) throw error;
+        checkBrief(proposal,{...checks,pairedEyes:false});
+      }
+    }
     const locks = {...prior.locks,...context.locks};
     buildCloudSpec({...prior,locks,proposal},context.units,'prompt');
-    const labels = [...changes.entries()];
+    const labels = [...changes.entries()].filter(([label])=>!(normalized && label.startsWith('section ')));
     const summary = labels.slice(0,5).map(([name,[before,after]])=>name+': '+Number(before.toFixed(2))+' → '+Number(after.toFixed(2))+'.');
-    if (labels.length>5) summary.push((labels.length-5)+' additional component measurements changed.');
-    return {checks,result:{kind:'plan',proposal,changes:summary,grounding:prior.grounding}};
+    if(swatchChange)summary.unshift(swatchChange);
+    if(normalized)summary.unshift('Reshaped the body sections within the confirmed outer dimensions.');
+    if (faceFinding) summary.unshift(faceFinding);
+    if (labels.length>5 && summary.length<6) summary.push((labels.length-5)+' additional component measurements changed.');
+    return {checks,result:{kind:'plan',proposal,changes:[...registration,...summary].slice(0,6),grounding:prior.grounding}};
   } catch(error) {
     return question((error instanceof Error ? error.message : 'That edit could not be drafted.')+' What would you like to adjust?');
   }

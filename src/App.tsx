@@ -1,7 +1,8 @@
+import {sewingEvidence} from './ai/sewingEvidence';
 import { sameDraftGeometry } from './ai/draftComparison';
 import { useDesignService } from './hooks/useDesignService';
 import { providerNames, designContext, resizeReference, sendPlan, sendReview } from './ai/client';
-import { buildCloudSpec, describeCloudRevision, geometrySignature, summarizeCloudDesign } from './ai/compile';
+import { buildCloudSpec, describeCloudRevision, summarizeCloudDesign } from './ai/compile';
 import type { Context, DesignProvider, VisionImage } from './ai/protocol';
 import { formatDesignSummary } from './local/generativeIntake';
 import React, { useMemo, useEffect, useRef, useState } from 'react';
@@ -195,7 +196,7 @@ function PatternEngineStudio() {
             if (!viewUrls.length) throw Error('An assembled preview could not be rendered.');
             const renders = await Promise.all(viewUrls.map(resizeReference));
             const data = { stage: 'review' as const, provider: pending.provider, context: pending.context, photoConsent: !!pending.photos.length, photos: pending.photos };
-            let outcome = await sendReview({ ...data, proposal, ticket: pending.ticket, renders }, controller.signal, connection);
+            let outcome = await sendReview({ ...data, proposal, ticket: pending.ticket, renders, sewingEvidence:sewingEvidence(pattern) }, controller.signal, connection);
             if (outcome.replacement && outcome.ticket) {
               setDraftStage('Checking the proposed geometry correction…');
               try {
@@ -205,7 +206,7 @@ function PatternEngineStudio() {
                 if (exportBlockers(corrected).length) throw Error('The corrected draft did not pass the sewing checks.');
                 const adjustedViews = [renderAssemblyPreview(corrected),renderAssemblyPreview(corrected,1)].filter((url): url is string => Boolean(url));
                 if (!adjustedViews.length) throw Error('The corrected draft has no assembled preview.');
-                const checked = await sendReview({ ...data, proposal: outcome.replacement, ticket: outcome.ticket,
+                const checked = await sendReview({ ...data, proposal: outcome.replacement, ticket: outcome.ticket, sewingEvidence:sewingEvidence(corrected),
                   renders: await Promise.all(adjustedViews.map(resizeReference)) },controller.signal, connection);
                 if (checked.result.verdict === 'pass') {
                   setDesignHistory(items => [...items.slice(-11),{spec,pattern}]);
@@ -301,20 +302,24 @@ function PatternEngineStudio() {
           grounding: model.grounding },unitSystem,params.sourceType ?? 'prompt',currentDesign ?? undefined);
         let unchanged = false;
         if (currentDesign && (currentDesign.cloudDesign || currentDesign.componentDesign)) {
-          if (currentDesign.componentDesign && next.componentDesign) {
-            unchanged = geometrySignature(currentDesign.componentDesign) === geometrySignature(next.componentDesign);
-          } else {
-            const draft = (spec: ConfirmedDraftSpec) => runDraftJob(
-              {type:'draft', spec:{...spec,proficiencyLevel}}, controller.signal, () => {},
-            );
-            const previous = activePattern?.draftSpec === currentDesign ? activePattern : await draft(currentDesign);
-            const candidate = await draft(next);
-            controller.signal.throwIfAborted();
-            unchanged = sameDraftGeometry(previous, candidate);
-          }
+          // Different proposals can compile to the same physical pieces. Compare
+          // the printable geometry before telling the maker a revision succeeded.
+          const draft = (spec: ConfirmedDraftSpec) => runDraftJob(
+            {type:'draft', spec:{...spec,proficiencyLevel}}, controller.signal, () => {},
+          );
+          const previous = activePattern?.draftSpec === currentDesign ? activePattern : await draft(currentDesign);
+          const candidate = await draft(next);
+          controller.signal.throwIfAborted();
+          unchanged = sameDraftGeometry(previous, candidate);
         }
         if (currentDesign && unchanged) {
-          const stylingChanged = next.primaryColor !== currentDesign.primaryColor || next.fabricType !== currentDesign.fabricType ||
+          const oldShape=currentDesign.cloudDesign?.proposal.shape;
+          const newShape=next.cloudDesign?.proposal.shape;
+          const pocketColorChanged=oldShape?.kind==='enclosure' && newShape?.kind==='enclosure' &&
+            oldShape.pocket?.color!==newShape.pocket?.color;
+          const undersideChanged=oldShape?.kind==='surface' && newShape?.kind==='surface' &&
+            next.componentDesign?.undersideColor!==currentDesign.componentDesign?.undersideColor;
+          const stylingChanged = pocketColorChanged || undersideChanged || next.primaryColor !== currentDesign.primaryColor || next.fabricType !== currentDesign.fabricType ||
             next.componentDesign?.panels.some((pane,i) => pane.material !== currentDesign.componentDesign?.panels[i]?.material);
           if (!stylingChanged) throw Error('This proposal did not change the cutting pieces or seams. Name the part you want to reshape or ask for a different construction.');
           model.changes = ['Updated material or color. Cutting pieces and seams are unchanged.'];
@@ -322,7 +327,7 @@ function PatternEngineStudio() {
         const prior = currentDesign?.cloudDesign?.proposal;
         const measured = prior ? describeCloudRevision(prior,model.proposal,unitSystem) : [];
         if (measured.length) model.changes = [...measured, ...model.changes.filter(change => change.startsWith('Adjusted the section heights') || change.startsWith('Widened the bottom section') || change.startsWith('Moved the eye marks') || change.startsWith('Restored your confirmed') || change.startsWith('Widened the proposed body') || change.startsWith('Added the requested contrast') || change.startsWith('Changed the underside') || change.startsWith('Simplified the face'))];
-        if (reply.ticket) review.current = { provider, ticket: reply.ticket, spec: next, context, photos };
+        if (reply.ticket) review.current = { provider, ticket: reply.ticket, spec: next, context:{...context,grounding:model.grounding}, photos };
         if (currentDesign?.cloudDesign || currentDesign?.componentDesign) setDesignHistory(items => [...items.slice(-11),{spec:currentDesign,pattern:activePattern}]);
         lastDesign.current = next;
         setPendingSpec(next);
@@ -388,13 +393,14 @@ function PatternEngineStudio() {
   const intakeProps = {
     provider,
     providers: service.providers,
+    pausedProviders: isOnline ? service.status.pausedProviders : [],
     onProviderChange: (choice: DesignProvider | 'offline') => {
       review.current = undefined;
       setLastTurnPayload(null);
       service.setSelection(choice);
     },
     trialAvailable: isOnline && service.status.trialAvailable,
-    trialUnlocked: service.providers.some(p => p !== 'cloudflare'),
+    trialUnlocked: isOnline && (service.status.pausedProviders.length > 0 || service.providers.some(p => p !== 'cloudflare')),
     checkingTrial: service.checking,
     trialError: service.accessError,
     statusError: service.statusError,
@@ -470,7 +476,8 @@ function PatternEngineStudio() {
   };
 
   return (
-    <div className="studio-app relative min-h-screen flex flex-col bg-canvas text-ink overflow-x-clip">
+    <div className="studio-app relative min-h-screen flex flex-col bg-canvas text-ink overflow-x-clip"
+      data-intake-active={activeTab === 'studio' && mobilePane === 'intake' ? '' : undefined}>
       <a className="studio-skip" href="#main-content">Skip to workspace</a>
       <header className="studio-header sticky top-0 z-30 bg-paper/95 border-b border-line px-4 md:px-6 h-14 flex items-center justify-between gap-4 md:gap-8">
         <button
@@ -616,7 +623,7 @@ function PatternEngineStudio() {
               : 'hidden'
           }
         >
-          <TechPackView pattern={activePattern} blockers={printBlockers} level={proficiencyLevel} onLevelChange={setProficiencyLevel} onUpdateGuide={() => void generate()} busy={isDrafting} onStart={() => {setActiveTab('studio');setMobilePane('intake');}} />
+          <TechPackView guideService={provider==='openai'||provider==='anthropic'?{provider,connection}:undefined} pattern={activePattern} blockers={printBlockers} level={proficiencyLevel} onLevelChange={setProficiencyLevel} onUpdateGuide={() => void generate()} busy={isDrafting} onStart={() => {setActiveTab('studio');setMobilePane('intake');}} />
         </div>
 
         {/* Local projects and comparisons */}

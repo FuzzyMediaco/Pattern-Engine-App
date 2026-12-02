@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { DOMImplementation, DOMParser, XMLSerializer } from '@xmldom/xmldom';
 import { buildCloudSpec, checkBrief, geometrySignature } from '../src/ai/compile';
 import { readLocks } from '../src/ai/client';
+import { sameDraftGeometry } from '../src/ai/draftComparison';
 import { designRequestSchema, planResponseSchema, proposalSchema, type Proposal } from '../src/ai/protocol';
 import { draftLocalPattern } from '../src/local/construction';
 import { readProjectJson } from '../src/local/libraryFormat';
@@ -37,6 +38,9 @@ const make = (proposal: Proposal, height?: number) => buildCloudSpec({
 
 test('explicit units establish exact locks and feedback retains them', () => {
   assert.deepEqual(readLocks('Make a 12-inch-tall creature 26.5 cm wide, depth: 230 mm'), {height:304.8,width:265,depth:230});
+  assert.deepEqual(readLocks('Make a 380 mm wide, 270 mm deep, 240 mm high cover, with a patch pocket 160 mm wide and 110 mm deep.'),{width:380,depth:270,height:240});
+  assert.deepEqual(readLocks('Give the plush a 40 mm wide tail. Make the whole body 16 inches tall.'),{height:406.4});
+  assert.deepEqual(readLocks('Make the arms 80 mm wide and keep it 12 inches tall overall.'),{height:304.8});
   assert.deepEqual(readLocks('Make the arms longer',make(surface,304.8)),{height:304.8});
   assert.deepEqual(readLocks('Height to 10"',make(surface,304.8)),{height:254});
   assert.throws(()=>make(surface,300),/changed the confirmed height/);
@@ -55,6 +59,10 @@ test('cross-section and arm data changes cutting geometry, seam measurements, SV
     limb.center=i%2 ? .51 : .49;
   });
   const variants = [surface,revised].map(proposal=>draftLocalPattern(make(proposal,304.8)));
+  assert.equal(sameDraftGeometry(variants[0],variants[1]),false);
+  const recolored=draftLocalPattern(make({...surface,name:'Reef in mauve',color:'#985871',
+    shape:{...surface.shape,undersideColor:'#fff8ed'}},304.8));
+  assert.equal(sameDraftGeometry(variants[0],recolored),true);
   for (const draft of variants) {
     assert.deepEqual(exportBlockers(draft),[]);
     assert.equal(draft.draftSpec?.componentDesign?.lofts?.[0].stations.at(-1)?.height,304.8);
@@ -172,8 +180,12 @@ test('a paired face must use visible, matching-height eyes on opposite sides of 
     {name:'left eye',sector:1,triangle:4,size:.5},
     {name:'right eye',sector:2,triangle:4,size:.5},
   ];
+  // Identical triangle indices on neighboring panels have asymmetric barycenters.
+  assert.throws(()=>checkBrief(design,{pairedEyes:true}),/equal lateral offsets/);
+  design.shape.embroidery[0].frontPosition={lateral:.36,height:.56};
+  design.shape.embroidery[1].frontPosition={lateral:-.36,height:.56};
   assert.doesNotThrow(()=>checkBrief(design,{pairedEyes:true}));
-  design.shape.embroidery.forEach(eye=>eye.triangle=0);
+  design.shape.embroidery.forEach(eye=>{delete eye.frontPosition;eye.triangle=0;});
   assert.throws(()=>checkBrief(design,{pairedEyes:true}),/one visible eye on each side/);
   design.shape.embroidery.forEach(eye=>eye.triangle=4);
   design.shape.embroidery[1].sector=1;

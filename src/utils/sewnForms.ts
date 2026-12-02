@@ -240,10 +240,11 @@ export function sewnDetails(
   pattern: UniversalPatternBundle,
   piece: PatternPiece,
   unit: number,
+  relaxedElastic = true,
 ): THREE.BufferGeometry[] {
   const stitches = catalogStitches(pattern,piece,unit);
   if (stitches) return stitches;
-  const garment = garmentStitches(pattern,piece,unit);
+  const garment = garmentStitches(pattern,piece,unit,relaxedElastic);
   if (garment) return garment;
   const spec = pattern.draftSpec;
   const design = spec?.componentDesign;
@@ -253,9 +254,7 @@ export function sewnDetails(
     const target = design?.lofts?.find(l=>l.id===form.target);
     if (!target) return [];
     return markings.map(mark => {
-      const {points,flat,vertices,ox,oy,ids} = embroideryOnLoft(target,form.sector,mark.triangle,mark.size,mark.style,mark.anchor);
-      const [a,b,c] = flat;
-      const den = (b.y-c.y)*(a.x-c.x)+(c.x-b.x)*(a.y-c.y);
+      const {points,locate} = embroideryOnLoft(target,form.sector,mark.triangle,mark.size,mark.style,mark.anchor,mark.widthMm);
       // The guide calls for filled embroidery. Show stitches within the same
       // printed circular boundary; no independent decorative surface is added.
       const center = points.slice(0,-1).reduce((sum,p)=>({x:sum.x+p.x/24,y:sum.y+p.y/24}),{x:0,y:0});
@@ -265,11 +264,8 @@ export function sewnDetails(
         return {x:center.x+(edge.x-center.x)*fraction,y:center.y+(edge.y-center.y)*fraction};
       });
       return new THREE.BufferGeometry().setFromPoints(spiral.map(p=>{
-        const x=p.x+ox,y=p.y+oy;
-        const u=((b.y-c.y)*(x-c.x)+(c.x-b.x)*(y-c.y))/den;
-        const v=((c.y-a.y)*(x-c.x)+(a.x-c.x)*(y-c.y))/den;
+        const {ids,vertices,weights} = locate(p);
         if (design?.fill === 'loose-fiber') {
-          const weights = [u,v,1-u-v];
           const across = ids.reduce((sum,id,i)=>sum+weights[i]*(id%2),0);
           const level = ids.reduce((sum,id,i)=>sum+weights[i]*Math.floor(id/2),0);
           const point = new THREE.Vector3(...stuffedLoftPoint(target,form.sector,across,level));
@@ -279,9 +275,9 @@ export function sewnDetails(
         }
         const normal = new THREE.Vector3(...vertices[2]).sub(new THREE.Vector3(...vertices[0]))
           .cross(new THREE.Vector3(...vertices[1]).sub(new THREE.Vector3(...vertices[0]))).normalize();
-        const point = new THREE.Vector3(...vertices[0]).multiplyScalar(u)
-          .addScaledVector(new THREE.Vector3(...vertices[1]),v)
-          .addScaledVector(new THREE.Vector3(...vertices[2]),1-u-v);
+        const point = new THREE.Vector3(...vertices[0]).multiplyScalar(weights[0])
+          .addScaledVector(new THREE.Vector3(...vertices[1]),weights[1])
+          .addScaledVector(new THREE.Vector3(...vertices[2]),weights[2]);
         return point.addScaledVector(normal,.4).multiplyScalar(unit);
       }));
     });
