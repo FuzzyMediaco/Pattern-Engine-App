@@ -68,3 +68,18 @@ test('component composition drafts an axolotl with a tail and adds padding witho
   assert.equal(unsupported.confirmedSpec,undefined);
   assert.match(unsupported.assistantReply,/soft sewn shell|engineered structure/i);
 });
+
+test('thicker and thinner arms change their cut pieces and retain measured attachment seams', async () => {
+  const original = (await intake('Make a stuffed octopus 12 inches tall')).confirmedSpec!;
+  const thicker = (await intake('Make the arms thicker',original)).confirmedSpec!;
+  const thinner = (await intake('Make the arms thinner',original)).confirmedSpec!;
+  const patterns = [original,thicker,thinner].map(draftLocalPattern);
+  const arm = (index:number) => patterns[index].pieces.find(p => p.pieceKey === 'limb-1-top')!;
+  assert.notEqual(arm(0).pathD,arm(1).pathD);
+  assert.notEqual(arm(0).pathD,arm(2).pathD);
+  for (const pattern of patterns) {
+    assert.deepEqual(exportBlockers(pattern),[]);
+    assert.equal(pattern.draftSpec?.scaleMm.height,304.8);
+    assert.equal(pattern.constructionGraph!.sizes[0].joins.filter(j=>j.registerEnds).length,16);
+  }
+});

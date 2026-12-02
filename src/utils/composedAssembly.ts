@@ -44,10 +44,19 @@ function limb(form: Appendage, target: Loft, sector: number, under: boolean, uni
     const soften=Math.sin(t*Math.PI)**.65;
     for(let j=0;j<=columns;j++){
       const acrossBody=j/columns*2-1;
-      const local=section.point(acrossBody);
-      const lift=section.halfWidth * soften * .23;
-      const puff=section.halfWidth * soften * (1-acrossBody**2) * (under?-.22:.7);
-      points.push(vector(local.x,local.y,lift+puff));
+      if (soften > .001) {
+        // The skin's flat width determines the length of this circular arc.
+        // Both skins meet at the side seams and flatten at the attachment.
+        const angle = Math.PI / 2 * soften;
+        const radius = section.halfWidth / angle;
+        const span = radius * Math.sin(angle * acrossBody);
+        const puff = radius * (Math.cos(angle * acrossBody) - Math.cos(angle));
+        points.push(vector(section.center.x + span * section.normal.x,
+          section.center.y + span * section.normal.y, under ? 0 : 2 * puff));
+      } else {
+        const local = section.point(acrossBody);
+        points.push(vector(local.x, local.y, 0));
+      }
     }
     if(i===0)continue;
     for(let j=0;j<columns;j++){
