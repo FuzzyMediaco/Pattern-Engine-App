@@ -1,0 +1,1694 @@
+{
+  "selectedCases": 60,
+  "attemptedCases": 57,
+  "completeIndependentlyReviewed": 0,
+  "targetCompleteIndependentlyReviewed": 54,
+  "casesWithAnImageThroughWorker": 9,
+  "lastRecordedOutcomes": {
+    "unsupported": 46,
+    "question": 5,
+    "error": 6,
+    "unattempted": 3
+  },
+  "medianAttemptMs": 68320,
+  "casesWithCutFiles": 0,
+  "providerEstimates": {
+    "estimatedMicroUsd": 7002118,
+    "retainedWithoutUsableReceiptMicroUsd": 19020000,
+    "runs": [
+      {
+        "run": "anthropic-latest",
+        "estimatedMicroUsd": 269388,
+        "retainedMicroUsd": 0,
+        "recordedCalls": 15
+      },
+      {
+        "run": "anthropic-smoke-corrective",
+        "estimatedMicroUsd": 217384,
+        "retainedMicroUsd": 0,
+        "recordedCalls": 13
+      },
+      {
+        "run": "anthropic-wire",
+        "estimatedMicroUsd": 11564,
+        "retainedMicroUsd": 2056000,
+        "recordedCalls": 2
+      },
+      {
+        "run": "anthropic-wire-final",
+        "estimatedMicroUsd": 23142,
+        "retainedMicroUsd": 2056000,
+        "recordedCalls": 3
+      },
+      {
+        "run": "corpus-anthropic",
+        "estimatedMicroUsd": 36294,
+        "retainedMicroUsd": 2056000,
+        "recordedCalls": 4
+      },
+      {
+        "run": "corpus-anthropic-packed",
+        "estimatedMicroUsd": 279500,
+        "retainedMicroUsd": 0,
+        "recordedCalls": 12
+      },
+      {
+        "run": "corpus-openai",
+        "estimatedMicroUsd": 2478398,
+        "retainedMicroUsd": 0,
+        "recordedCalls": 120
+      },
+      {
+        "run": "odd-provider-retest",
+        "estimatedMicroUsd": 269970,
+        "retainedMicroUsd": 4284000,
+        "recordedCalls": 16
+      },
+      {
+        "run": "openai-latest",
+        "estimatedMicroUsd": 168690,
+        "retainedMicroUsd": 0,
+        "recordedCalls": 17
+      },
+      {
+        "run": "pilot-anthropic",
+        "estimatedMicroUsd": 630818,
+        "retainedMicroUsd": 0,
+        "recordedCalls": 29
+      },
+      {
+        "run": "pilot-openai",
+        "estimatedMicroUsd": 543844,
+        "retainedMicroUsd": 0,
+        "recordedCalls": 25
+      },
+      {
+        "run": "remaining-openai-a",
+        "estimatedMicroUsd": 1117532,
+        "retainedMicroUsd": 0,
+        "recordedCalls": 53
+      },
+      {
+        "run": "remaining-openai-b",
+        "estimatedMicroUsd": 933874,
+        "retainedMicroUsd": 8568000,
+        "recordedCalls": 49
+      },
+      {
+        "run": "reproducer",
+        "estimatedMicroUsd": 7924,
+        "retainedMicroUsd": 0,
+        "recordedCalls": 1
+      },
+      {
+        "run": "independent visual critique",
+        "estimatedMicroUsd": 13796,
+        "retainedMicroUsd": 0,
+        "recordedCalls": 1
+      }
+    ]
+  },
+  "cloudflareDirectBenchmark": {
+    "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    "successfulCadPrograms": 0,
+    "reportedNeurons": [
+      173.29452514648438,
+      104.33486938476562
+    ]
+  },
+  "cases": [
+    {
+      "id": "01",
+      "title": "Wrap Skirt with Curved Hem",
+      "family": "clothing",
+      "requestedModality": "text",
+      "attempts": [
+        {
+          "run": "corpus-openai",
+          "provider": "openai",
+          "snapshot": "Initial CAD program with completeness review",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "76 cm finished waist adjustable by overlap — The 600 mm and 390 mm waistband joins give attachment lengths, not a finished waist measurement. No overlap position or adjustment range is defined. A-line shaping and 62 cm-to-52 cm hem sweep — The panel envelopes do not establish A-line contours or finished lengths at center back and both front corners. No shaped hemline or allowance for the 1 cm double-turn hem is shown. 3 cm finished self-fabric waistband — The main-fabric band pieces are 60 mm wide, but their names alone do not establish a 30 mm finished band. No fold or attachment allowances a"
+          ],
+          "latencyMs": 84536,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "02",
+      "title": "Fully Lined Waistcoat",
+      "family": "clothing",
+      "requestedModality": "sketch",
+      "attempts": [
+        {
+          "run": "corpus-anthropic",
+          "provider": "anthropic",
+          "snapshot": "Original schema and reference sizing",
+          "result": "error",
+          "http": 429,
+          "reason": "Anthropic reached its rate or billing limit. Your draft was kept.",
+          "latencyMs": 7166,
+          "referenceCount": 0,
+          "cutFiles": false
+        },
+        {
+          "run": "corpus-anthropic-packed",
+          "provider": "anthropic",
+          "snapshot": "Packed Claude program on the release candidate",
+          "result": "error",
+          "http": 502,
+          "reason": "The model returned an incomplete design. Try a smaller change or use the component studio.",
+          "latencyMs": 59063,
+          "referenceCount": 0,
+          "cutFiles": false
+        },
+        {
+          "run": "reproducer",
+          "provider": "openai",
+          "snapshot": "Actual browser measurement locks in the evaluator",
+          "result": "question",
+          "http": 200,
+          "reason": [
+            "I’ll use a custom CAD pattern for the lined V-neck waistcoat, with interfaced button fronts, two working welt pockets, and a lining-fabric back with a buckle strap. The 1000 mm finished chest sets the garment size, but not the wearing ease. Should I draft from fitting block A, block B, or the wearer’s measurements?"
+          ],
+          "latencyMs": 6355,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "question",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "03",
+      "title": "Pleated Pinafore Dress",
+      "family": "clothing",
+      "requestedModality": "multi-view",
+      "attempts": [
+        {
+          "run": "corpus-openai",
+          "provider": "openai",
+          "snapshot": "Initial CAD program with completeness review",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Custom · Physical cut instances form the declared finished item(s) (2 vs 1 assemblies)"
+          ],
+          "latencyMs": 105239,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "04",
+      "title": "Raglan Quilted Vest",
+      "family": "clothing",
+      "requestedModality": "photo",
+      "attempts": [
+        {
+          "run": "corpus-anthropic",
+          "provider": "anthropic",
+          "snapshot": "Original schema and reference sizing",
+          "result": "error",
+          "http": 400,
+          "reason": "Use a valid JPEG reference or assembly view up to 512 pixels wide and high.",
+          "latencyMs": 890,
+          "referenceCount": 1,
+          "cutFiles": false
+        },
+        {
+          "run": "corpus-anthropic-packed",
+          "provider": "anthropic",
+          "snapshot": "Packed Claude program on the release candidate",
+          "result": "error",
+          "http": 502,
+          "reason": "The model returned an incomplete design. Try a smaller change or use the component studio.",
+          "latencyMs": 35056,
+          "referenceCount": 1,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "error",
+      "identifiedModes": [
+        "reference plus text"
+      ]
+    },
+    {
+      "id": "05",
+      "title": "Bias-Cut Slip Skirt",
+      "family": "clothing",
+      "requestedModality": "text",
+      "attempts": [
+        {
+          "run": "corpus-openai",
+          "provider": "openai",
+          "snapshot": "Initial CAD program with completeness review",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Bias grainlines and suitable fabric — Neither panel has a grainline marking for a bias cut, and the material is listed only as “Main,” with no rayon or satin specification. Center-back seam and French-seam allowances — The two panels have generic seam matches, but no matched edges are identified as the center-back seam and no French-seam allowances are documented. 72 cm elastic waist with 2 cm pull-on casing — No casing extension or separate casing, elastic, or insertion access is documented. The draft does not establish a 72 cm finished waist or enough stretch to pull the skirt over the hips."
+          ],
+          "latencyMs": 80605,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "06",
+      "title": "Kimono-Sleeve Jacket with Patch Pockets",
+      "family": "clothing",
+      "requestedModality": "sketch",
+      "attempts": [
+        {
+          "run": "corpus-anthropic",
+          "provider": "anthropic",
+          "snapshot": "Original schema and reference sizing",
+          "result": "error",
+          "http": 429,
+          "reason": "Anthropic reached its rate or billing limit. Your draft was kept.",
+          "latencyMs": 6844,
+          "referenceCount": 0,
+          "cutFiles": false
+        },
+        {
+          "run": "corpus-anthropic-packed",
+          "provider": "anthropic",
+          "snapshot": "Packed Claude program on the release candidate",
+          "result": "error",
+          "http": 502,
+          "reason": "Anthropic could not complete this request. Your draft was kept.",
+          "latencyMs": 50412,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "error",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "07",
+      "title": "Sitting Fox with Posable Tail",
+      "family": "animal plush",
+      "requestedModality": "multi-view",
+      "attempts": [
+        {
+          "run": "corpus-openai",
+          "provider": "openai",
+          "snapshot": "Initial CAD program with completeness review",
+          "result": "question",
+          "http": 200,
+          "reason": "I’d draft this in CAD with a gusseted snout and separate head, body, ears, limbs, and tail panels, shown in front, side, and back views. One detail to resolve first: buttons and wire are hard parts, even inside a casing. Should I prioritize an all-soft plush with thread-pivot arms and a sewn-in tail curve, or keep the button joints and poseable wire tail for display?",
+          "latencyMs": 6033,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "question",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "08",
+      "title": "Long Dachshund with Segmented Body",
+      "family": "animal plush",
+      "requestedModality": "text",
+      "attempts": [
+        {
+          "run": "corpus-anthropic",
+          "provider": "anthropic",
+          "snapshot": "Original schema and reference sizing",
+          "result": "error",
+          "http": 502,
+          "reason": "Anthropic could not complete this request. Your draft was kept.",
+          "latencyMs": 4731,
+          "referenceCount": 0,
+          "cutFiles": false
+        },
+        {
+          "run": "corpus-anthropic-packed",
+          "provider": "anthropic",
+          "snapshot": "Packed Claude program on the release candidate",
+          "result": "error",
+          "http": 429,
+          "reason": "Anthropic reached its rate or billing limit. Your draft was kept.",
+          "latencyMs": 21482,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "error",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "09",
+      "title": "Hedgehog with Quilted Spines",
+      "family": "animal plush",
+      "requestedModality": "photo",
+      "attempts": [
+        {
+          "run": "corpus-openai",
+          "provider": "openai",
+          "snapshot": "Initial CAD program with completeness review",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "footA needs a seam at least 62 mm long for a usable turning opening."
+          ],
+          "latencyMs": 105499,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "10",
+      "title": "Elephant with Lined Ears and Curved Trunk",
+      "family": "animal plush",
+      "requestedModality": "sketch",
+      "attempts": [
+        {
+          "run": "remaining-openai-a",
+          "provider": "openai",
+          "snapshot": "Spatially checked compiler with packed-provider updates",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "trunk needs a seam at least 62 mm long for a usable turning opening."
+          ],
+          "latencyMs": 71767,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "11",
+      "title": "Rabbit with Zip Pocket Belly",
+      "family": "animal plush",
+      "requestedModality": "multi-view",
+      "attempts": [
+        {
+          "run": "corpus-openai",
+          "provider": "openai",
+          "snapshot": "Initial CAD program with completeness review",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Custom · Physical cut instances form the declared finished item(s) (3 vs 1 assemblies)"
+          ],
+          "latencyMs": 81773,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "12",
+      "title": "Jointed Teddy Bear",
+      "family": "animal plush",
+      "requestedModality": "text",
+      "attempts": [
+        {
+          "run": "remaining-openai-a",
+          "provider": "openai",
+          "snapshot": "Spatially checked compiler with packed-provider updates",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "I can plan the 320 mm bear’s sewn pieces, but the pattern engine can’t specify the concealed pivot joints needed to keep the limbs rotating. I wouldn’t substitute fixed seams. The supported pieces include a separate head, torso, arms and legs in short-pile mohair-look fabric, a 60 mm muzzle with a satin-stitched nose, 50 mm round ears, felt foot pads and firm polyester fiberfill."
+          ],
+          "latencyMs": 5839,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "13",
+      "title": "Four-Winged Dragonfly Dragon",
+      "family": "imaginary creature",
+      "requestedModality": "multi-view",
+      "attempts": [
+        {
+          "run": "corpus-openai",
+          "provider": "openai",
+          "snapshot": "Initial CAD program with completeness review",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Left round eye appliqué needs to fit entirely inside Broad rounded dragon head with at least 4 mm of clearance to its stitch line."
+          ],
+          "latencyMs": 137936,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "14",
+      "title": "Cloud Spirit with Dangling Rain Tails",
+      "family": "imaginary creature",
+      "requestedModality": "sketch",
+      "attempts": [
+        {
+          "run": "remaining-openai-a",
+          "provider": "openai",
+          "snapshot": "Spatially checked compiler with packed-provider updates",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "cloud has an incompatible depth for its construction."
+          ],
+          "latencyMs": 68528,
+          "referenceCount": 1,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "reference plus text"
+      ]
+    },
+    {
+      "id": "15",
+      "title": "Moss Troll with Removable Cape",
+      "family": "imaginary creature",
+      "requestedModality": "text",
+      "attempts": [
+        {
+          "run": "corpus-openai",
+          "provider": "openai",
+          "snapshot": "Initial CAD program with completeness review",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Place each topstitched sheet on one existing face with a different host."
+          ],
+          "latencyMs": 84968,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "16",
+      "title": "Sea Serpent with Spine Fins",
+      "family": "imaginary creature",
+      "requestedModality": "photo",
+      "attempts": [
+        {
+          "run": "remaining-openai-a",
+          "provider": "openai",
+          "snapshot": "Spatially checked compiler with packed-provider updates",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Give finA an open root at least 18 mm wide with 12 mm of host seam beyond both ends."
+          ],
+          "latencyMs": 122776,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "17",
+      "title": "Winged Cat Griffin",
+      "family": "imaginary creature",
+      "requestedModality": "multi-view",
+      "attempts": [
+        {
+          "run": "corpus-openai",
+          "provider": "openai",
+          "snapshot": "Initial CAD program with completeness review",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Left lion haunch and 60 mm paw: A cutting edge collapses at this allowance. Reduce the allowance or widen the curve."
+          ],
+          "latencyMs": 132567,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "18",
+      "title": "Mushroom Sprite with Detachable Cap",
+      "family": "imaginary creature",
+      "requestedModality": "text",
+      "attempts": [
+        {
+          "run": "remaining-openai-a",
+          "provider": "openai",
+          "snapshot": "Spatially checked compiler with packed-provider updates",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "The assembled width is 188.00 mm. Adjust the actual geometry or placement to keep the confirmed 20 mm."
+          ],
+          "latencyMs": 109728,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "19",
+      "title": "Zippered Crossbody Pouch with Gusset",
+      "family": "bag",
+      "requestedModality": "text",
+      "attempts": [
+        {
+          "run": "corpus-openai",
+          "provider": "openai",
+          "snapshot": "Initial CAD program with completeness review",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Custom · Physical cut instances form the declared finished item(s) (3 vs 1 assemblies)"
+          ],
+          "latencyMs": 101512,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "20",
+      "title": "Drawstring Backpack with Zip Pocket",
+      "family": "bag",
+      "requestedModality": "sketch",
+      "attempts": [
+        {
+          "run": "remaining-openai-a",
+          "provider": "openai",
+          "snapshot": "Spatially checked compiler with packed-provider updates",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Custom · Physical cut instances form the declared finished item(s) (5 vs 1 assemblies)"
+          ],
+          "latencyMs": 74754,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "21",
+      "title": "Boxy Tote with Flap",
+      "family": "bag",
+      "requestedModality": "photo",
+      "attempts": [
+        {
+          "run": "corpus-openai",
+          "provider": "openai",
+          "snapshot": "Initial CAD program with completeness review",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Custom · Physical cut instances form the declared finished item(s) (3 vs 1 assemblies)"
+          ],
+          "latencyMs": 102475,
+          "referenceCount": 1,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "reference plus text"
+      ]
+    },
+    {
+      "id": "22",
+      "title": "Roll-Top Dry Bag with Folding Closure",
+      "family": "bag",
+      "requestedModality": "multi-view",
+      "attempts": [
+        {
+          "run": "remaining-openai-a",
+          "provider": "openai",
+          "snapshot": "Spatially checked compiler with packed-provider updates",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "The proposed body is narrower than the interpreted brief. Its width must be at least 0.95 times its height."
+          ],
+          "latencyMs": 45943,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "23",
+      "title": "Convertible Waist Bag with Divided Compartments",
+      "family": "bag",
+      "requestedModality": "text",
+      "attempts": [
+        {
+          "run": "corpus-openai",
+          "provider": "openai",
+          "snapshot": "Initial CAD program with completeness review",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Lining — All six pieces are designated Main. No lining pieces or seams attaching a lining are drafted. Two compartments with an internal divider — Only the outer shell is drafted. There is no divider geometry or attachment to separate the main and front compartments. 24 cm main zipper and 18 cm front zipper — The openings and closures lists are empty. The top panel name mentions zipper banks, but no measured banks or registered openings provide access to either compartment. 3.8 cm webbing belt adjustable from 70 to 120 cm with a side-release buckle — No webbing, buckle, belt attachment points,"
+          ],
+          "latencyMs": 70309,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "24",
+      "title": "Pleated Bucket Bag with Base Insert",
+      "family": "bag",
+      "requestedModality": "sketch",
+      "attempts": [
+        {
+          "run": "remaining-openai-a",
+          "provider": "openai",
+          "snapshot": "Spatially checked compiler with packed-provider updates",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "The assembled height is 1240.00 mm. Adjust the actual geometry or placement to keep the confirmed 220 mm."
+          ],
+          "latencyMs": 72108,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "25",
+      "title": "Floor Cushion with Piped Edge and Handle",
+      "family": "furniture",
+      "requestedModality": "text",
+      "attempts": [
+        {
+          "run": "corpus-openai",
+          "provider": "openai",
+          "snapshot": "Initial CAD program with completeness review",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Custom · Physical cut instances form the declared finished item(s) (4 vs 1 assemblies)"
+          ],
+          "latencyMs": 66244,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "26",
+      "title": "Slipcover for Stool with Skirted Hem",
+      "family": "furniture",
+      "requestedModality": "sketch",
+      "attempts": [
+        {
+          "run": "remaining-openai-a",
+          "provider": "openai",
+          "snapshot": "Spatially checked compiler with packed-provider updates",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "The assembled height is 575.00 mm. Adjust the actual geometry or placement to keep the confirmed 250 mm."
+          ],
+          "latencyMs": 61154,
+          "referenceCount": 1,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "reference plus text"
+      ]
+    },
+    {
+      "id": "27",
+      "title": "Tufted Bench Cushion",
+      "family": "furniture",
+      "requestedModality": "photo",
+      "attempts": [
+        {
+          "run": "corpus-openai",
+          "provider": "openai",
+          "snapshot": "Initial CAD program with completeness review",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Custom · Physical cut instances form the declared finished item(s) (4 vs 1 assemblies)"
+          ],
+          "latencyMs": 70910,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "28",
+      "title": "Folding Camp Footstool Cover with Pockets",
+      "family": "furniture",
+      "requestedModality": "multi-view",
+      "attempts": [
+        {
+          "run": "remaining-openai-a",
+          "provider": "openai",
+          "snapshot": "Spatially checked compiler with packed-provider updates",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Two 30 mm folded sleeves for 20 mm dowels — Each short end has a separate 35 mm return with a 10 mm hem and only one registered joining seam. No fold or second attachment line forms a 30 mm sleeve, and no dowel entry is registered. Top, side, and underside views — The evidence contains flat piece outlines and placement data, but no assembled top, side, or underside views. Heavy canvas — The fabric is specified only as canvas; no weight or grade establishes that it is heavy canvas."
+          ],
+          "latencyMs": 68113,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "29",
+      "title": "Roman Shade with Cord Rings",
+      "family": "furniture",
+      "requestedModality": "text",
+      "attempts": [
+        {
+          "run": "corpus-openai",
+          "provider": "openai",
+          "snapshot": "Initial CAD program with completeness review",
+          "result": "question",
+          "http": 200,
+          "reason": "Which spacing should I prioritize for your 800 × 1200 mm shade? Four pocket rows alone can’t give 150 mm fold spacing throughout the drop, and three horizontal ring rows can’t sit on all four pockets. I’d put the lift points on the same rows as the pockets, with three across each row. For safety, I recommend a compatible cordless lift system instead of an exposed cord lock.",
+          "latencyMs": 6035,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "question",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "30",
+      "title": "Bean Bag Chair Outer Cover",
+      "family": "furniture",
+      "requestedModality": "sketch",
+      "attempts": [
+        {
+          "run": "remaining-openai-a",
+          "provider": "openai",
+          "snapshot": "Spatially checked compiler with packed-provider updates",
+          "result": "question",
+          "http": 200,
+          "reason": [
+            "Which dimension should stay fixed: the 650 mm panel-base width or the 700 mm round base diameter? Six 650 mm bottom seam edges total 3,900 mm, but a 700 mm circle has a circumference of about 2,199 mm. To keep the 700 mm base, I’d draft each panel’s bottom seam edge at about 367 mm before adding seam allowances. Either way, the height stays locked at 1,000 mm."
+          ],
+          "latencyMs": 5659,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "question",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "31",
+      "title": "Wire-edged fairy wings with harness straps",
+      "family": "costume",
+      "requestedModality": "sketch",
+      "attempts": [
+        {
+          "run": "corpus-openai",
+          "provider": "openai",
+          "snapshot": "Initial CAD program with completeness review",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Custom · Physical cut instances form the declared finished item(s) (6 vs 1 assemblies)"
+          ],
+          "latencyMs": 106251,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "32",
+      "title": "Pirate captain waistcoat, lined",
+      "family": "costume",
+      "requestedModality": "text",
+      "attempts": [
+        {
+          "run": "remaining-openai-a",
+          "provider": "openai",
+          "snapshot": "Spatially checked compiler with packed-provider updates",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "No cut edge sfR.e8. Use an existing cut piece identifier and its edge."
+          ],
+          "latencyMs": 124836,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "33",
+      "title": "Segmented dragon tail with belt",
+      "family": "costume",
+      "requestedModality": "multi-view",
+      "attempts": [
+        {
+          "run": "corpus-openai",
+          "provider": "openai",
+          "snapshot": "Initial CAD program with completeness review",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Separate rounded spade tip: A cutting edge collapses at this allowance. Reduce the allowance or widen the curve."
+          ],
+          "latencyMs": 113522,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "34",
+      "title": "Jester collar with eight points",
+      "family": "costume",
+      "requestedModality": "text",
+      "attempts": [
+        {
+          "run": "remaining-openai-a",
+          "provider": "openai",
+          "snapshot": "Spatially checked compiler with packed-provider updates",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "1.5 in stand-free neckline band — The neckline measures 609.63 mm, consistent with 24 in, but there is no separate band piece or integral geometry for a 38.1 mm finished band. Center-back hook-and-bar closure — The closure list is empty, and the only registered opening is the 80 mm turning gap. No hook, bar, or placement marks are specified. Eight 20 mm bells on 2 in cords, secured with bar tacks — The notions list includes only thread. No bells, 50.8 mm cords, or bar-tack attachment details are recorded at the eight tips. Interfaced outer layer — Both outer halves have main-fabric cuts, but n"
+          ],
+          "latencyMs": 124665,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "35",
+      "title": "Knight surcoat with side lacing",
+      "family": "costume",
+      "requestedModality": "photo",
+      "attempts": [
+        {
+          "run": "corpus-openai",
+          "provider": "openai",
+          "snapshot": "Initial CAD program with completeness review",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Front body: A turned hem needs a distinct side seam at its end."
+          ],
+          "latencyMs": 74679,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "36",
+      "title": "Domed mushroom cap hat",
+      "family": "costume",
+      "requestedModality": "sketch",
+      "attempts": [
+        {
+          "run": "remaining-openai-b",
+          "provider": "openai",
+          "snapshot": "Spatially checked compiler with packed-provider updates",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "cap has an incompatible depth for its construction."
+          ],
+          "latencyMs": 109909,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "37",
+      "title": "Lined zip crossbody bag with gusset",
+      "family": "accessory",
+      "requestedModality": "text",
+      "attempts": [
+        {
+          "run": "corpus-openai",
+          "provider": "openai",
+          "snapshot": "Initial CAD program with completeness review",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Finished interior slip pocket outline needs to fit entirely inside Front lining and slip pocket host with at least 4 mm of clearance to its stitch line."
+          ],
+          "latencyMs": 107260,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "38",
+      "title": "Reversible bucket hat",
+      "family": "accessory",
+      "requestedModality": "sketch",
+      "attempts": [
+        {
+          "run": "remaining-openai-b",
+          "provider": "openai",
+          "snapshot": "Spatially checked compiler with packed-provider updates",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Custom · Physical cut instances form the declared finished item(s) (4 vs 1 assemblies)"
+          ],
+          "latencyMs": 133395,
+          "referenceCount": 1,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "reference plus text"
+      ]
+    },
+    {
+      "id": "39",
+      "title": "Magnetic envelope clutch",
+      "family": "accessory",
+      "requestedModality": "multi-view",
+      "attempts": [
+        {
+          "run": "corpus-openai",
+          "provider": "openai",
+          "snapshot": "Initial CAD program with completeness review",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Interior slip pocket needs to fit entirely inside Front lining with at least 4 mm of clearance to its stitch line."
+          ],
+          "latencyMs": 88119,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "40",
+      "title": "Fold-over key wallet with card slots",
+      "family": "accessory",
+      "requestedModality": "photo",
+      "attempts": [
+        {
+          "run": "remaining-openai-b",
+          "provider": "openai",
+          "snapshot": "Spatially checked compiler with packed-provider updates",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Two 3-inch card slots formed by folding the lining — The draft provides one flat insert, one 76.2 mm access opening, and one patch pocket. It has no unfolded lining geometry or fold marks to create a second slot. Snap closure — No snap hardware or mating placement marks are specified, and the closures list is empty. Key hook plate on the half opposite the card slots — No key hook plate, mounting marks, or attachment is drafted. 1/4-inch perimeter topstitching — The body-to-lining seams do not specify a perimeter topstitch path 6.35 mm from the finished edge. The fleece inset is not a stitch li"
+          ],
+          "latencyMs": 61331,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "41",
+      "title": "Structured zip glasses case",
+      "family": "accessory",
+      "requestedModality": "text",
+      "attempts": [
+        {
+          "run": "corpus-openai",
+          "provider": "openai",
+          "snapshot": "Initial CAD program with completeness review",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Custom · Physical cut instances form the declared finished item(s) (3 vs 1 assemblies)"
+          ],
+          "latencyMs": 99470,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "42",
+      "title": "Curved-zip belt bag",
+      "family": "accessory",
+      "requestedModality": "sketch",
+      "attempts": [
+        {
+          "run": "remaining-openai-b",
+          "provider": "openai",
+          "snapshot": "Spatially checked compiler with packed-provider updates",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Custom · Physical cut instances form the declared finished item(s) (2 vs 1 assemblies)"
+          ],
+          "latencyMs": 61791,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "43",
+      "title": "Lined Roman shade",
+      "family": "home goods",
+      "requestedModality": "text",
+      "attempts": [
+        {
+          "run": "corpus-openai",
+          "provider": "openai",
+          "snapshot": "Initial CAD program with completeness review",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Place each topstitched sheet on one existing face with a different host."
+          ],
+          "latencyMs": 77843,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "44",
+      "title": "Piped bolster cushion cover",
+      "family": "home goods",
+      "requestedModality": "multi-view",
+      "attempts": [
+        {
+          "run": "remaining-openai-b",
+          "provider": "openai",
+          "snapshot": "Spatially checked compiler with packed-provider updates",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "e4 needs two, four, or six coordinates."
+          ],
+          "latencyMs": 43795,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "45",
+      "title": "Quilted table runner with mitered ends",
+      "family": "home goods",
+      "requestedModality": "sketch",
+      "attempts": [
+        {
+          "run": "corpus-openai",
+          "provider": "openai",
+          "snapshot": "Initial CAD program with completeness review",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Custom · Physical cut instances form the declared finished item(s) (3 vs 1 assemblies)"
+          ],
+          "latencyMs": 49022,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "46",
+      "title": "Cylinder pouf cover with handle",
+      "family": "home goods",
+      "requestedModality": "photo",
+      "attempts": [
+        {
+          "run": "remaining-openai-b",
+          "provider": "openai",
+          "snapshot": "Spatially checked compiler with packed-provider updates",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Custom · Physical cut instances form the declared finished item(s) (2 vs 1 assemblies)"
+          ],
+          "latencyMs": 45765,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "47",
+      "title": "Mitered linen napkin set",
+      "family": "home goods",
+      "requestedModality": "text",
+      "attempts": [
+        {
+          "run": "corpus-openai",
+          "provider": "openai",
+          "snapshot": "Initial CAD program with completeness review",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Custom · Physical cut instances form the declared finished item(s) (4 vs 1 assemblies)"
+          ],
+          "latencyMs": 62733,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "48",
+      "title": "Twin duvet cover with button closure",
+      "family": "home goods",
+      "requestedModality": "sketch",
+      "attempts": [
+        {
+          "run": "remaining-openai-b",
+          "provider": "openai",
+          "snapshot": "Spatially checked compiler with packed-provider updates",
+          "result": "question",
+          "http": 200,
+          "reason": [
+            "Which width should be locked at 762 mm (30 in)? That matches the bottom button placket in your reference, but the finished cover is specified as 1727.2 × 2235.2 mm (68 × 88 in)."
+          ],
+          "latencyMs": 5018,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "question",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "49",
+      "title": "Roll-top stuff sack with cord lock",
+      "family": "outdoor equipment",
+      "requestedModality": "text",
+      "attempts": [
+        {
+          "run": "corpus-openai",
+          "provider": "openai",
+          "snapshot": "Initial CAD program with completeness review",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "26 × 17 in body cut piece — The wall is drafted at 638.54 × 406.4 mm (25.14 × 16 in), not the requested 660.4 × 431.8 mm. The 16 in envelope height does not establish the finished height after sewing and closing. 4 in roll-top — No 101.6 mm roll-top section or top opening is registered, and the wall draft does not identify any material reserved for rolling. Drawcord and cord lock — No drawcord channel or exit is drafted, and neither the drawcord nor the cord lock is listed in the notions. Lower-side webbing loop — No webbing loop, cut length, or lower-side attachment location is specified. Fla"
+          ],
+          "latencyMs": 62491,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "50",
+      "title": "Mummy-shaped sleeping bag liner",
+      "family": "outdoor equipment",
+      "requestedModality": "multi-view",
+      "attempts": [
+        {
+          "run": "remaining-openai-b",
+          "provider": "openai",
+          "snapshot": "Spatially checked compiler with packed-provider updates",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Full-length upper panel: A cutting edge collapses at this allowance. Reduce the allowance or widen the curve."
+          ],
+          "latencyMs": 67165,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "51",
+      "title": "Triangular bike frame bag with zipper",
+      "family": "outdoor equipment",
+      "requestedModality": "sketch",
+      "attempts": [
+        {
+          "run": "corpus-openai",
+          "provider": "openai",
+          "snapshot": "Initial CAD program with completeness review",
+          "result": "error",
+          "http": 429,
+          "reason": "The owner trial has reached its available budget or call limit.",
+          "latencyMs": 55684,
+          "referenceCount": 1,
+          "cutFiles": false
+        },
+        {
+          "run": "odd-provider-retest",
+          "provider": "openai",
+          "snapshot": "Retry of the earlier provider and rate errors using corrected intake",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "The stitch rails right.e1 and top.e3 are 50.9 mm apart in the assembled pose. Align their planes, rotation and seam direction."
+          ],
+          "latencyMs": 73283,
+          "referenceCount": 1,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "reference plus text"
+      ]
+    },
+    {
+      "id": "52",
+      "title": "Insulated pot cozy with lid",
+      "family": "outdoor equipment",
+      "requestedModality": "photo",
+      "attempts": [
+        {
+          "run": "remaining-openai-b",
+          "provider": "openai",
+          "snapshot": "Spatially checked compiler with packed-provider updates",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "7 in finished body diameter — The 678.35 mm flat band has no marked closure overlap or finished wrap line to establish the 558.6 mm circumference of a 7 in cylinder. 1/2 in reflective batting layer — No reflective batting material or cut geometry is specified for the body or lid. The 12.7 mm lid sidewall establishes depth, not an insulation layer. Hook-and-loop flap closure — The flap outline is drafted, but there are no hook-and-loop notions, closure entries, or mating placement marks. 3 in pull tab — No 76.2 mm pull tab piece or notion is listed, and no attachment location is marked. Specifi"
+          ],
+          "latencyMs": 62826,
+          "referenceCount": 1,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "reference plus text"
+      ]
+    },
+    {
+      "id": "53",
+      "title": "Tent hanging gear organizer",
+      "family": "outdoor equipment",
+      "requestedModality": "text",
+      "attempts": [
+        {
+          "run": "corpus-openai",
+          "provider": "openai",
+          "snapshot": "Initial CAD program with completeness review",
+          "result": "error",
+          "http": 429,
+          "reason": "The owner trial has reached its available budget or call limit.",
+          "latencyMs": 29145,
+          "referenceCount": 0,
+          "cutFiles": false
+        },
+        {
+          "run": "odd-provider-retest",
+          "provider": "openai",
+          "snapshot": "Retry of the earlier provider and rate errors using corrected intake",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Finished pocket dimensions — Mesh A–C are drafted at 171.8 × 165 mm instead of 177.8 × 203.2 mm (7 × 8 in). Mesh D–E are 347.6 × 105 mm instead of 355.6 × 152.4 mm (14 × 6 in). Pocket top-corner bar tacks — All five pockets have side and bottom attachment seams, but none has bar-tack marks at either top corner. Nylon face, ripstop nylon backing, and mesh pocket materials — The fabric field specifies canvas. The pieces use generic Main, Lining, and Contrast assignments; the requested materials appear only in piece names. Folded webbing hang loops at the specified spacing — The 25.4 mm blanks ar"
+          ],
+          "latencyMs": 84951,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "54",
+      "title": "Roll-top map case with clear window",
+      "family": "outdoor equipment",
+      "requestedModality": "sketch",
+      "attempts": [
+        {
+          "run": "remaining-openai-b",
+          "provider": "openai",
+          "snapshot": "Spatially checked compiler with packed-provider updates",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "No cut edge header.e8. Use an existing cut piece identifier and its edge."
+          ],
+          "latencyMs": 105913,
+          "referenceCount": 1,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "reference plus text"
+      ]
+    },
+    {
+      "id": "55",
+      "title": "Convertible backpack-tote",
+      "family": "hybrid",
+      "requestedModality": "multi-view",
+      "attempts": [
+        {
+          "run": "corpus-openai",
+          "provider": "openai",
+          "snapshot": "Initial CAD program with completeness review",
+          "result": "error",
+          "http": 429,
+          "reason": "The owner trial has reached its available budget or call limit.",
+          "latencyMs": 4,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "error",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "56",
+      "title": "Pet bed that folds into a carrier bag",
+      "family": "hybrid",
+      "requestedModality": "text",
+      "attempts": [],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unattempted",
+      "identifiedModes": []
+    },
+    {
+      "id": "57",
+      "title": "Travel pillow tote",
+      "family": "hybrid",
+      "requestedModality": "photo",
+      "attempts": [
+        {
+          "run": "corpus-openai",
+          "provider": "openai",
+          "snapshot": "Initial CAD program with completeness review",
+          "result": "error",
+          "http": 429,
+          "reason": "The owner trial has reached its available budget or call limit.",
+          "latencyMs": 3,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "error",
+      "identifiedModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "58",
+      "title": "Apron with removable tool pouch",
+      "family": "hybrid",
+      "requestedModality": "sketch",
+      "attempts": [],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unattempted",
+      "identifiedModes": []
+    },
+    {
+      "id": "59",
+      "title": "Hooded cape that becomes a picnic blanket",
+      "family": "hybrid",
+      "requestedModality": "multi-view",
+      "attempts": [
+        {
+          "run": "corpus-openai",
+          "provider": "openai",
+          "snapshot": "Initial CAD program with completeness review",
+          "result": "error",
+          "http": 429,
+          "reason": "The owner trial has reached its available budget or call limit.",
+          "latencyMs": 7,
+          "referenceCount": 1,
+          "cutFiles": false
+        }
+      ],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "error",
+      "identifiedModes": [
+        "reference plus text"
+      ]
+    },
+    {
+      "id": "60",
+      "title": "Lamp shade with storage pouch",
+      "family": "hybrid",
+      "requestedModality": "text",
+      "attempts": [],
+      "completeIndependentlyReviewed": false,
+      "lastOutcome": "unattempted",
+      "identifiedModes": []
+    }
+  ]
+}

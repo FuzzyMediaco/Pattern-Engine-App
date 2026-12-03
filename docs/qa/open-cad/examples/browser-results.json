@@ -1,0 +1,38 @@
+[
+  {
+    "case": "model-original",
+    "viewport": 1440,
+    "theme": "light",
+    "browser": "chromium",
+    "printPages": {
+      "a4": 9
+    }
+  },
+  {
+    "case": "model-revision",
+    "viewport": 1440,
+    "theme": "light",
+    "browser": "chromium",
+    "printPages": {
+      "a4": 7
+    }
+  },
+  {
+    "case": "model-original",
+    "viewport": 390,
+    "theme": "dark",
+    "browser": "chromium",
+    "printPages": {
+      "a4": 9
+    }
+  },
+  {
+    "case": "branch",
+    "viewport": 390,
+    "theme": "light",
+    "browser": "firefox",
+    "printPages": {
+      "a4": 7
+    }
+  }
+]
