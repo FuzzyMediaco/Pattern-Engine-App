@@ -97,7 +97,7 @@ with sync_playwright() as engine:
     dialog=page.get_by_role('dialog')
     expect(dialog.get_by_text('Subscription checkout is currently unavailable.')).to_be_visible()
     expect(dialog.get_by_role('button',name='Choose Claude Maker')).to_be_disabled()
-    dialog.get_by_role('button',name='OpenAI',exact=True).click()
+    dialog.get_by_role('combobox',name='Plan provider',exact=True).select_option('openai')
     expect(dialog.get_by_text('OpenAI Pro',exact=True)).to_be_visible()
     expect(dialog.get_by_text('$79.99',exact=True)).to_be_visible()
     expect(dialog.get_by_role('button',name='Owner dashboard')).to_have_count(0)

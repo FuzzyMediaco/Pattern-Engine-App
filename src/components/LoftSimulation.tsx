@@ -1,3 +1,5 @@
+import { ArrowLeft, Pause, Play } from 'lucide-react';
+import { IconButton } from './StudioControls';
 import { useEffect, useRef, useMemo, useState } from 'react';
 import type { UniversalPatternBundle } from '../types/pattern';
 import type { solveFabric } from '../local/developable/cloth';
@@ -101,7 +103,7 @@ export function LoftSimulation({pattern,onClose}:{pattern:UniversalPatternBundle
         <h3 className="font-display text-base font-semibold text-ink">Fabric study</h3>
         <p className="text-xs text-muted">{mesh.filled?'Loose filling and floor contact':'Hangs from the upper seam'} · Approximate simulation</p>
       </div>
-      <button type="button" className={key} onClick={onClose}>Back to assembly</button>
+      <IconButton label="Back to assembly" onClick={onClose}><ArrowLeft aria-hidden /></IconButton>
     </div>
     <canvas ref={canvas} className="min-h-44 w-full flex-1" aria-label="Simulated stitched fabric shell" />
     <p aria-live="polite" className="pb-1 text-xs text-muted">
@@ -113,9 +115,9 @@ export function LoftSimulation({pattern,onClose}:{pattern:UniversalPatternBundle
           <option value="supple">Supple</option><option value="woven">Medium woven</option><option value="firm">Firm</option>
         </select>
       </label>
-      <button className={key} type="button" disabled={!result} onClick={()=>{setFrame(0);setPlaying(!playing);}}>
-        {playing?'Pause':'Play drape'}
-      </button>
+      <IconButton label={playing ? 'Pause' : 'Play drape'} disabled={!result} onClick={()=>{if (!playing) setFrame(0);setPlaying(!playing);}}>
+        {playing ? <Pause aria-hidden /> : <Play aria-hidden />}
+      </IconButton>
       <label className="block text-xs">Time <input className="block min-h-11" type="range" min="0" max={result?result.frames.length-1:0}
         value={frame} onChange={e=>{setPlaying(false);setFrame(Number(e.target.value));}} /></label>
       <label className="block text-xs">Rotate <input className="block min-h-11" type="range" min="-3.14" max="3.14" step=".03"

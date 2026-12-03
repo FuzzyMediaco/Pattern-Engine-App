@@ -155,7 +155,7 @@ input[type="range"].mauve-slider {
 .measure-help p {font-size:.8125rem;color:var(--mauve-muted);font-weight:450}
 .measure-drawing {flex:none;width:56px;height:68px}
 .measurement-caution {padding:8px;color:var(--mauve-urgent);background:var(--mauve-soft);font-size:.875rem}
-.measurement-caution button {text-decoration:underline;text-underline-offset:2px;display:block}
+.measurement-caution > span {margin-inline-start:8px}
 .drafting-grid {background-color:var(--mauve-tinted);background-image:linear-gradient(to right,var(--mauve-grid) 1px,transparent 1px),linear-gradient(to bottom,var(--mauve-grid) 1px,transparent 1px);background-size:24px 24px}
 .pattern-paper {background:white;color:#271c24;box-shadow:0 2px 15px #271c2417}
 .studio-app .ink-on-paper {background:#fff;color:#271c24}

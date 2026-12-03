@@ -93,6 +93,29 @@ export function packPatternPieces(pieces: PatternPiece[], maxSheetWidthMm = 806)
   return { slots, totalWidthMm: Math.ceil(right + gap), totalHeightMm: Math.ceil(y + rowHeight + gap) };
 }
 
+function locatePatternTiles<T extends LayoutSlot>(layout: {
+  slots: T[]; totalWidthMm: number; totalHeightMm: number;
+}, format: PaperFormat, headerWidth: number) {
+  const { tileWidth, tileHeight } = paperTileLayout(format);
+  const { rows, cols } = tileCounts(layout.totalWidthMm, layout.totalHeightMm, format);
+  const tiles = [];
+  for (let row = 0; row < rows; row++) for (let col = 0; col < cols; col++) {
+    const left = col * (tileWidth - overlap), top = row * (tileHeight - overlap);
+    const visible = layout.slots.filter(({ bounds }) => bounds.left < left + tileWidth &&
+      bounds.right > left && bounds.top < top + tileHeight && bounds.bottom > top);
+    const hasHeader = top < 126 && left < headerWidth;
+    if (hasHeader || visible.length) {
+      tiles.push({ code: sheetRowLabel(row) + (col + 1), left, top, hasHeader, visible });
+    }
+  }
+  return { rows, cols, tiles };
+}
+
+export function patternPageMap(layout: ReturnType<typeof packPatternPieces>, format: PaperFormat, headerWidth: number) {
+  const { rows, cols, tiles } = locatePatternTiles(layout, format, headerWidth);
+  return { rows, cols, occupied: new Set(tiles.map(tile => tile.code)) };
+}
+
 function constructionMarks(
   marks: ConstructionMark[] | undefined,
   piece: PatternPiece,
@@ -388,19 +411,8 @@ export async function exportPatternPdf(pattern: UniversalPatternBundle, format: 
   const { svg2pdf } = await import('svg2pdf.js');
   const { slots, totalWidthMm, totalHeightMm, header, headerWidth, gradedAllowances } = prepareSheet(pattern, options);
   const { width, height, margin, tileWidth, tileHeight } = paperTileLayout(format);
-  const { rows, cols } = tileCounts(totalWidthMm, totalHeightMm, format);
-  const tiles = [];
-  const occupied = new Set<string>();
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-    const left = c * (tileWidth - overlap), top = r * (tileHeight - overlap);
-    const visible = slots.filter(({ bounds: b }) =>
-      b.left < left + tileWidth && b.right > left && b.top < top + tileHeight && b.bottom > top);
-    const hasHeader = top < 126 && left < headerWidth;
-    if (!hasHeader && !visible.length) continue;
-    const code = `${sheetRowLabel(r)}${c + 1}`;
-    occupied.add(code);
-    tiles.push({ code, left, top, hasHeader, visible });
-  }
+  const { rows, cols, tiles } = locatePatternTiles({ slots, totalWidthMm, totalHeightMm }, format, headerWidth);
+  const occupied = new Set(tiles.map(tile => tile.code));
   const pdf = new jsPDF({ unit: 'mm', format: [width, height], precision: 5, compress: true });
   pdf.setProperties({ title: pattern.title, subject: 'Actual-size sewing pattern', creator: 'Pattern Engine' });
   const paper = format === 'letter' ? 'US Letter' : format.toUpperCase();

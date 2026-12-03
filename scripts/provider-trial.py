@@ -221,19 +221,17 @@ def run_case(browser, origin, provider, case, out, passphrase, synthetic_multimo
             if verdict['preflight']['outcome']!='ready':
                 verdict['outcome']=verdict['preflight']['outcome']
                 return verdict
-            tools=page.locator('details.intake-tools')
-            tools.locator('summary').first.click()
+            page.get_by_role('button',name='Project tools',exact=True).click()
             page.get_by_label('Studio trial pass').fill(passphrase)
             page.get_by_role('button',name='Unlock providers').click()
             selector=page.get_by_role('combobox',name='Design service')
             expect(selector.locator('option[value="'+provider+'"]')).to_be_attached(timeout=20000)
+            page.get_by_role('button',name='Close project tools',exact=True).click()
             selector.select_option(provider)
             prompt=BRIEFS[case]
             if synthetic_multimodal:
                 step='transcribing the synthetic clip and selecting consent for the test photo'
                 prompt=use_synthetic_speech_and_photo(page,origin,folder,verdict)
-            if tools.get_attribute('open') is not None:
-                tools.locator('summary').first.click()
             step='requesting design'
             with page.expect_response(lambda r:r.url==origin+'/api/design' and r.request.method=='POST',timeout=200000) as answer:
                 ui['send'](page,prompt)
@@ -265,13 +263,15 @@ def run_case(browser, origin, provider, case, out, passphrase, synthetic_multimo
             page.get_by_role('button',name='Preview pattern',exact=True).click()
             # A real plan can trigger visual review, one correction, and a second review.
             # The offline helper's 60 s timeout cannot cover the paid path.
-            pdf=page.get_by_role('button',name='Print PDF',exact=True)
             step='waiting for drafting and visual review'
-            pdf.wait_for(timeout=600000)
+            page.get_by_role('button',name='Export pattern',exact=True).click(timeout=600000)
+            pdf=page.get_by_role('button',name='Print PDF',exact=True)
+            pdf.wait_for()
             if not pdf.is_enabled():
                 verdict['outcome']='export-blocked'
                 page.screenshot(path=folder/'outcome.png')
                 return verdict
+            page.get_by_role('button',name='Close export pattern',exact=True).click()
             nav=page.get_by_role('navigation',name='Main navigation')
             step='exporting project and printing'
             project=ui['capture'](page,nav,folder,'pattern')

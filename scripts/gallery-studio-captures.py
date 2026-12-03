@@ -36,15 +36,14 @@ with sync_playwright() as p:
             page.get_by_label("Import project JSON").set_input_files(project)
             assembly = page.get_by_role("button", name=re.compile("^Assembly$|^3D$|^3D Object$"))
             assembly.first.click(timeout=90000)
-            canvas = page.locator(".pattern-workspace canvas").first
+            canvas = page.locator(".assembly-webgl canvas").first
             canvas.wait_for(state="visible", timeout=90000)
             hide = page.get_by_role("button", name="Hide 3D controls")
             if hide.count() and hide.first.is_visible():
                 hide.first.click()
             # Only the viewer canvas is presented in the gallery. Mask the two floating
             # control elements during the screenshot so they do not cover the fabric.
-            screenshot_css = """ .pattern-workspace [class*="pointer-events-none absolute"],
-            .pattern-workspace button[aria-label="Show 3D controls"] { visibility:hidden !important; } """
+            screenshot_css = """ .assembly-dock .studio-icon { visibility:hidden !important; } """
             # Stop after several animation frames so resize and controls update are reflected.
             page.evaluate(
                 "() => new Promise(resolve=>{let i=0;function tick(){if(++i===18)resolve();else requestAnimationFrame(tick)};tick()})"

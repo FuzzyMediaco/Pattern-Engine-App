@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { Link2, Unlink2 } from 'lucide-react';
+import { IconButton } from './StudioControls';
 import type { ConfirmedDraftSpec } from '../types/pattern';
 import { joinError, panelEdges } from '../local/panelJoins';
 
@@ -63,14 +65,12 @@ export default function PanelJoins({
             J{i + 1} · {panels[j.a]?.name} ({panels[j.a] && panelEdges(panels[j.a])[j.edgeA]?.name})
             ↔ {panels[j.b]?.name} ({panels[j.b] && panelEdges(panels[j.b])[j.edgeB]?.name})
           </span>
-          <button
-            type="button"
-            aria-label={'Remove join J' + (i + 1)}
-            className="underline"
+          <IconButton
+            label={'Remove join J' + (i + 1)}
             onClick={() => onChange({ ...spec, panelJoins: joins.filter((_, k) => k !== i) })}
           >
-            Remove
-          </button>
+            <Unlink2 aria-hidden />
+          </IconButton>
         </div>
       ))}
       <div className="grid grid-cols-2 gap-2">
@@ -78,10 +78,9 @@ export default function PanelJoins({
         {selector('Second', right, setRight)}
       </div>
       {problem && <p className="text-xs text-muted">{problem}</p>}
-      <button
-        type="button"
+      <IconButton
+        label="Add seam join"
         disabled={!!problem}
-        className="rounded-lg border border-edge bg-paper px-3 py-2 text-xs disabled:opacity-45"
         onClick={() => {
           const customPieces = panels.map((panel,index) => {
             if (index !== candidate.a && index !== candidate.b) return panel;
@@ -92,8 +91,8 @@ export default function PanelJoins({
           onChange({ ...spec, customPieces, panelJoins: [...joins, candidate] });
         }}
       >
-        Add seam join
-      </button>
+        <Link2 aria-hidden />
+      </IconButton>
     </fieldset>
   );
 }

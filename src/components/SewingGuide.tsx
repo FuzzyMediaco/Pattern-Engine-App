@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import './sewingGuide.css';
+import { ArrowLeft, ArrowRight, Check, List, Undo2 } from 'lucide-react';
+import { IconButton, StudioSheet } from './StudioControls';
 import type { DesignConnection } from '../ai/client';
 import { copyLabel, guideOperation, loadGuideProgress, type SewingProgress } from '../local/sewingGuide';
 import { sanitizeDiagramSvg } from '../local/librarySvg';
@@ -18,16 +20,18 @@ interface Props {
 export function SewingGuide({ pattern, storageKey, service, blocked }: Props) {
   const steps = pattern.techPack.assemblySteps;
   const [progress, setProgress] = useState<SewingProgress>(() => {
+    let state = loadGuideProgress(null, steps.length);
     try {
-      return loadGuideProgress(storageKey === null ? null : localStorage.getItem(storageKey), steps.length);
-    } catch {
-      return loadGuideProgress(null, steps.length);
-    }
+      state = loadGuideProgress(storageKey === null ? null : localStorage.getItem(storageKey), steps.length);
+    } catch { /* Resume at the first step when storage is unavailable. */ }
+    const next = steps.findIndex((_, index) => !state.completed.includes(index));
+    return { ...state, index: next === -1 ? state.index : next, focused: true };
   });
   const [storageAvailable, setStorageAvailable] = useState(storageKey !== null);
   const [joinId, setJoinId] = useState('');
   const [showAll, setShowAll] = useState(false);
-  const { index, completed, focused } = progress;
+  const stepTop = useRef<HTMLElement>(null);
+  const { index, completed } = progress;
   const step = steps[index];
   const operation = useMemo(() => (step ? guideOperation(pattern, step) : undefined), [step, pattern]);
   const diagram = useMemo(() => (step ? sanitizeDiagramSvg(step.diagramSvg) : ''), [step]);
@@ -62,142 +66,70 @@ export function SewingGuide({ pattern, storageKey, service, blocked }: Props) {
   }
   function go(i: number) {
     setJoinId('');
+    setShowAll(false);
     update({ index: i, focused: true });
+    requestAnimationFrame(() => {
+      if ((stepTop.current?.getBoundingClientRect().top ?? 0) < 68)
+        stepTop.current?.scrollIntoView({ block: 'start' });
+    });
   }
+
   if (!step || !operation) return null;
+  const done = completed.includes(index);
   return (
     <section className="sewing-guide" aria-label="Illustrated sewing guide">
       <div className="guide-heading">
-        <div>
-          <h3>Illustrated assembly sequence</h3>
-          <p>
-            {completed.length} of {steps.length} steps complete
-          </p>
+        <div className="guide-progress">
+          <p role="status">Step {step.stepNumber} of {steps.length}<span> · {completed.length} complete</span></p>
+          <progress value={completed.length} max={steps.length} aria-label="Sewing progress" />
         </div>
-        <button
-          type="button"
-          className={focused ? 'guide-link' : 'studio-primary'}
-          onClick={() => {
-            setShowAll(focused);
-            update({ focused: !focused });
-          }}
-        >
-          {focused
-            ? 'Show all steps'
-            : completed.length
-              ? 'Resume sewing guide'
-              : 'Follow one step at a time'}
-        </button>
+        <IconButton label="Show all steps" aria-haspopup="dialog" onClick={() => setShowAll(true)}><List aria-hidden /></IconButton>
       </div>
-      {!storageAvailable && (
-        <p role="status">
-          {storageKey === null
-            ? 'Progress is available for this session until this account’s workspace is confirmed.'
-            : 'Progress is available for this session. This browser could not save it on this device.'}
-        </p>
-      )}
-      {focused ? (
-        <article aria-label="Current sewing step">
-          <label className="guide-picker">
-            Sewing step
-            <select value={index} onChange={(e) => go(+e.target.value)}>
-              {steps.map((s, i) => (
-                <option key={i} value={i}>
-                  {s.stepNumber}. {s.title}
-                  {completed.includes(i) ? ' · complete' : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="guide-page">
-            <div className="guide-operation">
-              <p className="guide-kicker">
-                Step {step.stepNumber} of {steps.length}
-              </p>
-              <h4>{step.title}</h4>
-              <p className="guide-instruction">{step.instruction}</p>
-              <details open={operation.pieces.length <= 4}>
-                <summary>Pick up the fabric pieces ({operation.pieces.length})</summary>
-                <ul>
-                  {operation.pieces.map((item) => (
-                    <li key={item.piece.pieceKey}>{copyLabel(item)}</li>
-                  ))}
-                </ul>
-              </details>
-            </div>
-            <div className="guide-drawing">
-              {join ? (
-                <>
-                  {operation.joins.length > 1 ? (
-                    <label className="guide-picker">
-                      Seam to inspect
-                      <select value={join.id} onChange={(e) => setJoinId(e.target.value)}>
-                        {operation.joins.map((j) => (
-                          <option key={j.id}>{j.id}</option>
-                        ))}
-                      </select>
-                    </label>
-                  ) : (
-                    <p className="guide-kicker">Seam {join.id}</p>
-                  )}
-                  <SeamWalk key={index + '/' + join.id} pattern={pattern} join={join} />
-                </>
-              ) : diagram ? (
-                <div className="ink-on-paper" dangerouslySetInnerHTML={{ __html: diagram }} />
-              ) : null}
-            </div>
+      {!storageAvailable && <p className="studio-subtle" role="status">This session’s progress is available until you close the studio.</p>}
+      <article ref={stepTop} aria-label="Current sewing step">
+        <h3 className="guide-step-title">{step.title}</h3>
+        <div className="guide-page">
+          <div className="guide-drawing">
+            {join ? <>
+              {operation.joins.length > 1 ? <label className="guide-picker">Seam to inspect
+                <select value={join.id} onChange={event => setJoinId(event.target.value)}>
+                  {operation.joins.map(item => <option key={item.id}>{item.id}</option>)}
+                </select>
+              </label> : <p className="guide-kicker">Seam {join.id}</p>}
+              <SeamWalk key={index + '/' + join.id} pattern={pattern} join={join} />
+            </> : diagram ? <div className="ink-on-paper" dangerouslySetInnerHTML={{ __html: diagram }} /> : null}
           </div>
-          {service && !blocked && (
-            <StepQuestion
+          <div className="guide-operation">
+            <p className="guide-instruction">{step.instruction}</p>
+            {operation.pieces.length > 0 && <details open={operation.pieces.length <= 4}>
+              <summary>Pick up the fabric pieces ({operation.pieces.length})</summary>
+              <ul>{operation.pieces.map(item => <li key={item.piece.pieceKey}>{copyLabel(item)}</li>)}</ul>
+            </details>}
+            {service && !blocked && <StepQuestion
               key={[storageKey, index, pattern.proficiencyLevel, service.provider, join?.id].join('/')}
-              pattern={pattern}
-              index={index}
-              seamId={join?.id}
-              service={service}
-            />
-          )}
-          <div className="guide-controls">
-            <button type="button" disabled={!index} onClick={() => go(index - 1)}>
-              Previous step
-            </button>
-            <button
-              type="button"
-              aria-pressed={completed.includes(index)}
-              className="studio-primary"
-              onClick={() => update({}, index)}
-            >
-              {completed.includes(index) ? 'Mark step incomplete' : 'Mark step complete'}
-            </button>
-            <button type="button" disabled={index === steps.length - 1} onClick={() => go(index + 1)}>
-              Next step
-            </button>
+              pattern={pattern} index={index} seamId={join?.id} service={service} />}
           </div>
-          <p className="guide-status" role="status">
-            {completed.length === steps.length
-              ? 'Every assembly step is marked complete.'
-              : completed.includes(index)
-                ? 'This step is marked complete.'
-                : 'Step ' + step.stepNumber + ' of ' + steps.length}
-          </p>
-        </article>
-      ) : (
-        <details open={showAll} onToggle={(e) => setShowAll(e.currentTarget.open)}>
-          <summary>Browse all {steps.length} steps</summary>
-          <ol className="guide-index">
-            {steps.map((s, i) => (
-              <li key={i}>
-                <button type="button" onClick={() => go(i)}>
-                  <span>
-                    {s.stepNumber}. {s.title}
-                  </span>
-                  {completed.includes(i) && <span>Complete</span>}
-                </button>
-                {showAll && <p className="guide-index-instruction">{s.instruction}</p>}
-              </li>
-            ))}
-          </ol>
-        </details>
-      )}
+        </div>
+        <div className="guide-controls" role="group" aria-label="Sewing step controls">
+          <IconButton label="Previous step" tip="above" disabled={!index} onClick={() => go(index - 1)}><ArrowLeft aria-hidden /></IconButton>
+          <IconButton label={done ? 'Mark step incomplete' : 'Mark step complete'} tip="above" tone={done ? 'quiet' : 'primary'}
+            aria-pressed={done} onClick={() => update({}, index)}>{done ? <Undo2 aria-hidden /> : <Check aria-hidden />}</IconButton>
+          <IconButton label="Next step" tip="above" disabled={index === steps.length - 1} onClick={() => go(index + 1)}><ArrowRight aria-hidden /></IconButton>
+        </div>
+      </article>
+      {showAll && <StudioSheet title="Sewing steps" onClose={() => setShowAll(false)}>
+        <label className="guide-picker">Sewing step
+          <select value={index} onChange={event => go(Number(event.target.value))}>
+            {steps.map((item, i) => <option key={i} value={i}>{item.stepNumber}. {item.title}{completed.includes(i) ? ' · complete' : ''}</option>)}
+          </select>
+        </label>
+        <ol className="guide-index">{steps.map((item, i) => <li key={i}>
+          <button type="button" aria-current={index === i ? 'step' : undefined} onClick={() => go(i)}>
+            <span>{item.stepNumber}. {item.title}</span>
+            {completed.includes(i) ? <Check size={16} aria-label="Complete" /> : <ArrowRight size={16} aria-hidden />}
+          </button>
+        </li>)}</ol>
+      </StudioSheet>}
     </section>
   );
 }

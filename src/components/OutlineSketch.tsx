@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { Check, Trash2, Undo2 } from 'lucide-react';
+import { IconButton } from './StudioControls';
 import type { Geometry, Point } from '../local/developable/geometry';
 import type { UnitSystem } from '../types/pattern';
 import { singleLength } from '../local/intakeDimensions';
@@ -45,9 +47,9 @@ export default function OutlineSketch({ units, onApply }: { units: UnitSystem; o
       <label className="text-sm">Known height ({units})<input className={control + ' w-full'} inputMode="decimal" value={height} onChange={e => setHeight(e.currentTarget.value)} /></label>
     </div>
     <div className="flex flex-wrap gap-2">
-      <button type="button" className={control} onClick={() => setPoints(points.slice(0, -1))}>Remove last point</button>
-      <button type="button" className={control} onClick={() => { setPoints([]); setImage(undefined); }}>Clear sketch</button>
-      <button type="button" className={control} onClick={() => {
+      <IconButton label="Remove last point" disabled={!points.length} onClick={() => setPoints(points.slice(0, -1))}><Undo2 aria-hidden /></IconButton>
+      <IconButton label="Clear sketch" disabled={!points.length && !image} onClick={() => { setPoints([]); setImage(undefined); }}><Trash2 aria-hidden /></IconButton>
+      <IconButton label="Use measured outline" tone="primary" onClick={() => {
         const w = singleLength(width, units), h = singleLength(height, units);
         if (!w || !h || w < 10 || h < 10 || w > 3500 || h > 3500 || points.length < 3) {
           setError('Mark at least three corners and enter two real dimensions between 10 and 3500 mm.');
@@ -63,7 +65,7 @@ export default function OutlineSketch({ units, onApply }: { units: UnitSystem; o
         const edges = [...scaled.slice(1), scaled[0]].map((to, i) => ({ kind: 'line' as const, id: 'edge' + (i+1), to }));
         onApply({ version: 1, start: scaled[0], edges });
         setError('');
-      }}>Use measured outline</button>
+      }}><Check aria-hidden /></IconButton>
     </div>
     {error && <p role="alert" className="text-sm">{error}</p>}
   </details>;

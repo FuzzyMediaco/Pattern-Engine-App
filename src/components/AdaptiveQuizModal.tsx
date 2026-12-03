@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, X } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, Check, RotateCcw } from 'lucide-react';
+import { IconButton, StudioSheet } from './StudioControls';
 import type {
   ConfirmedDraftSpec,
   QuizHistoryEntry,
@@ -27,13 +28,10 @@ export const AdaptiveQuizModal: React.FC<Props> = ({
   const [customInput, setCustomInput] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    if (!isOpen || !dialog.current) return;
-    const modal = dialog.current;
-    modal.showModal();
-    return () => modal.close();
-  }, [isOpen]);
+  const question = useRef<HTMLHeadingElement>(null);
+  function focusQuestion() {
+    requestAnimationFrame(() => question.current?.focus());
+  }
 
   if (!isOpen) return null;
   const params = {history, unitSystem, proficiencyLevel};
@@ -53,6 +51,7 @@ export const AdaptiveQuizModal: React.FC<Props> = ({
     ];
     setHistory(updatedHistory);
     setCustomInput('');
+    focusQuestion();
   };
 
   const handleBack = () => {
@@ -61,186 +60,61 @@ export const AdaptiveQuizModal: React.FC<Props> = ({
     setHistory(prevHistory);
     setError(null);
     setCustomInput('');
+    focusQuestion();
   };
 
   const handleReset = () => {
     setHistory([]);
     setError(null);
     setCustomInput('');
+    focusQuestion();
   };
 
   const stepDisplay = currentPayload?.step ?? Math.min(10, history.length + 1);
-  const progressPct = Math.round((stepDisplay / 10) * 100);
+  const result = currentPayload.isComplete ? currentPayload.synthesizedSpec : undefined;
 
   return (
-    <dialog ref={dialog} onCancel={event => {event.preventDefault(); onClose();}} aria-labelledby="project-quiz-title" className="studio-dialog max-w-xl bg-paper text-ink border border-line rounded-2xl overflow-hidden shadow-xl">
-      <div className="flex flex-col max-h-[85dvh]">
-        <div className="px-6 py-4 border-b border-line flex items-center justify-between gap-4">
-          <div className="space-y-0.5">
-            <h2 id="project-quiz-title" className="text-base font-display font-semibold text-ink">
-              Choose your project
-            </h2>
-            <p className="text-xs text-muted tabular-nums">
-              Question {stepDisplay} of 10 · Adapted to Skill Level {proficiencyLevel}/10
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            aria-label="Close quiz"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-muted hover:text-ink hover:bg-tinted transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
+    <StudioSheet title="Choose your project" closeLabel="Close quiz" onClose={onClose} className="studio-quiz"
+      footer={<>
+        <div className="quiz-progress"><span>Question {stepDisplay} of 10</span><progress value={stepDisplay} max={10} aria-label="Quiz progress" /></div>
+        <IconButton label="Previous Step" tip="above" disabled={history.length === 0} onClick={handleBack}><ArrowLeft aria-hidden /></IconButton>
+        <IconButton label="Reset Quiz" tip="above" onClick={handleReset}><RotateCcw aria-hidden /></IconButton>
+        {result && <IconButton label="Review Measurements" tone="primary" tip="above" onClick={() => {
+          onComplete({ ...result, sourceType: 'quiz', proficiencyLevel }, history);
+          handleReset();
+          onClose();
+        }}><Check aria-hidden /></IconButton>}
+      </>}>
+      {error && <p role="alert" className="text-sm text-urgent">{error}</p>}
+      {result ? <div className="quiz-result">
+        <h3 ref={question} tabIndex={-1}>{result.objectName}</h3>
+        <p className="studio-subtle">{result.category} · {result.subSilhouette} · {result.primaryColor}</p>
+        <dl>
+          <div><dt>Measurements</dt><dd>{result.targetDimensionsSummary}</dd></div>
+          <div><dt>Fabric</dt><dd>{result.fabricType}</dd></div>
+          <div><dt>Seam allowance</dt><dd>{result.seamAllowanceMm} mm</dd></div>
+          <div><dt>Grading</dt><dd>{result.gradingStyle}</dd></div>
+        </dl>
+      </div> : <>
+        <h3 ref={question} tabIndex={-1} className="quiz-question">{currentPayload.question}</h3>
+        <p className="studio-subtle">{currentPayload.rationale}</p>
+        <div className="quiz-options">
+          {currentPayload.options.map(option => <button type="button" key={option.label} onClick={() => handleSelectOption(option.label)}>
+            <span>{option.label}{option.detail && <small>{option.detail}</small>}</span>
+            <ArrowRight size={17} aria-hidden />
+          </button>)}
         </div>
-
-        <div className="h-1 w-full bg-soft">
-          <div
-            className="h-full bg-action transition-all duration-150"
-            style={{ width: `${progressPct}%` }}
-          />
-        </div>
-
-        <div className="p-6 overflow-y-auto space-y-5 flex-1">
-          {error && (
-            <div role="alert" className="p-3.5 rounded-xl border border-edge bg-soft text-xs text-urgent flex items-center justify-between gap-3">
-              <span>{error}</span>
-            </div>
-          )}
-
-          {currentPayload?.isComplete && currentPayload.synthesizedSpec ? (
-            <div className="space-y-4">
-              <div className="p-4 rounded-xl bg-canvas border border-line space-y-2">
-                <div className="text-xs font-medium text-berry">
-                  Specification Complete (10 / 10)
-                </div>
-                <h3 className="text-lg font-display font-semibold text-ink">
-                  {currentPayload.synthesizedSpec.objectName}
-                </h3>
-                <p className="text-xs text-muted">
-                  {currentPayload.synthesizedSpec.category} ·{' '}
-                  {currentPayload.synthesizedSpec.subSilhouette} ·{' '}
-                  {currentPayload.synthesizedSpec.primaryColor}
-                </p>
-                <div className="pt-2 border-t border-line grid grid-cols-2 gap-2 text-xs">
-                  <div>
-                    <span className="text-muted">Target Scale: </span>
-                    <span className="font-mono tabular-nums text-ink">
-                      {currentPayload.synthesizedSpec.targetDimensionsSummary}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-muted">Fabric: </span>
-                    <span className="text-ink">
-                      {currentPayload.synthesizedSpec.fabricType}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-muted">Seam Allowance: </span>
-                    <span className="font-mono tabular-nums text-ink">
-                      {currentPayload.synthesizedSpec.seamAllowanceMm}mm
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-muted">Grading: </span>
-                    <span className="text-ink">
-                      {currentPayload.synthesizedSpec.gradingStyle}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-end gap-3">
-                <button
-                  onClick={handleReset}
-                  className="min-h-[44px] px-4 py-2 text-sm font-medium text-muted border border-line rounded-xl hover:bg-tinted transition-colors"
-                >
-                  Start Over
-                </button>
-                <button
-                  onClick={() => {
-                    onComplete(
-                      { ...currentPayload.synthesizedSpec!, sourceType: 'quiz', proficiencyLevel },
-                      history
-                    );
-                    handleReset();
-                    onClose();
-                  }}
-                  className="min-h-[44px] px-5 py-2 text-sm font-medium text-white bg-action rounded-xl hover:bg-action-hover transition-colors flex items-center gap-2"
-                >
-                  <Check className="w-4 h-4" />
-                  <span>Review Measurements</span>
-                </button>
-              </div>
-            </div>
-          ) : currentPayload ? (
-            <div className="space-y-4">
-              <div className="space-y-1.5">
-                <h3 className="text-lg font-display font-semibold text-ink leading-snug">
-                  {currentPayload.question}
-                </h3>
-                <p className="text-xs text-muted">{currentPayload.rationale}</p>
-              </div>
-
-              <div className="space-y-2">
-                {currentPayload.options.map((opt, idx) => (
-                  <button
-                    key={idx}
-                    onClick={() => handleSelectOption(opt.label)}
-                    className="w-full min-h-[48px] text-left px-4 py-3 rounded-xl border border-line bg-paper hover:border-accent hover:bg-soft transition-colors flex items-center justify-between gap-3 group"
-                  >
-                    <div className="space-y-0.5">
-                      <div className="text-sm font-medium text-ink group-hover:text-berry">
-                        {opt.label}
-                      </div>
-                      {opt.detail && (
-                        <div className="text-xs text-muted">{opt.detail}</div>
-                      )}
-                    </div>
-                    <ArrowRight className="w-4 h-4 text-berry group-hover:text-berry shrink-0" />
-                  </button>
-                ))}
-              </div>
-
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (customInput.trim()) handleSelectOption(customInput.trim());
-                }}
-                className="pt-2 flex gap-2"
-              >
-                <input
-                  type="text"
-                  value={customInput}
-                  onChange={(e) => setCustomInput(e.target.value)}
-                  aria-label="Custom quiz answer" placeholder="Or type a custom answer..."
-                  className="flex-1 min-h-[44px] px-3.5 py-2 text-sm border border-line rounded-xl focus:outline-none focus:border-accent"
-                />
-                <button
-                  type="submit"
-                  disabled={!customInput.trim()}
-                  className="min-h-[44px] px-4 py-2 text-sm font-medium bg-fixed-plum text-white rounded-xl disabled:opacity-40 hover:bg-fixed-plum transition-colors"
-                >
-                  Next
-                </button>
-              </form>
-            </div>
-          ) : null}
-        </div>
-
-        <div className="px-6 py-3 border-t border-line bg-canvas flex items-center justify-between text-xs text-muted">
-          <button
-            onClick={handleBack}
-            disabled={history.length === 0}
-            className="min-h-[40px] px-2 flex items-center gap-1.5 disabled:opacity-40 hover:text-ink"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Previous Step</span>
-          </button>
-          <button onClick={handleReset} className="min-h-[40px] px-2 hover:text-ink">
-            Reset Quiz
-          </button>
-        </div>
-      </div>
-    </dialog>
+        <form className="quiz-custom" onSubmit={event => {
+          event.preventDefault();
+          if (customInput.trim()) handleSelectOption(customInput.trim());
+        }}>
+          <label className="studio-field-label">Custom answer
+            <input type="text" className="studio-input" value={customInput} aria-label="Custom quiz answer"
+              onChange={event => setCustomInput(event.target.value)} />
+          </label>
+          <IconButton label="Next" tone="primary" type="submit" disabled={!customInput.trim()}><ArrowRight aria-hidden /></IconButton>
+        </form>
+      </>}
+    </StudioSheet>
   );
 };

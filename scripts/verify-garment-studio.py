@@ -11,7 +11,7 @@ import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from hosted_studio_fixture import open_studio
+from hosted_studio_fixture import close_pattern_export, open_pattern_export, open_studio
 from runpy import run_path
 
 import fitz
@@ -89,11 +89,17 @@ def check_page_map(path):
 
 def check_prints(page, folder, project_file, case, before):
     paper = page.get_by_role('combobox',name='Print Paper Format')
-    if not paper.is_visible():
+    if not before:
+        open_pattern_export(page)
+    elif not paper.is_visible():
         page.get_by_role('button',name='Options',exact=True).click()
     paper.select_option('a0')
     svg, pdf = folder/'pattern.svg', folder/'pattern-a0.pdf'
-    save_download(page,page.get_by_role('button',name='SVG',exact=True),svg)
+    if not before:
+        open_pattern_export(page, 'svg')
+    save_download(page,page.get_by_role('button',name='SVG' if before else 'Download SVG',exact=True),svg)
+    if not before:
+        open_pattern_export(page)
     save_download(page,page.get_by_role('button',name='Print PDF',exact=True),pdf)
     actual, previous = svg_paths(svg), svg_paths(GALLERY/case/'pattern.svg')
     assert actual and actual==previous, f'{case}: printed paths changed when previewed'
@@ -109,6 +115,7 @@ def check_prints(page, folder, project_file, case, before):
             save_download(page,page.get_by_role('button',name='Print PDF',exact=True),sheet)
             maps['a4']=check_page_map(sheet)
             paper.select_option('a0')
+        close_pattern_export(page)
     return {'pageMaps':maps,'shapeCount':len(measurements['pieces']),'svgPathsCompared':len(actual),
             'a0Pages':measurements['pageCount'],'calibration':measurements['calibration'],
             'maximumVectorErrorMm':max(p['maxErrorMm'] for p in measurements['pieces'])}
@@ -119,6 +126,7 @@ def verify_join(page, join, active_step, step_index, before):
     if before:
         for _ in range(step_index): next_step.click()
     else:
+        page.get_by_role('button',name='Show all steps',exact=True).click()
         choose = page.get_by_role('combobox',name='Sewing step',exact=True)
         choose.select_option(index=step_index)
     expect(page.get_by_role('heading',name=active_step['title'],exact=True)).to_be_visible()
@@ -164,8 +172,8 @@ def capture(browser, url, case, screen, theme, before, out):
         nav.get_by_role('button',name='Library & QA').click()
         page.get_by_label('Import project JSON').set_input_files(raw)
         page.get_by_role('button',name='Assembly',exact=True).first.click()
-        canvas = page.locator('.pattern-workspace canvas').first
-        expect(canvas).to_be_visible()
+        canvas = page.locator('.pattern-workspace canvas' if before else '.assembly-webgl canvas').first
+        canvas.wait_for(timeout=60000)
         for pose in (['before'] if before else ['Construction','Worn drape']):
             if not before:
                 page.get_by_role('group',name='Garment pose').get_by_role('button',name=pose,exact=True).first.click()
@@ -184,7 +192,8 @@ def capture(browser, url, case, screen, theme, before, out):
         pos,step=next((i,s) for i,s in enumerate(steps) if any(
             k in joins and joins[k]['a']['piece']!=joins[k]['b']['piece'] for k in s.get('joinIds',[])))
         join=next(joins[k] for k in step['joinIds'] if k in joins and joins[k]['a']['piece']!=joins[k]['b']['piece'])
-        page.get_by_role('button',name='Follow one step at a time').click()
+        if before:
+            page.get_by_role('button',name='Follow one step at a time').click()
         result['guide']=verify_join(page,join,step,pos,before)
         page.get_by_role('heading',name=step['title'],exact=True).scroll_into_view_if_needed()
         page.screenshot(path=folder/'guide.png')

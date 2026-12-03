@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path
 
-from hosted_studio_fixture import open_studio
+from hosted_studio_fixture import close_pattern_export, open_pattern_export, open_studio
 
 import fitz
 from playwright.sync_api import expect, sync_playwright
@@ -22,6 +22,7 @@ def verify(page, target, out, label, width):
     assert page.evaluate('navigator.onLine')
     nav = page.get_by_role('navigation', name='Mobile navigation' if width < 768 else 'Main navigation')
     draft(page, 'cross-section plush')
+    page.get_by_text('Measured cross-sections', exact=True).click()
     page.get_by_text('Section 2', exact=True).scroll_into_view_if_needed()
     assert page.evaluate('document.documentElement.scrollWidth - innerWidth') <= 1
     page.screenshot(path=out / f'{label}-measured.png')
@@ -44,7 +45,7 @@ def verify(page, target, out, label, width):
     page.reload(wait_until='domcontentloaded')
     nav.get_by_role('button', name='Library & QA').click()
     saved.click()
-    page.get_by_role('button', name='Print PDF', exact=True).wait_for()
+    page.get_by_role('button', name='Export pattern', exact=True).wait_for()
     assert not errors, errors
     assert not requests, requests
 
@@ -54,16 +55,16 @@ def verify_fit(page, target, out):
     draft(page, 'fitted skirt')
     page.get_by_role('button', name='Use these measured dimensions', exact=True).click()
     page.get_by_role('button', name='Preview pattern', exact=True).click()
-    print_button = page.get_by_role('button', name='Print PDF', exact=True)
-    print_button.wait_for()
-    assert print_button.is_enabled()
+    sheet = open_pattern_export(page, 'svg')
+    svg_button = sheet.get_by_role('button', name='Download SVG', exact=True)
+    assert svg_button.is_enabled()
     with page.expect_download() as event:
-        page.get_by_role('button', name='SVG', exact=True).click()
+        svg_button.click()
     svg = out / 'confirmed-skirt.svg'
     event.value.save_as(svg)
     assert '<svg' in svg.read_text() and 'mm' in svg.read_text()
+    close_pattern_export(page)
     page.get_by_role('navigation', name='Main navigation').get_by_role('button', name='Tech Pack').click()
-    page.get_by_role('button', name='Follow one step at a time', exact=True).click()
     page.get_by_role('button', name='Next step', exact=True).click()
     expect(page.get_by_role('status').filter(has_text='Step 2 of')).to_be_visible()
     with page.expect_download(timeout=60000) as event:

@@ -92,11 +92,10 @@ def test(url, report):
         set_session("member", A)
         open_library()
         expect(
-            page.get_by_text("Your saved patterns will appear here.")
+            page.get_by_text("Saved projects will appear here.")
         ).to_be_visible()
         import_as("A portable cover")
         techpack()
-        page.get_by_role("button", name="Follow one step at a time").click()
         page.get_by_role("button", name="Mark step complete").click()
         expect(page.get_by_role("button", name="Mark step incomplete")).to_be_visible()
         set_session("member", B)
@@ -109,19 +108,19 @@ def test(url, report):
             "button", name="Library & QA"
         ).click()
         expect(
-            page.get_by_text("Your saved patterns will appear here.")
+            page.get_by_text("Saved projects will appear here.")
         ).to_be_visible()
         import_as("B portable cover")
         techpack()
         expect(
-            page.get_by_role("button", name="Follow one step at a time")
+            page.get_by_role("button", name="Show all steps")
         ).to_be_visible()
-        expect(page.get_by_text("0 of 20 steps complete")).to_be_visible()
+        expect(page.get_by_role("status").filter(has_text="0 complete")).to_be_visible()
         open_library()
         page.get_by_role("button", name="Delete B portable cover").click()
-        page.get_by_role("button", name="Delete", exact=True).click()
+        page.get_by_role("button", name="Confirm deletion", exact=True).click()
         expect(
-            page.get_by_text("Your saved patterns will appear here.")
+            page.get_by_text("Saved projects will appear here.")
         ).to_be_visible()
         set_session("member", A)
         open_library()
@@ -133,7 +132,7 @@ def test(url, report):
         ).to_have_count(0)
         page.get_by_role("button", name="Open A portable cover").click()
         techpack()
-        expect(page.get_by_role("button", name="Mark step incomplete")).to_be_visible()
+        expect(page.get_by_role("status").filter(has_text="Step 2 of")).to_contain_text("1 complete")
         set_session("owner")
         open_library()
         expect(

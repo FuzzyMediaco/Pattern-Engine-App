@@ -8,22 +8,22 @@ import { buildCloudSpec, describeCloudRevision, summarizeCloudDesign } from './a
 import type { Context, DesignProvider, VisionImage } from './ai/protocol';
 import { formatDesignSummary } from './local/generativeIntake';
 import React, { useMemo, useEffect, useRef, useState } from 'react';
-import { FolderOpen, Layers, MessageSquare, PanelRightOpen, Scissors } from 'lucide-react';
+import { BookOpen, FolderOpen, MessageSquare, PanelLeftClose, PanelLeftOpen, PanelRightOpen, Scissors } from 'lucide-react';
 import wordmark from '../brand/pattern-engine/wordmark-horizontal.svg?inline';
 import reversedWordmark from '../brand/pattern-engine/wordmark-horizontal-reversed.svg?inline';
 import { AdaptiveQuizModal } from './components/AdaptiveQuizModal';
-import { DraftingCanvas } from './components/DraftingCanvas';
+import { DraftingCanvas, type StudioViewMode } from './components/DraftingCanvas';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { IntakeRail } from './components/IntakeRail';
 import { LocalLibrary } from './components/LocalLibrary';
 import { TechPackView } from './components/TechPackView';
+import { IconButton } from './components/StudioControls';
 import { formatLength } from './local/intakeDimensions';
 import { getRecipeInfo } from './local/recipeInfo';
 import { processLocalIntake } from './local/intake';
 import { libraryWorkspace, listPatterns, savePattern } from './local/library';
 import { runDraftJob } from './local/draftClient';
 import { exportBlockers } from './utils/exportReadiness';
-import { renderAssemblyPreview } from './utils/assemblyPreview';
 import type {
   ConfirmedDraftSpec,
   IntakeMessage,
@@ -57,6 +57,9 @@ function PatternEngineStudio() {
   const [activeTab, setActiveTab] = useState<DesktopTab>('studio');
   const [mobilePane, setMobilePane] = useState<MobilePane>('intake');
   const [isStudioOpen, setIsStudioOpen] = useState(true);
+  const [chatOpen, setChatOpen] = useState(true);
+  const [measurementRequest, setMeasurementRequest] = useState(0);
+  const [viewMode, setViewMode] = useState<StudioViewMode>('2d');
   const [unitSystem, setUnitSystem] = useState<UnitSystem>('in');
   const [paperFormat, setPaperFormat] = useState<PaperFormat>('letter');
   const [proficiencyLevel, setProficiencyLevel] = useState(4);
@@ -118,10 +121,12 @@ function PatternEngineStudio() {
     viewport?.addEventListener('resize',resize);
     window.addEventListener('resize',resize);
     document.addEventListener('focusin',resize);
+    document.addEventListener('focusout',resize);
     return ()=>{
       viewport?.removeEventListener('resize',resize);
       window.removeEventListener('resize',resize);
       document.removeEventListener('focusin',resize);
+      document.removeEventListener('focusout',resize);
       root.style.removeProperty('--studio-viewport');
       root.removeAttribute('data-studio-keyboard');
     };
@@ -164,6 +169,7 @@ function PatternEngineStudio() {
   function loadPattern(pattern: UniversalPatternBundle) {
     clearSession();
     setActivePattern(pattern);
+    setViewMode('2d');
     lastDesign.current=pattern.draftSpec ?? null;
     setUnitSystem(pattern.unitSystem);
     setProficiencyLevel(pattern.proficiencyLevel);
@@ -179,6 +185,11 @@ function PatternEngineStudio() {
     setIsDrafting(true);
     setDraftStage('Calculating and checking pieces…');
     setDraftError(null);
+    if (spec) {
+      setIsStudioOpen(true);
+      setActiveTab('studio');
+      setMobilePane('canvas');
+    }
     try {
       const cached=checkedDraft.current;
       checkedDraft.current=null;
@@ -190,6 +201,10 @@ function PatternEngineStudio() {
         controller.signal,
         setDraftStage,
       );
+      controller.signal.throwIfAborted();
+      if (spec) setDraftStage('Preparing the assembly preview…');
+      const assembly = spec ? await import('./utils/assemblyPreview').catch(() => undefined) : undefined;
+      controller.signal.throwIfAborted();
       if (spec?.cloudDesign && review.current?.spec.cloudDesign === spec.cloudDesign) {
         const pending = review.current;
         review.current = undefined;
@@ -197,6 +212,8 @@ function PatternEngineStudio() {
           setDraftStage('Reviewing the assembled shape…');
           const proposal = spec.cloudDesign.proposal;
           try {
+            if (!assembly) throw Error('The assembly viewer could not load.');
+            const { renderAssemblyPreview } = assembly;
             const viewUrls = [renderAssemblyPreview(pattern), renderAssemblyPreview(pattern,1)].filter((url): url is string => Boolean(url));
             if (!viewUrls.length) throw Error('An assembled preview could not be rendered.');
             const renders = await Promise.all(viewUrls.map(resizeReference));
@@ -235,7 +252,8 @@ function PatternEngineStudio() {
       }
       if (spec) {
         pattern = { ...pattern, draftSpec: pattern.draftSpec ?? { ...spec, proficiencyLevel } };
-        const preview = renderAssemblyPreview(pattern);
+        setDraftStage('Preparing the assembly preview…');
+        const preview = assembly?.renderAssemblyPreview(pattern);
         if (preview) {
           pattern.finishedPreviewImageUrl = preview;
           pattern.finishedPreviewCaption = 'Approximate assembly based on the drafted pieces.';
@@ -247,15 +265,20 @@ function PatternEngineStudio() {
       setSelectedPieceKey(null);
       setPendingSpec(null);
       setIsStudioOpen(true);
-      if (spec) setMobilePane('canvas');
+      if (spec) {
+        setViewMode(pattern.finishedPreviewImageUrl ? '3d' : '2d');
+        setMobilePane('canvas');
+      }
       if (!spec) showToast('Updated sewing instructions.');
       await persist(pattern, false);
     } catch (error) {
       if (!controller.signal.aborted) {
         const message =
           error instanceof Error ? error.message : 'Unable to draft these measurements.';
-        setDraftError(message);
-        setMobilePane('intake');
+        if (spec) {
+          setDraftError(message);
+          setMobilePane('intake');
+        } else showToast('The sewing instructions could not update. ' + message);
       }
     } finally {
       if (job.current === controller) {
@@ -265,8 +288,9 @@ function PatternEngineStudio() {
     }
   }
 
-  async function handleSendTurn(params: IntakeTurn, retry = false) {
-    if (isSending || isDrafting || cloudTurn.current) return;
+  async function handleSendTurn(params: IntakeTurn, retry = false): Promise<boolean> {
+    if (isSending || isDrafting || cloudTurn.current) return false;
+    setChatOpen(true);
     const turnSession = session.current;
     const currentDesign=pendingSpec ?? lastDesign.current ?? activePattern?.draftSpec;
     setLastTurnPayload(params);
@@ -295,13 +319,13 @@ function PatternEngineStudio() {
           resizeReference('data:' + photo.mimeType + ';base64,' + photo.base64)));
         const context = designContext(params.text, unitSystem, history, currentDesign, cloudContext.current);
         const reply = await sendPlan({ stage: 'plan', provider, context, photos, photoConsent: params.photoConsentFor === provider },controller.signal, connection);
-        if (session.current !== turnSession) return;
+        if (session.current !== turnSession) return false;
         const model = reply.result;
         cloudContext.current = { ...context, grounding: model.grounding };
         if (model.kind !== 'plan') {
           setMessages([...history, { id: crypto.randomUUID(), role: 'assistant', text: model.message,
             quickOptions: model.choices, timestamp: new Date().toISOString() }]);
-          return;
+          return true;
         }
         const next = buildCloudSpec({ version: 1, provider, model: reply.model, proposal: model.proposal, locks: context.locks,
           grounding: model.grounding },unitSystem,params.sourceType ?? 'prompt',currentDesign ?? undefined);
@@ -341,7 +365,7 @@ function PatternEngineStudio() {
         setMessages([...history, { id: crypto.randomUUID(), role: 'assistant', text:
             [...model.changes,...model.grounding.observations,...model.grounding.uncertainties].join('\n'),
           timestamp: new Date().toISOString() }]);
-        return;
+        return true;
       }
       const result = await processLocalIntake({
         userText: params.text,
@@ -356,7 +380,7 @@ function PatternEngineStudio() {
         referencePhotos: params.referencePhotos,
         sourceType: params.sourceType,
       });
-      if (session.current !== turnSession) return;
+      if (session.current !== turnSession) return false;
       setMessages([
         ...history,
         {
@@ -378,8 +402,9 @@ function PatternEngineStudio() {
         lastDesign.current=result.confirmedSpec;
       }
       setPendingSpec(result.confirmedSpec ?? null);
+      return true;
     } catch (error) {
-      if (session.current !== turnSession) return;
+      if (session.current !== turnSession) return false;
       setMessages([
         ...history,
         {
@@ -391,6 +416,7 @@ function PatternEngineStudio() {
           timestamp: new Date().toISOString(),
         },
       ]);
+      return false;
     } finally {
       if (cloudTurn.current === controller) cloudTurn.current = null;
       if (session.current === turnSession) setIsSending(false);
@@ -439,6 +465,7 @@ function PatternEngineStudio() {
     rejectionCount,
     showQuizFailsafe,
     pendingSpec,
+    measurementRequest,
     onSpecChange: (spec:ConfirmedDraftSpec) => {
       checkedDraft.current=null;
       // A hand-edited seam graph owns its geometry. High-level regeneration
@@ -468,7 +495,10 @@ function PatternEngineStudio() {
     isSending,
     isDrafting,
     draftStage,
-    onCancelDraft: () => job.current?.abort(),
+    onCancelDraft: () => {
+      job.current?.abort();
+      if (pendingSpec) setMobilePane('intake');
+    },
     onCancelSend: () => cloudTurn.current?.abort(),
     activePattern,
     onRedraftAtLevel: () => void generate(),
@@ -481,233 +511,115 @@ function PatternEngineStudio() {
     onNewSession: () => {
       clearSession();
       setActivePattern(null);
+      setChatOpen(true);
+      setMobilePane('intake');
     },
   };
 
+  function openArea(tab: DesktopTab, pane: MobilePane) {
+    setActiveTab(tab);
+    setMobilePane(pane);
+    if (pane === 'canvas') setIsStudioOpen(true);
+  }
+
+  const title = activeTab === 'library' ? 'Pattern library' : activeTab === 'techpack' ? 'Sewing instructions'
+    : pendingSpec?.objectName || activePattern?.title || 'Drafting studio';
+
   return (
-    <div className="studio-app relative min-h-screen flex flex-col bg-canvas text-ink overflow-x-clip"
-      data-intake-active={activeTab === 'studio' && mobilePane === 'intake' ? '' : undefined}>
+    <div className="studio-app" data-workspace={activeTab === 'studio' ? '' : undefined} data-mobile-pane={mobilePane}>
       <a className="studio-skip" href="#main-content">Skip to workspace</a>
-      <header className="studio-header sticky top-0 z-30 bg-paper/95 border-b border-line px-4 md:px-6 h-14 flex items-center justify-between gap-4 md:gap-8">
-        <button
-          type="button"
-          aria-current={activeTab === 'studio' && mobilePane === 'intake' ? 'page' : undefined}
-          onClick={() => {
-            setActiveTab('studio');
-            setMobilePane('intake');
-          }}
-          className="inline-flex items-center gap-2 text-base md:text-lg font-display font-bold tracking-tight text-ink whitespace-nowrap shrink-0"
-        >
+      <header className="studio-header">
+        <button type="button" aria-label="Pattern Engine" title="Pattern Engine" className="studio-brand"
+          onClick={() => openArea('studio', 'intake')}>
           <picture>
             <source media="(prefers-color-scheme: dark)" srcSet={reversedWordmark} />
-            <img src={wordmark} alt="Pattern Engine" className="studio-wordmark" width="164" height="35" />
+            <img src={wordmark} alt="" className="studio-wordmark" width="164" height="35" />
           </picture>
         </button>
-
-        <nav aria-label="Main navigation" className="hidden md:flex items-center gap-6 text-sm font-medium text-muted">
-          <button
-            type="button"
-            aria-current={activeTab === 'studio' ? 'page' : undefined}
-            onClick={() => setActiveTab('studio')}
-            className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors ${
-              activeTab === 'studio'
-                ? 'border-accent text-ink'
-                : 'border-transparent hover:text-ink'
-            }`}
-          >
-            Drafting Studio
-          </button>
-          <button
-            type="button"
-            aria-current={activeTab === 'techpack' ? 'page' : undefined}
-            onClick={() => setActiveTab('techpack')}
-            className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors ${
-              activeTab === 'techpack'
-                ? 'border-accent text-ink'
-                : 'border-transparent hover:text-ink'
-            }`}
-          >
-            Tech Pack
-          </button>
-          <button
-            type="button"
-            aria-current={activeTab === 'library' ? 'page' : undefined}
-            onClick={() => setActiveTab('library')}
-            className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors ${
-              activeTab === 'library'
-                ? 'border-accent text-ink'
-                : 'border-transparent hover:text-ink'
-            }`}
-          >
-            Library &amp; QA
-          </button>
-        </nav>
-
-        <div className="flex items-center gap-2 shrink-0">
+        <h1 className="studio-title" title={title}>{title}</h1>
+        <div className="studio-header-actions">
+          {activeTab === 'studio' && isStudioOpen && (
+            <IconButton className="studio-desktop-command" label={chatOpen ? 'Collapse conversation' : 'Expand conversation'}
+              aria-expanded={chatOpen} aria-controls="studio-conversation" onClick={() => setChatOpen(open => !open)}>
+              {chatOpen ? <PanelLeftClose aria-hidden /> : <PanelLeftOpen aria-hidden />}
+            </IconButton>
+          )}
           {activeTab === 'studio' && !isStudioOpen && (
-            <button
-              type="button"
-              onClick={() => setIsStudioOpen(true)}
-              className="hidden md:inline-flex min-h-[34px] px-3 items-center gap-1.5 text-xs font-medium bg-tinted border border-line text-berry rounded-xl hover:border-accent transition-colors"
-            >
-              <PanelRightOpen className="w-3.5 h-3.5" />
-              <span>Show Studio Grid</span>
-            </button>
+            <IconButton className="studio-desktop-command" label="Show Studio Grid" onClick={() => setIsStudioOpen(true)}>
+              <PanelRightOpen aria-hidden />
+            </IconButton>
           )}
           <AccountMenu />
         </div>
       </header>
 
-      <div className="studio-context">
-        <div><p className="studio-context-label">{activeTab === 'library' ? 'On this device' : activeTab === 'techpack' ? 'Construction guide' : 'Sewing workspace'}</p>
-        <h1>{activeTab==='library'?'Pattern library':activeTab==='techpack'?'Sewing instructions':pendingSpec?.objectName ?? activePattern?.title ?? 'Drafting studio'}</h1></div>
+      <div className="studio-body">
+        <nav className="studio-navigation" aria-label="Main navigation">
+          <IconButton label="Drafting Studio" aria-current={activeTab === 'studio' ? 'page' : undefined}
+            onClick={() => openArea('studio', activePattern ? 'canvas' : 'intake')}><Scissors aria-hidden /></IconButton>
+          <IconButton label="Tech Pack" aria-current={activeTab === 'techpack' ? 'page' : undefined}
+            onClick={() => openArea('techpack', 'techpack')}><BookOpen aria-hidden /></IconButton>
+          <IconButton label="Library & QA" aria-current={activeTab === 'library' ? 'page' : undefined}
+            onClick={() => openArea('library', 'library')}><FolderOpen aria-hidden /></IconButton>
+        </nav>
 
-      </div>
-      {/* Main Content */}
-      <main id="main-content" className="studio-main relative z-10 flex-1 max-w-[1440px] w-full mx-auto px-4 md:px-6 py-4 pb-20 md:pb-6">
-        {/* Desktop Studio Split / Chat-Only Focus Mode */}
-        <div className={`${activeTab === 'studio' ? 'block' : 'hidden'} h-full`}>
-          {isStudioOpen ? (
-            <div className="studio-split grid grid-cols-1 md:grid-cols-12 gap-4 md:h-[calc(100vh-7.5rem)]">
-              <div
-                className={`studio-intake-column md:col-span-5 lg:col-span-4 md:h-full ${
-                  mobilePane === 'intake' ? 'block' : 'hidden md:block'
-                }`}
-              >
-                <IntakeRail {...intakeProps} />
-              </div>
-
-              <div
-                className={`md:col-span-7 lg:col-span-8 min-h-[calc(100vh-9.5rem)] md:h-full ${
-                  mobilePane === 'canvas' ? 'block' : 'hidden md:block'
-                }`}
-              >
-                <DraftingCanvas
-                  pattern={activePattern}
-                  isDrafting={isDrafting}
-                  draftStageText={draftStage}
-                  paperFormat={paperFormat}
-                  onChooseProject={() => setIsQuizOpen(true)}
-                  onEditDesign={activePattern?.draftSpec?.componentDesign ? () => {
-                    setPendingSpec(structuredClone(activePattern.draftSpec!));
-                    setDraftError(null);
-                    setMobilePane('intake');
-                  } : undefined}
-                  blockers={printBlockers}
-                  selectedPieceKey={selectedPieceKey}
-                  onSelectPieceKey={setSelectedPieceKey}
-                  onPaperFormatChange={setPaperFormat}
-                  onSavePattern={(pattern) => void persist(pattern, true)}
-                  savedPatterns={savedPatterns}
-                  onSelectSavedPattern={loadPattern}
-                  onCollapseStudio={() => {
-                    setIsStudioOpen(false);
-                    setMobilePane('intake');
-                  }}
-                />
-              </div>
-            </div>
-          ) : (
-            <div className="studio-intake-column max-w-3xl mx-auto w-full md:h-[calc(100vh-7.5rem)]">
+        <main id="main-content" className="studio-main" tabIndex={-1}>
+          <div className="studio-split" hidden={activeTab !== 'studio'} data-chat={chatOpen ? 'expanded' : 'collapsed'}
+            data-chat-only={isStudioOpen ? undefined : ''}>
+            <div id="studio-conversation" className="studio-intake-column">
               <IntakeRail {...intakeProps} />
             </div>
-          )}
-        </div>
+            <div className="studio-canvas-column">
+              <DraftingCanvas
+                pattern={activePattern}
+                isDrafting={isDrafting}
+                draftStageText={draftStage}
+                onCancelDraft={intakeProps.onCancelDraft}
+                viewMode={viewMode}
+                onViewChange={setViewMode}
+                paperFormat={paperFormat}
+                onChooseProject={() => setIsQuizOpen(true)}
+                onEditDesign={activePattern?.draftSpec ? () => {
+                  setPendingSpec(structuredClone(activePattern.draftSpec!));
+                  setDraftError(null);
+                  setChatOpen(true);
+                  setMobilePane('intake');
+                  setMeasurementRequest(request => request + 1);
+                } : undefined}
+                blockers={printBlockers}
+                selectedPieceKey={selectedPieceKey}
+                onSelectPieceKey={setSelectedPieceKey}
+                onPaperFormatChange={setPaperFormat}
+                onSavePattern={(pattern) => void persist(pattern, true)}
+                savedPatterns={savedPatterns}
+                onSelectSavedPattern={loadPattern}
+              />
+            </div>
+          </div>
 
-        {/* Tech Pack View */}
-        <div
-          className={
-            activeTab === 'techpack' || (mobilePane === 'techpack' && activeTab === 'studio')
-              ? 'block'
-              : 'hidden'
-          }
-        >
-          <TechPackView workspace={workspace} guideService={provider==='openai'||provider==='anthropic'?{provider,connection}:undefined} pattern={activePattern} blockers={printBlockers} level={proficiencyLevel} onLevelChange={setProficiencyLevel} onUpdateGuide={() => void generate()} busy={isDrafting} onStart={() => {setActiveTab('studio');setMobilePane('intake');}} />
-        </div>
+          <div className="studio-subpage" hidden={activeTab !== 'techpack'}>
+            <TechPackView workspace={workspace} guideService={provider==='openai'||provider==='anthropic'?{provider,connection}:undefined}
+              pattern={activePattern} blockers={printBlockers} level={proficiencyLevel} onLevelChange={setProficiencyLevel}
+              onUpdateGuide={() => void generate()} busy={isDrafting} onStart={() => openArea('studio', 'intake')} />
+          </div>
+          <div className="studio-subpage" hidden={activeTab !== 'library'}>
+            <LocalLibrary workspace={workspace} activePattern={activePattern} patterns={savedPatterns}
+              onLoad={loadPattern} onRefresh={refreshLibrary} onNotice={showToast} />
+          </div>
+        </main>
+      </div>
 
-        {/* Local projects and comparisons */}
-        <div
-          className={
-            activeTab === 'library' || (mobilePane === 'library' && activeTab === 'studio')
-              ? 'block'
-              : 'hidden'
-          }
-        >
-          <LocalLibrary
-            workspace={workspace}
-            activePattern={activePattern}
-            patterns={savedPatterns}
-            onLoad={loadPattern}
-            onRefresh={refreshLibrary}
-            onNotice={showToast}
-          />
-        </div>
-      </main>
-
-      {/* Mobile Bottom Thumb Bar (<= 15% sticky height cap) */}
-      <nav aria-label="Mobile navigation" className="studio-mobile-nav md:hidden fixed bottom-0 left-0 right-0 z-30 bg-paper/95 border-t border-line grid grid-cols-4 h-14">
-        <button
-          type="button"
-          aria-current={activeTab === 'studio' && mobilePane === 'intake' ? 'page' : undefined}
-          onClick={() => {
-            setActiveTab('studio');
-            setMobilePane('intake');
-          }}
-          className={`flex flex-col items-center justify-center gap-0.5 text-xs font-medium ${
-            activeTab === 'studio' && mobilePane === 'intake' ? 'text-berry' : 'text-muted'
-          }`}
-        >
-          <MessageSquare className="w-4 h-4" />
-          <span>Intake</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setActiveTab('studio');
-            setIsStudioOpen(true);
-            setMobilePane('canvas');
-          }}
-          className={`flex flex-col items-center justify-center gap-0.5 text-xs font-medium ${
-            activeTab === 'studio' && mobilePane === 'canvas' ? 'text-berry' : 'text-muted'
-          }`}
-        >
-          <Scissors className="w-4 h-4" />
-          <span>Studio</span>
-        </button>
-
-        <button
-          type="button"
-          aria-current={activeTab === 'techpack' && mobilePane === 'techpack' ? 'page' : undefined}
-          onClick={() => {
-            setActiveTab('techpack');
-            setMobilePane('techpack');
-          }}
-          className={`flex flex-col items-center justify-center gap-0.5 text-xs font-medium ${
-            activeTab === 'techpack' ? 'text-berry' : 'text-muted'
-          }`}
-        >
-          <Layers className="w-4 h-4" />
-          <span>Tech Pack</span>
-        </button>
-
-        <button
-          type="button"
-          aria-current={activeTab === 'library' && mobilePane === 'library' ? 'page' : undefined}
-          onClick={() => {
-            setActiveTab('library');
-            setMobilePane('library');
-          }}
-          className={`flex flex-col items-center justify-center gap-0.5 text-xs font-medium ${
-            activeTab === 'library' ? 'text-berry' : 'text-muted'
-          }`}
-        >
-          <FolderOpen className="w-4 h-4" />
-          <span>Library &amp; QA</span>
-        </button>
+      <nav className="studio-mobile-nav" aria-label="Mobile navigation">
+        <IconButton label="Intake" tip="above" aria-current={activeTab === 'studio' && mobilePane === 'intake' ? 'page' : undefined}
+          onClick={() => openArea('studio', 'intake')}><MessageSquare aria-hidden /></IconButton>
+        <IconButton label="Studio" tip="above" aria-current={activeTab === 'studio' && mobilePane === 'canvas' ? 'page' : undefined}
+          onClick={() => openArea('studio', 'canvas')}><Scissors aria-hidden /></IconButton>
+        <IconButton label="Tech Pack" tip="above" aria-current={activeTab === 'techpack' ? 'page' : undefined}
+          onClick={() => openArea('techpack', 'techpack')}><BookOpen aria-hidden /></IconButton>
+        <IconButton label="Library & QA" tip="above" aria-current={activeTab === 'library' ? 'page' : undefined}
+          onClick={() => openArea('library', 'library')}><FolderOpen aria-hidden /></IconButton>
       </nav>
 
-      {/* Modals & Indicators */}
       <AdaptiveQuizModal
         isOpen={isQuizOpen}
         unitSystem={unitSystem}
@@ -718,6 +630,7 @@ function PatternEngineStudio() {
           lastDesign.current=spec;
           setDraftError(null);
           setShowQuizFailsafe(false);
+          setChatOpen(true);
           setRejectionCount(0);
           setActiveTab('studio');
           setMobilePane('intake');
