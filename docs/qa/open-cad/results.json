@@ -8,10 +8,10 @@
     "unsupported": 55,
     "question": 5
   },
-  "medianAttemptMs": 71767,
+  "medianAttemptMs": 71338,
   "casesWithCutFiles": 0,
   "providerEstimates": {
-    "estimatedMicroUsd": 7969542,
+    "estimatedMicroUsd": 8222180,
     "retainedWithoutUsableReceiptMicroUsd": 6168000,
     "runs": [
       {
@@ -58,9 +58,9 @@
       },
       {
         "run": "last-provider-retest",
-        "estimatedMicroUsd": 385318,
+        "estimatedMicroUsd": 453312,
         "retainedMicroUsd": 0,
-        "recordedCalls": 14
+        "recordedCalls": 17
       },
       {
         "run": "odd-provider-retest",
@@ -103,6 +103,18 @@
         "estimatedMicroUsd": 7924,
         "retainedMicroUsd": 0,
         "recordedCalls": 1
+      },
+      {
+        "run": "seam-composition-openai",
+        "estimatedMicroUsd": 67292,
+        "retainedMicroUsd": 0,
+        "recordedCalls": 4
+      },
+      {
+        "run": "seam-composition-retest",
+        "estimatedMicroUsd": 117352,
+        "retainedMicroUsd": 0,
+        "recordedCalls": 9
       },
       {
         "run": "independent corpus selection",
@@ -1790,6 +1802,19 @@
             "Draw one non-crossing outline with measurable width and height."
           ],
           "latencyMs": 98032,
+          "referenceCount": 1,
+          "cutFiles": false
+        },
+        {
+          "run": "last-provider-retest",
+          "provider": "openai",
+          "snapshot": "Serial retry of normalized references and provider errors after intake fix",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Custom · Physical cut instances form the declared finished item(s) (2 vs 1 assemblies)"
+          ],
+          "latencyMs": 66901,
           "referenceCount": 1,
           "cutFiles": false
         }

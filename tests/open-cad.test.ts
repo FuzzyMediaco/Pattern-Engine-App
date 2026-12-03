@@ -136,6 +136,31 @@ test('matched lengths cannot attach spatially separated hand-drafted panels',()=
   assert.throws(()=>compileCad(program,'#267a52'),/70.0 mm apart/);
 });
 
+test('two open wraps join along their registered rims without doubling the edge finish',()=>{
+  const program=cadShapeSchema.parse({
+    kind:'cad',version:1,
+    parts:[
+      {id:'upper',label:'Upper volume',method:'wrap',size:[210,145],depth:35,plane:'front',at:[0,0,0],
+        path:[[0,0],[1,0],[1,1],[0,1]],material:'Main'},
+      {id:'lower',label:'Lower volume',method:'wrap',copyOf:'upper',size:[210,145],depth:28,plane:'front',at:[0,0,0],
+        flipDepth:true,material:'Contrast'},
+    ],
+    seams:[1,2,3,4].map(i=>({a:'upper-wall.far-e'+i,b:'lower-wall.far-e'+i,mode:'match',
+      orientation:'same',...(i===1?{turningGapMm:80}:{})})),
+    onlays:[],finishes:[],
+  });
+  const draft=verifyPlanDraft({...saved(program),locks:{}},'mm')!;
+  assert.deepEqual(exportBlockers(draft),[]);
+  assert.equal(draft.pieces.length,4);
+  assert.equal(draft.draftSpec!.scaleMm.depth,63);
+  assert.equal(draft.constructionGraph!.sizes[0].openings[0].minimumMm,80);
+  delete program.seams[0].turningGapMm;
+  program.seams[0].zipperMm=180;
+  const zip=verifyPlanDraft({...saved(program),locks:{}},'mm')!;
+  assert.deepEqual(exportBlockers(zip),[]);
+  assert.equal(zip.constructionGraph!.sizes[0].openings[0].minimumMm,180);
+});
+
 test('uniform CAD resizing preserves the adjoining stitch lengths and updates the verified envelope',()=>{
   const original=buildCloudSpec(saved(shell()),'mm','prompt');
   const larger=resizeCadDesign(original,1.25);

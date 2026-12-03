@@ -78,6 +78,7 @@ export function compileCad(program:CadShape,mainColor:string) {
   const flat=new Map<string,Geometry>();
   const padded=new Map<string,PaddedContour>();
   const childBranches=new Set((program.branches??[]).map(branch=>branch.child));
+  const authoredEdges=new Set([...program.seams.flatMap(seam=>[seam.a,seam.b]),...program.finishes.map(finish=>finish.edge)]);
   const contrast=program.contrastColor??suggestUndersideColor(mainColor);
   const shade=(material:Design['panels'][number]['material'])=>material==='Contrast'?contrast:
     material==='Lining'?'#d9cbbc':material==='Interfacing'?'#f0e9dd':undefined;
@@ -146,7 +147,11 @@ export function compileCad(program:CadShape,mainColor:string) {
     for(const id of edges){
       if(!pillow){
         design.joins.push(match(ref(face,id),ref(wall,'near-'+id)));
-        if(open){design.finishes.push(finish(ref(wall,'far-'+id),'open'));continue;}
+        if(open){
+          const rim='far-'+id;
+          if(!authoredEdges.has(wall+'.'+rim))design.finishes.push(finish(ref(wall,rim),'open'));
+          continue;
+        }
       }
       const joined=pillow?match(ref(face,id),ref(back,id)):match(ref(back,id),ref(wall,'far-'+id));
       if(id===bank.id && opening==='turn'){
@@ -171,7 +176,10 @@ export function compileCad(program:CadShape,mainColor:string) {
     return ref(panel,edge);
   }
   function straightLength(end:Endpoint){
-    const shape=flat.get(end.panel),i=shape?.edges.findIndex(edge=>edge.id===end.edge)??-1;
+    const wall=registration.walls.find(item=>item.piece===end.panel);
+    if(wall&&(end.edge==='seamStart'||end.edge==='seamEnd'))return wall.depth;
+    const id=wall?end.edge.replace(/^(?:near|far)-/,''):end.edge;
+    const shape=flat.get(wall?.profile??end.panel),i=shape?.edges.findIndex(edge=>edge.id===id)??-1;
     if(!shape||i<0||shape.edges[i].kind!=='line')throw Error('Use a straight cut-piece edge for a zipper bank.');
     return distance(shape.edges[i-1]?.to??shape.start,shape.edges[i].to);
   }
