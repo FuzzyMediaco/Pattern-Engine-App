@@ -4,5 +4,5 @@
     "lib": ["ES2022"],
     "types": ["@cloudflare/workers-types"]
   },
-  "include": ["worker", "src/types/clipper-lib.d.ts"]
+  "include": ["worker", "src/types/clipper-lib.d.ts", "src/types/freesewing.d.ts"]
 }
