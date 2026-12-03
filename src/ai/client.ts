@@ -85,6 +85,11 @@ function belongsToObject(text:string, start:number, end:number) {
   const before=text.slice(0,start).split(/[!?;\n]|\.(?=\s|$)/).at(-1) ?? '';
   const after=text.slice(end).split(/[,.!?;\n]/)[0];
   if (/^\s*(?:overall|in total|for the whole (?:object|project))\b/i.test(after)) return true;
+  if (/\b(?:overall|entire|whole|total)\s+(?:(?:finished\s+)?[\p{L}-]+\s+){0,3}$/iu.test(before)) return true;
+  // Additions and material instructions can name a previously unknown part.
+  // Its measurement belongs to the part even if its noun is outside the catalog.
+  if (/(?:^|[,–—])\s*(?:with|featuring|including|add|attach|insert|sew on|use)\s+(?:[\p{L}\d'-]+\s+){1,12}$/iu.test(before))
+    return false;
   const part='(?:patch pocket|pocket|sleeve|strap|handle|arm|leg|limb|fin|tail|wing|eye|collar|cuff|gusset|waistband|zipper|flap|hem|armhole)s?';
   if (new RegExp('^\\s*(?:[-–]\\s*)?(?:(?:of|on)\\s+(?:(?:the|its|each|a)\\s+)?)?(?:finished\\s+)?'+part+'\\b','i').test(after)) return false;
   const subjects=new RegExp('\\b('+part+'|overall|entire|whole|body|mantle|cover|organizer|bag|dress|jacket|toy|octopus|object|project)\\b','gi');
@@ -123,15 +128,24 @@ export function readLocks(text: string, previous?: ConfirmedDraftSpec): SavedDes
   ];
   const found=expressions.flatMap(({pattern,a,axis,q,u})=>
     Array.from(text.matchAll(pattern),match=>({match,a,axis,q,u}))).sort((left,right)=>left.match.index-right.match.index);
+  const observed=new Set<Axis>();
   for (const {match,a,axis,q,u} of found) {
     if (!belongsToObject(text,match.index,match.index+match[0].length)) continue;
-    if (axis && /(?:about|roughly|approximately|up to|at least|at most|between|\d+(?:\.\d+)?(?:\s+(?:inches|inch|in|mm|cm))?\s*(?:[-–]|to|and))\s*$/i.test(text.slice(0, match.index))) continue;
+    if (/(?:about|roughly|approximately|up to|at least|at most|between|\d+(?:\.\d+)?(?:\s+(?:inches|inch|in|mm|cm))?\s*(?:[-–]|to|and))\s*$/i.test(text.slice(0, match.index))) continue;
     const label = a === undefined ? '' : match[a].toLowerCase();
     const key: Axis = axis ?? (/height|tall|high/.test(label) ? 'height' : /width|wide/.test(label) ? 'width' : 'depth');
+    // Later body or hardware measurements should not replace an earlier
+    // explicitly stated envelope in the same turn. An explicit overall
+    // correction can still take precedence.
+    const suffix=text.slice(match.index+match[0].length);
+    const prefix=text.slice(0,match.index).split(/[.!?;\n]/).at(-1)??'';
+    if(observed.has(key)&&!/\b(?:overall|entire|whole|total|instead|actually)\b/i.test(prefix)&&
+      !/^\s*(?:overall|in total)\b/i.test(suffix))continue;
     const scale = /^(mm|milli)/i.test(match[u]) ? 1 : /^(cm|centi)/i.test(match[u]) ? 10 : 25.4;
     const mm = Math.round(Number(match[q])*scale*1000)/1000;
     if (mm < 20 || mm > 1800) throw Error('The confirmed ' + key + ' must be between 20 and 1,800 mm for the supported cloud shapes.');
     locks[key] = mm;
+    observed.add(key);
   }
   return locks;
 }
