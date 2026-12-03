@@ -178,7 +178,7 @@ export class GraphBuilder {
     b: EdgeRef,
     step: string,
     options: Partial<
-      Pick<ConstructionJoin, 'easeRatio' | 'orientation' | 'insertion' | 'overlay' | 'lane' | 'toleranceMm' | 'mechanics' | 'registerEnds'>
+      Pick<ConstructionJoin, 'easeRatio' | 'orientation' | 'insertion' | 'overlay' | 'lane' | 'toleranceMm' | 'mechanics' | 'registerEnds' | 'correspondence' | 'connection'>
     > = {},
   ) {
     this.data.joins.push({ id: label, a, b, step, orientation: 'opposite', easeRatio: 1, ...options });

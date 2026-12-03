@@ -1,6 +1,7 @@
 import {buildCloudSpec,checkBrief} from '../src/ai/compile';
 import type {BriefChecks,Context,SavedDesign} from '../src/ai/protocol';
 import {applyGraphDrawings} from '../src/local/constructionGraph';
+import {finalizeCertification,registerConstruction} from '../src/local/certification';
 import {draftComponents} from '../src/local/developable/draft';
 import {GraphBuilder} from '../src/local/graphBuilder';
 
@@ -17,6 +18,13 @@ export function verifyPlanDraft(design:SavedDesign,units:Context['units']) {
   const graph=new GraphBuilder(bundle.pieces,bundle.techPack.assemblySteps,spec,bundle.baseSize);
   declare(graph);
   if (graph.data.blockers.length) throw Error(graph.data.blockers[0]);
+  if(spec.componentDesign?.cad || spec.componentDesign?.kernel){
+    registerConstruction(bundle,graph);
+    if(graph.data.blockers.length)throw Error(graph.data.blockers[0]);
+    const certified=finalizeCertification(bundle);
+    if(!certified.validation.passed)throw Error(certified.validation.blockers?.[0]??'The cut pattern did not pass the construction checks.');
+    return certified;
+  }
   applyGraphDrawings(bundle,graph.data);
   if(graph.data.blockers.length) {
     const invalid=bundle.pieces.find(piece=>!piece.seamAllowanceVerticesMm?.length);

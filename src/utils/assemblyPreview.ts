@@ -7,6 +7,8 @@ import {catalogAssembly} from './catalogAssembly';
 import { garmentAssembly } from './garmentAssembly';
 import {isRelaxedPose,type GarmentPoseInput} from './garmentPose';
 import { componentAssembly } from './componentAssembly';
+import {cadAssembly,cadColor} from './cadAssembly';
+import { cadKernelAssembly } from './cadKernelAssembly';
 import { flatSewnForm } from './flatSewnForms';
 import { sewnDetails, sewnForm, fabricInstanceScale, type FabricPose } from './sewnForms';
 import type { PatternPiece, UniversalPatternBundle } from '../types/pattern';
@@ -217,9 +219,10 @@ export function buildAssemblyPiece(pattern: UniversalPatternBundle, piece: Patte
   geometry: THREE.BufferGeometry;
   seamLineGeometry: THREE.BufferGeometry;
   instances: FabricPose[];
+  render?: { geometry: THREE.BufferGeometry; seamLineGeometry: THREE.BufferGeometry }[];
   scale: THREE.Vector3;
 } {
-  const sewn = blazerAssembly(pattern, piece, unit, pose) ?? garmentAssembly(pattern, piece, unit, pose) ?? catalogAssembly(pattern,piece,unit) ?? componentAssembly(pattern, piece, unit) ?? sewnForm(pattern, piece, unit) ?? flatSewnForm(pattern, piece, unit);
+  const sewn = (pattern.draftSpec?.componentDesign?.kernel ? cadKernelAssembly(pattern, piece, unit) : undefined) ?? cadAssembly(pattern,piece,unit) ?? blazerAssembly(pattern, piece, unit, pose) ?? garmentAssembly(pattern, piece, unit, pose) ?? catalogAssembly(pattern,piece,unit) ?? componentAssembly(pattern, piece, unit) ?? sewnForm(pattern, piece, unit) ?? flatSewnForm(pattern, piece, unit);
   if (sewn) return sewn;
   const { x, y, z } = piece.assembly3D?.scale ?? { x: 1, y: 1, z: 1 };
   return {
@@ -230,6 +233,12 @@ export function buildAssemblyPiece(pattern: UniversalPatternBundle, piece: Patte
 }
 
 export function pieceColor(piece: PatternPiece, pattern: UniversalPatternBundle): string {
+  const draftedColor=cadColor(pattern,piece);
+  if(draftedColor)return draftedColor;
+  if (pattern.draftSpec?.componentDesign?.kernel) {
+    if (piece.materialColor) return piece.materialColor;
+    if (piece.fabricZone==='Contrast') return suggestUndersideColor(pattern.primaryColor);
+  }
   if (pattern.draftSpec?.componentDesign?.bomber) {
     if (piece.fabricZone==='Contrast') return '#'+new THREE.Color(pattern.primaryColor).lerp(new THREE.Color('#302420'),.34).getHexString();
     if (piece.fabricZone==='Lining') return '#'+new THREE.Color(pattern.primaryColor).lerp(new THREE.Color('#ddd2c5'),.34).getHexString();
@@ -377,7 +386,7 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
   if (!ctx) return;
 
   const design = pattern.draftSpec?.componentDesign;
-  const smoothSurface = Boolean(pattern.draftSpec?.constructionId === 'hi' || design?.fill || design?.bomber ||
+  const smoothSurface = Boolean(pattern.draftSpec?.constructionId === 'hi' || design?.fill || design?.bomber || design?.cad ||
     (pattern.draftSpec?.constructionId === 'jaeger' && isRelaxedPose(pose)) ||
     design?.panels.some(panel => panel.form.kind === 'developed-strip'));
   const pieceScale = scaleForPattern(pattern.pieces);
@@ -417,15 +426,17 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
   const stitches: { geometry: THREE.BufferGeometry; transform: THREE.Matrix4; detail: boolean }[] = [];
   const point = new THREE.Vector3();
   for (const piece of pattern.pieces) {
-    const { geometry, seamLineGeometry, instances, scale } = buildAssemblyPiece(pattern, piece, pieceScale, pose);
-    const triangles = geometry.index ? geometry.toNonIndexed() : geometry;
-    const points = triangles.getAttribute('position');
+    const assembled = buildAssemblyPiece(pattern, piece, pieceScale, pose);
+    const { instances, scale } = assembled;
     const color = new THREE.Color(drawing ? '#e1dfe2' : pieceColor(piece, pattern));
     const finish=pieceFinish(pattern,piece);
     const grain=textileSwatch(finish);
     const contrast=textileAppearance[finish].contrast;
     const details = sewnDetails(pattern, piece, pieceScale, pose);
     for (const [index, instance] of instances.entries()) {
+      const { geometry, seamLineGeometry } = assembled.render?.[index] ?? assembled;
+      const triangles = geometry.index ? geometry.toNonIndexed() : geometry;
+      const points = triangles.getAttribute('position');
       const rotation = new THREE.Quaternion().setFromEuler(instance.rotation);
       const transform = new THREE.Matrix4().compose(instance.position, rotation, fabricInstanceScale(scale,instance)).premultiply(view);
       for (let i = 0; i < points.count; i++) {
@@ -436,10 +447,12 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
       if (index === 0 || instance.mirrorZ || Boolean(design?.bomber)) {
         for (const line of details) stitches.push({ geometry: line, transform, detail: true });
       }
+      if (triangles !== geometry) triangles.dispose();
     }
-    if (triangles !== geometry) triangles.dispose();
-    geometry.dispose();
-    seamLineGeometry.dispose();
+    for (const { geometry, seamLineGeometry } of assembled.render ?? [assembled]) {
+      geometry.dispose();
+      seamLineGeometry.dispose();
+    }
   }
   if (extent.isEmpty()) return;
 

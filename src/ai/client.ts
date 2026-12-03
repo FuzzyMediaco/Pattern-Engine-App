@@ -13,6 +13,7 @@ export interface CloudStatus {
   trialAvailable: boolean;
   transcriptionAvailable?:boolean;
   legacyCloudflare?: boolean;
+  kernelTrial?: boolean;
 }
 export const unavailableCloudStatus: CloudStatus = {providers: [], pausedProviders: [], trialAvailable: false};
 
@@ -28,18 +29,19 @@ export async function cloudStatus(signal: AbortSignal, trialPass?: string): Prom
   const providers = data.providers === undefined ? (data.enabled === true ? ['cloudflare' as const] : []) :
     designProviderSchema.array().parse(data.providers);
   const pausedProviders = designProviderSchema.exclude(['cloudflare']).array().parse(data.pausedProviders ?? []);
-  return {providers, pausedProviders, transcriptionAvailable:data.transcriptionAvailable===true, trialAvailable: data.trialAvailable === true, legacyCloudflare: data.providers === undefined && data.enabled === true};
+  return {providers, pausedProviders, kernelTrial:data.kernelTrial===true, transcriptionAvailable:data.transcriptionAvailable===true, trialAvailable: data.trialAvailable === true, legacyCloudflare: data.providers === undefined && data.enabled === true};
 }
 
 export interface DesignConnection {
   trialPass?: string;
   legacyCloudflare?: boolean;
+  kernelTrial?: boolean;
 }
 
 async function send(data: DesignRequest, signal: AbortSignal, connection: DesignConnection) {
   if (!canUseCloud()) throw Error('Online design needs the hosted studio.');
   const headers: Record<string, string> = {'Content-Type': 'application/json'};
-  if (data.provider && data.provider !== 'cloudflare' && connection.trialPass) headers.Authorization = 'Bearer ' + connection.trialPass;
+  if (data.provider && (data.provider !== 'cloudflare' || data.stage === 'plan' && data.kernel) && connection.trialPass) headers.Authorization = 'Bearer ' + connection.trialPass;
   let body = data;
   if (data.provider === 'cloudflare' && connection.legacyCloudflare) {
     const prior = data.context.prior;
@@ -67,8 +69,29 @@ export async function transcribeVoiceClip(clip:ArrayBuffer,signal:AbortSignal,co
   return data.text as string;
 }
 
+let resumablePlan: { id: string; fingerprint: string } | undefined;
+
 export async function sendPlan(data: Extract<DesignRequest, {stage: 'plan'}>, signal: AbortSignal, connection: DesignConnection = {}) {
-  return planReplySchema.parse(await send(data, signal, connection));
+  const trial = connection.kernelTrial && !connection.legacyCloudflare &&
+    (new URLSearchParams(window.location.search).get('cad') === 'kernel' || data.context.prior?.proposal.shape.kind === 'cad-kernel');
+  if (!trial) return planReplySchema.parse(await send(data, signal, connection));
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(data)));
+  const fingerprint = Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
+  const id = resumablePlan?.fingerprint === fingerprint ? resumablePlan.id : crypto.randomUUID();
+  resumablePlan = { id, fingerprint };
+  const cancel = () => {
+    if (resumablePlan?.id === id) resumablePlan = undefined;
+    void send({ ...data, kernel: { id, action: 'cancel' } }, AbortSignal.timeout(6000), connection).catch(() => {});
+  };
+  signal.throwIfAborted();
+  signal.addEventListener('abort', cancel, { once: true });
+  try {
+    const reply = planReplySchema.parse(await send({ ...data, kernel: { id, action: 'run' } }, signal, connection));
+    if (resumablePlan?.id === id) resumablePlan = undefined;
+    return reply;
+  } finally {
+    signal.removeEventListener('abort', cancel);
+  }
 }
 
 export async function askSewingStep(data:Extract<DesignRequest,{stage:'guide'}>,signal:AbortSignal,connection:DesignConnection) {
@@ -82,7 +105,8 @@ export async function sendReview(data: Extract<DesignRequest, {stage: 'review'}>
 // Measurements for an attached part belong to its own construction. Clauses
 // retain that subject across a list ("pocket, 160 mm wide and 110 mm deep").
 function belongsToObject(text:string, start:number, end:number) {
-  const before=text.slice(0,start).split(/[!?;\n]|\.(?=\s|$)/).at(-1) ?? '';
+  const clauses=text.slice(0,start).split(/[!?;\n]|\.(?=\s|$)/);
+  const before=clauses.at(-1) ?? '';
   const after=text.slice(end).split(/[,.!?;\n]/)[0];
   if (/^\s*(?:overall|in total|for the whole (?:object|project))\b/i.test(after)) return true;
   if (/\b(?:overall|entire|whole|total)\s+(?:(?:finished\s+)?[\p{L}-]+\s+){0,3}$/iu.test(before)) return true;
@@ -90,6 +114,15 @@ function belongsToObject(text:string, start:number, end:number) {
   // Its measurement belongs to the part even if its noun is outside the catalog.
   if (/(?:^|[,–—])\s*(?:with|featuring|including|add|attach|insert|sew on|use)\s+(?:[\p{L}\d'-]+\s+){1,12}$/iu.test(before))
     return false;
+  // A new statement with a different named subject can specify an arbitrary
+  // part. Leave that dimension in the brief for the CAD author to scope.
+  const subject=/^\s*(?:the\s+|its\s+)?([\p{L}-]+(?:\s+[\p{L}-]+){0,7}?)\s+(?:is|are|measures?|should\s+(?:be|measure))\s*$/iu.exec(before);
+  const noun=subject?.[1].match(/[\p{L}-]+$/u)?.[0].toLowerCase();
+  if (clauses.length>1 && noun && !/^(?:it|this|that|they|these|height|width|depth|object|project)$/i.test(noun) &&
+    !clauses[0].toLowerCase().match(/[\p{L}-]+/gu)?.includes(noun)) return false;
+  // A measurement can modify the next named part in a list.
+  const following=after.match(/^\s+([\p{L}-]+)\b/iu)?.[1];
+  if (clauses.length>1 && /,\s*$/.test(before) && following && !/^(?:and|or|with|by|x|overall|in)$/i.test(following)) return false;
   const part='(?:patch pocket|pocket|sleeve|strap|handle|arm|leg|limb|fin|tail|wing|eye|collar|cuff|gusset|waistband|zipper|flap|hem|armhole)s?';
   if (new RegExp('^\\s*(?:[-–]\\s*)?(?:(?:of|on)\\s+(?:(?:the|its|each|a)\\s+)?)?(?:finished\\s+)?'+part+'\\b','i').test(after)) return false;
   const subjects=new RegExp('\\b('+part+'|overall|entire|whole|body|mantle|cover|organizer|bag|dress|jacket|toy|octopus|object|project)\\b','gi');

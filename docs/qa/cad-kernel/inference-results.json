@@ -1,0 +1,1213 @@
+{
+  "date": "2026-12-03",
+  "releaseStatus": "blocked",
+  "threshold": {
+    "independentlyReviewedComplete": 54,
+    "outOf": 60
+  },
+  "acceptedFreshCases": null,
+  "freshBlindedCorpusStatus": "Unrun. Original-corpus rerun and targeted fixes still showed construction failures.",
+  "originalCorpusRerun": {
+    "submissions": 60,
+    "completedUnresolved": 16,
+    "interruptedByReservationCeiling": 1,
+    "rejectedByCheckpointLeaseBeforeInference": 43,
+    "accepted": 0
+  },
+  "totalEstimatedBilledMicroUsd": 3022818,
+  "unconfirmedQaReservesMicroUsd": 10460000,
+  "directWorkersAi": {
+    "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    "resolvedModel": "@cf/meta/llama-3.3-70b-json",
+    "neurons": 32.04994583129883,
+    "structured": true,
+    "validToolCall": false,
+    "reason": "Used material_id instead of material and drew the first segment vertically instead of along the confirmed horizontal top rail."
+  },
+  "runs": [
+    {
+      "id": "kernel-v2-openai-pilot",
+      "purpose": "Transport before enabling the cloud environment proxy",
+      "selected": 4,
+      "attempted": 2,
+      "charged": 0,
+      "held": 8445000,
+      "limitMicroUsd": 10000000,
+      "successfulProviderReceipts": 0,
+      "sessions": [
+        {
+          "id": "19",
+          "provider": "openai",
+          "title": "Zippered Crossbody Pouch with Gusset",
+          "family": "bag",
+          "referenceCount": 0,
+          "initial": {
+            "status": 502,
+            "elapsedMs": 7114,
+            "outcome": "error",
+            "reason": "OpenAI could not complete this request. Your draft was kept."
+          }
+        },
+        {
+          "id": "25",
+          "provider": "openai",
+          "title": "Floor Cushion with Piped Edge and Handle",
+          "family": "furniture",
+          "referenceCount": 0,
+          "initial": {
+            "status": 502,
+            "elapsedMs": 7123,
+            "outcome": "error",
+            "reason": "OpenAI could not complete this request. Your draft was kept."
+          }
+        }
+      ]
+    },
+    {
+      "id": "kernel-v2-openai-network",
+      "purpose": "OpenAI tool-session pilot",
+      "selected": 4,
+      "attempted": 4,
+      "charged": 1101014,
+      "held": 0,
+      "limitMicroUsd": 12000000,
+      "successfulProviderReceipts": 30,
+      "sessions": [
+        {
+          "id": "19",
+          "provider": "openai",
+          "title": "Zippered Crossbody Pouch with Gusset",
+          "family": "bag",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 132869,
+            "outcome": "unsupported",
+            "reason": [
+              "mark-outside: The strapSliderBase1 mark leaves the fabric on strapWeb."
+            ]
+          }
+        },
+        {
+          "id": "25",
+          "provider": "openai",
+          "title": "Floor Cushion with Piped Edge and Handle",
+          "family": "furniture",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 178132,
+            "outcome": "unsupported",
+            "reason": [
+              "hardware-evidence: The closure needs physically registered hardware marks on both matching rails."
+            ]
+          }
+        },
+        {
+          "id": "47",
+          "provider": "openai",
+          "title": "Mitered linen napkin set",
+          "family": "home goods",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 90055,
+            "outcome": "unsupported",
+            "reason": [
+              "tool-schema: remove table: Invalid option: expected one of \"parameter\"|\"material\"|\"piece\"|\"operation\"|\"joint\"|\"finish\"|\"assembly\"|\"measure\"|\"evidence\""
+            ]
+          }
+        },
+        {
+          "id": "52",
+          "provider": "openai",
+          "title": "Insulated pot cozy with lid",
+          "family": "outdoor equipment",
+          "referenceCount": 1,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 238545,
+            "outcome": "unsupported",
+            "reason": [
+              "This construction is still unresolved. Your existing project is available to revise."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "kernel-v2-anthropic-network",
+      "purpose": "Anthropic transport check before loading workspace metadata",
+      "selected": 2,
+      "attempted": 1,
+      "charged": 0,
+      "held": 2015000,
+      "limitMicroUsd": 5000000,
+      "successfulProviderReceipts": 0,
+      "sessions": [
+        {
+          "id": "26",
+          "provider": "anthropic",
+          "title": "Slipcover for Stool with Skirted Hem",
+          "family": "furniture",
+          "referenceCount": 1,
+          "initial": {
+            "status": 503,
+            "elapsedMs": 851,
+            "outcome": "error",
+            "reason": "The Anthropic key needs a workspace. The owner can configure ANTHROPIC_WORKSPACE_ID in the Worker."
+          }
+        }
+      ]
+    },
+    {
+      "id": "kernel-v2-anthropic-scoped",
+      "purpose": "Anthropic tool sessions with the authorized workspace",
+      "selected": 3,
+      "attempted": 3,
+      "charged": 318156,
+      "held": 0,
+      "limitMicroUsd": 7000000,
+      "successfulProviderReceipts": 24,
+      "sessions": [
+        {
+          "id": "26",
+          "provider": "anthropic",
+          "title": "Slipcover for Stool with Skirted Hem",
+          "family": "furniture",
+          "referenceCount": 1,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 32107,
+            "outcome": "unsupported",
+            "reason": [
+              "provider-schema: The provider failed to return the required structured tool response."
+            ]
+          }
+        },
+        {
+          "id": "47",
+          "provider": "anthropic",
+          "title": "Mitered linen napkin set",
+          "family": "home goods",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 66406,
+            "outcome": "unsupported",
+            "reason": [
+              "provider-schema: The provider failed to return the required structured tool response."
+            ]
+          }
+        },
+        {
+          "id": "52",
+          "provider": "anthropic",
+          "title": "Insulated pot cozy with lid",
+          "family": "outdoor equipment",
+          "referenceCount": 1,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 27634,
+            "outcome": "unsupported",
+            "reason": [
+              "This construction is still unresolved. Your existing project is available to revise."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "kernel-v2-corpus",
+      "purpose": "OpenAI original 60-case rerun before the QA reservation and abandoned-lease fix",
+      "selected": 60,
+      "attempted": 60,
+      "charged": 1020356,
+      "held": 0,
+      "limitMicroUsd": 18000000,
+      "successfulProviderReceipts": 115,
+      "sessions": [
+        {
+          "id": "01",
+          "provider": "openai",
+          "title": "Wrap Skirt with Curved Hem",
+          "family": "clothing",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 57120,
+            "outcome": "unsupported",
+            "reason": [
+              "tool-schema: evidence label: Too big: expected string to have <=100 characters"
+            ]
+          }
+        },
+        {
+          "id": "02",
+          "provider": "openai",
+          "title": "Fully Lined Waistcoat",
+          "family": "clothing",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 46116,
+            "outcome": "unsupported",
+            "reason": [
+              "missing-evidence: Map the essential request(s) vNeck, chest, length, buttons, welts, backStrap, shoulders, fabrics, allowance to physical handles."
+            ]
+          }
+        },
+        {
+          "id": "03",
+          "provider": "openai",
+          "title": "Pleated Pinafore Dress",
+          "family": "clothing",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 52293,
+            "outcome": "unsupported",
+            "reason": [
+              "This construction is still unresolved. Your existing project is available to revise."
+            ]
+          }
+        },
+        {
+          "id": "04",
+          "provider": "openai",
+          "title": "Raglan Quilted Vest",
+          "family": "clothing",
+          "referenceCount": 1,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 44517,
+            "outcome": "unsupported",
+            "reason": [
+              "This construction is still unresolved. Your existing project is available to revise."
+            ]
+          }
+        },
+        {
+          "id": "05",
+          "provider": "openai",
+          "title": "Bias-Cut Slip Skirt",
+          "family": "clothing",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 72767,
+            "outcome": "unsupported",
+            "reason": [
+              "tool-schema: evidence label: Too big: expected string to have <=100 characters"
+            ]
+          }
+        },
+        {
+          "id": "06",
+          "provider": "openai",
+          "title": "Kimono-Sleeve Jacket with Patch Pockets",
+          "family": "clothing",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 40696,
+            "outcome": "unsupported",
+            "reason": [
+              "feature-dimension: Fold depth must be between 3 and 25 mm."
+            ]
+          }
+        },
+        {
+          "id": "07",
+          "provider": "openai",
+          "title": "Sitting Fox with Posable Tail",
+          "family": "animal plush",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 42135,
+            "outcome": "unsupported",
+            "reason": [
+              "This construction is still unresolved. Your existing project is available to revise."
+            ]
+          }
+        },
+        {
+          "id": "08",
+          "provider": "openai",
+          "title": "Long Dachshund with Segmented Body",
+          "family": "animal plush",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 87761,
+            "outcome": "unsupported",
+            "reason": [
+              "This construction is still unresolved. Your existing project is available to revise."
+            ]
+          }
+        },
+        {
+          "id": "09",
+          "provider": "openai",
+          "title": "Hedgehog with Quilted Spines",
+          "family": "animal plush",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 63543,
+            "outcome": "unsupported",
+            "reason": [
+              "missing-evidence: Map the essential request(s) size, face, scallops, feet, stuffing, weight to physical handles."
+            ]
+          }
+        },
+        {
+          "id": "10",
+          "provider": "openai",
+          "title": "Elephant with Lined Ears and Curved Trunk",
+          "family": "animal plush",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 60491,
+            "outcome": "unsupported",
+            "reason": [
+              "This construction is still unresolved. Your existing project is available to revise."
+            ]
+          }
+        },
+        {
+          "id": "11",
+          "provider": "openai",
+          "title": "Rabbit with Zip Pocket Belly",
+          "family": "animal plush",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 82079,
+            "outcome": "unsupported",
+            "reason": [
+              "This construction is still unresolved. Your existing project is available to revise."
+            ]
+          }
+        },
+        {
+          "id": "12",
+          "provider": "openai",
+          "title": "Jointed Teddy Bear",
+          "family": "animal plush",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 56055,
+            "outcome": "unsupported",
+            "reason": [
+              "This construction is still unresolved. Your existing project is available to revise."
+            ]
+          }
+        },
+        {
+          "id": "13",
+          "provider": "openai",
+          "title": "Four-Winged Dragonfly Dragon",
+          "family": "imaginary creature",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 55683,
+            "outcome": "unsupported",
+            "reason": [
+              "This construction is still unresolved. Your existing project is available to revise."
+            ]
+          }
+        },
+        {
+          "id": "14",
+          "provider": "openai",
+          "title": "Cloud Spirit with Dangling Rain Tails",
+          "family": "imaginary creature",
+          "referenceCount": 1,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 76560,
+            "outcome": "unsupported",
+            "reason": [
+              "This construction is still unresolved. Your existing project is available to revise."
+            ]
+          }
+        },
+        {
+          "id": "15",
+          "provider": "openai",
+          "title": "Moss Troll with Removable Cape",
+          "family": "imaginary creature",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 55283,
+            "outcome": "unsupported",
+            "reason": [
+              "missing-evidence: Map the essential request(s) Size, Shell, Moss, Mouth, Hands, Horns, Cape, Closure, Seat to physical handles."
+            ]
+          }
+        },
+        {
+          "id": "16",
+          "provider": "openai",
+          "title": "Sea Serpent with Spine Fins",
+          "family": "imaginary creature",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 53557,
+            "outcome": "unsupported",
+            "reason": [
+              "This construction is still unresolved. Your existing project is available to revise."
+            ]
+          }
+        },
+        {
+          "id": "17",
+          "provider": "openai",
+          "title": "Winged Cat Griffin",
+          "family": "imaginary creature",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 12308,
+            "outcome": "error",
+            "reason": "OpenAI reached its rate or billing limit. Your draft was kept."
+          }
+        },
+        {
+          "id": "18",
+          "provider": "openai",
+          "title": "Mushroom Sprite with Detachable Cap",
+          "family": "imaginary creature",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 30,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "19",
+          "provider": "openai",
+          "title": "Zippered Crossbody Pouch with Gusset",
+          "family": "bag",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 7,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "20",
+          "provider": "openai",
+          "title": "Drawstring Backpack with Zip Pocket",
+          "family": "bag",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 38,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "21",
+          "provider": "openai",
+          "title": "Boxy Tote with Flap",
+          "family": "bag",
+          "referenceCount": 1,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 10,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "22",
+          "provider": "openai",
+          "title": "Roll-Top Dry Bag with Folding Closure",
+          "family": "bag",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 14,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "23",
+          "provider": "openai",
+          "title": "Convertible Waist Bag with Divided Compartments",
+          "family": "bag",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 11,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "24",
+          "provider": "openai",
+          "title": "Pleated Bucket Bag with Base Insert",
+          "family": "bag",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 16,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "25",
+          "provider": "openai",
+          "title": "Floor Cushion with Piped Edge and Handle",
+          "family": "furniture",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 36,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "26",
+          "provider": "openai",
+          "title": "Slipcover for Stool with Skirted Hem",
+          "family": "furniture",
+          "referenceCount": 1,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 12,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "27",
+          "provider": "openai",
+          "title": "Tufted Bench Cushion",
+          "family": "furniture",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 43,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "28",
+          "provider": "openai",
+          "title": "Folding Camp Footstool Cover with Pockets",
+          "family": "furniture",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 75,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "29",
+          "provider": "openai",
+          "title": "Roman Shade with Cord Rings",
+          "family": "furniture",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 16,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "30",
+          "provider": "openai",
+          "title": "Bean Bag Chair Outer Cover",
+          "family": "furniture",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 6,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "31",
+          "provider": "openai",
+          "title": "Wire-edged fairy wings with harness straps",
+          "family": "costume",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 13,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "32",
+          "provider": "openai",
+          "title": "Pirate captain waistcoat, lined",
+          "family": "costume",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 33,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "33",
+          "provider": "openai",
+          "title": "Segmented dragon tail with belt",
+          "family": "costume",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 16,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "34",
+          "provider": "openai",
+          "title": "Jester collar with eight points",
+          "family": "costume",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 12,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "35",
+          "provider": "openai",
+          "title": "Knight surcoat with side lacing",
+          "family": "costume",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 12,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "36",
+          "provider": "openai",
+          "title": "Domed mushroom cap hat",
+          "family": "costume",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 20,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "37",
+          "provider": "openai",
+          "title": "Lined zip crossbody bag with gusset",
+          "family": "accessory",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 38,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "38",
+          "provider": "openai",
+          "title": "Reversible bucket hat",
+          "family": "accessory",
+          "referenceCount": 1,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 6,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "39",
+          "provider": "openai",
+          "title": "Magnetic envelope clutch",
+          "family": "accessory",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 8,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "40",
+          "provider": "openai",
+          "title": "Fold-over key wallet with card slots",
+          "family": "accessory",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 18,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "41",
+          "provider": "openai",
+          "title": "Structured zip glasses case",
+          "family": "accessory",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 13,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "42",
+          "provider": "openai",
+          "title": "Curved-zip belt bag",
+          "family": "accessory",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 11,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "43",
+          "provider": "openai",
+          "title": "Lined Roman shade",
+          "family": "home goods",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 9,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "44",
+          "provider": "openai",
+          "title": "Piped bolster cushion cover",
+          "family": "home goods",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 4,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "45",
+          "provider": "openai",
+          "title": "Quilted table runner with mitered ends",
+          "family": "home goods",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 30,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "46",
+          "provider": "openai",
+          "title": "Cylinder pouf cover with handle",
+          "family": "home goods",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 22,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "47",
+          "provider": "openai",
+          "title": "Mitered linen napkin set",
+          "family": "home goods",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 5,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "48",
+          "provider": "openai",
+          "title": "Twin duvet cover with button closure",
+          "family": "home goods",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 7,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "49",
+          "provider": "openai",
+          "title": "Roll-top stuff sack with cord lock",
+          "family": "outdoor equipment",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 6,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "50",
+          "provider": "openai",
+          "title": "Mummy-shaped sleeping bag liner",
+          "family": "outdoor equipment",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 3,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "51",
+          "provider": "openai",
+          "title": "Triangular bike frame bag with zipper",
+          "family": "outdoor equipment",
+          "referenceCount": 1,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 5,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "52",
+          "provider": "openai",
+          "title": "Insulated pot cozy with lid",
+          "family": "outdoor equipment",
+          "referenceCount": 1,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 13,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "53",
+          "provider": "openai",
+          "title": "Tent hanging gear organizer",
+          "family": "outdoor equipment",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 8,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "54",
+          "provider": "openai",
+          "title": "Roll-top map case with clear window",
+          "family": "outdoor equipment",
+          "referenceCount": 1,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 8,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "55",
+          "provider": "openai",
+          "title": "Convertible backpack-tote",
+          "family": "hybrid",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 7,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "56",
+          "provider": "openai",
+          "title": "Pet bed that folds into a carrier bag",
+          "family": "hybrid",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 3,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "57",
+          "provider": "openai",
+          "title": "Travel pillow tote",
+          "family": "hybrid",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 3,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "58",
+          "provider": "openai",
+          "title": "Apron with removable tool pouch",
+          "family": "hybrid",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 6,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "59",
+          "provider": "openai",
+          "title": "Hooded cape that becomes a picnic blanket",
+          "family": "hybrid",
+          "referenceCount": 1,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 7,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        },
+        {
+          "id": "60",
+          "provider": "openai",
+          "title": "Lamp shade with storage pouch",
+          "family": "hybrid",
+          "referenceCount": 0,
+          "initial": {
+            "status": 429,
+            "elapsedMs": 5,
+            "outcome": "error",
+            "reason": "The construction trial is busy."
+          }
+        }
+      ]
+    },
+    {
+      "id": "kernel-v2-miter-retest",
+      "purpose": "OpenAI retest of the label and finishing diagnostics",
+      "selected": 1,
+      "attempted": 1,
+      "charged": 58266,
+      "held": 0,
+      "limitMicroUsd": 5000000,
+      "successfulProviderReceipts": 7,
+      "sessions": [
+        {
+          "id": "47",
+          "provider": "openai",
+          "title": "Mitered linen napkin set",
+          "family": "home goods",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 53854,
+            "outcome": "unsupported",
+            "reason": [
+              "tool-schema: evidence label: Too big: expected string to have <=160 characters"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "kernel-v2-evidence-retest",
+      "purpose": "OpenAI retest after server-owned labels",
+      "selected": 1,
+      "attempted": 1,
+      "charged": 63562,
+      "held": 0,
+      "limitMicroUsd": 5000000,
+      "successfulProviderReceipts": 7,
+      "sessions": [
+        {
+          "id": "47",
+          "provider": "openai",
+          "title": "Mitered linen napkin set",
+          "family": "home goods",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 61405,
+            "outcome": "unsupported",
+            "reason": [
+              "feature-dimension: Hem turn depth must be between 4 and 25 mm."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "kernel-v2-construction-retest",
+      "purpose": "OpenAI after extending measured hems and cut extents",
+      "selected": 4,
+      "attempted": 4,
+      "charged": 310338,
+      "held": 0,
+      "limitMicroUsd": 10000000,
+      "successfulProviderReceipts": 28,
+      "sessions": [
+        {
+          "id": "19",
+          "provider": "openai",
+          "title": "Zippered Crossbody Pouch with Gusset",
+          "family": "bag",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 43075,
+            "outcome": "unsupported",
+            "reason": [
+              "missing-evidence: Map the essential request(s) body, shell, zip, strap, pocket, lining to physical handles."
+            ]
+          }
+        },
+        {
+          "id": "25",
+          "provider": "openai",
+          "title": "Floor Cushion with Piped Edge and Handle",
+          "family": "furniture",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 154145,
+            "outcome": "unsupported",
+            "reason": [
+              "missing-evidence: Map the essential request(s) faces, gusset, piping, zipper, handle, insert to physical handles."
+            ]
+          }
+        },
+        {
+          "id": "47",
+          "provider": "openai",
+          "title": "Mitered linen napkin set",
+          "family": "home goods",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 65825,
+            "outcome": "unsupported",
+            "reason": [
+              "This construction is still unresolved. Your existing project is available to revise."
+            ]
+          }
+        },
+        {
+          "id": "52",
+          "provider": "openai",
+          "title": "Insulated pot cozy with lid",
+          "family": "outdoor equipment",
+          "referenceCount": 1,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 35643,
+            "outcome": "unsupported",
+            "reason": [
+              "missing-evidence: Map the essential request(s) body, batting, shell, lining, flap, tab to physical handles."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "kernel-v2-compiled-audit",
+      "purpose": "OpenAI after moving requirement mapping into the compiled evidence audit",
+      "selected": 2,
+      "attempted": 2,
+      "charged": 151126,
+      "held": 0,
+      "limitMicroUsd": 10000000,
+      "successfulProviderReceipts": 14,
+      "sessions": [
+        {
+          "id": "19",
+          "provider": "openai",
+          "title": "Zippered Crossbody Pouch with Gusset",
+          "family": "bag",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 93075,
+            "outcome": "unsupported",
+            "reason": [
+              "instance-ownership: Place every physical copy of zip_deck in a finished item."
+            ]
+          }
+        },
+        {
+          "id": "47",
+          "provider": "openai",
+          "title": "Mitered linen napkin set",
+          "family": "home goods",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 52165,
+            "outcome": "unsupported",
+            "reason": [
+              "construction-check: Custom \u00b7 All boundaries assigned once: Napkin \u2014 cut four #1"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

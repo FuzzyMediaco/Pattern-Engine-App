@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import {intakeDecisionSchema} from '../src/ai/protocol';
+import {intakeDecisionSchema,planForMethod} from '../src/ai/protocol';
 import {packedIntakeSchema,unpackIntake} from './intakeWire';
 
 type JsonSchema = {
@@ -14,7 +14,19 @@ type JsonSchema = {
  * Exact tuple lengths and measurement bounds are enforced again by the original Zod schema. */
 export function providerSchema<T>(schema: z.ZodType<T>, provider: 'openai' | 'anthropic') {
   const packed=provider==='anthropic' && schema===(intakeDecisionSchema as z.ZodType);
+  const packedCad=provider==='anthropic'&&schema===planForMethod('cad');
   const source: JsonSchema = z.toJSONSchema(packed?packedIntakeSchema:schema) as JsonSchema;
+  if(packedCad){
+    // Claude caps compiled grammar size. Keep the result envelope strict
+    // and parse the bounded inner program with the same CAD Zod schema.
+    source.properties!.proposal.properties!.shape={
+      type:'object',required:['kind','program'],additionalProperties:false,
+      properties:{
+        kind:{type:'string',const:'cad'},
+        program:{type:'string',maxLength:45_000,description:'One serialized JSON object for the version 1 CAD program. Include kind, version, parts, seams, finishes and onlays inside. Use the optional CAD fields only as needed. No Markdown or other text.'},
+      },
+    };
+  }
   function convert(node: JsonSchema): JsonSchema {
     const result: JsonSchema = {};
     const hints = [node.description];
@@ -26,12 +38,13 @@ export function providerSchema<T>(schema: z.ZodType<T>, provider: 'openai' | 'an
     const alternatives = node.oneOf ?? node.anyOf;
     if (alternatives) result.anyOf = alternatives.map(convert);
     if (node.properties) {
+      const fixedProperties=provider==='openai';
       const required = new Set(node.required);
       result.properties = Object.fromEntries(Object.entries(node.properties).map(([key,child])=>{
         const item = convert(child);
-        return [key,provider === 'openai' && !required.has(key) ? {anyOf:[item,{type:'null'}]} : item];
+        return [key,fixedProperties && !required.has(key) ? {anyOf:[item,{type:'null'}]} : item];
       }));
-      result.required = provider === 'openai' ? Object.keys(node.properties) : [...required];
+      result.required = fixedProperties ? Object.keys(node.properties) : [...required];
       result.additionalProperties = false;
     }
     if (node.prefixItems) {
@@ -47,6 +60,11 @@ export function providerSchema<T>(schema: z.ZodType<T>, provider: 'openai' | 'an
   }
   return {wire:convert(source), decode:(value:unknown)=>{
     const normalized=decodeResponse(value,source,provider==='anthropic');
+    if(packedCad){
+      const envelope=z.object({proposal:z.object({shape:z.object({kind:z.literal('cad'),
+        program:z.string().max(45_000)}).strict()}).passthrough()}).passthrough().parse(normalized);
+      return {...envelope,proposal:{...envelope.proposal,shape:JSON.parse(envelope.proposal.shape.program)}};
+    }
     return packed?unpackIntake(normalized):normalized;
   }};
 }

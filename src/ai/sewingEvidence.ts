@@ -103,6 +103,11 @@ export function sewingEvidence(draft:UniversalPatternBundle):SewingEvidence|unde
         pockets.push({location:copy===1?'one front':'opposite front',construction:'open patch pocket',registeredSeam});
     }
   }
+  for(const onlay of design?.cad?.onlays??[]){
+    if(onlay.openingEdge===undefined)continue;
+    const seam=graph.joins.find(join=>join.a.piece===onlay.piece&&join.b.piece===onlay.host&&join.overlay==='b');
+    if(seam)pockets.push({location:onlay.host,construction:'open patch pocket',registeredSeam:seam.id});
+  }
   for (const [index,join] of (design?.joins??[]).entries()) {
     if (!join.zipperMm) continue;
     const registered=graph.joins.find(seam=>seam.id==='S'+(index+1) && seam.a.piece===join.a.panel && seam.b.piece===join.b.panel);

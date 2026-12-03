@@ -868,7 +868,7 @@ export function buildCuttingLayoutSvg(pieces: PatternPiece[], fabricWidthMm = 14
   let y = 0;
   for (const row of rows) {
     const titleHeight = 42;
-    layers.push(`<g transform="translate(0 ${y})"><text x="8" y="25" font-family="sans-serif" font-size="18" fill="#62394F">${escapeXml(row.zone)} · ${fabricWidthMm} mm fabric width · ${row.lengthMm} mm layout</text><g transform="translate(0 ${titleHeight})"><rect width="${fabricWidthMm}" height="${row.lengthMm}" fill="#FDFBFC" stroke="#C9B6C3" stroke-width="2"/>`);
+    layers.push(`<g transform="translate(0 ${y})"><text x="8" y="25" font-family="sans-serif" font-size="18" fill="#62394F">${escapeXml(row.zone)} · ${row.widthMm} mm fabric width · ${row.lengthMm} mm layout</text><g transform="translate(0 ${titleHeight})"><rect width="${row.widthMm}" height="${row.lengthMm}" fill="#FDFBFC" stroke="#C9B6C3" stroke-width="2"/>`);
     for (const placement of row.placements) {
       const {piece,transform,unfolded,bounds}=placement;
       for(const matrix of [transform,unfolded].filter(m=>m!==undefined)){
@@ -882,7 +882,7 @@ export function buildCuttingLayoutSvg(pieces: PatternPiece[], fabricWidthMm = 14
     layers.push('</g></g>');
     y += titleHeight + row.lengthMm + 20;
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${fabricWidthMm} ${Math.max(1,y)}" width="100%" height="100%">${layers.join('')}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${Math.max(fabricWidthMm, ...rows.map(row => row.widthMm))} ${Math.max(1,y)}" width="100%" height="100%">${layers.join('')}</svg>`;
 }
 
 function escapeXml(str: string): string {

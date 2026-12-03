@@ -172,6 +172,14 @@ function constructionMarks(
   const strokes: string[] = [],
     leaders: string[] = [],
     captions: string[] = [];
+  const markKey=(mark:ConstructionMark)=>JSON.stringify([mark.kind,mark.label,mark.points]);
+  const repeated=new Map<string,Set<number>>(), printed=new Set<string>();
+  if (piece.cutQty>1 && !piece.mirror && !piece.cutOnFold) for (const mark of marks) {
+    if (mark.copy===undefined) continue;
+    const key=markKey(mark), copies=repeated.get(key)??new Set<number>();
+    copies.add(mark.copy);
+    repeated.set(key,copies);
+  }
   const placed: Bounds[] = [];
   const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
   // Keep the centre piece name and cutting quantity readable on studio-drafted pieces.
@@ -185,6 +193,12 @@ function constructionMarks(
   for (const mark of marks) {
     const [a, b] = mark.points;
     if (!a || !b) continue;
+    const sharedKey=mark.copy!==undefined && repeated.size?markKey(mark):undefined;
+    const shared=sharedKey!==undefined && repeated.get(sharedKey)?.size===piece.cutQty;
+    if (shared) {
+      if (printed.has(sharedKey)) continue;
+      printed.add(sharedKey);
+    }
     const line = mark.points.map((p, i) => (i ? 'L ' : 'M ') + p.x + ' ' + p.y).join(' ');
     const length = Math.hypot(b.x - a.x, b.y - a.y);
     const dx = length ? (b.x - a.x) / length : 0,
@@ -199,12 +213,11 @@ function constructionMarks(
     if (mark.kind === 'stretch') extra += ' ' + arrow(a, 1);
     if (mark.kind === 'opening')
       extra = `M ${a.x - dy * 2} ${a.y + dx * 2} L ${a.x + dy * 2} ${a.y - dx * 2}`;
-    strokes.push(
-      `<g><title>${xml(mark.label)}</title><path d="${line} ${extra}" fill="none" stroke="${xml(color)}" stroke-width="0.48"${mark.kind === 'placement' ? ' stroke-dasharray="2 1"' : ''}/></g>`,
-    );
+    const dash=mark.kind==='slit'?' stroke-dasharray="4 1 1 1"':mark.kind==='hem-fold'?' stroke-dasharray="5 2"':mark.kind==='placement'?' stroke-dasharray="2 1"':'';
+    strokes.push(`<g><title>${xml(mark.label)}</title><path d="${line} ${extra}" fill="none" stroke="${xml(color)}" stroke-width="0.48"${dash}/></g>`);
     if (!labels) continue;
     const label =
-      mark.label + (piece.cutQty > 1 && mark.copy !== undefined ? ' #' + (mark.copy + 1) : '');
+      mark.label + (piece.cutQty > 1 && mark.copy !== undefined && !shared ? ' #' + (mark.copy + 1) : '');
     // A deliberately generous Helvetica text estimate also works in an offline browser
     // without loaded fonts. Leaders preserve the exact dart/notch position as keys move.
     const font = Math.max(

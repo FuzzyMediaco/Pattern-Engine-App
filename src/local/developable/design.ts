@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { stripSchema } from './panelStrip';
 import { loftSchema } from './loft';
 import { geometrySchema } from './geometry.ts';
+import { cadRegistrationSchema, cadProgramSchema } from './cadSchema';
 
 const id = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,47}$/);
 const label = z.string().trim().min(1).max(68);
@@ -44,6 +45,7 @@ const finish = z.object({
   edge: endpoint,
   treatment: z.enum(['finish', 'hem', 'open', 'bind']),
   allowanceMm: z.number().min(0).max(50).optional(),
+  turns:z.number().int().min(1).max(2).optional(),
 }).strict();
 const join = z.object({
   a: endpoint,
@@ -66,6 +68,8 @@ export const componentDesignSchema = z.object({
   joins: z.array(join).max(180),
   finishes: z.array(finish).max(200),
   lofts: z.array(loftSchema).max(4).optional(),
+  cad: cadRegistrationSchema.optional(),
+  kernel: cadProgramSchema.optional(),
   fill: z.literal('loose-fiber').optional(),
   undersideColor:z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   embroidery: z.array(z.object({ id, label: label.optional(), style: z.enum(['circle','arc']).optional(), panel: id, triangle: z.number().int().min(0).max(15),

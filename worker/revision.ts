@@ -122,7 +122,7 @@ function applyEdit(plan: Proposal, edit: Operation, context: Context, changes: M
     }
     throw Error('Choose a supported bag adjustment or plan a new construction.');
   }
-  if (field === 'gap' && edit.index === -1) {
+  if (field === 'gap' && edit.index === -1 && (shape.kind==='surface'||shape.kind==='enclosure')) {
     shape.gap = put('turning opening (mm)',shape.gap);
     return;
   }

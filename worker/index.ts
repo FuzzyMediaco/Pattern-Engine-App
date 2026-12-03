@@ -20,6 +20,8 @@ import { InferenceBudget } from './budget';
 import { isBoundedJpeg } from './images';
 import { explicitBriefChecks, preservePreviousChecks } from '../src/ai/briefConstraints';
 import { fitEstimatedBend,verifyPlanDraft } from './planDraft';
+import {cadReviewPrompt,cadReviewSchema} from './cadReview';
+import { advanceCadSession, blankCheckpoint, type CadCheckpoint } from './cadSession';
 import { checkBrief, checkRevisionPlausibility, normalizeSectionHeights, reconcileAppendageDirections, reconcileAttachmentBanks, reconcileEstimatedAttachmentSize, reconcileEyePair, restoreConfirmedDimensions, restoreUnrequestedBodyDimensions, reconcileExplicitChoices, reconcilePolygonCorners } from '../src/ai/compile';
 
 export { InferenceBudget };
@@ -35,6 +37,7 @@ interface Env extends ExternalTrialEnv, CommercialEnv {
   AI_BUDGET: DurableObjectNamespace<InferenceBudget>;
   // Set only when the owner has authorized the model spending limit.
   AI_SPEND_CAP_ENABLED?: string;
+  CAD_KERNEL_TRIAL_ENABLED?: string;
 }
 const maxBytes = 950_000;
 const json = (value: unknown, status = 200) => Response.json(value, {
@@ -158,7 +161,8 @@ export default {
       const pausedProviders = unlocked.filter(id => billingPaused(env,id));
       const providers = [...(cloudflare ? ['cloudflare'] : []),...unlocked.filter(id => !pausedProviders.includes(id))];
       if (!providers.length && !trialAvailable) return json({enabled:false});
-      return json({enabled:providers.length>0,providers,trialAvailable,...(unlocked.includes('openai') && !billingPaused(env,'openai') ? {transcriptionAvailable:true} : {}),...(pausedProviders.length ? {pausedProviders} : {})});
+      const kernelTrial = env.CAD_KERNEL_TRIAL_ENABLED === 'true' && (trialAccess || account?.identity.role === 'owner');
+      return json({enabled:providers.length>0,providers,trialAvailable,...(kernelTrial && {kernelTrial}),...(unlocked.includes('openai') && !billingPaused(env,'openai') ? {transcriptionAvailable:true} : {}),...(pausedProviders.length ? {pausedProviders} : {})});
     }
     if(url.pathname==='/api/design/transcribe' && request.method==='POST'){
       if(!trialAvailable || !(trialAccess || canUseProvider('openai')))return json({error:'OpenAI access is required to transcribe a recording.'},403);
@@ -231,7 +235,39 @@ export default {
       }
       if (data.stage === 'plan') {
         if (!data.context.request && !data.photos.length) throw new RequestError(400, 'Describe the design or add a reference.');
-        if (provider !== 'cloudflare' && data.context.prior && !data.photos.length) {
+        if (data.kernel) {
+          if (env.CAD_KERNEL_TRIAL_ENABLED !== 'true' || !(trialAccess || account?.identity.role === 'owner'))
+            throw new RequestError(403, 'This construction trial is available to authorized testers.');
+          const { id, action } = data.kernel;
+          const fingerprint = await digest(JSON.stringify({ provider, context:data.context, photos:data.photos, photoConsent:data.photoConsent }));
+          const job = await budget.acquireCad(id, ticketOwner, fingerprint, action === 'cancel');
+          if (job.status === 'complete') return json(JSON.parse(job.reply));
+          if (job.status === 'canceled') return json({error:'The design session was canceled.'},408);
+          if (job.status === 'busy') throw new RequestError(409, 'This design session is already running. Retry with the same session ID.');
+          if (job.status === 'full') throw new RequestError(429, 'The construction trial is busy.');
+          if (job.status !== 'leased') throw new RequestError(404, 'The design session does not match this request.');
+          const checkpoint: CadCheckpoint = job.checkpoint ? JSON.parse(job.checkpoint) : blankCheckpoint;
+          try {
+            const prepare = (next: CadCheckpoint) => {
+              if (request.signal.aborted) throw new RequestError(408, 'The design request was canceled.');
+              return budget.saveCad(id, ticketOwner, job.lease, JSON.stringify(next)).then(saved => {
+                if (!saved) throw new RequestError(409, 'The design session was canceled or superseded.');
+              });
+            };
+            const result = await advanceCadSession(data, checkpoint, run, prepare, modelName);
+            const ticket = result.result.kind === 'plan'
+              ? await budget.issue(ticketOwner, await reviewHash(result.result.proposal, data.context.locks), 1) : undefined;
+            const reply = { ...result, ...(ticket && {ticket}) };
+            if (!(await budget.saveCad(id, ticketOwner, job.lease, JSON.stringify(reply), true)))
+              throw new RequestError(409, 'The design session ended before it could be saved.');
+            return json(reply);
+          } finally {
+            await budget.releaseCad(id, ticketOwner, job.lease);
+          }
+        }
+        if (data.context.prior?.proposal.shape.kind === 'cad-kernel')
+          throw new RequestError(409, 'Reopen the CAD trial to revise this project.');
+        if (provider !== 'cloudflare' && data.context.prior && data.context.prior.proposal.shape.kind!=='cad' && !data.photos.length) {
           const revision = await planRevision(data.context,prompt=>run(models.complex,revisionPatchSchema,prompt,[],3000));
           if (revision && !(revision.result.kind==='question' && revision.result.diagnostics?.length)) {
             const {result,checks} = revision;
@@ -253,7 +289,8 @@ export default {
         const context = { ...data.context, grounding: decision.grounding };
         const schema = planForMethod(method);
         let model = data.photos.length ? models.vision : models.complex;
-        let result = await run(model,schema,planPrompt(context,undefined,method,decision.checks),data.photos,3800);
+        const outputLimit=method==='cad'?5600:3800;
+        let result = await run(model,schema,planPrompt(context,undefined,method,decision.checks),data.photos,outputLimit);
         for (let attempt = 0; attempt <= 2; attempt++) {
           try {
             const question = sampleFitQuestion(result.proposal,context);
@@ -272,9 +309,15 @@ export default {
             if(silhouette.length)result.changes=[...silhouette,...result.changes].slice(0,6);
             checkRevisionPlausibility(result.proposal,context.prior?.proposal,context.request);
             checkBrief(result.proposal,decision.checks,context.locks);
-            verifyPlanDraft({...context.prior,version:1,proposal:result.proposal,locks:context.locks,grounding:result.grounding},context.units);
+            const compiled=verifyPlanDraft({...context.prior,version:1,proposal:result.proposal,locks:context.locks,grounding:result.grounding},context.units);
+            if(result.proposal.shape.kind==='cad'&&compiled){
+              const audit=await run(models.complex,cadReviewSchema,cadReviewPrompt(context,result.proposal,compiled),[],650);
+              if(audit.missing.length)throw Error(audit.missing.map(({feature,evidence})=>feature+' — '+evidence).join(' ').slice(0,1100));
+            }
             break;
           } catch (error) {
+            if(error instanceof RequestError || error instanceof ExternalTrialError || error instanceof ExternalProviderError || error instanceof ShapeError)
+              throw error;
             if(error instanceof SilhouetteConflict)return json({stage:'plan',model:modelName(model),
               result:{kind:'question',message:error.message,choices:[],grounding:result.grounding}});
             let failure=error;
@@ -344,8 +387,10 @@ export default {
             }});
             model = models.complex;
             result = await run(model,schema,planPrompt(context,{
-              proposal:result.proposal,findings:[finding],
-            },method,decision.checks),[],3800);
+              proposal:result.proposal,findings:[finding,...(method==='cad'&&attempt===1 ? [
+                'This second failure needs a different arrangement or construction strategy. Preserve the requested shape, dimensions and essential features. Do not repeat the previous topology unchanged.',
+              ]:[])],
+            },method,decision.checks),[],outputLimit);
           }
         }
         const ticket = await budget.issue(ticketOwner, await reviewHash(result.proposal,data.context.locks),0,JSON.stringify(decision.checks));
@@ -367,7 +412,7 @@ export default {
         if (field==='height' || field==='width' || field==='depth') return data.context.locks[field]===undefined;
         return field!=='lengthMm' || data.context.locks.height===undefined;
       });
-      if (round || result.verdict !== 'revise' || !targets.length) return json({ stage:'review',result,model:modelName(model),
+      if (round || data.proposal.shape.kind === 'cad-kernel' || result.verdict !== 'revise' || !targets.length) return json({ stage:'review',result,model:modelName(model),
         ...(baseline && comparison==='closer' && {closerThanInitial:true}) });
 
       // The review step names a discrepancy. Ask once for a correction, which
@@ -377,7 +422,7 @@ export default {
         const correction = await run(models.complex, planForMethod(data.proposal.shape.kind),
           planPrompt(data.context, { proposal: data.proposal, sewingEvidence:data.sewingEvidence,
             findings: [...result.findings,'Only correct these fields in the rendered proposal: '+JSON.stringify(targets)] },data.proposal.shape.kind,constraints),
-          [], 3800);
+          [], data.proposal.shape.kind==='cad'?5600:3800);
         const draft=(proposal:Proposal)=>verifyPlanDraft({...data.context.prior,version:1,proposal,
           locks:data.context.locks,grounding:correction.grounding},data.context.units);
         let renderedDraft:ReturnType<typeof draft>;
@@ -388,12 +433,19 @@ export default {
           checkRevisionPlausibility(edited,data.proposal,result.findings.join(' '));
           checkBrief(edited,constraints,data.context.locks);
           const revised=draft(edited);
-          if(revised && edited.shape.kind==='surface' && changes.some(target=>!['color','contrast','undersideColor'].includes(target.field))) {
+          if(revised && (edited.shape.kind==='surface'||edited.shape.kind==='cad') &&
+            changes.some(target=>!['color','contrast','undersideColor','cadPlacement'].includes(target.field))) {
             renderedDraft??=draft(data.proposal);
             if(renderedDraft && sameDraftGeometry(renderedDraft,revised)) throw Error('The visual correction leaves the pattern geometry unchanged.');
           }
         });
+        if(replacement?.shape.kind==='cad'){
+          const compiled=draft(replacement);
+          if(!compiled || (await run(models.complex,cadReviewSchema,cadReviewPrompt(data.context,replacement,compiled),[],650)).missing.length)
+            replacement=undefined;
+        }
       } catch {
+        replacement=undefined;
         console.log(JSON.stringify({ event: 'design-correction-unavailable' }));
       }
       const ticket = replacement ? await budget.issue(ticketOwner, await reviewHash(replacement,data.context.locks),1,checks) : undefined;
