@@ -1,7 +1,7 @@
 import {z} from 'zod';
 import {measureFacePosition} from '../local/developable/facePlacement';
 import {measureRef} from '../local/graphBuilder';
-import {appendageStation} from '../local/developable/appendage';
+import {appendageProjection,appendageStation} from '../local/developable/appendage';
 import {loftRing} from '../local/developable/loft';
 import type {Design} from '../local/developable/design';
 import {catalogButtonCenters,catalogButtonDisplayDiameterMm} from '../local/catalogDrawing';
@@ -14,7 +14,9 @@ export const sewingEvidenceSchema=z.object({
   seamConnections:z.number().int().nonnegative().max(4096), seamAllowanceMm:measurement,
   stuffedShape:z.object({
     rings:z.array(z.object({aboveBaseMm:measurement,widthMm:measurement,depthMm:measurement}).strict()).max(9),
-    limbs:z.array(z.object({representativePiece:label,plane:z.enum(['upright','flat']),centerlineMm:measurement,
+    limbs:z.array(z.object({representativePiece:label,sector:z.number().int().min(0).max(11).optional(),
+      plane:z.enum(['upright','flat']),centerlineMm:measurement,
+      outwardProjectionMm:measurement.optional(),inwardReturnMm:measurement.optional(),
       shoulderRoundDiameterMm:measurement,tipBaseRoundDiameterMm:measurement,
       tipTangentDegreesFromOutward:z.number().min(0).max(180)}).strict()).max(12),
   }).strict().optional(),
@@ -49,7 +51,11 @@ function stuffedShapeEvidence(design:Design):SewingEvidence['stuffedShape'] {
     const form=design.panels.find(p=>p.id===join.b.panel)?.form;
     if (form?.kind!=='swept-appendage') continue;
     const circumference=(t:number)=>4*appendageStation(form,t).halfWidth;
-    limbs.push({representativePiece:join.b.panel,plane:form.quarter?'upright':'flat',centerlineMm:round(form.reach),
+    const {outward,inward}=appendageProjection(form);
+    const sector=design.panels.find(p=>p.id===join.a.panel)?.form;
+    limbs.push({representativePiece:join.b.panel,...(sector?.kind==='loft-sheet' && {sector:sector.sector}),
+      plane:form.quarter?'upright':'flat',centerlineMm:round(form.reach),
+      outwardProjectionMm:round(outward),inwardReturnMm:round(inward),
       shoulderRoundDiameterMm:round(circumference(.22)/Math.PI),tipBaseRoundDiameterMm:round(circumference(1)/Math.PI),
       tipTangentDegreesFromOutward:round(Math.abs(form.curlDegrees))});
   }

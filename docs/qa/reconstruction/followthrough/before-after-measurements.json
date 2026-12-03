@@ -1,0 +1,562 @@
+[
+  {
+    "case": "turtle",
+    "variant": "before",
+    "pageCount": 1,
+    "passed": true,
+    "allCutPathsMatchWithinMm": 0.125,
+    "pdfSha256": "8e32859548bf0d0c0590a58010dceffaee76c2af1badc2cf2983e3fb27ca5ea4",
+    "svgSha256": "c14a7973ac74f97c9bb90735f18d70efec755b0d753be4a6f089816e83b34392",
+    "openings": [
+      {
+        "label": "Turning opening S6",
+        "edgeLengthsMm": [
+          55
+        ]
+      }
+    ],
+    "materials": [
+      {
+        "group": "Main",
+        "cuts": 14
+      },
+      {
+        "group": "Contrast",
+        "cuts": 8
+      }
+    ],
+    "studiedShape": {
+      "rings": [
+        {
+          "aboveBaseMm": 0,
+          "widthMm": 115,
+          "depthMm": 81.41
+        },
+        {
+          "aboveBaseMm": 17.82,
+          "widthMm": 115,
+          "depthMm": 81.41
+        },
+        {
+          "aboveBaseMm": 35.64,
+          "widthMm": 98.9,
+          "depthMm": 70.01
+        },
+        {
+          "aboveBaseMm": 54,
+          "widthMm": 36.8,
+          "depthMm": 24.42
+        }
+      ],
+      "limbs": [
+        {
+          "representativePiece": "limb-1-top",
+          "sector": 0,
+          "plane": "flat",
+          "centerlineMm": 31,
+          "outwardProjectionMm": 30.9,
+          "inwardReturnMm": 0,
+          "shoulderRoundDiameterMm": 14.34,
+          "tipBaseRoundDiameterMm": 10.76,
+          "tipTangentDegreesFromOutward": 8
+        },
+        {
+          "representativePiece": "limb-2-dorsal-left",
+          "sector": 1,
+          "plane": "upright",
+          "centerlineMm": 38,
+          "outwardProjectionMm": 37.31,
+          "inwardReturnMm": 0,
+          "shoulderRoundDiameterMm": 15.92,
+          "tipBaseRoundDiameterMm": 18.46,
+          "tipTangentDegreesFromOutward": 19
+        },
+        {
+          "representativePiece": "limb-3-top",
+          "sector": 2,
+          "plane": "flat",
+          "centerlineMm": 31,
+          "outwardProjectionMm": 30.9,
+          "inwardReturnMm": 0,
+          "shoulderRoundDiameterMm": 14.34,
+          "tipBaseRoundDiameterMm": 10.76,
+          "tipTangentDegreesFromOutward": 8
+        },
+        {
+          "representativePiece": "limb-4-top",
+          "sector": 3,
+          "plane": "flat",
+          "centerlineMm": 26,
+          "outwardProjectionMm": 25.97,
+          "inwardReturnMm": 0,
+          "shoulderRoundDiameterMm": 13.92,
+          "tipBaseRoundDiameterMm": 10.16,
+          "tipTangentDegreesFromOutward": 5
+        },
+        {
+          "representativePiece": "limb-5-top",
+          "sector": 4,
+          "plane": "flat",
+          "centerlineMm": 24,
+          "outwardProjectionMm": 24,
+          "inwardReturnMm": 0,
+          "shoulderRoundDiameterMm": 13.49,
+          "tipBaseRoundDiameterMm": 8.5,
+          "tipTangentDegreesFromOutward": 0
+        },
+        {
+          "representativePiece": "limb-6-top",
+          "sector": 5,
+          "plane": "flat",
+          "centerlineMm": 26,
+          "outwardProjectionMm": 25.97,
+          "inwardReturnMm": 0,
+          "shoulderRoundDiameterMm": 13.92,
+          "tipBaseRoundDiameterMm": 10.16,
+          "tipTangentDegreesFromOutward": 5
+        }
+      ]
+    },
+    "seamConnections": 61,
+    "flatTemplates": 22
+  },
+  {
+    "case": "turtle",
+    "variant": "after",
+    "pageCount": 1,
+    "passed": true,
+    "allCutPathsMatchWithinMm": 0.125,
+    "pdfSha256": "8f35a86989dadde3cceb4bcadb302faec6374b8681e04f1d22b1d53cba9d46a0",
+    "svgSha256": "36128553313cfc659eeb79994c1bbadf014e175e3919c349f29efc3beaec42f1",
+    "openings": [
+      {
+        "label": "Turning opening S6",
+        "edgeLengthsMm": [
+          55
+        ]
+      }
+    ],
+    "materials": [
+      {
+        "group": "Main",
+        "cuts": 14
+      },
+      {
+        "group": "Contrast",
+        "cuts": 8
+      }
+    ],
+    "studiedShape": {
+      "rings": [
+        {
+          "aboveBaseMm": 0,
+          "widthMm": 115,
+          "depthMm": 81.41
+        },
+        {
+          "aboveBaseMm": 16.2,
+          "widthMm": 111.55,
+          "depthMm": 78.96
+        },
+        {
+          "aboveBaseMm": 35.64,
+          "widthMm": 89.7,
+          "depthMm": 62.68
+        },
+        {
+          "aboveBaseMm": 54,
+          "widthMm": 24.73,
+          "depthMm": 18.24
+        }
+      ],
+      "limbs": [
+        {
+          "representativePiece": "limb-1-top",
+          "sector": 0,
+          "plane": "flat",
+          "centerlineMm": 31,
+          "outwardProjectionMm": 30.9,
+          "inwardReturnMm": 0,
+          "shoulderRoundDiameterMm": 14.34,
+          "tipBaseRoundDiameterMm": 10.76,
+          "tipTangentDegreesFromOutward": 8
+        },
+        {
+          "representativePiece": "limb-2-dorsal-left",
+          "sector": 1,
+          "plane": "upright",
+          "centerlineMm": 29,
+          "outwardProjectionMm": 28.75,
+          "inwardReturnMm": 0,
+          "shoulderRoundDiameterMm": 27.37,
+          "tipBaseRoundDiameterMm": 18.57,
+          "tipTangentDegreesFromOutward": 13
+        },
+        {
+          "representativePiece": "limb-3-top",
+          "sector": 2,
+          "plane": "flat",
+          "centerlineMm": 31,
+          "outwardProjectionMm": 30.9,
+          "inwardReturnMm": 0,
+          "shoulderRoundDiameterMm": 14.34,
+          "tipBaseRoundDiameterMm": 10.76,
+          "tipTangentDegreesFromOutward": 8
+        },
+        {
+          "representativePiece": "limb-4-top",
+          "sector": 3,
+          "plane": "flat",
+          "centerlineMm": 26,
+          "outwardProjectionMm": 25.97,
+          "inwardReturnMm": 0,
+          "shoulderRoundDiameterMm": 13.92,
+          "tipBaseRoundDiameterMm": 10.16,
+          "tipTangentDegreesFromOutward": 5
+        },
+        {
+          "representativePiece": "limb-5-top",
+          "sector": 4,
+          "plane": "flat",
+          "centerlineMm": 24,
+          "outwardProjectionMm": 24,
+          "inwardReturnMm": 0,
+          "shoulderRoundDiameterMm": 13.49,
+          "tipBaseRoundDiameterMm": 8.5,
+          "tipTangentDegreesFromOutward": 0
+        },
+        {
+          "representativePiece": "limb-6-top",
+          "sector": 5,
+          "plane": "flat",
+          "centerlineMm": 26,
+          "outwardProjectionMm": 25.97,
+          "inwardReturnMm": 0,
+          "shoulderRoundDiameterMm": 13.92,
+          "tipBaseRoundDiameterMm": 10.16,
+          "tipTangentDegreesFromOutward": 5
+        }
+      ]
+    },
+    "seamConnections": 61,
+    "flatTemplates": 22
+  },
+  {
+    "case": "octopus-reference",
+    "variant": "before",
+    "pageCount": 2,
+    "passed": true,
+    "allCutPathsMatchWithinMm": 0.125,
+    "pdfSha256": "28c781c272011d43ced4af1c38a3d9dd208753320f823e3f9c209a7177fe5637",
+    "svgSha256": "bb64d6e3cea48437d0e9fe15eec69af611e37469aa613f9393876514760d90c2",
+    "openings": [
+      {
+        "label": "Turning opening S8",
+        "edgeLengthsMm": [
+          85
+        ]
+      }
+    ],
+    "materials": [
+      {
+        "group": "Main",
+        "cuts": 42
+      }
+    ],
+    "studiedShape": {
+      "rings": [
+        {
+          "aboveBaseMm": 0,
+          "widthMm": 281.61,
+          "depthMm": 293.94
+        },
+        {
+          "aboveBaseMm": 42.67,
+          "widthMm": 322.36,
+          "depthMm": 331.63
+        },
+        {
+          "aboveBaseMm": 97.54,
+          "widthMm": 359.42,
+          "depthMm": 365.54
+        },
+        {
+          "aboveBaseMm": 155.45,
+          "widthMm": 370.53,
+          "depthMm": 376.85
+        },
+        {
+          "aboveBaseMm": 210.31,
+          "widthMm": 344.6,
+          "depthMm": 346.7
+        },
+        {
+          "aboveBaseMm": 256.03,
+          "widthMm": 270.49,
+          "depthMm": 271.33
+        },
+        {
+          "aboveBaseMm": 286.51,
+          "widthMm": 170.45,
+          "depthMm": 169.58
+        },
+        {
+          "aboveBaseMm": 304.8,
+          "widthMm": 70.4,
+          "depthMm": 71.6
+        }
+      ],
+      "limbs": [
+        {
+          "representativePiece": "limb-1-dorsal-left",
+          "sector": 0,
+          "plane": "upright",
+          "centerlineMm": 151,
+          "outwardProjectionMm": 65.54,
+          "inwardReturnMm": 16.84,
+          "shoulderRoundDiameterMm": 36.92,
+          "tipBaseRoundDiameterMm": 36.35,
+          "tipTangentDegreesFromOutward": 132
+        },
+        {
+          "representativePiece": "limb-2-dorsal-left",
+          "sector": 1,
+          "plane": "upright",
+          "centerlineMm": 163,
+          "outwardProjectionMm": 64.86,
+          "inwardReturnMm": 26.73,
+          "shoulderRoundDiameterMm": 38.2,
+          "tipBaseRoundDiameterMm": 36.37,
+          "tipTangentDegreesFromOutward": 144
+        },
+        {
+          "representativePiece": "limb-3-dorsal-left",
+          "sector": 2,
+          "plane": "upright",
+          "centerlineMm": 158,
+          "outwardProjectionMm": 64.66,
+          "inwardReturnMm": 23.1,
+          "shoulderRoundDiameterMm": 38.2,
+          "tipBaseRoundDiameterMm": 36.37,
+          "tipTangentDegreesFromOutward": 140
+        },
+        {
+          "representativePiece": "limb-4-dorsal-left",
+          "sector": 3,
+          "plane": "upright",
+          "centerlineMm": 148,
+          "outwardProjectionMm": 63.28,
+          "inwardReturnMm": 17.76,
+          "shoulderRoundDiameterMm": 36.92,
+          "tipBaseRoundDiameterMm": 36.35,
+          "tipTangentDegreesFromOutward": 134
+        },
+        {
+          "representativePiece": "limb-5-dorsal-left",
+          "sector": 4,
+          "plane": "upright",
+          "centerlineMm": 142,
+          "outwardProjectionMm": 63.56,
+          "inwardReturnMm": 13.47,
+          "shoulderRoundDiameterMm": 35.01,
+          "tipBaseRoundDiameterMm": 34.85,
+          "tipTangentDegreesFromOutward": 128
+        },
+        {
+          "representativePiece": "limb-6-dorsal-left",
+          "sector": 5,
+          "plane": "upright",
+          "centerlineMm": 152,
+          "outwardProjectionMm": 62.65,
+          "inwardReturnMm": 21.55,
+          "shoulderRoundDiameterMm": 36.29,
+          "tipBaseRoundDiameterMm": 34.91,
+          "tipTangentDegreesFromOutward": 139
+        },
+        {
+          "representativePiece": "limb-7-dorsal-left",
+          "sector": 6,
+          "plane": "upright",
+          "centerlineMm": 146,
+          "outwardProjectionMm": 61.51,
+          "inwardReturnMm": 18.78,
+          "shoulderRoundDiameterMm": 36.29,
+          "tipBaseRoundDiameterMm": 34.57,
+          "tipTangentDegreesFromOutward": 136
+        },
+        {
+          "representativePiece": "limb-8-dorsal-left",
+          "sector": 7,
+          "plane": "upright",
+          "centerlineMm": 155,
+          "outwardProjectionMm": 62.54,
+          "inwardReturnMm": 24.04,
+          "shoulderRoundDiameterMm": 35.01,
+          "tipBaseRoundDiameterMm": 35.91,
+          "tipTangentDegreesFromOutward": 142
+        }
+      ]
+    },
+    "seamConnections": 116,
+    "flatTemplates": 42
+  },
+  {
+    "case": "octopus-reference",
+    "variant": "after",
+    "pageCount": 3,
+    "passed": true,
+    "allCutPathsMatchWithinMm": 0.125,
+    "pdfSha256": "9122b9f997176fbee3d89c58adeaae30c152820565474ca1cdd3312f1a212853",
+    "svgSha256": "c9ac20bdde7931f8fffddb012d9cdc47a4a483b7cb0e9c57f4f44f4b6e9679fc",
+    "openings": [
+      {
+        "label": "Turning opening S8",
+        "edgeLengthsMm": [
+          85
+        ]
+      }
+    ],
+    "materials": [
+      {
+        "group": "Main",
+        "cuts": 42
+      }
+    ],
+    "studiedShape": {
+      "rings": [
+        {
+          "aboveBaseMm": 0,
+          "widthMm": 281.61,
+          "depthMm": 293.94
+        },
+        {
+          "aboveBaseMm": 42.67,
+          "widthMm": 322.36,
+          "depthMm": 331.63
+        },
+        {
+          "aboveBaseMm": 97.54,
+          "widthMm": 359.42,
+          "depthMm": 365.54
+        },
+        {
+          "aboveBaseMm": 155.45,
+          "widthMm": 370.53,
+          "depthMm": 376.85
+        },
+        {
+          "aboveBaseMm": 210.31,
+          "widthMm": 344.6,
+          "depthMm": 346.7
+        },
+        {
+          "aboveBaseMm": 256.03,
+          "widthMm": 270.49,
+          "depthMm": 271.33
+        },
+        {
+          "aboveBaseMm": 286.51,
+          "widthMm": 170.45,
+          "depthMm": 169.58
+        },
+        {
+          "aboveBaseMm": 304.8,
+          "widthMm": 70.4,
+          "depthMm": 71.6
+        }
+      ],
+      "limbs": [
+        {
+          "representativePiece": "limb-1-dorsal-left",
+          "sector": 0,
+          "plane": "upright",
+          "centerlineMm": 205.36,
+          "outwardProjectionMm": 116.52,
+          "inwardReturnMm": 27.45,
+          "shoulderRoundDiameterMm": 52.2,
+          "tipBaseRoundDiameterMm": 36.35,
+          "tipTangentDegreesFromOutward": 150
+        },
+        {
+          "representativePiece": "limb-2-dorsal-left",
+          "sector": 1,
+          "plane": "upright",
+          "centerlineMm": 221.68,
+          "outwardProjectionMm": 125.78,
+          "inwardReturnMm": 29.64,
+          "shoulderRoundDiameterMm": 52.2,
+          "tipBaseRoundDiameterMm": 36.37,
+          "tipTangentDegreesFromOutward": 150
+        },
+        {
+          "representativePiece": "limb-3-dorsal-left",
+          "sector": 2,
+          "plane": "upright",
+          "centerlineMm": 214.88,
+          "outwardProjectionMm": 121.92,
+          "inwardReturnMm": 28.73,
+          "shoulderRoundDiameterMm": 52.2,
+          "tipBaseRoundDiameterMm": 36.37,
+          "tipTangentDegreesFromOutward": 150
+        },
+        {
+          "representativePiece": "limb-4-dorsal-left",
+          "sector": 3,
+          "plane": "upright",
+          "centerlineMm": 201.28,
+          "outwardProjectionMm": 114.2,
+          "inwardReturnMm": 26.91,
+          "shoulderRoundDiameterMm": 52.2,
+          "tipBaseRoundDiameterMm": 36.35,
+          "tipTangentDegreesFromOutward": 150
+        },
+        {
+          "representativePiece": "limb-5-dorsal-left",
+          "sector": 4,
+          "plane": "upright",
+          "centerlineMm": 193.12,
+          "outwardProjectionMm": 109.57,
+          "inwardReturnMm": 25.82,
+          "shoulderRoundDiameterMm": 52.2,
+          "tipBaseRoundDiameterMm": 34.85,
+          "tipTangentDegreesFromOutward": 150
+        },
+        {
+          "representativePiece": "limb-6-dorsal-left",
+          "sector": 5,
+          "plane": "upright",
+          "centerlineMm": 206.72,
+          "outwardProjectionMm": 117.29,
+          "inwardReturnMm": 27.64,
+          "shoulderRoundDiameterMm": 52.2,
+          "tipBaseRoundDiameterMm": 34.91,
+          "tipTangentDegreesFromOutward": 150
+        },
+        {
+          "representativePiece": "limb-7-dorsal-left",
+          "sector": 6,
+          "plane": "upright",
+          "centerlineMm": 198.56,
+          "outwardProjectionMm": 112.66,
+          "inwardReturnMm": 26.55,
+          "shoulderRoundDiameterMm": 52.2,
+          "tipBaseRoundDiameterMm": 34.57,
+          "tipTangentDegreesFromOutward": 150
+        },
+        {
+          "representativePiece": "limb-8-dorsal-left",
+          "sector": 7,
+          "plane": "upright",
+          "centerlineMm": 210.8,
+          "outwardProjectionMm": 119.6,
+          "inwardReturnMm": 28.18,
+          "shoulderRoundDiameterMm": 52.2,
+          "tipBaseRoundDiameterMm": 35.91,
+          "tipTangentDegreesFromOutward": 150
+        }
+      ]
+    },
+    "seamConnections": 116,
+    "flatTemplates": 42
+  }
+]

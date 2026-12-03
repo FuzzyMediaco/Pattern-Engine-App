@@ -1,4 +1,4 @@
-import {appendageAnchor,appendageStation, flankStations, type Appendage} from '../local/developable/appendage';
+import {appendageAnchor,appendageProjection,appendageStation,type Appendage} from '../local/developable/appendage';
 import type {Loft} from '../local/developable/loft';
 import {limbFootprint,limbSizing} from './appendageLayout';
 import type {BriefChecks,Proposal,SavedDesign} from './protocol';
@@ -46,19 +46,10 @@ function curveBody(plan:Proposal,shape:Surface,locks:SavedDesign['locks'],adjust
   return changed;
 }
 
-/** Inward travel along the neutral seam, excluding its terminal cap so a
- * wide rounded nose alone cannot satisfy the requested bent shaft. */
-export function returnTowardRoot(form:Appendage) {
-  const tip=appendageStation(form,1);
-  let outerX=tip.center.x;
-  for(let i=0;i<=flankStations;i++)outerX=Math.max(outerX,appendageStation(form,i/flankStations).center.x);
-  return outerX-tip.center.x;
-}
-
 function chooseInwardBend(loft:Loft,limb:Limb,adjust:boolean,explicitAngle:boolean) {
   const {form}=limbSizing(loft,limb,5);
   const target=.085*limb.reach;
-  const hasReturn=(option:Appendage)=>returnTowardRoot(option)+.001>=target;
+  const hasReturn=(option:Appendage)=>appendageProjection(option).inward+.001>=target;
   if (!adjust) {
     if (!hasReturn(form)) throw Error(limb.name+' needs a visible inward return as well as an upward bend.');
     return false;
@@ -76,7 +67,8 @@ function chooseInwardBend(loft:Loft,limb:Limb,adjust:boolean,explicitAngle:boole
   // A short, padded arm may need to start bending earlier. Walk both
   // development profiles at their smallest useful angles, leaving the
   // supplied reach, stuffed width, root geometry and height intact.
-  for (const curlAtTip of [!!limb.curlAtTip,!limb.curlAtTip]) {
+  const profiles=limb.straightLeadFraction===undefined ? [!!limb.curlAtTip,!limb.curlAtTip] : [limb.curlAtTip];
+  for (const curlAtTip of profiles) {
     const proposed=Math.abs(limb.curl);
     let minimum=91;
     while (minimum<=155 && !hasReturn({...form,curlAtTip,curlDegrees:minimum})) minimum++;

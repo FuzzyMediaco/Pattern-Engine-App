@@ -2,7 +2,7 @@ import {z} from 'zod';
 import type {Proposal, SavedDesign} from '../src/ai/protocol';
 
 const axes=['height','width','depth'] as const;
-const limbFields=['reach','root','tip','curl','curlAtTip','curlPlane','shoulderMm','center'] as const;
+const limbFields=['reach','root','tip','curl','curlAtTip','curlPlane','shoulderMm','center','straightLeadFraction'] as const;
 const shellFields=['stations','embroidery','contrast','undersideColor','gap'] as const;
 const coverFields=['contour','silhouette','corner','reinforce','pocket','base','gap'] as const;
 const garmentFields=['lengthMm','bustEaseMm','waistEaseMm','hipEaseMm','hemSweepMm','collarHeightMm','necklineDropMm'] as const;
@@ -37,7 +37,9 @@ export function correctedProposal(rendered:Proposal, candidate:Proposal, targets
         for(const arm of dst.limbs) {
           if(sector!==undefined && sector!==-1 && arm.sector!==sector) continue;
           const matching=src.limbs.find(item=>item.sector===arm.sector);
-          if(matching) copy(arm,matching,field);
+          if(!matching)continue;
+          if(field==='straightLeadFraction' && matching[field]===undefined)delete arm[field];
+          else copy(arm,matching,field);
         }
       } else if(field==='limbCount' && dst.limbs.length!==src.limbs.length) {
         dst.limbs=src.limbs.map(arm=>dst.limbs.find(old=>old.sector===arm.sector) ?? structuredClone(arm));
@@ -58,4 +60,29 @@ export function correctedProposal(rendered:Proposal, candidate:Proposal, targets
     }
   }
   if(JSON.stringify(rendered)!==JSON.stringify(plan))return plan;
+}
+
+/** Review findings are independent. Keep all applicable corrections when
+ * possible, then try up to three individual findings if that combination has
+ * a construction conflict. Never weaken the brief to make a draft pass. */
+export function chooseReviewCorrection(rendered:Proposal,candidate:Proposal,targets:Target[],findings:string[],
+  locks:SavedDesign['locks'],verify:(plan:Proposal,changes:Target[])=>void) {
+  const groups=new Map<number,Target[]>();
+  for(const target of targets) {
+    if(!findings[target.findingIndex]) continue;
+    const group=groups.get(target.findingIndex)??[];
+    group.push(target);
+    groups.set(target.findingIndex,group);
+  }
+  const subsets=groups.size>1 ? [targets,...[...groups.values()].slice(0,3)] : [targets];
+  for(const subset of subsets) {
+    const plan=correctedProposal(rendered,candidate,subset,findings,locks);
+    if(!plan) continue;
+    try {
+      verify(plan,subset);
+      return plan;
+    } catch {
+      // A proposal rejected by construction checks never reaches the editor.
+    }
+  }
 }

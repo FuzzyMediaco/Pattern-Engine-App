@@ -17,6 +17,7 @@ const form = z.discriminatedUnion('kind', [
   z.object({ kind:z.literal('swept-appendage'), reach:z.number().min(24).max(1300), mouth:z.number().min(16).max(160),
     tipWidth:z.number().min(8).max(120), curlDegrees:z.number().min(-165).max(165),
     shoulderMm:z.number().min(16).max(200).optional(), curlAtTip:z.boolean().optional(),
+    straightLeadFraction:z.number().min(0).max(.6).optional(),
     quarter:z.enum(['dorsal-left','dorsal-right','ventral-left','ventral-right']).optional() }).strict(),
   z.object({ kind: z.literal('band'), profile: id, depth: length }).strict(),
   z.object({ kind: z.literal('loft-sheet'), target: id, sector: z.number().int().min(0).max(11) }).strict(),

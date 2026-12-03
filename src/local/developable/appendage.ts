@@ -9,6 +9,7 @@ export interface Appendage {
   tipWidth: number;
   shoulderMm?: number;
   curlAtTip?: boolean;
+  straightLeadFraction?: number;
   quarter?: 'dorsal-left' | 'dorsal-right' | 'ventral-left' | 'ventral-right';
 }
 
@@ -28,10 +29,15 @@ export function appendageStation(form: Appendage, t: number) {
   const total = form.curlDegrees * Math.PI / 180;
   // Integrate the unit tangent along the true centerline. A tip-biased
   // sweep spends more of the cutting length in a broad base before curling.
-  const heading = (fraction:number) => total*(form.curlAtTip ? fraction*fraction : fraction);
+  const lead=form.straightLeadFraction;
+  const heading = (fraction:number) => total*(lead !== undefined
+    ? Math.max(0,(fraction-lead)/(1-lead)) : form.curlAtTip ? fraction*fraction : fraction);
   const angle = heading(t);
   let center: Point;
-  if (form.curlAtTip && total !== 0) {
+  if (lead !== undefined && total !== 0) {
+    const curvature=total/(form.reach*(1-lead));
+    center=pt(form.reach*Math.min(t,lead)+Math.sin(angle)/curvature,(1-Math.cos(angle))/curvature);
+  } else if (form.curlAtTip && total !== 0) {
     const intervals = 16;
     let x = 0, y = 0;
     for (let j=0;j<=intervals;j++) {
@@ -60,6 +66,19 @@ export function appendageStation(form: Appendage, t: number) {
   const halfWidth=width/2;
   const point = (side: number) => pt(center.x + side * halfWidth * normal.x, center.y + side * halfWidth * normal.y);
   return { center, normal, halfWidth, point };
+}
+
+/** Neutral seam reach. The outward tangent becomes zero at a right angle;
+ * any extra turn after that point returns the tip towards its attachment. */
+export function appendageProjection(form:Appendage) {
+  const turn=Math.abs(form.curlDegrees);
+  const tip=appendageStation(form,1).center.x;
+  if(turn<=90)return {outward:tip,inward:0};
+  const fraction=90/turn;
+  const lead=form.straightLeadFraction;
+  const at=lead!==undefined ? lead+(1-lead)*fraction : form.curlAtTip ? Math.sqrt(fraction) : fraction;
+  const outward=appendageStation(form,at).center.x;
+  return {outward,inward:Math.max(0,outward-tip)};
 }
 
 /** A quarter is cut along one half of the swept tube. The shorter curved
@@ -96,7 +115,15 @@ export function developAppendage(form: Appendage) {
   const right=form.quarter?.endsWith('right') ?? false;
   const cut=form.quarter ? {...form,curlDegrees:(right?-1:1)*Math.abs(form.curlDegrees)} : form;
   const stations = Array.from({ length: flankStations + 1 }, (_, i) => appendageStation(cut, i / flankStations));
-  if (stations.some((section,i)=> turn*(form.curlAtTip ? 2*i/flankStations : 1)*(section.halfWidth+3) >= form.reach))
+  const lead=form.straightLeadFraction;
+  // On the circular run the inside rail must stay outside the center of
+  // curvature. Width is monotonic between the root, shoulder and tip.
+  const widestOnBend=lead===undefined ? 0 : Math.max(appendageStation(cut,lead).halfWidth,
+    form.tipWidth/2,lead<=.22 ? (form.shoulderMm??0)/2 : 0);
+  const pinched=lead===undefined
+    ? stations.some((section,i)=>turn*(form.curlAtTip ? 2*i/flankStations : 1)*(section.halfWidth+3)>=form.reach)
+    : turn*(widestOnBend+3)>=form.reach*(1-lead);
+  if (pinched)
     throw Error('Reduce the curl or shaft width so the inner edge of the limb can be turned and sewn.');
   if(form.quarter) return quarterSkin(stations, form.quarter.startsWith('dorsal')!==right);
   const start = stations[0].point(1);

@@ -25,10 +25,12 @@ try {
   const review=await send({stage:'review',context,proposal:first.result.proposal,ticket:first.ticket,
     renders:[image],photoConsent:true,photos:[image]});
   assert.equal(review.result.verdict,'revise');
+  assert.equal(review.closerThanInitial,undefined);
   assert.equal(review.replacement.shape.limbs[0].reach,232);
   const second=await send({stage:'review',context,proposal:review.replacement,ticket:review.ticket,
-    renders:[image],photoConsent:true,photos:[image]});
+    renders:[image],baselineRender:image,photoConsent:true,photos:[image]});
   assert.equal(second.result.verdict,'revise');
+  assert.equal(second.closerThanInitial,true);
   assert.equal(second.replacement,undefined);
   console.log('Worker planning, sewing constraints, photo consent and bounded correction passed with fixture inference.');
 } finally { await runtime.dispose(); }

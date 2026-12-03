@@ -1,8 +1,8 @@
 # Pattern Engine sewing engine reconstruction
 
-December 3, 2026. Repository `FuzzyMediaco/Pattern-Engine-App`, base `7d87bed0e5a30fc9da2ad16bc00c7dfb088bf366`, candidate branch `codex/sewing-engine-reconstruction`. The implementation is `6efebb9f724ef4067b93b184b3f006ddd4111ebd`. This handoff and its evidence are tracked on the candidate branch. The previous full deployment is preserved while the candidate is reviewed.
+December 3, 2026. Repository `FuzzyMediaco/Pattern-Engine-App`, base `7d87bed0e5a30fc9da2ad16bc00c7dfb088bf366`. The implementation is `6efebb9f724ef4067b93b184b3f006ddd4111ebd`. PR #10 merged into main as `ed2e4d20144e18b3ec97f72eba4a1a6d84455a35` and is live. [Production and follow-through handoff](2026-12-03-pattern-engine-production-release.md)
 
-[Draft PR #10](https://github.com/FuzzyMediaco/Pattern-Engine-App/pull/10) · [GitHub quality run for the implementation](https://github.com/FuzzyMediaco/Pattern-Engine-App/actions/runs/47029887503)
+[Merged PR #10](https://github.com/FuzzyMediaco/Pattern-Engine-App/pull/10) · [Passing GitHub quality run](https://github.com/FuzzyMediaco/Pattern-Engine-App/actions/runs/47030392411)
 
 ## Owner direction
 
@@ -32,21 +32,21 @@ The production dependency audit reported 29 high-severity package entries and on
 
 ## Release status
 
-Candidate inspection and testing were local. Public production still serves the prior application. The public account session returned `required: true` with a signed-out account. No production account or payment transaction was used for QA.
+The owner directed publication of the verified reconstruction while the remaining visual work continued. Both Workers completed deployment. A production QA member verified account creation, phone drafting, assembly, A0 and SVG output, save and reopening, and desktop sign-in. The paid checkout flag still reports unavailable. Live model measurements below come from a separate integration session.
 
 | Worker | Pre-release version at 100% |
 | --- | --- |
 | `pattern-engine` | `e7d674d2-5164-450b-8b64-0d2897d74bad` |
 | `pattern-engine-provider-trial` | `4419d61f-7a73-4996-b491-dab298154a6d` |
 
-The public app and private provider executor publish separately. Coordinated release requires verification of both builds and current production bindings, including the existing provider ledgers. Deployment and merge are held because the visual and construction acceptance work still has genuine gaps. Roll back by promoting the matching previous versions if a later release fails smoke tests. Preserve the existing account and billing data throughout.
+The public app and private provider executor publish separately. The private executor built candidate `9dc0972` with `--keep-vars`. The public Cloudflare build deployed merge `ed2e4d2` from main. The paired prior versions above remain rollback references. Preserve both provider ledgers and the existing account and billing data.
 
 ## Resume in this order
 
-1. Run the browser workflow against the final candidate and verify the short-tail turtle and contrasting underside octopus against photographs and an independent visual reviewer. Preserve all requested components and locked dimensions while repairing the shapes. Add independent measurements of limb projection and head width. A meaningful reference revision must change the actual cut.
+1. Continue the turtle and reference-octopus visual work using the exact saved fixtures, measured opening checks and before/after evidence in the [production handoff](2026-12-03-pattern-engine-production-release.md). Narrow the remaining gaps before claiming likeness or fit.
 2. Close the sewing quality gaps on the conventional bomber. Complete a lined toile, resolve the small visual underarm sliver against the registered mesh and compare fit and rib recovery on a wearer. Verify the zipper tape path through its two segments. Use the 11-template regression as the baseline. Improve A0 placement if the narrow remaining tile is still needed.
 3. Run the complete visual acceptance flow through Anthropic on the existing private executor with an approved test account. The isolated Anthropic bench established that drafting works after resolving workspace and fit-choice context. Confirm the deployed workspace and controlled budget under the actual account path.
 4. Expand practical blocks for tailored trousers, corsetry, complex bags and articulated plush with true head shaping and markings. Current special cases need visible guided limits. The assembly poses still need real cloth constraints and fit validation. Re-run the user’s failures and the original corpus after adding each capability.
 5. Before release, run `npm test`, `npm run lint`, `npm run build`, the workflow in `.github/workflows/quality.yml`, actual project save and PDF export, and account and inference smoke checks with authorized test data. Merge only with the applicable visual and construction gates satisfied. Verify both Worker versions and use [patternengine.app](https://patternengine.app) for the final production smoke.
 
-The safe next work stays on the candidate branch. Use the project files in the evidence and prior gallery to reproduce the checks. Keep credentials and account records in their configured stores.
+Use the project files in the evidence and prior gallery to reproduce the checks. Keep credentials and account records in their configured stores.
