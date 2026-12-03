@@ -11,13 +11,18 @@ export const garmentPlanSchema = z.object({
   hemSweepMm:z.number().min(700).max(3500),
   necklineDropMm:z.number().min(6).max(78).optional(),
   collarHeightMm:z.number().min(12).max(50).optional(),
+  lining: z.enum(['full', 'unlined']).optional(),
+  pockets: z.enum(['patch', 'none']).optional(),
+  waistbandDepthMm: z.number().min(35).max(90).optional(),
+  cuffDepthMm: z.number().min(35).max(90).optional(),
+  ribStretchPercent: z.number().min(15).max(100).optional(),
 }).strict();
 export type GarmentPlan=z.infer<typeof garmentPlanSchema>;
 const size=(low:number,high:number)=>z.number().min(low).max(high);
 export const garmentMeasurementsSchema=z.object({
   bust:size(650,1600),waist:size(500,1550),hip:size(650,1800),shoulder:size(290,570),arm:size(360,760),
   wrist:size(115,270),waistToHip:size(125,310),bustToWaist:size(115,290),shoulderToWaist:size(330,560),
-  upperArm:size(180,530),
+  upperArm:size(180,530),handCircumference:size(130,360).optional(),
   frontBustArc:size(250,1000).optional(),
 }).strict();
 export type GarmentMeasurements=z.infer<typeof garmentMeasurementsSchema>;

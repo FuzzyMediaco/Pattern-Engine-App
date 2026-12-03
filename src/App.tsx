@@ -3,12 +3,12 @@ import {sewingEvidence} from './ai/sewingEvidence';
 import {AccountMenu} from './components/AccountMenu';
 import { sameDraftGeometry } from './ai/draftComparison';
 import { useDesignService } from './hooks/useDesignService';
-import { providerNames, designContext, resizeReference, sendPlan, sendReview, transcribeVoiceClip } from './ai/client';
+import { providerNames, designContext, startsNewDesign, resizeReference, sendPlan, sendReview, transcribeVoiceClip } from './ai/client';
 import { buildCloudSpec, describeCloudRevision, summarizeCloudDesign } from './ai/compile';
 import type { Context, DesignProvider, VisionImage } from './ai/protocol';
 import { formatDesignSummary } from './local/generativeIntake';
 import React, { useMemo, useEffect, useRef, useState } from 'react';
-import { BookOpen, FolderOpen, MessageSquare, PanelLeftClose, PanelLeftOpen, PanelRightOpen, Scissors } from 'lucide-react';
+import { BookOpen, Box, Download, FolderOpen, MessageSquare, PanelLeftClose, PanelLeftOpen, PanelRightOpen, Scissors } from 'lucide-react';
 import wordmark from '../brand/pattern-engine/wordmark-horizontal.svg?inline';
 import reversedWordmark from '../brand/pattern-engine/wordmark-horizontal-reversed.svg?inline';
 import { AdaptiveQuizModal } from './components/AdaptiveQuizModal';
@@ -24,6 +24,7 @@ import { processLocalIntake } from './local/intake';
 import { libraryWorkspace, listPatterns, savePattern } from './local/library';
 import { runDraftJob } from './local/draftClient';
 import { exportBlockers } from './utils/exportReadiness';
+import {usesCatalogCutView} from './utils/garmentPose';
 import type {
   ConfirmedDraftSpec,
   IntakeMessage,
@@ -59,6 +60,7 @@ function PatternEngineStudio() {
   const [isStudioOpen, setIsStudioOpen] = useState(true);
   const [chatOpen, setChatOpen] = useState(true);
   const [measurementRequest, setMeasurementRequest] = useState(0);
+  const [exportRequest,setExportRequest] = useState(0);
   const [viewMode, setViewMode] = useState<StudioViewMode>('2d');
   const [unitSystem, setUnitSystem] = useState<UnitSystem>('in');
   const [paperFormat, setPaperFormat] = useState<PaperFormat>('letter');
@@ -203,12 +205,13 @@ function PatternEngineStudio() {
       );
       controller.signal.throwIfAborted();
       if (spec) setDraftStage('Preparing the assembly preview…');
-      const assembly = spec ? await import('./utils/assemblyPreview').catch(() => undefined) : undefined;
+      const cutPieceView=usesCatalogCutView(pattern);
+      const assembly = spec && !cutPieceView ? await import('./utils/assemblyPreview').catch(() => undefined) : undefined;
       controller.signal.throwIfAborted();
       if (spec?.cloudDesign && review.current?.spec.cloudDesign === spec.cloudDesign) {
         const pending = review.current;
         review.current = undefined;
-        if (pending && pending.provider === provider && !exportBlockers(pattern).length) {
+        if (pending && pending.provider === provider && !cutPieceView && !exportBlockers(pattern).length) {
           setDraftStage('Reviewing the assembled shape…');
           const proposal = spec.cloudDesign.proposal;
           try {
@@ -290,15 +293,21 @@ function PatternEngineStudio() {
 
   async function handleSendTurn(params: IntakeTurn, retry = false): Promise<boolean> {
     if (isSending || isDrafting || cloudTurn.current) return false;
+    const previousDesign=pendingSpec ?? lastDesign.current ?? activePattern?.draftSpec;
+    const startsNew=!retry && previousDesign && startsNewDesign(params.text,previousDesign.objectName);
+    if (startsNew) {
+      clearSession();
+      setActivePattern(null);
+    }
+    const openDesign=startsNew ? undefined : previousDesign;
     setChatOpen(true);
     const turnSession = session.current;
-    const currentDesign=pendingSpec ?? lastDesign.current ?? activePattern?.draftSpec;
     setLastTurnPayload(params);
     setDraftError(null);
     const history = retry
       ? messages.filter((m) => !m.isError)
       : [
-          ...messages,
+          ...(startsNew ? [] : messages),
           {
             id: crypto.randomUUID(),
             role: 'user' as const,
@@ -317,53 +326,57 @@ function PatternEngineStudio() {
           throw Error('Attach the photos again and allow ' + providerNames[provider] + ' to use them for this request.');
         const photos = await Promise.all((params.referencePhotos ?? []).map(photo =>
           resizeReference('data:' + photo.mimeType + ';base64,' + photo.base64)));
-        const context = designContext(params.text, unitSystem, history, currentDesign, cloudContext.current);
+        const context = designContext(params.text, unitSystem, history, openDesign, cloudContext.current);
         const reply = await sendPlan({ stage: 'plan', provider, context, photos, photoConsent: params.photoConsentFor === provider },controller.signal, connection);
         if (session.current !== turnSession) return false;
         const model = reply.result;
         cloudContext.current = { ...context, grounding: model.grounding };
         if (model.kind !== 'plan') {
           setMessages([...history, { id: crypto.randomUUID(), role: 'assistant', text: model.message,
-            quickOptions: model.choices, timestamp: new Date().toISOString() }]);
+            quickOptions: model.choices, designDetails:model.diagnostics, timestamp: new Date().toISOString() }]);
           return true;
         }
         const next = buildCloudSpec({ version: 1, provider, model: reply.model, proposal: model.proposal, locks: context.locks,
-          grounding: model.grounding },unitSystem,params.sourceType ?? 'prompt',currentDesign ?? undefined);
+          grounding: model.grounding },unitSystem,params.sourceType ?? 'prompt',openDesign ?? undefined);
         let candidate:UniversalPatternBundle | undefined;
         let unchanged = false;
-        if (currentDesign && (currentDesign.cloudDesign || currentDesign.componentDesign)) {
+        if (openDesign && (openDesign.cloudDesign || openDesign.componentDesign)) {
           // Different proposals can compile to the same physical pieces. Compare
           // the printable geometry before telling the maker a revision succeeded.
           const draft = (spec: ConfirmedDraftSpec) => runDraftJob(
             {type:'draft', spec:{...spec,proficiencyLevel}}, controller.signal, () => {},
           );
-          const previous = activePattern?.draftSpec === currentDesign ? activePattern : await draft(currentDesign);
+          const previous = activePattern?.draftSpec === openDesign ? activePattern : await draft(openDesign);
           candidate = await draft(next);
           controller.signal.throwIfAborted();
           unchanged = sameDraftGeometry(previous, candidate);
         }
-        if (currentDesign && unchanged) {
-          const oldShape=currentDesign.cloudDesign?.proposal.shape;
+        if (openDesign && unchanged) {
+          const oldShape=openDesign.cloudDesign?.proposal.shape;
           const newShape=next.cloudDesign?.proposal.shape;
           const pocketColorChanged=oldShape?.kind==='enclosure' && newShape?.kind==='enclosure' &&
             oldShape.pocket?.color!==newShape.pocket?.color;
           const undersideChanged=oldShape?.kind==='surface' && newShape?.kind==='surface' &&
-            next.componentDesign?.undersideColor!==currentDesign.componentDesign?.undersideColor;
-          const stylingChanged = pocketColorChanged || undersideChanged || next.primaryColor !== currentDesign.primaryColor || next.fabricType !== currentDesign.fabricType ||
-            next.componentDesign?.panels.some((pane,i) => pane.material !== currentDesign.componentDesign?.panels[i]?.material);
-          if (!stylingChanged) throw Error('This proposal did not change the cutting pieces or seams. Name the part you want to reshape or ask for a different construction.');
+            next.componentDesign?.undersideColor!==openDesign.componentDesign?.undersideColor;
+          const stylingChanged = pocketColorChanged || undersideChanged || next.primaryColor !== openDesign.primaryColor || next.fabricType !== openDesign.fabricType ||
+            next.componentDesign?.panels.some((pane,i) => pane.material !== openDesign.componentDesign?.panels[i]?.material);
+          if (!stylingChanged) throw Error('I couldn’t make a different cut from that direction. Tell me which part you want to reshape, and I’ll keep the rest of the design.');
           model.changes = ['Updated material or color. Cutting pieces and seams are unchanged.'];
         }
-        const prior = currentDesign?.cloudDesign?.proposal;
+        const prior = openDesign?.cloudDesign?.proposal;
         const measured = prior ? describeCloudRevision(prior,model.proposal,unitSystem) : [];
         if (measured.length) model.changes = [...measured, ...model.changes.filter(change => change.startsWith('Adjusted the section heights') || change.startsWith('Widened the bottom section') || change.startsWith('Moved the eye marks') || change.startsWith('Restored your confirmed') || change.startsWith('Widened the proposed body') || change.startsWith('Added the requested contrast') || change.startsWith('Changed the underside') || change.startsWith('Simplified the face'))];
         if (reply.ticket) review.current = { provider, ticket: reply.ticket, spec: next, context:{...context,grounding:model.grounding}, photos };
         checkedDraft.current=candidate?{spec:next,pattern:candidate,level:proficiencyLevel}:null;
-        if (currentDesign?.cloudDesign || currentDesign?.componentDesign) setDesignHistory(items => [...items.slice(-11),{spec:currentDesign,pattern:activePattern}]);
+        if (openDesign?.cloudDesign || openDesign?.componentDesign) setDesignHistory(items => [...items.slice(-11),{spec:openDesign,pattern:activePattern}]);
         lastDesign.current = next;
         setPendingSpec(next);
-        setMessages([...history, { id: crypto.randomUUID(), role: 'assistant', text:
-            [...model.changes,...model.grounding.observations,...model.grounding.uncertainties].join('\n'),
+        const shape=model.proposal.shape;
+        const caption=shape.kind==='garment' && shape.style==='bridal-slip'
+          ? 'Your fitting sample has a shaped bodice, shoulder straps, a flared skirt and an invisible back zipper. Preview it before cutting the final fabric.'
+          : model.makerMessage || (openDesign ? 'I’ve revised the design. Take a look at the new draft.' : 'Your design is ready to preview.');
+        setMessages([...history, { id: crypto.randomUUID(), role: 'assistant', text:caption,
+          designDetails:[...model.changes,...model.grounding.observations,...model.grounding.uncertainties],
           timestamp: new Date().toISOString() }]);
         return true;
       }
@@ -374,7 +387,7 @@ function PatternEngineStudio() {
         unitSystem,
         proficiencyLevel,
         includeQuickOptions: showQuickOptions,
-        previousSpec: currentDesign,
+        previousSpec: openDesign,
         imageBase64: params.imageBase64,
         imageMimeType: params.imageMimeType,
         referencePhotos: params.referencePhotos,
@@ -396,9 +409,9 @@ function PatternEngineStudio() {
       setRejectionCount((n) => n + (result.isRejection ? 1 : 0));
       setShowQuizFailsafe(result.triggerQuizFailsafe);
       if (result.confirmedSpec) {
-        if(currentDesign?.componentDesign && result.confirmedSpec.intent &&
-            JSON.stringify(result.confirmedSpec.componentDesign)!==JSON.stringify(currentDesign.componentDesign))
-          setDesignHistory(items=>[...items.slice(-11),{spec:currentDesign,pattern:activePattern}]);
+        if(openDesign?.componentDesign && result.confirmedSpec.intent &&
+            JSON.stringify(result.confirmedSpec.componentDesign)!==JSON.stringify(openDesign.componentDesign))
+          setDesignHistory(items=>[...items.slice(-11),{spec:openDesign,pattern:activePattern}]);
         lastDesign.current=result.confirmedSpec;
       }
       setPendingSpec(result.confirmedSpec ?? null);
@@ -520,13 +533,30 @@ function PatternEngineStudio() {
     setActiveTab(tab);
     setMobilePane(pane);
     if (pane === 'canvas') setIsStudioOpen(true);
+    if (pane === 'intake') setChatOpen(true);
   }
 
   const title = activeTab === 'library' ? 'Pattern library' : activeTab === 'techpack' ? 'Sewing instructions'
     : pendingSpec?.objectName || activePattern?.title || 'Drafting studio';
 
+  function inspect(mode:StudioViewMode) {
+    setViewMode(mode);
+    openArea('studio','canvas');
+  }
+  function customize() {
+    if (!activePattern?.draftSpec) return;
+    setPendingSpec(structuredClone(activePattern.draftSpec));
+    setDraftError(null);
+    openArea('studio','intake');
+    setMeasurementRequest(request=>request+1);
+  }
+  function printProject() {
+    inspect('2d');
+    setExportRequest(n=>n+1);
+  }
+
   return (
-    <div className="studio-app" data-workspace={activeTab === 'studio' ? '' : undefined} data-mobile-pane={mobilePane}>
+    <div className="studio-app" data-workspace={activeTab === 'studio' ? '' : undefined} data-mobile-pane={mobilePane} data-stage={activePattern?'workspace':'create'}>
       <a className="studio-skip" href="#main-content">Skip to workspace</a>
       <header className="studio-header">
         <button type="button" aria-label="Pattern Engine" title="Pattern Engine" className="studio-brand"
@@ -549,6 +579,7 @@ function PatternEngineStudio() {
               <PanelRightOpen aria-hidden />
             </IconButton>
           )}
+          <IconButton className="studio-mobile-library" label="Library & QA" onClick={()=>openArea('library','library')}><FolderOpen aria-hidden /></IconButton>
           <AccountMenu />
         </div>
       </header>
@@ -579,13 +610,8 @@ function PatternEngineStudio() {
                 onViewChange={setViewMode}
                 paperFormat={paperFormat}
                 onChooseProject={() => setIsQuizOpen(true)}
-                onEditDesign={activePattern?.draftSpec ? () => {
-                  setPendingSpec(structuredClone(activePattern.draftSpec!));
-                  setDraftError(null);
-                  setChatOpen(true);
-                  setMobilePane('intake');
-                  setMeasurementRequest(request => request + 1);
-                } : undefined}
+                onEditDesign={activePattern?.draftSpec ? customize : undefined}
+                exportRequest={exportRequest}
                 blockers={printBlockers}
                 selectedPieceKey={selectedPieceKey}
                 onSelectPieceKey={setSelectedPieceKey}
@@ -610,14 +636,15 @@ function PatternEngineStudio() {
       </div>
 
       <nav className="studio-mobile-nav" aria-label="Mobile navigation">
-        <IconButton label="Intake" tip="above" aria-current={activeTab === 'studio' && mobilePane === 'intake' ? 'page' : undefined}
+        <IconButton label="Intake" tip="above" aria-current={activeTab === 'studio' && mobilePane === 'intake' ? 'step' : undefined}
           onClick={() => openArea('studio', 'intake')}><MessageSquare aria-hidden /></IconButton>
-        <IconButton label="Studio" tip="above" aria-current={activeTab === 'studio' && mobilePane === 'canvas' ? 'page' : undefined}
-          onClick={() => openArea('studio', 'canvas')}><Scissors aria-hidden /></IconButton>
-        <IconButton label="Tech Pack" tip="above" aria-current={activeTab === 'techpack' ? 'page' : undefined}
+        <IconButton label="Preview assembled object" tip="above" disabled={!activePattern} aria-current={activeTab === 'studio' && mobilePane === 'canvas' && viewMode==='3d' ? 'step' : undefined}
+          onClick={() => inspect('3d')}><Box aria-hidden /></IconButton>
+        <IconButton label="Studio" tip="above" disabled={!activePattern} aria-current={activeTab === 'studio' && mobilePane === 'canvas' && viewMode!=='3d' ? 'step' : undefined}
+          onClick={() => inspect('2d')}><Scissors aria-hidden /></IconButton>
+        <IconButton label="Tech Pack" tip="above" disabled={!activePattern} aria-current={activeTab === 'techpack' ? 'step' : undefined}
           onClick={() => openArea('techpack', 'techpack')}><BookOpen aria-hidden /></IconButton>
-        <IconButton label="Library & QA" tip="above" aria-current={activeTab === 'library' ? 'page' : undefined}
-          onClick={() => openArea('library', 'library')}><FolderOpen aria-hidden /></IconButton>
+        <IconButton label="Print or export" tip="above" disabled={!activePattern} onClick={printProject}><Download aria-hidden /></IconButton>
       </nav>
 
       <AdaptiveQuizModal

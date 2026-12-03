@@ -60,11 +60,23 @@ function decodeResponse(value: unknown, schema: JsonSchema, anthropic: boolean):
     if (matches.length===1) return matches[0];
   }
   if (schema.oneOf && value && typeof value === 'object') {
-    // Zod discriminated unions serialize as oneOf with a literal tag.
+    // A discriminated Zod union can use a single literal or a group of enum
+    // values per branch. Only a field with disjoint choices selects a branch.
     const fields = value as Record<string,unknown>;
-    const matches = schema.oneOf.filter(choice=>Object.entries(choice.properties ?? {}).some(
-      ([key,property])=>'const' in property && decodeResponse(fields[key],property,anthropic) === property.const));
-    if (matches.length===1) return decodeResponse(value,matches[0],anthropic);
+    const members = (property?:JsonSchema) => property && ('const' in property ? [property.const] : property.enum);
+    const tag=Object.keys(schema.oneOf[0]?.properties??{}).find(key=>{
+      const groups=schema.oneOf!.map(choice=>members(choice.properties?.[key]));
+      if (groups.some(group=>!group?.length)) return false;
+      const all=groups.flat();
+      return new Set(all).size===all.length;
+    });
+    if (tag){
+      const matches=schema.oneOf.filter(choice=>{
+        const property=choice.properties![tag];
+        return members(property)!.includes(decodeResponse(fields[tag],property,anthropic));
+      });
+      if (matches.length===1) return decodeResponse(value,matches[0],anthropic);
+    }
   }
   if (Array.isArray(value)) {
     return value.map((item,i)=>decodeResponse(item,schema.prefixItems?.[i] ??

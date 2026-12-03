@@ -11,24 +11,29 @@ import type {SavedDesign} from '../src/ai/protocol';
 import {exportBlockers} from '../src/utils/exportReadiness';
 import {buildStandaloneSvg} from '../src/utils/patternExporter';
 import {garmentStitches} from '../src/utils/garmentAssembly';
-import {distance} from '../src/local/developable/geometry';
+import {distance,sampleGeometry} from '../src/local/developable/geometry';
+import {bomberIds} from '../src/local/developable/bomber';
+import {bomberAssembly} from '../src/utils/bomberAssembly';
+import type {Endpoint} from '../src/local/developable/design';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 Object.assign(globalThis,{DOMParser,XMLSerializer,document:{implementation:new DOMImplementation()}});
 
 function sample(style:GarmentPlan['style'],block:GarmentPlan['block']='A'):SavedDesign {
   const b=blocks[block],dress=style==='bridal-slip';
   return {version:1,locks:{},grounding:{observations:[],uncertainties:[]},proposal:{
-    version:1,name:dress?'Bridal fitting toile':'Panelled bomber fitting toile',material:dress?'satin':'twill',color:'#8f776d',
+    version:1,name:dress?'Bridal fitting toile':'Set-in bomber fitting toile',material:dress?'satin':'twill',color:'#8f776d',
     dimensions:{width:400,height:dress?1390:600,depth:250},
     shape:{kind:'garment',style,block,lengthMm:dress?1390:600,bustEaseMm:dress?50:160,waistEaseMm:dress?30:180,
       hipEaseMm:dress?55:80,hemSweepMm:dress?1850:b.hip+90}}};
 }
 
-for (const style of ['bridal-slip','bomber'] as const) test(style+' uses the same edge lengths in assembly, cutting outlines and closure',()=>{
+for (const style of ['bridal-slip'] as const) test(style+' uses the same edge lengths in assembly, cutting outlines and closure',()=>{
   for (const block of ['A','B'] as const){
     const draft=draftLocalPattern(buildCloudSpec(sample(style,block),'mm','prompt'));
     assert.deepEqual(exportBlockers(draft),[]);
     const plan=draft.draftSpec!.componentDesign!;
-    assert.equal(plan.panels.length,style==='bomber'?29:14);
+    assert.equal(plan.panels.length,14);
     for (const p of plan.panels){
       assert.equal(p.form.kind,'developed-strip');
       if(p.form.kind!=='developed-strip')throw Error('missing surface');
@@ -44,27 +49,21 @@ for (const style of ['bridal-slip','bomber'] as const) test(style+' uses the sam
     assert.ok(plan.joins.every(j=>j.orientation==='opposite'));
     const zipper=plan.joins.filter(j=>j.zipperMm);
     assert.equal(zipper.length,1);
-    assert.equal(zipper[0].zipperStyle,style==='bomber'?'separating':'invisible');
+    assert.equal(zipper[0].zipperStyle,'invisible');
     const review=sewingEvidence(draft)!;
     assert.equal(review.closures?.length,1);
     const closure=review.closures![0];
-    assert.equal(closure.kind,style==='bomber'?'separating zipper':'invisible zipper');
+    assert.equal(closure.kind,'invisible zipper');
     assert.deepEqual([closure.panelA,closure.panelB],[zipper[0].a.panel,zipper[0].b.panel]);
     for (const edge of closure.edgeLengthsMm) assert.ok(Math.abs(edge-closure.usableTeethMm)<=1);
 
     const stitchLines = draft.pieces.flatMap(piece=>garmentStitches(draft,piece,1) ?? []);
-    // One continuous topstitched edge for each of 16 body and 10 sleeve
-    // hems, plus the two exposed tapes. A concealed back zipper stays hidden.
-    assert.equal(stitchLines.length,style==='bomber'?28:0);
+    assert.equal(stitchLines.length,0,'The invisible zipper stays inside the seam.');
     for(const line of stitchLines) {
       assert.ok(Array.from(line.getAttribute('position').array).every(Number.isFinite));
       line.dispose();
     }
     assert.ok(draft.techPack.notions.some(n=>/zipper/i.test(n.item)));
-    if(style==='bomber'){
-      assert.ok(draft.techPack.notions.some(n=>n.item==='Waist elastic'));
-      assert.ok(draft.techPack.assemblySteps.some(step=>/Thread 25 mm elastic/.test(step.instruction)));
-    }
     assert.deepEqual(readProjectJson(JSON.stringify(draft)).pieces.map(p=>p.pathD),draft.pieces.map(p=>p.pathD));
     assert.match(buildStandaloneSvg(draft,{showSeamAllowance:true,multiSize:false}),/<svg/);
   }
@@ -85,48 +84,95 @@ test('entered bust, waist and hip through the saved design govern the actual wor
   assert.deepEqual(revision.cloudDesign?.garmentMeasuredFields,design.garmentMeasuredFields);
   const impossible=sample('bomber','B');
   if(impossible.proposal.shape.kind==='garment')impossible.proposal.shape.hemSweepMm=700;
-  assert.throws(()=>buildCloudSpec(impossible,'mm','prompt'),/hem must clear hips/);
+  assert.throws(()=>buildCloudSpec(impossible,'mm','prompt'),/hem that leaves room/);
 });
 
-test('a bomber collar reaches the center front and the developed sleeve walks the supplied shoulder-to-wrist length',()=>{
-  for(const arm of [440,540,665]){
-    const design=sample('bomber');
+test('a lined bomber uses conventional continuous panels and a measured sleeve and zipper',()=>{
+  for (const block of ['A','B'] as const) {
+    const design=sample('bomber',block);
     if(design.proposal.shape.kind!=='garment')throw Error('Expected a garment.');
-    design.proposal.shape.collarHeightMm=42;
-    design.garmentMeasurements={...blocks.A,arm};
-    design.garmentMeasuredFields=['arm'];
+    design.proposal.shape.hemSweepMm=blocks[block].hip+100;
+    design.garmentMeasurements={...blocks[block],handCircumference:222};
+    design.garmentMeasuredFields=['handCircumference'];
     const draft=draftLocalPattern(buildCloudSpec(design,'mm','prompt'));
     assert.deepEqual(exportBlockers(draft),[]);
-    const plan=draft.draftSpec!.componentDesign!;
-    const rowsOf=(id:string)=>{
-      const form=plan.panels.find(p=>p.id===id)!.form;
-      if(form.kind!=='developed-strip')throw Error(id);
-      return form.rows;
-    };
-    const collar=rowsOf('stand');
-    const collarBase=collar.map(row=>row.reduce((a,b)=>a[1]<b[1]?a:b));
-    for(const end of [collarBase[0],collarBase.at(-1)!]){
-      const zip=rowsOf('shell1').at(-1)!.find(v=>v[0]===0);
-      assert.deepEqual(end,zip,'Collar starts and ends at the zipper');
-    }
-    assert.equal(Math.abs(collar[0][0][1]-collar[0][1][1]),42);
-    assert.ok(plan.joins.filter(j=>j.a.panel==='stand'||j.b.panel==='stand').length>=6);
-    const sleeve=rowsOf('arm1s5'),flat=developStrip(sleeve).flat;
-    // Walk the center line on the printed strip. Its mounting edge lies
-    // outside the wearer's shoulder by the small extension in the yoke.
-    const mid=(a:typeof flat[number],b:typeof flat[number])=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
-    let flatSleeve=0;
-    for(let i=0;i<flat.length-2;i+=2){
-      const cross=mid(flat[i+1],flat[i+2]);
-      flatSleeve+=distance(mid(flat[i],flat[i+1]),cross)+distance(cross,mid(flat[i+2],flat[i+3]));
-    }
-    const yoke=rowsOf('shoulder1');
-    const centers=[0,1].map(i=>yoke[0][i].map((v,k)=>(v+yoke[1][i][k])/2));
-    const [inside,outside]=centers.sort((a,b)=>a[0]-b[0]);
-    const fraction=(outside[0]-blocks.A.shoulder/2)/(outside[0]-inside[0]);
-    const extension=Math.hypot(...outside.map((v,k)=>v-inside[k]))*fraction;
-    assert.ok(Math.abs(flatSleeve+extension-arm)<1e-6);
+    const component=draft.draftSpec!.componentDesign!;
+    assert.equal(component.panels.length,11);
+    assert.equal(component.panels.reduce((sum,panel)=>sum+panel.quantity,0),18);
+    assert.ok(component.panels.every(panel=>panel.form.kind==='outline'));
+    const piece=(id:string)=>draft.pieces.find(p=>p.pieceKey===id)!;
+    assert.equal(piece(bomberIds.front).cutQty,2);
+    assert.equal(piece(bomberIds.back).cutQty,1);
+    assert.ok(piece(bomberIds.front).mirror && piece(bomberIds.sleeve).mirror);
+    assert.equal(piece(bomberIds.liningFront).fabricZone,'Lining');
+    assert.equal(piece(bomberIds.collar).materialGroup,'Rib knit');
+    const sleeve=piece(bomberIds.sleeve).geometry!;
+    assert.equal(sleeve.edges.find(e=>e.id==='capFront')?.kind,'cubic');
+    assert.equal(sleeve.edges.find(e=>e.id==='capBack')?.kind,'cubic');
+    const wrist=sleeve.edges.findIndex(edge=>edge.id==='wrist');
+    assert.ok(distance(sleeve.edges[wrist-1].to,sleeve.edges[wrist].to)>=228);
+    assert.ok(Math.abs(sleeve.edges[wrist].to.y+(design.proposal.shape.cuffDepthMm??58)-blocks[block].arm)<.001);
+    assert.equal(component.joins.filter(j=>j.mode==='ease' && j.b.panel===bomberIds.sleeve).length,4);
+    assert.equal(component.joins.filter(j=>j.turningGapMm===155).length,1);
+    assert.equal(draft.techPack.notions.filter(n=>n.item==='Separating jacket zipper').length,1);
+    const evidence=sewingEvidence(draft)!;
+    assert.equal(evidence.closures?.length,1);
+    const zip=evidence.closures![0];
+    assert.ok(zip.kind==='separating zipper' && zip.segments?.length===2);
+    assert.ok(zip.edgeLengthsMm.every(mm=>Math.abs(mm-zip.usableTeethMm)<.02));
+    assert.equal(evidence.openings.filter(o=>o.label.includes('zipper path')).length,2);
+    assert.ok(draft.techPack.assemblySteps.some(step=>step.title==='Set in the shell sleeves'));
+    assert.ok(draft.techPack.assemblySteps.length<24);
+    const svg=buildStandaloneSvg(draft,{showSeamAllowance:true,multiSize:false});
+    assert.match(svg,/Rib knit/);
+    assert.deepEqual(readProjectJson(JSON.stringify(draft)).pieces.map(p=>p.pathD),draft.pieces.map(p=>p.pathD));
   }
+});
+
+test('the bomber construction pose registers both ends of every structural seam',()=>{
+  const draft=draftLocalPattern(buildCloudSpec(sample('bomber'),'mm','prompt'));
+  const design=draft.draftSpec!.componentDesign!;
+  const endPoints=new Map(design.panels.map(panel=>{
+    if(panel.form.kind!=='outline')throw Error(panel.id);
+    const piece=draft.pieces.find(p=>p.pieceKey===panel.id)!;
+    const mesh=bomberAssembly(draft,piece,1,'construction')!;
+    const {ranges}=sampleGeometry(panel.form.geometry);
+    return [panel.id,{mesh,ranges}] as const;
+  }));
+  function walk(endpoint:Endpoint) {
+    const {mesh,ranges}=endPoints.get(endpoint.panel)!;
+    const range=ranges.get(endpoint.edge)!;
+    const vertices=mesh.seamLineGeometry.getAttribute('position');
+    const sign=mesh.instances[endpoint.copy].mirrorX ? -1 : 1;
+    return [range.start,range.end].map(i=>[sign*vertices.getX(i),vertices.getY(i),vertices.getZ(i)]);
+  }
+  design.joins.forEach((join,i)=>{
+    const a=walk(join.a),b=walk(join.b);
+    if (join.orientation==='opposite') b.reverse();
+    a.forEach((p,j)=>assert.ok(Math.hypot(...p.map((axis,k)=>axis-b[j][k]))<=5,
+      'Misregistered assembly seam S'+(i+1)+' '+join.a.edge+' → '+join.b.edge));
+  });
+  for (const {mesh} of endPoints.values()){
+    mesh.geometry.dispose();
+    mesh.seamLineGeometry.dispose();
+  }
+});
+
+test('bomber length, lining and pocket choices change cuts and guide steps',()=>{
+  const design=sample('bomber');
+  const start=draftLocalPattern(buildCloudSpec(design,'mm','prompt'));
+  const shape=design.proposal.shape;
+  if(shape.kind!=='garment')throw Error('Expected a garment.');
+  shape.lengthMm=570;
+  shape.cuffDepthMm=80;
+  shape.lining='unlined';
+  shape.pockets='none';
+  const revised=draftLocalPattern(buildCloudSpec(design,'mm','prompt',start.draftSpec));
+  assert.deepEqual(exportBlockers(revised),[]);
+  assert.equal(revised.pieces.length,7);
+  assert.notEqual(revised.pieces.find(p=>p.pieceKey===bomberIds.front)?.pathD,
+    start.pieces.find(p=>p.pieceKey===bomberIds.front)?.pathD);
+  assert.ok(revised.techPack.assemblySteps.every(step=>!/pocket openings|lining sleeve/.test(step.title)));
 });
 
 test('front bust measurements and neckline edits alter the bridal cutting pieces at fixed total girth and shoulder height',()=>{
@@ -178,7 +224,8 @@ test('front bust measurements and neckline edits alter the bridal cutting pieces
 test('elastic gathering preserves the width of each physical casing and keeps adjacent fabric edges joined',async()=>{
   const {relaxedCasing}=await import('../src/utils/elasticAssembly');
   const {Vector3}=await import('three');
-  const d=draftLocalPattern(buildCloudSpec(sample('bomber'),'mm','prompt'));
+  const archive=new URL('../docs/qa/garment-studio-release/claude-bomber/project.json.gz',import.meta.url);
+  const d=readProjectJson(gunzipSync(readFileSync(archive)).toString('utf8'));
   for(const [prefix,row] of [['shell',0],['arm1s',2],['arm2s',2]] as const){
     const panels=d.draftSpec!.componentDesign!.panels.filter(p=>p.id.startsWith(prefix));
     let furthestContraction=0;

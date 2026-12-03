@@ -1,0 +1,30 @@
+{
+  "id": "octopus-reference",
+  "inference": "live OpenAI through candidate Worker and browser",
+  "pieces": 42,
+  "checked": true,
+  "review": {
+    "model": "gpt-6.2-sol",
+    "status": "needs-work",
+    "findings": [
+      "The draft has a wide, rounded terracotta head and two small dark eyes with no visible mouth, matching the reference. The assembled body rings span the locked 304.8 mm (12 in); keep that height unchanged.",
+      "The sewing evidence confirms eight arms, including those partly hidden in the front view. Their upright curls turn back toward the head as requested, but the front arms look narrow and tucked against the body compared with the reference’s broad, open scallops. Increase arm reach and shoulder width across all eight arms so the loops project farther from the base and read as fuller, distinct curves. Preserve the upright curl and rounded ends."
+    ]
+  },
+  "requests": [
+    {
+      "status": 200,
+      "kind": "plan"
+    },
+    {
+      "status": 200,
+      "kind": "review"
+    },
+    {
+      "status": 200,
+      "kind": "review"
+    }
+  ],
+  "pageErrors": [],
+  "elapsedSeconds": 54.15
+}

@@ -1,5 +1,6 @@
 import { blocks, type GarmentMeasurements, type GarmentPlan } from '../../ai/garmentPlan';
 import type { Design, Endpoint } from './design';
+import {setInBomber} from './bomber';
 import { developStrip, distance3, type Row, type Strip, type V3 } from './panelStrip';
 
 type Boundary={panel:string;edge:string; a:V3;b:V3};
@@ -245,79 +246,6 @@ function bridal(plan:GarmentPlan,b:GarmentMeasurements){
   shell.zipper(rings.slice(2).map(r=>r[6]),'invisible');
   return shell.complete();
 }
-function bomber(plan:GarmentPlan,b:GarmentMeasurements){
-  const shell=new Shell(), h=plan.lengthMm;
-  if(plan.necklineDropMm!==undefined)throw Error('Use collar height for the bomber. The bridal front neckline setting belongs to the slip.');
-  if(h<450||h>780)throw Error('The bomber block needs a shoulder-to-hem length from 450 to 780 mm.');
-  if(plan.bustEaseMm<100 || plan.waistEaseMm<60)throw Error('Allow at least 100 mm chest ease and 60 mm waist ease for the blouson shell.');
-  const finishedChest=b.bust+plan.bustEaseMm, finishedHip=b.hip+plan.hipEaseMm;
-  if(plan.hemSweepMm < finishedHip || plan.hemSweepMm>finishedChest*1.35)
-    throw Error('The uncontracted bomber hem must clear hips plus ease and fit within 135% of the finished chest.');
-  const angles=[0,25,55,70,90,110,125,155,180,205,235,250,270,290,305,335];
-  const rings=[
-    degCircle(angles,plan.hemSweepMm,.78,0),
-    degCircle(angles,Math.max(b.waist+plan.waistEaseMm,plan.hemSweepMm)*1.02,.78,h*.21),
-    degCircle(angles,finishedChest,.76,h*.45),
-  ];
-  const upperWidth=b.shoulder/2+15,neckWidth=b.shoulder*.19;
-  const half:V3[]=[
-    [0,h-53,89],[neckWidth,h-8,48],[upperWidth,h-22,41],
-    [upperWidth+8,h-100,86],[upperWidth+12,h-198,0],
-    [upperWidth+8,h-100,-81],[upperWidth,h-22,-38],[neckWidth,h-8,-52],[0,h-15,-66],
-  ];
-  const top:V3[]=[...half,...half.slice(1,-1).reverse().map(([x,y,z]):V3=>[-x,y,z])];
-  rings.push(top);
-  ringPanels(shell,rings,'shell','Blouson body panel');
-  // The collar walks the entire neck to the top of the zipper on both
-  // fronts. Taper its two upper tips away from the closed zipper so they can
-  // be finished separately without joining or crossing.
-  const neckline=[0,1,7,8,9,15,0].map(i=>top[i]);
-  const collarHeight=plan.collarHeightMm??28;
-  const collar:Row[]=neckline.map(([x,y,z],i)=>{
-    const tip=i===0?1:i===neckline.length-1?-1:0;
-    return [[x,y,z],[x*.92+tip*Math.min(12,collarHeight*.35),y+collarHeight,z*.92]];
-  });
-  shell.panel('stand','Shaped stand collar',collar,'Contrast');
-  for(let i=0;i<collar.length-1;i++) shell.finish(collar[i][1],collar[i+1][1],'bind',6);
-  shell.finish(...collar[0],'bind',6); shell.finish(...collar.at(-1)!,'bind',6);
-  for(let side=0;side<2;side++){
-    const sideSign=side===0?1:-1;
-    const idx=(n:number)=>side===0?n:(16-n)%16;
-    shell.panel('shoulder'+(side+1),'Shoulder yoke '+(side+1),[
-      [top[idx(1)],top[idx(2)]],[top[idx(7)],top[idx(6)]],
-    ]);
-    const opening=[2,3,4,5,6].map(i=>top[idx(i)]);
-    const center=opening.reduce((s,p)=>s.map((v,k)=>v+p[k]/opening.length) as V3,[0,0,0] as V3);
-    const profile=opening.map(p=>Math.atan2(p[2]-center[2],p[1]-center[1]));
-    function section(distance:number,circumference:number):V3[]{
-      const vectors=profile.map(angle=>[sideSign*.80*Math.cos(angle),.60*Math.cos(angle),Math.sin(angle)] as V3);
-      const perimeter=vectors.reduce((s,v,i)=>s+distance3(v,vectors[(i+1)%vectors.length]),0);
-      return vectors.map(([x,y,z])=>[center[0]+sideSign*.60*distance+x*circumference/perimeter,
-        center[1]-.80*distance+y*circumference/perimeter,center[2]+z*circumference/perimeter]);
-    }
-    const elbowGirth=Math.max(b.upperArm+50,finishedChest*.35);
-    // Measure from the anatomical shoulder tip across the extended shoulder
-    // onto the finished sleeve. The lengthwise midline of an unfolded pair of
-    // triangles equals the mean length of its two longitudinal boundaries.
-    const yokeInner=top[idx(1)].map((v,k)=>(v+top[idx(7)][k])/2) as V3;
-    const yokeOuter=top[idx(2)].map((v,k)=>(v+top[idx(6)][k])/2) as V3;
-    const yokeExtension=distance3(yokeInner,yokeOuter)*(upperWidth-b.shoulder/2)/(upperWidth-neckWidth);
-    function shoulderToWrist(axial:number) {
-      const elbow=section(axial*.52,elbowGirth),cuff=section(axial,b.wrist+120);
-      return yokeExtension+[0,opening.length-1].reduce((sum,i)=>sum+
-        (distance3(opening[i],elbow[i])+distance3(elbow[i],cuff[i]))/2,0);
-    }
-    const armLength=solveLength(shoulderToWrist,b.arm,b.arm*.25,b.arm*1.25,
-      'The shoulder, arm and cuff measurements cannot form this sleeve. Check shoulder tip to wrist with the elbow slightly bent.');
-    const elbow=section(armLength*.52,elbowGirth);
-    const cuff=section(armLength,b.wrist+120);
-    ringPanels(shell,[opening,elbow,cuff],'arm'+(side+1)+'s','Sleeve '+(side+1)+' panel');
-    for(let i=0;i<cuff.length;i++)shell.finish(cuff[i],cuff[(i+1)%cuff.length],'hem',32);
-  }
-  for(let i=0;i<16;i++)shell.finish(rings[0][i],rings[0][(i+1)%16],'hem',35);
-  shell.zipper(rings.map(r=>r[0]),'separating');
-  return shell.complete();
-}
 export function garmentDesign(plan:GarmentPlan,measurements=blocks[plan.block]){
-  return plan.style==='bomber'?bomber(plan,measurements):bridal(plan,measurements);
+  return plan.style==='bomber'?setInBomber(plan,measurements):bridal(plan,measurements);
 }

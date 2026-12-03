@@ -136,6 +136,25 @@ export function readLocks(text: string, previous?: ConfirmedDraftSpec): SavedDes
   return locks;
 }
 
+const objectSubjects = {
+  jacket:/\b(bomber|jacket|blazer|coat)\b/i, dress:/\b(dress|gown)\b/i,
+  separates:/\b(trousers|pants|skirt|shirt|hoodie)\b/i, bag:/\b(bag|pouch|backpack|tote)\b/i,
+  enclosure:/\b(cover|cushion)\b/i, octopus:/\boctopus\b/i, turtle:/\b(turtle|tortoise)\b/i,
+  toy:/\b(stuffed|plush|soft toy|shark)\b/i,
+};
+
+const subjectOf = (text: string) => Object.entries(objectSubjects).find(([,test])=>test.test(text))?.[0];
+
+/** Isolate a clearly requested new object. Ambiguous descriptions and requests
+ * about parts keep their context, even when they use the verb “make”. */
+export function startsNewDesign(text: string, currentName: string) {
+  if (/^\s*(?:(?:let.s|I want to)\s+)?(?:start over|start (?:a )?new (?:design|project)|new (?:project|design))\b/i.test(text)) return true;
+  const ordering = text.match(/^\s*(?:(?:and )?(?:now|next|instead)[,:]?\s+)?(?:please\s+)?(?:make|draft|design|create|sew)\s+(?:me\s+)?(?:an?|some)\s+(.+)/i);
+  if (!ordering || /^(?:larger|smaller|bigger|rounder|more|less|shorter|longer|thicker|thinner)\b/i.test(ordering[1])) return false;
+  const oldSubject=subjectOf(currentName),nextSubject=subjectOf(ordering[1]);
+  return Boolean(oldSubject && nextSubject && oldSubject!==nextSubject);
+}
+
 export function designContext(text: string, units: UnitSystem, history: IntakeMessage[], previous?: ConfirmedDraftSpec,
   earlier?: Context): Context {
   const locks = { ...earlier?.locks, ...readLocks(text, previous) };

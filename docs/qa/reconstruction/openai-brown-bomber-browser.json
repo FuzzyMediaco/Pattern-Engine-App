@@ -1,0 +1,32 @@
+{
+  "id": "bomber",
+  "inference": "live OpenAI through candidate Worker and browser",
+  "pieces": 11,
+  "checked": true,
+  "review": {
+    "model": "gpt-6.2-sol",
+    "status": "passed",
+    "findings": [
+      "The recorded base size is Sample A, matching the requested block. No wearer measurements were provided, so this confirms block selection, not fit.",
+      "The previews show a brown bomber with a straight body, a contrasting low collar, cuffs and waistband, a center-front closure, and two front patch pockets. The lining is mostly hidden; it is listed in the cut evidence.",
+      "Each zipper path totals 525 mm (460 mm along the shell front plus 65 mm to the waistband fold), matching the usable zipper teeth. The pocket evidence records two open mouths, each 126 mm wide.",
+      "Light slivers at the sleeve joins are visible in both views, but the previews do not establish whether they are rendering artifacts or actual gaps. Check the armhole joins in the stitch graph before altering the pattern. Rib-knit stretch and recovery remain unverified."
+    ]
+  },
+  "requests": [
+    {
+      "status": 200,
+      "kind": "plan"
+    },
+    {
+      "status": 200,
+      "kind": "plan"
+    },
+    {
+      "status": 200,
+      "kind": "review"
+    }
+  ],
+  "pageErrors": [],
+  "elapsedSeconds": 46.71
+}

@@ -97,6 +97,28 @@ test('tagged component selections retain both strict construction alternatives',
   assert.deepEqual(prepared.decode({choice:{part:'hood',ease:null}}),{choice:{part:'hood'}});
 });
 
+test('an enum-tagged CAD foundation removes optional nulls while preserving the selected draft',async()=>{
+  const {catalogPlanSchema}=await import('../src/ai/catalogPlan');
+  const selection={kind:'catalog',selection:{foundation:'hugo',referenceBlock:'A',easePercent:12,
+    lengthBonusPercent:null,pocket:null}};
+  const prepared=providerSchema(catalogPlanSchema,'openai');
+  assert.deepEqual(catalogPlanSchema.parse(prepared.decode(selection)),{
+    kind:'catalog',selection:{foundation:'hugo',referenceBlock:'A',easePercent:12},
+  });
+  assert.equal(catalogPlanSchema.safeParse(prepared.decode({...selection,selection:{...selection.selection,foundation:'unknown'}})).success,false);
+});
+
+test('a fitting choice is sent with the original sewing brief',async()=>{
+  const {intakePrompt,planPrompt}=await import('../worker/models');
+  const brief={request:'Use sample block A.',units:'mm' as const,locks:{},history:[
+    {role:'user' as const,text:'A brown bomber jacket.'},
+    {role:'assistant' as const,text:'Use sample block A or B?'},
+  ]};
+  for (const p of [intakePrompt(brief),planPrompt(brief,undefined,'garment')]){
+    assert.equal(JSON.parse(p.text).request,'A brown bomber jacket.\nUse fitting sample block A.');
+  }
+});
+
 test('a garment plan cannot present a model-selected fit block as the wearer’s measurements',async()=>{
   const {sampleFitQuestion}=await import('../worker/models');
   const plan = {version:1,name:'Sample slip',color:'#ffffff',material:'cotton',
@@ -104,9 +126,9 @@ test('a garment plan cannot present a model-selected fit block as the wearer’s
     lengthMm:1390,bustEaseMm:50,waistEaseMm:30,hipEaseMm:55,hemSweepMm:1850}} as const;
   const context = {request:'A fitted wedding dress.',history:[],locks:{},units:'mm'} as const;
   const ask=(request:string)=>sampleFitQuestion(plan,{...context,history:[],request});
-  assert.match(ask(context.request)!,/Which sample body/);
-  assert.match(ask('Use sample block B')!,/Which sample body/);
-  assert.match(ask('Do not use a sample body')!,/Which sample body/);
+  assert.match(ask(context.request)!,/Who are you sewing for/);
+  assert.match(ask('Use sample block B')!,/Who are you sewing for/);
+  assert.match(ask('Do not use a sample body')!,/Who are you sewing for/);
   assert.equal(ask('Use reference body A'),undefined);
   assert.equal(ask('Make a bridal toile'),undefined);
 });

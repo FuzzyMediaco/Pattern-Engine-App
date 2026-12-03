@@ -1,0 +1,104 @@
+import type { PatternPiece } from '../../types/pattern';
+import { GraphBuilder, line, rim } from '../graphBuilder';
+import { bomberIds as ids } from './bomber';
+import type { Design } from './design';
+import { pt, sampleGeometry } from './geometry';
+
+type Bomber = NonNullable<Design['bomber']>;
+
+export const patchPrep = 'Prepare the pocket openings';
+export const patchAttach = 'Apply the front pockets';
+const zipperFit = 'Fit the separating zipper';
+const foldRib = 'Prepare the stretch ribbing';
+
+export function bomberNotions(bomber: Bomber) {
+  return [
+    {item:'Separating jacket zipper', quantity:'1',
+      spec:`${bomber.zipperMm} mm usable length. Shorten longer stock from the top and replace the top stops.`},
+    {item:'Lightweight fusible stay tape', quantity:`${2 * bomber.zipperMm + 40} mm`,
+      spec:'25 mm wide. Stabilize both shell zipper edges before inserting the zipper.'},
+  ];
+}
+
+export const bomberPreparation = (bomber: Bomber) => [
+  {title:foldRib, pieces:[ids.band,ids.collar,ids.cuff],
+    text:`Use rib knit with at least ${bomber.ribStretchPercent}% recoverable crosswise stretch. Test a 100 mm strip along the printed stretch direction before cutting. Press each rib piece along its long fold mark, then unfold it for sewing.` +
+      (bomber.handMm && bomber.sleeveOpeningMm ? ` The shell opening is ${bomber.sleeveOpeningMm.toFixed(0)} mm around. Check it over the hand before closing the cuffs. ${bomber.measuredHand?'The entered':'The estimated'} hand circumference is ${bomber.handMm.toFixed(0)} mm.`:'')},
+  ...(bomber.pocket ? [
+    {title:patchPrep,pieces:[ids.pocket],text:'Fold the 20 mm mouth allowance under twice by 10 mm. Stitch the opening hem. Press the two sides and bottom over the finished outline, then trim excess at the corners.'},
+    {title:patchAttach,pieces:[ids.pocket,ids.front],text:'With the fronts flat and right sides up, align each folded pocket to the three placement lines on its mirrored front. Edgestitch the sides and bottom. Reinforce both opening corners. Keep the top open.'},
+  ] : []),
+  {title:zipperFit,pieces:[ids.front,ids.band,ids.facing],text:`Fuse the stay tape along both front openings. Prepare a ${bomber.zipperMm} mm separating zipper. Set the box at the waistband fold and the top stops ${bomber.zipperStopInsetMm.toFixed(1)} mm below the neckline seam. If shortening, trim only the top and replace its stops.`},
+];
+
+export function applyBomberMaterials(pieces: PatternPiece[], bomber: Bomber) {
+  for (const piece of pieces) {
+    if (piece.fabricZone === 'Contrast') {
+      piece.materialGroup = 'Rib knit';
+      piece.materialSpec = `Recovery rib knit · ${bomber.ribStretchPercent}% crosswise stretch. Ribs run with the grain arrow.`;
+      piece.sewingNotes = 'Cut flat. Fold the piece along its center line during assembly.';
+    } else if (piece.fabricZone === 'Lining') {
+      piece.materialSpec = 'Lightweight woven jacket lining';
+    }
+  }
+}
+
+export function declareBomber(g: GraphBuilder, bomber: Bomber) {
+  const front = g.p(ids.front), back = g.p(ids.back), sleeve = g.p(ids.sleeve);
+  if(front.cutQty!==2 || !front.mirror || back.cutQty!==1 || sleeve.cutQty!==2 || !sleeve.mirror)
+    g.block('The set-in jacket needs two mirrored fronts, one back and two mirrored sleeves.');
+  const boundary = (piece:PatternPiece,name:string,copy = 0) => {
+    const run = sampleGeometry(piece.geometry!).ranges.get(name);
+    if (!run) throw Error('Missing named garment edge ' + name);
+    return rim(piece.pieceKey,copy,run.start,run.end);
+  };
+  const waist = g.p(ids.band), cuff = g.p(ids.cuff), collar = g.p(ids.collar);
+  for(const piece of [waist,cuff,collar]){
+    const depth = piece.heightMm/2;
+    g.dimension(piece.name+' fold',piece.widthMm,[{ref:line(piece.pieceKey,0,[pt(0,depth),pt(piece.widthMm,depth)])}],
+      'exact','Fold ribbing here');
+  }
+  const armpit = front.geometry!.edges.find(edge=>edge.id==='armhole')!.to;
+  const frontWidth = line(front.pieceKey,0,[pt(0,armpit.y),armpit]);
+  const backUnderarm = back.geometry!.edges.find(edge=>edge.id==='armholeRight')!.to;
+  const backUnderarmLeft = back.geometry!.edges.find(edge=>edge.id==='sideLeft')!.to;
+  g.dimension('Finished chest including ease',bomber.chestMm,[{ref:frontWidth},{ref:{...frontWidth,copy:1}},
+    {ref:line(back.pieceKey,0,[backUnderarmLeft,backUnderarm])}],'exact','Chest level');
+  g.dimension('Back shoulder to finished waistband fold',bomber.shoulderToHemMm,[
+    {ref:line(back.pieceKey,0,[pt(back.widthMm/2,0),pt(back.widthMm/2,back.heightMm)])},
+    {ref:line(waist.pieceKey,0,[pt(waist.widthMm/2,0),pt(waist.widthMm/2,waist.heightMm/2)])},
+  ]);
+  const close = boundary(front,'zipper');
+  const zipperEdge=front.geometry!.edges.find(edge=>edge.id==='zipper')!;
+  const centerHem=pt(zipperEdge.to.x,front.heightMm);
+  const stop=pt(zipperEdge.to.x,zipperEdge.to.y+bomber.zipperStopInsetMm);
+  const tapeOnFront=line(front.pieceKey,0,[centerHem,stop]);
+  const tapeOnRib=line(waist.pieceKey,0,[pt(0,0),pt(0,waist.heightMm/2)]);
+  g.dimension('Front opening to waistband fold',bomber.zipperMm+bomber.zipperStopInsetMm,[{ref:close},{ref:tapeOnRib}]);
+  g.dimension('Separating zipper usable tape length',bomber.zipperMm,[{ref:tapeOnFront},{ref:tapeOnRib}]);
+  for(const copy of [0,1]){
+    const tick=line(front.pieceKey,copy,[stop,pt(stop.x+8,stop.y)]);
+    g.dimension('Zipper top stop '+(copy+1),8,[{ref:tick}],'exact','Zipper top stop');
+  }
+  g.opening('Left zipper path, shell then waistband',[tapeOnFront,tapeOnRib],bomber.zipperMm,zipperFit);
+  g.opening('Right zipper path, shell then waistband',[line(front.pieceKey,1,[centerHem,stop]),
+    line(waist.pieceKey,0,[pt(waist.widthMm,0),pt(waist.widthMm,waist.heightMm/2)])],bomber.zipperMm,zipperFit);
+  if(bomber.pocket){
+    const {left,top,width,height}=bomber.pocket, patch=g.p(ids.pocket);
+    if (left < 15 || top+height > front.heightMm-15 || width<94 || height<85)
+      g.block('The patch pocket needs room for hand access and clearance above the waist seam.');
+    const marks = [pt(left,top),pt(left,top+height),pt(left+width,top+height),pt(left+width,top)];
+    for(const copy of [0,1]){
+      const mouth = boundary(patch,'mouth',copy);
+      g.finish(mouth,'hem','Double-turn pocket mouth',patchPrep,20);
+      g.opening('Open pocket mouth '+(copy+1),[mouth],width,patchAttach);
+      for(const [i,edge] of ['inside','bottom','outside'].entries()){
+        const points=[marks[i],marks[i+1]];
+        g.join('Pocket '+(copy+1)+' '+edge,boundary(patch,edge,copy),line(front.pieceKey,copy,points),patchAttach,{
+          orientation:edge==='bottom'?'same':'opposite',overlay:'b',registerEnds:true,
+          insertion:'Place the folded edge on the transfer line and topstitch through the shell.',
+        });
+      }
+    }
+  }
+}

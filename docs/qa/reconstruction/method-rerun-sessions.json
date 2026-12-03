@@ -1,0 +1,291 @@
+{
+  "settledMicroUsd": 461738,
+  "upstreamCalls": 62,
+  "heldMicroUsd": 0,
+  "sessions": [
+    {
+      "id": "bomber",
+      "request": "A brown bomber jacket.",
+      "followup": "Use sample block A.",
+      "assistantQuestion": "Who are you sewing for? Start with one of the two fitting samples and adjust the measurements to suit. Sample A has a 90 cm chest; sample B has a 110 cm chest.",
+      "http": 200,
+      "result": "plan",
+      "message": "This chestnut-brown twill bomber has a relaxed fit, set-in sleeves, and a zip front with patch pockets. A fold-over rib collar, rib cuffs, and a rib waistband frame the silhouette, and the jacket is fully lined.",
+      "timeMs": 23888,
+      "spendAsOfReadMicroUsd": 46896,
+      "pieces": 11,
+      "blockers": [],
+      "geometry": "6f918207310ec2a3e90c47267ead46881e1d66767c55ee8d75229e5f590305f6"
+    },
+    {
+      "id": "octopus-revise",
+      "request": "An original apricot stuffed octopus, 12 inches tall, with eight tapered arms curling upward over a cream underside.",
+      "http": 200,
+      "result": "plan",
+      "message": "A rounded apricot minky body sits above eight tapered arms. Their tips curl upward at slightly different heights, showing the cream fabric beneath each arm. Two small embroidered eyes keep the face simple.",
+      "timeMs": 16961,
+      "spendAsOfReadMicroUsd": 95620,
+      "pieces": 42,
+      "blockers": [],
+      "geometry": "c97d3de762005c126686dabaa3ebb705908185c4b1128ab0f635a45d63660b12",
+      "revision": {
+        "http": 200,
+        "kind": "plan",
+        "message": "The proposal keeps the body height locked at 304.8 mm (12 inches), lengthens all eight arms by 20% along their sewn centerlines, and widens the head from 258 to 270.9 mm without changing its depth. Check the finished arm span and how the curls sit after stuffing.",
+        "changed": true,
+        "blockers": [],
+        "lockedHeight": 304.8
+      }
+    },
+    {
+      "id": "baby-turtle",
+      "request": "Baby turtle stuffed animal.",
+      "http": 200,
+      "result": "unsupported",
+      "details": [
+        "Rounded head needs more stitching room next to its attachment. Its base edge is 52.0 mm; it needs at least 54.0 mm. Widen the bottom cross-section or move the attachment toward the center."
+      ],
+      "message": "I couldn\u2019t make a sewable version of that design. Try a simpler construction or tell me which features you want to keep so I can suggest a different way to build it.",
+      "timeMs": 48944,
+      "spendAsOfReadMicroUsd": 116104
+    },
+    {
+      "id": "bomber-revise",
+      "request": "A lined sienna bomber jacket with generous cuffs. Use fitting sample block A.",
+      "http": 200,
+      "result": "plan",
+      "message": "A fully lined sienna twill bomber with a zip front, set-in sleeves, and functional patch pockets. Deep fold-over rib cuffs stand out against a shallower rib waistband and a low rib collar.",
+      "timeMs": 10261,
+      "spendAsOfReadMicroUsd": 136058,
+      "pieces": 11,
+      "blockers": [],
+      "geometry": "8dfd261689eb7d1c747bc0f0d4aa8c675695ef5592fa304c4dd55527a481b1a3",
+      "revision": {
+        "http": 200,
+        "kind": "plan",
+        "message": "The proposed cuff depth is 72 mm, and waist ease drops from 180 mm to 160 mm. Check rib stretch and waist fit in the fitting sample.",
+        "changed": true,
+        "blockers": []
+      }
+    },
+    {
+      "id": "shark",
+      "request": "A playful gray, cream and dusty rose stuffed shark with dorsal fin at 95% of the Hi foundation.",
+      "http": 200,
+      "result": "plan",
+      "message": "A soft gray minky shark with a cream belly, dusty rose accents on the undersides of its side fins, and a dorsal fin that gives it a playful shark silhouette.",
+      "timeMs": 8462,
+      "spendAsOfReadMicroUsd": 166704,
+      "pieces": 9,
+      "blockers": [],
+      "geometry": "8f70e0460e3fbc69756d4203010eebed39d2fc37b2b5c2920a0f3434b67940d2",
+      "draftError": "doc.querySelector is not a function"
+    },
+    {
+      "id": "turtle-revise",
+      "request": "Baby turtle stuffed animal.",
+      "http": 200,
+      "result": "plan",
+      "message": "Puddle has a low, rounded green fleece shell, a flat belly, and a gently lifted head. Four stubby flippers frame the shell, and a slim, upturned tail peeks out at the back.",
+      "timeMs": 27679,
+      "spendAsOfReadMicroUsd": 180034,
+      "pieces": 28,
+      "blockers": [],
+      "geometry": "39ba334f875e256063f501c8f7f4f71b2a6f895e29d9f7914b13ba69f6830e08",
+      "revision": {
+        "http": 200,
+        "kind": "plan",
+        "message": "Both front flippers gain 5 mm of sewn centerline length, from 62 to 67 mm. The body and all other pieces stay unchanged. Check the finished projection after stuffing.",
+        "changed": true,
+        "blockers": []
+      }
+    },
+    {
+      "id": "jaeger",
+      "request": "Two-button wool blazer with welt pockets for fitting sample A.",
+      "http": 200,
+      "result": "plan",
+      "message": "The Jaeger foundation gives fitting sample A a tailored, two-button blazer in charcoal wool, with a breast welt outside and a double-welt pocket inside. The hip pockets are lined patch pockets, not welts.",
+      "timeMs": 10269,
+      "spendAsOfReadMicroUsd": 203196,
+      "pieces": 23,
+      "blockers": [],
+      "geometry": "2bdb7ddb4654f0871cf5216cbb32e0836b1b0edd9adb10e73ff2fb511f605fa1",
+      "draftError": "doc.querySelector is not a function"
+    },
+    {
+      "id": "shirt",
+      "request": "White woven cotton button-front shirt with long sleeves. Use fitting sample block A.",
+      "http": 502,
+      "result": "error",
+      "error": "The model returned an incomplete design. Try a smaller change or use the component studio.",
+      "timeMs": 16547,
+      "spendAsOfReadMicroUsd": 220906
+    },
+    {
+      "id": "shirt-roomy",
+      "request": "A roomy woven cotton button-front shirt. Use fitting sample block B and 22 percent chest ease.",
+      "http": 502,
+      "result": "error",
+      "error": "The model returned an incomplete design. Try a smaller change or use the component studio.",
+      "timeMs": 13749,
+      "spendAsOfReadMicroUsd": 244286
+    },
+    {
+      "id": "hoodie",
+      "request": "Oatmeal cotton sweatshirt hoodie, pullover with raglan sleeves, fitting sample block A.",
+      "http": 502,
+      "result": "error",
+      "error": "The model returned an incomplete design. Try a smaller change or use the component studio.",
+      "timeMs": 13288,
+      "spendAsOfReadMicroUsd": 250138
+    },
+    {
+      "id": "sweatshirt",
+      "request": "A classic crewneck cotton French terry sweatshirt, roomy. Use fitting sample block B.",
+      "http": 502,
+      "result": "error",
+      "error": "The model returned an incomplete design. Try a smaller change or use the component studio.",
+      "timeMs": 13228,
+      "spendAsOfReadMicroUsd": 279876
+    },
+    {
+      "id": "tee",
+      "request": "Dark teal cotton jersey short-sleeved tee in fitting sample block A. Slightly longer body.",
+      "http": 502,
+      "result": "error",
+      "error": "The model returned an incomplete design. Try a smaller change or use the component studio.",
+      "timeMs": 14345,
+      "spendAsOfReadMicroUsd": 292200
+    },
+    {
+      "id": "joggers",
+      "request": "Cotton French terry elastic-waist joggers with front pockets and ribbed ankles, fitting sample B.",
+      "http": 200,
+      "result": "plan",
+      "message": "The Paco joggers use Sample B for fit, with an elastic waist, front pockets, and legs that taper into ribbed ankle cuffs. Use cotton French terry for the body and coordinating rib knit for the cuffs.",
+      "timeMs": 14903,
+      "spendAsOfReadMicroUsd": 316528,
+      "pieces": 5,
+      "blockers": [],
+      "geometry": "ab77e4f7162e7c908ca17a07ff7e0123fd868487c2b00a183df2eca265878f0c",
+      "draftError": "doc.querySelector is not a function"
+    },
+    {
+      "id": "skirt",
+      "request": "A full plain circle skirt in woven cotton, with a longer swing. Use fitting sample block A.",
+      "http": 502,
+      "result": "error",
+      "error": "The model returned an incomplete design. Try a smaller change or use the component studio.",
+      "timeMs": 15418,
+      "spendAsOfReadMicroUsd": 322962
+    },
+    {
+      "id": "complex-gown",
+      "request": "A fully integrated boned wedding dress with cutout back, internal cups and a detachable train.",
+      "http": 200,
+      "result": "unsupported",
+      "message": "This gown needs a structured bridal foundation rather than the fitted slip. The missing interface is a boned inner bodice that supports the cups while working around the back cutout, plus a secure train attachment that won\u2019t distort the gown. Start with a structured bridal block and test the bodice and cutout in a toile before cutting your bridal fabric. Then test the detachable train on the fitted toile.",
+      "timeMs": 4796,
+      "spendAsOfReadMicroUsd": 336102
+    },
+    {
+      "id": "bag-travel",
+      "request": "A lined two-tone zippered travel pouch with a zipper tape on the top edge and two inner dividers.",
+      "http": 200,
+      "result": "plan",
+      "message": "The pouch has a boxed base, a navy canvas front, a sand canvas back, and a zipper across the top. Cut the back shell panel from the same pattern piece in sand to get the two-tone look. The lining is included, but the two internal dividers are not generated by this pattern.",
+      "timeMs": 10488,
+      "spendAsOfReadMicroUsd": 342262,
+      "pieces": 4,
+      "blockers": [],
+      "geometry": "c7bc15af5c4700d88344f27ba6bb6021c33be62d06f116bac8bb9c278ca0ae90"
+    },
+    {
+      "id": "tailored-trousers",
+      "request": "Tailored wool trousers with a fly, welt pockets, a shaped waistband and a pressed crease.",
+      "http": 200,
+      "result": "unsupported",
+      "message": "These call for a tailored trouser foundation that supports a fly, welt pockets, a shaped waistband and crease placement. The elastic-waist jogger foundation isn\u2019t a substitute. Start with a tailored trouser pattern that includes those features, check the waist, hip and rise in a test garment, then cut into your wool.",
+      "timeMs": 4095,
+      "spendAsOfReadMicroUsd": 348644
+    },
+    {
+      "id": "vision-octopus-classic",
+      "request": "Make a stuffed octopus like this reference with eight arms. Keep it twelve inches tall.",
+      "http": 200,
+      "result": "plan",
+      "message": "The octopus has a round cinnamon-brown fleece head, two embroidered dark dot eyes, and eight padded arms that curl upward and back toward the body. The upturned arms frame the base without adding height above the crown.",
+      "timeMs": 18468,
+      "spendAsOfReadMicroUsd": 379268,
+      "pieces": 42,
+      "blockers": [],
+      "geometry": "355eaca38791f61ddd67fc550dded17d57aec9076b2315912c3599766ba47d70"
+    },
+    {
+      "id": "vision-octopus-curled",
+      "request": "Use the reference as a style idea for an eight-armed plush with pronounced curls and a wide head.",
+      "http": 200,
+      "result": "plan",
+      "message": "A wide, rounded sand-beige head sits above eight tapered arms. Each arm sweeps outward before curling sideways into a distinct hook, and two small embroidered eyes keep the face simple.",
+      "timeMs": 17737,
+      "spendAsOfReadMicroUsd": 395464,
+      "pieces": 26,
+      "blockers": [],
+      "geometry": "d06bd2268221ee116a9511ee4a214a6bc2715d741e6857be3804900f432c805a"
+    },
+    {
+      "id": "tote-patch",
+      "request": "A lined 350 mm wide canvas tote bag with carry handles and a front pocket. Make it 300 mm high and 80 mm deep with an open top.",
+      "http": 200,
+      "result": "plan",
+      "message": "A tan canvas tote with a boxed base, a lined interior, two short carry handles, and a front patch pocket. The top stays open for easy access.",
+      "timeMs": 9179,
+      "spendAsOfReadMicroUsd": 413390,
+      "pieces": 6,
+      "blockers": [],
+      "geometry": "33b68bd5af07d07ccb1c1a3fad3edc468c658b4fc21e4f491bc38ef411ff0258"
+    },
+    {
+      "id": "zip-pouch",
+      "request": "A small lined green zipper pouch, 250 mm wide, 160 mm high and 75 mm deep, with a wrist loop and an outside patch pocket.",
+      "http": 200,
+      "result": "plan",
+      "message": "A fern-green twill pouch with a boxed base, a lined interior, and a zipper across the top. A flat patch pocket sits on the front, and a wrist loop extends from one side.",
+      "timeMs": 8663,
+      "spendAsOfReadMicroUsd": 418846,
+      "pieces": 6,
+      "blockers": [],
+      "geometry": "b3556fbbcfe0a7a519bdf6a469bdf5c9f6cacdaec4af64df7ba85a5cb72731c8",
+      "revision": {
+        "http": 200,
+        "kind": "question",
+        "message": "I\u2019ll leave off the outside pocket and keep the rest of the pouch unchanged. The current wrist loop is listed at 340 mm, so setting it to 280 mm would shorten it by 60 mm. Should I use 280 mm, or did you mean a finished length longer than 340 mm?"
+      }
+    },
+    {
+      "id": "simple-backpack",
+      "request": "Draft a simple dark cotton drawstring daypack, with one pocket outside and two plain reinforced shoulder straps. 280 mm wide, 360 mm tall, 100 mm deep.",
+      "http": 200,
+      "result": "plan",
+      "message": "A simple, unlined charcoal daypack in sturdy woven cotton, with a boxed base, a gathered drawstring top, and one front patch pocket. Two flat cotton shoulder straps are stitched securely to the back, with no buckles or adjusters.",
+      "timeMs": 10036,
+      "spendAsOfReadMicroUsd": 441872,
+      "pieces": 6,
+      "blockers": [],
+      "geometry": "fac6e7e40f803c74316ad40b005f1952192328cdf30b97ad119e1fa0407e741f"
+    },
+    {
+      "id": "owl",
+      "request": "A schoolroom owl plush, broad low round dome and distinct flared left and right wings. Bronze fleece and a cream underside, 225 mm tall. Sew down eyes.",
+      "http": 200,
+      "result": "plan",
+      "message": "The bronze fleece body forms a low, rounded dome over a cream underside. Two padded wings flare to either side with gently lifted tips, and a matched pair of round eyes is stitched directly onto the face.",
+      "timeMs": 14955,
+      "spendAsOfReadMicroUsd": 461738,
+      "pieces": 20,
+      "blockers": [],
+      "geometry": "c01a191f6f0b1e8e496936c004acdbe7f6237f4547b47043373881a2210de960"
+    }
+  ]
+}

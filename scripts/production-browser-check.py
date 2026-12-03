@@ -38,12 +38,12 @@ def verify(page, target, out, label, width):
     study.get_by_text('Largest simulated edge stretch', exact=False).wait_for()
     page.screenshot(path=out / f'{label}-fabric.png')
     study.get_by_role('button', name='Back to assembly', exact=True).click()
-    nav.get_by_role('button', name='Library & QA').click()
+    page.get_by_role('button', name='Library & QA').click()
     page.get_by_role('button', name='Save project', exact=True).click()
     saved = page.get_by_role('button', name='Open Measured cross-section plush', exact=False).first
     saved.wait_for()
     page.reload(wait_until='domcontentloaded')
-    nav.get_by_role('button', name='Library & QA').click()
+    page.get_by_role('button', name='Library & QA').click()
     saved.click()
     page.get_by_role('button', name='Export pattern', exact=True).wait_for()
     assert not errors, errors

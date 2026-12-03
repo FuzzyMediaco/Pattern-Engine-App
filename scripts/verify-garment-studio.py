@@ -169,7 +169,7 @@ def capture(browser, url, case, screen, theme, before, out):
     try:
         external = open_studio(page, url)
         nav = page.get_by_role('navigation',name='Mobile navigation' if screen=='phone' else 'Main navigation')
-        nav.get_by_role('button',name='Library & QA').click()
+        page.get_by_role('button',name='Library & QA').click()
         page.get_by_label('Import project JSON').set_input_files(raw)
         page.get_by_role('button',name='Assembly',exact=True).first.click()
         canvas = page.locator('.pattern-workspace canvas' if before else '.assembly-webgl canvas').first

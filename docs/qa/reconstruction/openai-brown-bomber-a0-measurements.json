@@ -1,0 +1,268 @@
+{
+  "passed": true,
+  "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+  "pageCount": 4,
+  "calibration": [
+    {
+      "targetMm": 100.0,
+      "widthMm": 100.0,
+      "heightMm": 100.0,
+      "passed": true
+    },
+    {
+      "targetMm": 101.6,
+      "widthMm": 101.592,
+      "heightMm": 101.593,
+      "passed": true
+    }
+  ],
+  "pieces": [
+    {
+      "pieceKey": "bomber-front",
+      "name": "Jacket front",
+      "passed": true,
+      "widthMm": 285.028,
+      "heightMm": 557.041,
+      "maxErrorMm": 0.001,
+      "expectedWidthMm": 285.027,
+      "expectedHeightMm": 557.04,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "B1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 285.5,
+      "rasterInkHeightMm": 557.5,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 285.0,
+      "rasterCenterlineHeightMm": 557.0,
+      "rasterMaxErrorMm": 0.04
+    },
+    {
+      "pieceKey": "bomber-back",
+      "name": "Jacket back",
+      "passed": true,
+      "widthMm": 550.055,
+      "heightMm": 555.359,
+      "maxErrorMm": 0.001,
+      "expectedWidthMm": 550.054,
+      "expectedHeightMm": 555.358,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 550.5,
+      "rasterInkHeightMm": 555.875,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 550.0,
+      "rasterCenterlineHeightMm": 555.375,
+      "rasterMaxErrorMm": 0.054
+    },
+    {
+      "pieceKey": "bomber-sleeve",
+      "name": "Set-in sleeve",
+      "passed": true,
+      "widthMm": 361.571,
+      "heightMm": 505.002,
+      "maxErrorMm": 0.001,
+      "expectedWidthMm": 361.57,
+      "expectedHeightMm": 505.001,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "B1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 362.0,
+      "rasterInkHeightMm": 505.5,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 361.5,
+      "rasterCenterlineHeightMm": 505.0,
+      "rasterMaxErrorMm": 0.07
+    },
+    {
+      "pieceKey": "bomber-facing",
+      "name": "Front zipper facing",
+      "passed": true,
+      "widthMm": 72.767,
+      "heightMm": 509.005,
+      "maxErrorMm": 0.001,
+      "expectedWidthMm": 72.767,
+      "expectedHeightMm": 509.004,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 73.375,
+      "rasterInkHeightMm": 509.5,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 72.875,
+      "rasterCenterlineHeightMm": 509.0,
+      "rasterMaxErrorMm": 0.108
+    },
+    {
+      "pieceKey": "bomber-lining-front",
+      "name": "Front lining",
+      "passed": true,
+      "widthMm": 232.261,
+      "heightMm": 557.036,
+      "maxErrorMm": 0.001,
+      "expectedWidthMm": 232.26,
+      "expectedHeightMm": 557.037,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "B1",
+        "C1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 232.75,
+      "rasterInkHeightMm": 557.5,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 232.25,
+      "rasterCenterlineHeightMm": 557.0,
+      "rasterMaxErrorMm": 0.037
+    },
+    {
+      "pieceKey": "bomber-lining-back",
+      "name": "Back lining",
+      "passed": true,
+      "widthMm": 550.055,
+      "heightMm": 555.357,
+      "maxErrorMm": 0.001,
+      "expectedWidthMm": 550.054,
+      "expectedHeightMm": 555.358,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1",
+        "B1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 550.5,
+      "rasterInkHeightMm": 555.875,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 550.0,
+      "rasterCenterlineHeightMm": 555.375,
+      "rasterMaxErrorMm": 0.054
+    },
+    {
+      "pieceKey": "bomber-lining-sleeve",
+      "name": "Sleeve lining",
+      "passed": true,
+      "widthMm": 361.571,
+      "heightMm": 505.0,
+      "maxErrorMm": 0.001,
+      "expectedWidthMm": 361.57,
+      "expectedHeightMm": 505.001,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "B1",
+        "C1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 362.0,
+      "rasterInkHeightMm": 505.5,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 361.5,
+      "rasterCenterlineHeightMm": 505.0,
+      "rasterMaxErrorMm": 0.07
+    },
+    {
+      "pieceKey": "bomber-collar",
+      "name": "Fold-over rib collar",
+      "passed": true,
+      "widthMm": 364.391,
+      "heightMm": 76.0,
+      "maxErrorMm": 0.001,
+      "expectedWidthMm": 364.391,
+      "expectedHeightMm": 76.0,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "B1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 364.875,
+      "rasterInkHeightMm": 76.5,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 364.375,
+      "rasterCenterlineHeightMm": 76.0,
+      "rasterMaxErrorMm": 0.016
+    },
+    {
+      "pieceKey": "bomber-band",
+      "name": "Fold-over rib waistband",
+      "passed": true,
+      "widthMm": 822.6,
+      "heightMm": 150.0,
+      "maxErrorMm": 0.0,
+      "expectedWidthMm": 822.6,
+      "expectedHeightMm": 150.0,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1",
+        "A2"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 823.125,
+      "rasterInkHeightMm": 150.5,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 822.625,
+      "rasterCenterlineHeightMm": 150.0,
+      "rasterMaxErrorMm": 0.025
+    },
+    {
+      "pieceKey": "bomber-cuff",
+      "name": "Fold-over rib cuff",
+      "passed": true,
+      "widthMm": 189.0,
+      "heightMm": 130.0,
+      "maxErrorMm": 0.0,
+      "expectedWidthMm": 189.0,
+      "expectedHeightMm": 130.0,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "C1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 189.5,
+      "rasterInkHeightMm": 130.5,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 189.0,
+      "rasterCenterlineHeightMm": 130.0,
+      "rasterMaxErrorMm": 0.0
+    },
+    {
+      "pieceKey": "bomber-pocket",
+      "name": "Front patch pocket",
+      "passed": true,
+      "widthMm": 146.0,
+      "heightMm": 174.0,
+      "maxErrorMm": 0.0,
+      "expectedWidthMm": 146.0,
+      "expectedHeightMm": 174.0,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 146.5,
+      "rasterInkHeightMm": 174.5,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 146.0,
+      "rasterCenterlineHeightMm": 174.0,
+      "rasterMaxErrorMm": 0.0
+    }
+  ],
+  "issues": []
+}

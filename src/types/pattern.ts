@@ -76,6 +76,7 @@ export interface IntakeMessage {
   searchCitations?: SearchCitation[];
   isError?: boolean;
   retryable?: boolean;
+  designDetails?: string[];
   timestamp: string;
 }
 

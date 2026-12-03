@@ -1,18 +1,19 @@
 import type { ConfirmedDraftSpec, SourceType, UnitSystem } from '../types/pattern';
 import { catalogCloudSpec } from './catalogPlan';
+import { bagCloudSpec } from './bagPlan';
 import {suggestUndersideColor} from '../local/contrastFabric';
 import { attachPatchPocket } from '../local/developable/patchPocket';
 import { garmentDesign } from '../local/developable/garments';
 import { blocks } from './garmentPlan';
 import { applySilhouette } from './plushSilhouette';
-import { limbFootprint, footprintsOverlap, packCurlDirections } from './appendageLayout';
+import { limbFootprint, limbSizing, footprintsOverlap, packCurlDirections } from './appendageLayout';
 import {locateFrontPosition,measureFacePosition} from '../local/developable/facePlacement';
 import { embroideryOnLoft } from '../local/developable/embroidery';
 import { attachLimb } from '../local/developable/compose';
 import type { ComponentForm, Design, Endpoint } from '../local/developable/design';
 import { buildForm, formRanges } from '../local/developable/forms';
 import { distance, pt, sampleGeometry, type Edge, type Geometry, type Point } from '../local/developable/geometry';
-import { type Loft } from '../local/developable/loft';
+import {loftRing,type Loft} from '../local/developable/loft';
 import { loftDesign } from '../local/developable/loftDesign';
 import { formatLength } from '../local/intakeDimensions';
 import { hasCrossingBoundary } from '../local/offsetBoundaries';
@@ -76,7 +77,17 @@ function developSurface(plan: Proposal, shape: Extract<Proposal['shape'], { kind
         triangle,size:detail.size,...(anchor && {anchor}),...(widthMm !== undefined && {widthMm})};
     });
   }
-  design.joins[sides-1].turningGapMm = gap;
+  const rings=loft.stations.map((_,index)=>loftRing(loft,index));
+  const seamLengths=Array.from({length:sides},(_,index)=>{
+    const vertex=(index+1)%sides;
+    return rings.slice(1).reduce((total,ring,i)=>{
+      const a=rings[i][vertex],b=ring[vertex];
+      return total+Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+    },0);
+  });
+  delete design.joins[sides-1].turningGapMm;
+  const openingSeam=seamLengths[sides-1]>gap+10.01 ? sides-1 : seamLengths.indexOf(Math.max(...seamLengths));
+  design.joins[openingSeam].turningGapMm=gap;
   design.panels[sides].label = 'Crown';
   design.panels[sides+1].label = 'Underside';
   if (contrast) {
@@ -188,6 +199,7 @@ export function buildCloudSpec(design: SavedDesign, units: UnitSystem, sourceTyp
   const allowance = prior?.seamAllowanceMm ?? (plan.shape.kind === 'surface' ? 5 : 10);
   for (const [axis, mm] of Object.entries(design.locks))
     if (mm !== plan.dimensions[axis as Axis]) throw Error('The proposal changed the confirmed ' + axis + '.');
+  if(plan.shape.kind==='bag')return bagCloudSpec(design,units,sourceType,prior);
   if(plan.shape.kind==='garment'){
     const shape=plan.shape, supplied=design.garmentMeasurements ?? prior?.cloudDesign?.garmentMeasurements;
     const block=supplied ?? blocks[shape.block], graph=garmentDesign(shape,block);
@@ -201,10 +213,13 @@ export function buildCloudSpec(design: SavedDesign, units: UnitSystem, sourceTyp
       throw Error('The proposed shoulder-to-hem sample length changed the confirmed length.');
     const extents=graph.panels.flatMap(p=>p.form.kind==='developed-strip'?p.form.rows.flat():[]);
     const span=(index:number)=>Math.max(...extents.map(p=>p[index]))-Math.min(...extents.map(p=>p[index]));
+    const conventional=Boolean(graph.bomber);
     return {constructionId:'components',componentDesign:graph,cloudDesign:saved,unitSystem:units,sourceType,
-      objectName:plan.name,category:'Clothing',subSilhouette:shape.style==='bomber'?'Unlined multi-panel bomber toile':'Unlined fitted flared bridal slip toile',
+      objectName:plan.name,category:'Clothing',subSilhouette:conventional?
+        (shape.lining==='unlined'?'Unlined set-in bomber':'Lined set-in bomber'):'Unlined fitted flared bridal slip toile',
       primaryColor:plan.color,fabricType:plan.material,baseSize:supplied?'Personal toile':'Sample '+shape.block,seamAllowanceMm:allowance,gradingStyle:'single-size',
-      scaleMm:{width:span(0),height:span(1),depth:span(2)},targetDimensionsSummary:summarizeCloudDesign(plan,units),
+      scaleMm:graph.bomber?{height:shape.lengthMm,width:graph.bomber.chestMm/Math.PI}:{width:span(0),height:span(1),depth:span(2)},
+      targetDimensionsSummary:summarizeCloudDesign(plan,units),
       closures:[shape.style==='bomber'?'Separating zipper':'Invisible zipper'],
       additionalNotes:'Fit a toile using '+(supplied?'entered measurements and remaining values from block '+shape.block:'sample block '+shape.block)+': bust/chest '+block.bust+', waist '+block.waist+
         ', hip '+block.hip+' mm.'+
@@ -336,6 +351,9 @@ export function checkBrief(plan: Proposal, checks: BriefChecks, locks:SavedDesig
       if (checks.minReachToHeight !== undefined && limb.reach/height + 1e-9 < checks.minReachToHeight)
         throw Error(limb.name+' is too short for the brief. Give it a centerline of at least '+Math.ceil(checks.minReachToHeight*height)+' mm.');
     }
+  } else if (shape.kind==='bag') {
+    if (checks.externalPocket!==undefined && shape.pocket!==checks.externalPocket)
+      throw Error('Match the requested external patch pocket.');
   } else if(shape.kind==='enclosure') {
     if (checks.externalPocket!==undefined && Boolean(shape.pocket)!==checks.externalPocket)
       throw Error(checks.externalPocket?'The brief needs a measured external patch pocket.':'Remove the external pocket to match the brief.');
@@ -349,19 +367,25 @@ export function checkBrief(plan: Proposal, checks: BriefChecks, locks:SavedDesig
   }
 }
 
-/** Reparameterize the provided section heights onto the confirmed envelope.
- * The relative spacing and all widths are preserved. */
+/** Fit the stations into the locked height and separate tightly packed rings.
+ * Cross-section shapes, ordering and the two envelope ends stay fixed. */
 export function normalizeSectionHeights(plan: Proposal) {
   if (plan.shape.kind !== 'surface') return false;
-  const stations = plan.shape.stations;
+  const { stations } = plan.shape;
   const start = stations[0][0], end = stations.at(-1)![0];
-  if (start === 0 && end === 1) return false;
   if (end <= start || stations.some((station,i)=>i>0 && station[0]<=stations[i-1][0]))
     throw Error('The body cross-sections must rise in order from base to crown.');
-  for (const station of stations) station[0] = (station[0]-start)/(end-start);
-  stations[0][0] = 0;
-  stations[stations.length-1][0] = 1;
-  return true;
+  const last = stations.length - 1;
+  // Leave a small margin above the kernel's 15 mm comparison.
+  const minimum = 15.01 / plan.dimensions.height;
+  const levels = stations.map(([height]) => (height-start)/(end-start));
+  if (minimum * last >= 1) throw Error('Fewer cross-sections are required for this finished body height.');
+  for (let i = 1; i < last; i++) {
+    levels[i] = Math.max(levels[i-1]+minimum, Math.min(levels[i],1-minimum*(last-i)));
+  }
+  const altered = stations.some(([height],i) => height !== levels[i]);
+  if (altered) stations.forEach((station,i) => { station[0] = levels[i]; });
+  return altered;
 }
 
 /** Reconcile a too-small bottom ring against the exact attachment geometry.
@@ -372,41 +396,77 @@ export function reconcileAttachmentBanks(plan: Proposal, checks: BriefChecks, un
       plan.shape.stations.some(station=>station[3] !== 0 || station[4] !== 0)) return;
   const base = plan.shape.stations[0];
   const originalWidth = base[1], originalDepth = base[2];
-  let maximum = Math.min(
-    Math.max(...plan.shape.stations.map(station=>station[1]))/originalWidth,
-    Math.max(...plan.shape.stations.map(station=>station[2]))/originalDepth,
-  );
+  let maxWidth = Math.max(...plan.shape.stations.map(station=>station[1]));
+  const maxDepth = Math.max(...plan.shape.stations.map(station=>station[2]));
   if (checks.widestSection) {
     const range = checks.widestSection;
     const middle = plan.shape.stations.filter(station=>station[0]>=range.min && station[0]<=range.max);
     if (!middle.length) return;
-    maximum = Math.min(maximum,Math.max(...middle.map(station=>station[1]))/originalWidth);
+    maxWidth=Math.min(maxWidth,Math.max(...middle.map(station=>station[1])));
   }
-  if (checks.roundEnds) {
-    const widest = Math.max(...plan.shape.stations.map(station=>station[1]));
-    maximum = Math.min(maximum,.8*widest/originalWidth);
-  }
-  const probe = (factor: number) => {
+  if (checks.roundEnds) maxWidth*=.8;
+  const probe = (amount: number, center: boolean) => {
     const candidate = structuredClone(plan);
     if (candidate.shape.kind !== 'surface') return;
-    candidate.shape.stations[0][1] = originalWidth*factor;
-    candidate.shape.stations[0][2] = originalDepth*factor;
+    const shape=candidate.shape;
+    shape.stations[0][1] = originalWidth+Math.max(0,maxWidth-originalWidth)*amount;
+    shape.stations[0][2] = originalDepth+Math.max(0,maxDepth-originalDepth)*amount;
     try {
+      if (center) {
+        const loft=surfaceLoft(candidate,shape);
+        for (const limb of shape.limbs) {
+          try { limbSizing(loft,limb,5); } catch { limb.center = .5; }
+        }
+      }
       checkBrief(candidate,checks);
       buildCloudSpec({version:1,proposal:candidate,locks:{},grounding:{observations:[],uncertainties:[]}},units,'prompt');
-      return candidate;
+      return shape;
     } catch { return; }
   };
-  if (maximum <= 1 || !probe(maximum)) return;
-  let lo = 1, hi = maximum;
-  for (let i=0;i<16;i++) {
-    const mid = (lo+hi)/2;
-    if (probe(mid)) hi=mid; else lo=mid;
+  const preserveCenters=Boolean(probe(1,false));
+  if (!preserveCenters && !probe(1,true)) return;
+  let lo = 0, hi = 1;
+  if (!probe(0,!preserveCenters)) {
+    for (let i=0;i<16;i++) {
+      const mid = (lo+hi)/2;
+      if (probe(mid,!preserveCenters)) hi=mid; else lo=mid;
+    }
+  } else hi=0;
+  const repaired=probe(hi,!preserveCenters);
+  if (!repaired) return;
+  plan.shape=repaired;
+  const added=Math.max(repaired.stations[0][1]/originalWidth-1,repaired.stations[0][2]/originalDepth-1);
+  return added>0
+    ? 'Widened the bottom section by up to '+Math.ceil(added*100)+'% to fit the attached pieces. Check the updated shape.'
+    : 'Centered the affected limb attachment on its seam. Its length, cut width options and curve remain editable.';
+}
+
+/**
+ * A first proposal may choose an undersized default. Preserve exact
+ * measurements and the vertical silhouette while finding room for the roots.
+ */
+export function reconcileEstimatedAttachmentSize(plan:Proposal,checks:BriefChecks,locks:SavedDesign['locks'],units:UnitSystem) {
+  if(plan.shape.kind!=='surface' || (locks.width!==undefined && locks.depth!==undefined))return;
+  const scale=(amount:number)=>{
+    const candidate=structuredClone(plan);
+    for (const axis of ['width','depth'] as const) if(locks[axis]===undefined)
+      candidate.dimensions[axis]=Math.min(1800,candidate.dimensions[axis]*(1+amount));
+    try{
+      checkBrief(candidate,checks,locks);
+      buildCloudSpec({version:1,proposal:candidate,locks,grounding:{observations:[],uncertainties:[]}},units,'prompt');
+      return candidate;
+    }catch { return; }
+  };
+  let lo=0,hi=.22;
+  if(!scale(hi))return;
+  for(let i=0;i<13;i++){
+    const middle=(lo+hi)/2;
+    if(scale(middle))hi=middle;else lo=middle;
   }
-  const repaired = probe(hi);
-  if (!repaired || repaired.shape.kind !== 'surface') return;
-  plan.shape.stations[0] = repaired.shape.stations[0];
-  return 'Widened the bottom section by '+Math.ceil((hi-1)*100)+'% to fit the attached pieces. Check the updated shape.';
+  const fixed=scale(hi);
+  if(!fixed)return;
+  plan.dimensions=fixed.dimensions;
+  return 'Adjusted the estimated shell footprint to make room for the attached pieces. Kept the confirmed measurements.';
 }
 
 /** Only unconfirmed winding directions on a first AI proposal can be changed.
@@ -526,6 +586,14 @@ export function reconcileExplicitChoices(plan: Proposal, checks: BriefChecks, lo
   if (checks.contrastUnderside !== undefined && plan.shape.contrast !== checks.contrastUnderside) {
     plan.shape.contrast = checks.contrastUnderside;
     changes.push(checks.contrastUnderside ? 'Added the requested contrast underside.' : 'Changed the underside to the main fabric.');
+  }
+  if (!plan.shape.contrast && plan.shape.undersideColor) {
+    if (checks.contrastUnderside === false || plan.shape.undersideColor.toLowerCase()===plan.color.toLowerCase()) {
+      delete plan.shape.undersideColor;
+    } else {
+      plan.shape.contrast=true;
+      changes.push('Applied the proposed underside swatch to a separate fabric group.');
+    }
   }
   if (checks.minWidthToHeight !== undefined && locks.width === undefined &&
       plan.dimensions.width/plan.dimensions.height + 1e-9 < checks.minWidthToHeight) {

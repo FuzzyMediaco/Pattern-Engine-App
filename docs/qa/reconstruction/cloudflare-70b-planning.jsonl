@@ -1,0 +1,2 @@
+{"request":"Baby turtle stuffed animal.","model":"@cf/meta/llama-3.3-70b-json","usage":{"prompt_tokens":1365,"completion_tokens":605,"total_tokens":1970,"prompt_tokens_details":{"cached_tokens":0},"neurons":160.30859375},"blocked":"Select contrast fabric for the underside before assigning a second swatch."}
+{"request":"A brown bomber jacket. Use sample block A.","model":"@cf/meta/llama-3.3-70b-json","usage":{"prompt_tokens":574,"completion_tokens":215,"total_tokens":789,"prompt_tokens_details":{"cached_tokens":0},"neurons":59.340389251708984},"pieces":11,"blockers":[]}

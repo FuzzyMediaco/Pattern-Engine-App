@@ -276,3 +276,16 @@ input[type="range"].mauve-slider {
  .studio-header:has(.studio-wordmark) .studio-wordmark {max-width:118px}
  html[data-studio-keyboard] .studio-toast {display:none}
 }
+
+/* Keep the maker's conversation free of service controls and engineering logs. */
+.intake-design-details { margin-top:7px; color:var(--mauve-muted); font-size:.8125rem; }
+.intake-design-details summary { display:list-item; align-content:center; }
+.intake-design-details ul { padding:0 0 .6rem 1.1rem; list-style:disc; }
+.intake-design-details li + li { margin-block-start:.35rem; }
+.studio-header .studio-mobile-library { display:none; }
+@media (max-width:767px) {
+  .studio-header .studio-mobile-library { display:grid; }
+  .studio-mobile-nav [aria-current=step] { background:var(--mauve-soft); color:var(--mauve-accent-deep); }
+  .studio-mobile-nav .studio-icon { flex:1; max-width:4rem; }
+  .intake-design-details summary { min-height:44px; }
+}

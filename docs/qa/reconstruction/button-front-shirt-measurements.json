@@ -1,0 +1,356 @@
+{
+  "passed": true,
+  "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+  "pageCount": 3,
+  "calibration": [
+    {
+      "targetMm": 100,
+      "widthMm": 100,
+      "heightMm": 100,
+      "passed": true
+    },
+    {
+      "targetMm": 101.6,
+      "widthMm": 101.592,
+      "heightMm": 101.593,
+      "passed": true
+    }
+  ],
+  "pieces": [
+    {
+      "pieceKey": "simon-1",
+      "name": "Back",
+      "passed": true,
+      "widthMm": 277.38,
+      "heightMm": 686.231,
+      "maxErrorMm": 0.001,
+      "expectedWidthMm": 277.38,
+      "expectedHeightMm": 686.23,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 277.875,
+      "rasterInkHeightMm": 686.75,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 277.375,
+      "rasterCenterlineHeightMm": 686.25,
+      "rasterMaxErrorMm": 0.02
+    },
+    {
+      "pieceKey": "simon-4",
+      "name": "Collar",
+      "passed": true,
+      "widthMm": 381.961,
+      "heightMm": 72.88,
+      "maxErrorMm": 0.001,
+      "expectedWidthMm": 381.96,
+      "expectedHeightMm": 72.88,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "C1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 382.5,
+      "rasterInkHeightMm": 73.375,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 382,
+      "rasterCenterlineHeightMm": 72.875,
+      "rasterMaxErrorMm": 0.04
+    },
+    {
+      "pieceKey": "simon-5",
+      "name": "Collar Stand",
+      "passed": true,
+      "widthMm": 404.361,
+      "heightMm": 56.21,
+      "maxErrorMm": 0.001,
+      "expectedWidthMm": 404.36,
+      "expectedHeightMm": 56.21,
+      "maxOutlineDistanceMm": 0.124,
+      "tiles": [
+        "C1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 404.875,
+      "rasterInkHeightMm": 56.75,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 404.375,
+      "rasterCenterlineHeightMm": 56.25,
+      "rasterMaxErrorMm": 0.04
+    },
+    {
+      "pieceKey": "simon-6",
+      "name": "Cuff",
+      "passed": true,
+      "widthMm": 230.086,
+      "heightMm": 78,
+      "maxErrorMm": 0,
+      "expectedWidthMm": 230.086,
+      "expectedHeightMm": 78,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 230.625,
+      "rasterInkHeightMm": 78.5,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 230.125,
+      "rasterCenterlineHeightMm": 78,
+      "rasterMaxErrorMm": 0.039
+    },
+    {
+      "pieceKey": "simon-7",
+      "name": "Front Right",
+      "passed": true,
+      "widthMm": 319,
+      "heightMm": 789.781,
+      "maxErrorMm": 0.001,
+      "expectedWidthMm": 319,
+      "expectedHeightMm": 789.78,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 319.5,
+      "rasterInkHeightMm": 790.25,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 319,
+      "rasterCenterlineHeightMm": 789.75,
+      "rasterMaxErrorMm": 0.03
+    },
+    {
+      "pieceKey": "simon-8",
+      "name": "Front Left",
+      "passed": true,
+      "widthMm": 353.381,
+      "heightMm": 789.779,
+      "maxErrorMm": 0.001,
+      "expectedWidthMm": 353.38,
+      "expectedHeightMm": 789.78,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1",
+        "B1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 353.875,
+      "rasterInkHeightMm": 790.25,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 353.375,
+      "rasterCenterlineHeightMm": 789.75,
+      "rasterMaxErrorMm": 0.03
+    },
+    {
+      "pieceKey": "simon-9",
+      "name": "Sleeve",
+      "passed": true,
+      "widthMm": 421.547,
+      "heightMm": 571.483,
+      "maxErrorMm": 0.001,
+      "expectedWidthMm": 421.546,
+      "expectedHeightMm": 571.484,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "B1",
+        "C1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 422,
+      "rasterInkHeightMm": 571.875,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 421.5,
+      "rasterCenterlineHeightMm": 571.375,
+      "rasterMaxErrorMm": 0.109
+    },
+    {
+      "pieceKey": "simon-10",
+      "name": "Sleeve Placket Overlap",
+      "passed": true,
+      "widthMm": 190.26,
+      "heightMm": 57.448,
+      "maxErrorMm": 0.002,
+      "expectedWidthMm": 190.26,
+      "expectedHeightMm": 57.45,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1",
+        "B1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 190.75,
+      "rasterInkHeightMm": 57.875,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 190.25,
+      "rasterCenterlineHeightMm": 57.375,
+      "rasterMaxErrorMm": 0.075
+    },
+    {
+      "pieceKey": "simon-11",
+      "name": "Sleeve Placket Underlap",
+      "passed": true,
+      "widthMm": 155,
+      "heightMm": 37,
+      "maxErrorMm": 0,
+      "expectedWidthMm": 155,
+      "expectedHeightMm": 37,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "B1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 155.5,
+      "rasterInkHeightMm": 37.5,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 155,
+      "rasterCenterlineHeightMm": 37,
+      "rasterMaxErrorMm": 0
+    },
+    {
+      "pieceKey": "simon-12",
+      "name": "Yoke",
+      "passed": true,
+      "widthMm": 412.261,
+      "heightMm": 123.55,
+      "maxErrorMm": 0.001,
+      "expectedWidthMm": 412.26,
+      "expectedHeightMm": 123.55,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "C1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 412.75,
+      "rasterInkHeightMm": 124.125,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 412.25,
+      "rasterCenterlineHeightMm": 123.625,
+      "rasterMaxErrorMm": 0.075
+    },
+    {
+      "pieceKey": "simon-4-under",
+      "name": "Undercollar",
+      "passed": true,
+      "widthMm": 384.1,
+      "heightMm": 76.596,
+      "maxErrorMm": 0.001,
+      "expectedWidthMm": 384.099,
+      "expectedHeightMm": 76.596,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "C1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 384.5,
+      "rasterInkHeightMm": 77.125,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 384,
+      "rasterCenterlineHeightMm": 76.625,
+      "rasterMaxErrorMm": 0.099
+    },
+    {
+      "pieceKey": "simon-4-fusible",
+      "name": "Collar interfacing",
+      "passed": true,
+      "widthMm": 381.961,
+      "heightMm": 72.88,
+      "maxErrorMm": 0.001,
+      "expectedWidthMm": 381.96,
+      "expectedHeightMm": 72.88,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "C1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 382.5,
+      "rasterInkHeightMm": 73.375,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 382,
+      "rasterCenterlineHeightMm": 72.875,
+      "rasterMaxErrorMm": 0.04
+    },
+    {
+      "pieceKey": "simon-5-fusible",
+      "name": "Collar Stand interfacing",
+      "passed": true,
+      "widthMm": 404.361,
+      "heightMm": 56.21,
+      "maxErrorMm": 0.001,
+      "expectedWidthMm": 404.36,
+      "expectedHeightMm": 56.21,
+      "maxOutlineDistanceMm": 0.124,
+      "tiles": [
+        "C1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 404.875,
+      "rasterInkHeightMm": 56.625,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 404.375,
+      "rasterCenterlineHeightMm": 56.125,
+      "rasterMaxErrorMm": 0.085
+    },
+    {
+      "pieceKey": "simon-6-fusible",
+      "name": "Cuff interfacing",
+      "passed": true,
+      "widthMm": 230.086,
+      "heightMm": 78,
+      "maxErrorMm": 0,
+      "expectedWidthMm": 230.086,
+      "expectedHeightMm": 78,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 230.625,
+      "rasterInkHeightMm": 78.5,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 230.125,
+      "rasterCenterlineHeightMm": 78,
+      "rasterMaxErrorMm": 0.039
+    },
+    {
+      "pieceKey": "simon-4-under-fusible",
+      "name": "Undercollar interfacing",
+      "passed": true,
+      "widthMm": 384.1,
+      "heightMm": 76.596,
+      "maxErrorMm": 0.001,
+      "expectedWidthMm": 384.099,
+      "expectedHeightMm": 76.596,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "C1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 384.5,
+      "rasterInkHeightMm": 77.125,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 384,
+      "rasterCenterlineHeightMm": 76.625,
+      "rasterMaxErrorMm": 0.099
+    }
+  ],
+  "issues": [],
+  "evidenceHash": "b648d1c8438ed19e84469f5f344ca43b04d1ed9b5f9cf485d5eec9314ba4cb26"
+}

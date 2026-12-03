@@ -174,6 +174,26 @@ test('surface section normalization preserves relative spacing and refuses unord
   assert.throws(()=>normalizeSectionHeights(p),/rise in order/);
 });
 
+test('ordered close stations are separated without losing the body envelope or cross-sections',async()=>{
+  const {normalizeSectionHeights}=await import('../src/ai/compile');
+  const p=structuredClone(surface);
+  p.shape.stations[1][0]=.02;
+  const old=p.shape.stations.map(section=>section.slice(1));
+  assert.equal(normalizeSectionHeights(p),true);
+  assert.equal(p.shape.stations[0][0],0);
+  assert.equal(p.shape.stations.at(-1)?.[0],1);
+  assert.deepEqual(p.shape.stations.map(section=>section.slice(1)),old);
+  assert.ok(p.shape.stations[1][0]*p.dimensions.height>=15);
+});
+
+test('an explicit new object leaves the old design context while revision requests retain it',async()=>{
+  const {startsNewDesign}=await import('../src/ai/client');
+  assert.equal(startsNewDesign('Now make me a brown bomber jacket','Octopus plush'),true);
+  assert.equal(startsNewDesign('Start a new project: an octopus with short arms','Octopus plush'),true);
+  assert.equal(startsNewDesign('Make the arms curl more like this.','Octopus plush'),false);
+  assert.equal(startsNewDesign('Make a smaller octopus','Octopus plush'),false);
+});
+
 test('attachment reconciliation reports the shape change and preserves locked envelope', async () => {
   const { reconcileAttachmentBanks } = await import('../src/ai/compile');
   const p = structuredClone(surface);
@@ -299,4 +319,15 @@ test('revisions retain the previous limbs and face unless the user changes them'
     {appendageCount:8,eyeCount:2,pairedEyes:true,contrastUnderside:true});
   assert.equal(preservePreviousChecks('Make six arms',prior,{}).appendageCount,undefined);
   assert.equal(preservePreviousChecks('Remove the eyes',prior,{}).eyeCount,undefined);
+});
+
+test('a short tapered appendage cuts real skins and retains a certified attachment',()=>{
+  const tiny=structuredClone(surface);
+  tiny.shape.limbs=[{name:'short tail',sector:0,center:.5,root:.12,reach:27,tip:.22,curl:5}];
+  const pattern=draftLocalPattern(make(tiny));
+  assert.deepEqual(exportBlockers(pattern),[]);
+  assert.equal(pattern.pieces.filter(piece=>/short tail/i.test(piece.name)).length,2);
+  const attached=pattern.draftSpec!.componentDesign!.joins.filter(join=>join.a.window?.part==='opening');
+  assert.equal(attached.length,2);
+  assert.ok(pattern.constructionGraph!.sizes[0].openings.length>0);
 });

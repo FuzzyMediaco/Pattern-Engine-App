@@ -18,7 +18,8 @@ import { callModel, intakePrompt, models, planPrompt, sampleFitQuestion, reviewe
 import { InferenceBudget } from './budget';
 import { isBoundedJpeg } from './images';
 import { explicitBriefChecks, preservePreviousChecks } from '../src/ai/briefConstraints';
-import { buildCloudSpec, checkBrief, checkRevisionPlausibility, normalizeSectionHeights, reconcileAppendageDirections, reconcileAttachmentBanks, reconcileEyePair, restoreConfirmedDimensions, restoreUnrequestedBodyDimensions, reconcileExplicitChoices, reconcilePolygonCorners } from '../src/ai/compile';
+import { verifyPlanDraft } from './planDraft';
+import { checkBrief, checkRevisionPlausibility, normalizeSectionHeights, reconcileAppendageDirections, reconcileAttachmentBanks, reconcileEstimatedAttachmentSize, reconcileEyePair, restoreConfirmedDimensions, restoreUnrequestedBodyDimensions, reconcileExplicitChoices, reconcilePolygonCorners } from '../src/ai/compile';
 
 export { InferenceBudget };
 interface Env extends ExternalTrialEnv, CommercialEnv {
@@ -230,7 +231,7 @@ export default {
         if (!data.context.request && !data.photos.length) throw new RequestError(400, 'Describe the design or add a reference.');
         if (provider !== 'cloudflare' && data.context.prior && !data.photos.length) {
           const revision = await planRevision(data.context,prompt=>run(models.complex,revisionPatchSchema,prompt,[],3000));
-          if (revision) {
+          if (revision && !(revision.result.kind==='question' && revision.result.diagnostics?.length)) {
             const {result,checks} = revision;
             const ticket = result.kind==='plan' ? await budget.issue(ticketOwner,await reviewHash(result.proposal,data.context.locks),0,JSON.stringify(checks)) : undefined;
             return json({stage:'plan',model:modelName(models.complex),result,ticket});
@@ -269,7 +270,7 @@ export default {
             if(silhouette.length)result.changes=[...silhouette,...result.changes].slice(0,6);
             checkRevisionPlausibility(result.proposal,context.prior?.proposal,context.request);
             checkBrief(result.proposal,decision.checks,context.locks);
-            buildCloudSpec({...context.prior,version:1,proposal:result.proposal,locks:context.locks,grounding:result.grounding},context.units,'prompt');
+            verifyPlanDraft({...context.prior,version:1,proposal:result.proposal,locks:context.locks,grounding:result.grounding},context.units);
             break;
           } catch (error) {
             if(error instanceof SilhouetteConflict)return json({stage:'plan',model:modelName(model),
@@ -281,7 +282,7 @@ export default {
                 result.changes = [adjustment,...result.changes].slice(0,6);
                 try {
                   checkBrief(result.proposal,decision.checks,context.locks);
-                  buildCloudSpec({...context.prior,version:1,proposal:result.proposal,locks:context.locks,grounding:result.grounding},context.units,'prompt');
+                  verifyPlanDraft({...context.prior,version:1,proposal:result.proposal,locks:context.locks,grounding:result.grounding},context.units);
                   break;
                 } catch (remaining) { finding = remaining instanceof Error ? remaining.message : finding; }
               }
@@ -293,7 +294,7 @@ export default {
                 // Run all other geometry checks against the adjusted plan.
                 try {
                   checkBrief(result.proposal,decision.checks,context.locks);
-                  buildCloudSpec({...context.prior,version:1,proposal:result.proposal,locks:context.locks,grounding:result.grounding},context.units,'prompt');
+                  verifyPlanDraft({...context.prior,version:1,proposal:result.proposal,locks:context.locks,grounding:result.grounding},context.units);
                   break;
                 } catch (remaining) {
                   finding = remaining instanceof Error ? remaining.message : finding;
@@ -302,10 +303,14 @@ export default {
             }
             if (/needs more stitching room next to its attachment/.test(finding) &&
                 !/\b(?:narrower|smaller|slimmer)\b[^.!?]{0,20}\b(?:base|bottom)\b/i.test(context.request)) {
-              const adjustment = reconcileAttachmentBanks(result.proposal,decision.checks,context.units);
+              const adjustment = reconcileAttachmentBanks(result.proposal,decision.checks,context.units) ??
+                (!context.prior ? reconcileEstimatedAttachmentSize(result.proposal,decision.checks,context.locks,context.units) : undefined);
               if (adjustment) {
                 result.changes = [adjustment,...result.changes].slice(0,6);
-                break;
+                try {
+                  verifyPlanDraft({...context.prior,version:1,proposal:result.proposal,locks:context.locks,grounding:result.grounding},context.units);
+                  break;
+                } catch (remaining) { finding = remaining instanceof Error ? remaining.message : finding; }
               }
             }
             if (finding.includes(' in the proposed layout.') && !context.prior) {
@@ -313,11 +318,17 @@ export default {
                 const adjustment = reconcileAppendageDirections(result.proposal,decision.checks,context.units,context.request);
                 if (adjustment) {
                   result.changes = [adjustment,...result.changes].slice(0,6);
+                  verifyPlanDraft({version:1,proposal:result.proposal,locks:context.locks,grounding:result.grounding},context.units);
                   break;
                 }
               } catch (remaining) { finding = remaining instanceof Error ? remaining.message : finding; }
             }
-            if (attempt === 2) throw new RequestError(422,finding);
+            if (attempt === 2) return json({stage:'plan',model:modelName(model),result:{
+              kind:'unsupported',message:context.prior
+                ? 'I couldn’t make that change sewable while keeping the rest of your design. Your previous design is ready to use. Tell me which part is most important to change first.'
+                : 'I couldn’t make a sewable version of that design. Try a simpler construction or tell me which features you want to keep so I can suggest a different way to build it.',
+              choices:[],grounding:result.grounding,diagnostics:[finding.slice(0,600)],
+            }});
             model = models.complex;
             result = await run(model,schema,planPrompt(context,{
               proposal:result.proposal,findings:[finding],
@@ -355,7 +366,7 @@ export default {
         if (sampleFitQuestion(edited,data.context)) throw Error('The corrected fit block needs confirmation.');
         checkRevisionPlausibility(edited,data.proposal,result.findings.join(' '));
         checkBrief(edited,constraints,data.context.locks);
-        buildCloudSpec({...data.context.prior,version:1,proposal:edited,locks:data.context.locks,grounding:correction.grounding},data.context.units,'prompt');
+        verifyPlanDraft({...data.context.prior,version:1,proposal:edited,locks:data.context.locks,grounding:correction.grounding},data.context.units);
         replacement = edited;
       } catch {
         console.log(JSON.stringify({ event: 'design-correction-unavailable' }));

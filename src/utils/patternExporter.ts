@@ -18,6 +18,7 @@ interface LayoutSlot {
 
 const paperMargin = 12;
 const overlap = 5;
+const maximumHeaderWidth = 310;
 const svgNamespace = 'http://www.w3.org/2000/svg';
 const ink = '#271C24';
 const accent = '#7C3F5B';
@@ -69,28 +70,73 @@ function pieceBounds(piece: PatternPiece): Bounds {
 }
 
 export function packPatternPieces(pieces: PatternPiece[], maxSheetWidthMm = 806) {
-  const gap = 10;
-  let x = gap;
-  let y = 133;
-  let rowHeight = 0;
-  let right = 220;
-  const slots: LayoutSlot[] = [];
-
-  for (const piece of pieces) {
-    const box = pieceBounds(piece);
-    const width = box.right - box.left;
-    const height = box.bottom - box.top;
-    if (x > gap && x + width + gap > maxSheetWidthMm) {
-      x = gap;
-      y += rowHeight + gap;
-      rowHeight = 0;
-    }
-    slots.push({ piece, x: x - box.left, y: y - box.top, bounds: { left: x, top: y, right: x + width, bottom: y + height } });
-    right = Math.max(right, x + width);
-    rowHeight = Math.max(rowHeight, height);
-    x += width + gap;
+  const gap=10, clearHeader=133;
+  const rectangles = pieces.map((piece,index)=>{
+    const box=pieceBounds(piece);
+    return {piece,index,box,width:box.right-box.left,height:box.bottom-box.top};
+  });
+  type Rectangle = typeof rectangles[number];
+  type Placement = LayoutSlot & { index: number };
+  function at(item:Rectangle,x:number,y:number):Placement {
+    return {piece:item.piece,index:item.index,x:x-item.box.left,y:y-item.box.top,
+      bounds:{left:x,top:y,right:x+item.width,bottom:y+item.height}};
   }
-  return { slots, totalWidthMm: Math.ceil(right + gap), totalHeightMm: Math.ceil(y + rowHeight + gap) };
+  function layout(placed:Placement[]) {
+    return {slots:[...placed].sort((a,b)=>a.index-b.index),
+      totalWidthMm:Math.ceil(Math.max(220,...placed.map(p=>p.bounds.right))+gap),
+      totalHeightMm:Math.ceil(Math.max(clearHeader,...placed.map(p=>p.bounds.bottom))+gap)};
+  }
+  let x=gap,y=clearHeader,rowHeight=0;
+  const shelf=layout(rectangles.map(item=>{
+    if(x>gap && x+item.width+gap>maxSheetWidthMm){
+      x=gap;
+      y+=rowHeight+gap;
+      rowHeight=0;
+    }
+    const placed=at(item,x,y);
+    rowHeight=Math.max(rowHeight,item.height);
+    x+=item.width+gap;
+    return placed;
+  }));
+  if (rectangles.length<3 || rectangles.length>48) return shelf;
+  const formats=['letter','a4','a0'] as const;
+  const printCounts=(plan:typeof shelf)=>formats.map(format=>locatePatternTiles(plan,format,Math.min(plan.totalWidthMm,maximumHeaderWidth)).tiles.length);
+  const baseline=printCounts(shelf);
+  let best=shelf;
+  const score=(counts:number[],plan:typeof shelf)=>counts[0]+counts[1]+8*counts[2]+
+    Math.min(.99,(plan.totalWidthMm*plan.totalHeightMm)/1e7);
+  let bestScore=score(baseline,shelf);
+  const orders=[
+    [...rectangles].sort((a,b)=>b.height-a.height),
+    [...rectangles].sort((a,b)=>b.width-a.width),
+    [...rectangles].sort((a,b)=>b.width*b.height-a.width*a.height),
+  ];
+  for (const order of orders) for (const width of new Set([maxSheetWidthMm,...[754,576,412].filter(w=>w<maxSheetWidthMm)])) {
+    const placed:Placement[]=[];
+    for (const item of order) {
+      const xs=[gap,...placed.map(p=>p.bounds.right+gap)].filter(x=>x===gap || x+item.width+gap<=width).sort((a,b)=>a-b);
+      let bestX=gap,bestY=Infinity;
+      for (const x of xs) {
+        let y=clearHeader;
+        // Scan existing rows top to bottom. Rotating pieces would make labels
+        // and grain arrows inconsistent across the canvas, SVG and PDF maps.
+        for (const p of placed) {
+          if (x>=p.bounds.right+gap || x+item.width<=p.bounds.left-gap) continue;
+          if (y+item.height>p.bounds.top-gap && y<p.bounds.bottom+gap) y=p.bounds.bottom+gap;
+        }
+        if(y<bestY){bestX=x;bestY=y;}
+      }
+      const next=placed.findIndex(p=>p.bounds.top>bestY);
+      placed.splice(next<0?placed.length:next,0,at(item,bestX,bestY));
+    }
+    const candidate=layout(placed), counts=printCounts(candidate);
+    const candidateScore=score(counts,candidate);
+    if (counts.every((count,i)=>count<=baseline[i]) && candidateScore<bestScore) {
+      best=candidate;
+      bestScore=candidateScore;
+    }
+  }
+  return best;
 }
 
 function locatePatternTiles<T extends LayoutSlot>(layout: {
@@ -291,7 +337,7 @@ export function pieceDrawing(piece: PatternPiece, options: PrintOptions): string
       }
     }
   }
-  const label = `Cut ${piece.cutQty}${piece.mirror ? ' mirrored' : ''}${piece.cutOnFold ? ' on fold' : ''} · ${piece.fabricZone}`;
+  const label = `Cut ${piece.cutQty}${piece.mirror ? ' mirrored' : ''}${piece.cutOnFold ? ' on fold' : ''} · ${piece.materialGroup ?? piece.fabricZone}`;
   const size = Math.max(1.5, Math.min(4, piece.widthMm * 1.6 / Math.max(piece.name.length, label.length)));
   result.push(`<g text-anchor="middle" fill="${ink}" font-family="sans-serif" font-size="${size}">
     <text x="${piece.widthMm / 2}" y="${piece.heightMm / 2}" font-weight="bold">${xml(piece.name)}</text>
@@ -300,7 +346,7 @@ export function pieceDrawing(piece: PatternPiece, options: PrintOptions): string
 }
 
 export function sheetHeader(pattern: UniversalPatternBundle, options: PrintOptions, totalWidthMm: number) {
-  const headerWidth = Math.min(totalWidthMm, 310);
+  const headerWidth = Math.min(totalWidthMm, maximumHeaderWidth);
   const titleWidth = headerWidth - 146;
   const titleSize = Math.min(9, titleWidth * 1.6 / Math.max(pattern.title.length, 1));
   const grades = options.multiSize && pattern.availableSizes.length > 1 ? pattern.availableSizes.join(' / ') : pattern.baseSize;
@@ -326,6 +372,7 @@ export function sheetHeader(pattern: UniversalPatternBundle, options: PrintOptio
     <text x="9" y="90" font-size="3.1">Place the bracketed fold edge on folded fabric.</text>
     <text x="9" y="97" font-size="3.1">Match named notches. Leave opening marks unsewn.</text>
     <text x="9" y="104" font-size="3.1">Follow nap and stretch arrows when laying out fabric.</text>
+    ${pattern.draftSpec?.cloudDesign?.review?.status==='needs-work' ? '<text x="9" y="114" font-size="3.1">Test draft · Review the assembled shape before cutting final fabric.</text>' : ''}
     <g transform="translate(${headerWidth - 123} 8)" fill="none" stroke-width="0.35">
       <rect width="100" height="100" stroke="${ink}"/>
       <rect x="8" y="8" width="101.6" height="101.6" stroke="${accent}"/>
@@ -640,7 +687,7 @@ export async function exportTechPackPdf(pattern: UniversalPatternBundle) {
   for (const m of [...pattern.techPack.materials, ...pattern.techPack.notions]) write(`${m.item} · ${m.quantity} · ${m.spec}`);
   heading('Cutting list');
   for (const piece of pattern.pieces) {
-    write(`${piece.name} — ${piece.catalogDrawing?.cutInstructions || `Cut ${piece.cutQty}${piece.mirror ? ' mirrored' : ''}${piece.cutOnFold ? ' on fold' : ''} · ${piece.fabricZone}`}`);
+    write(`${piece.name} — ${piece.catalogDrawing?.cutInstructions || `Cut ${piece.cutQty}${piece.mirror ? ' mirrored' : ''}${piece.cutOnFold ? ' on fold' : ''} · ${piece.materialGroup ?? piece.fabricZone}`}`);
     if (piece.sewingNotes) write(piece.sewingNotes, 9);
   }
   for (const note of pattern.techPack.cuttingInstructions) write(note);

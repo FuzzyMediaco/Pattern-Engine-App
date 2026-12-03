@@ -3,6 +3,7 @@ import {stepAnswerSchema,stepContextSchema} from './sewingStep';
 import {sewingEvidenceSchema} from './sewingEvidence';
 import { garmentMeasurementsSchema, garmentPlanSchema } from './garmentPlan';
 import { catalogPlanSchema } from './catalogPlan';
+import { bagPlanSchema } from './bagPlan';
 
 const short = z.string().trim().min(1).max(80);
 const detail = z.string().trim().min(1).max(600);
@@ -17,7 +18,7 @@ const station = z.tuple([z.number().min(0).max(1), z.number().min(.05).max(1), z
 const limb = z.object({
   name: short, sector: z.number().int().min(0).max(11),
   center: z.number().min(.25).max(.75), root: z.number().min(0).max(1),
-  reach: z.number().min(55).max(850), tip: z.number().min(.15).max(.85),
+  reach: z.number().min(24).max(850), tip: z.number().min(.15).max(.85),
   curl: z.number().min(-155).max(155),
   shoulderMm: z.number().min(16).max(200).optional(), curlAtTip: z.boolean().optional(),
   curlPlane:z.enum(['flat','upright']).optional(),
@@ -42,7 +43,7 @@ export const designShapeSchema = z.discriminatedUnion('kind', [
       color:z.string().regex(/^#[0-9a-fA-F]{6}$/).optional()}).strict().optional(),
     base: z.enum(['open', 'filled']), reinforce: z.boolean(), gap: z.number().min(55).max(200),
   }).strict(),
-  garmentPlanSchema, catalogPlanSchema,
+  garmentPlanSchema, catalogPlanSchema, bagPlanSchema,
 ]);
 export const proposalSchema = z.object({
   version: z.literal(1), name: short, material, color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
@@ -67,9 +68,9 @@ export const savedDesignSchema = z.object({
 export type SavedDesign = z.infer<typeof savedDesignSchema>;
 
 export const planResponseSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('plan'), proposal: proposalSchema, grounding, changes: z.array(detail).min(1).max(6) }).strict(),
-  z.object({ kind: z.literal('question'), message: detail, choices: z.array(short).max(3), grounding }).strict(),
-  z.object({ kind: z.literal('unsupported'), message: detail, choices: z.array(short).max(3), grounding }).strict(),
+  z.object({ kind: z.literal('plan'), proposal: proposalSchema, grounding, makerMessage: detail.optional(), changes: z.array(detail).min(1).max(6) }).strict(),
+  z.object({ kind: z.literal('question'), message: detail, choices: z.array(short).max(3), grounding, diagnostics:z.array(detail).max(3).optional() }).strict(),
+  z.object({ kind: z.literal('unsupported'), message: detail, choices: z.array(short).max(3), grounding, diagnostics: z.array(detail).max(3).optional() }).strict(),
 ]);
 export const reviewResponseSchema = z.object({
   verdict: z.enum(['pass', 'revise', 'uncertain']),
@@ -139,7 +140,7 @@ export type BriefChecks = z.infer<typeof briefChecksSchema>;
 /** Evaluate feasibility separately so the planning model has to specify
  * geometry after the intake model identifies a supported method. */
 export const intakeDecisionSchema = z.object({
-  method: z.enum(['surface','enclosure','garment','catalog','question','unsupported']),
+  method: z.enum(['surface','enclosure','garment','catalog','bag','question','unsupported']),
   message: z.string().trim().max(600), choices: z.array(short).max(3), grounding, checks: briefChecksSchema,
 }).strict();
 
@@ -147,6 +148,7 @@ const plan = planResponseSchema.options[0];
 const selectedPlan = {
   garment:plan.extend({proposal:proposalSchema.extend({shape:garmentPlanSchema})}),
   catalog:plan.extend({proposal:proposalSchema.extend({shape:catalogPlanSchema})}),
+  bag:plan.extend({proposal:proposalSchema.extend({shape:bagPlanSchema})}),
   surface: plan.extend({ proposal: proposalSchema.extend({shape:designShapeSchema.options[0]}) }),
   enclosure: plan.extend({ proposal: proposalSchema.extend({shape:designShapeSchema.options[1]}) }),
 };

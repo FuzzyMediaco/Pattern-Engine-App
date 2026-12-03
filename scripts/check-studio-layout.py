@@ -150,7 +150,7 @@ def check(page, target, output, width, height, theme):
     expect(page.get_by_role('status').filter(has_text='Step 2 of')).to_be_visible()
     control(page, 'Mark step complete').click()
     expect(page.get_by_role('status').filter(has_text='1 complete')).to_be_visible()
-    control(nav, 'Library & QA').click()
+    control(page if phone else nav, 'Library & QA').click()
     saved = page.get_by_role('button', name=re.compile('^Open .*octopus', re.IGNORECASE))
     expect(saved).to_have_count(1)
     page.get_by_role('searchbox', name='Search projects').fill('no matching sewing project')
