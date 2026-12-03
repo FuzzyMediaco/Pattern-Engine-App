@@ -279,7 +279,7 @@ export function describeCloudRevision(previous: Proposal, next: Proposal, units:
     const previousBySector = new Map(a.limbs.map(limb=>[limb.sector,limb]));
     const updated = b.limbs.filter(limb => {
       const prior = previousBySector.get(limb.sector);
-      return !prior || (['center','root','reach','tip','curl','shoulderMm','curlAtTip','curlPlane'] as const).some(key => limb[key] !== prior[key]);
+      return !prior || (['center','root','reach','tip','curl','shoulderMm','curlAtTip','curlPlane','straightLeadFraction'] as const).some(key => limb[key] !== prior[key]);
     });
     if (updated.length) {
       const sample = updated.find(limb=>previousBySector.get(limb.sector)?.reach !== limb.reach);

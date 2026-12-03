@@ -11,7 +11,7 @@ type PlanResult = z.infer<typeof planResponseSchema>;
 
 const fieldSchema = z.enum(['reach', 'curl', 'root', 'tip', 'center', 'section-width', 'section-depth',
   'section-forward', 'section-across', 'pocketWidthMm','pocketHeightMm','pocketTopInsetMm','pocketCenterFraction', 'height', 'width', 'depth', 'gap', 'corner', 'contrast', 'reinforce',
-  'embroideryWidthMm','embroideryFrontLateral','embroideryFrontHeight','shoulderMm','curlAtTip','uprightCurl','lengthMm','bustEaseMm','waistEaseMm','hipEaseMm','hemSweepMm','scalePercent',
+  'embroideryWidthMm','embroideryFrontLateral','embroideryFrontHeight','shoulderMm','curlAtTip','straightLeadFraction','uprightCurl','lengthMm','bustEaseMm','waistEaseMm','hipEaseMm','hemSweepMm','scalePercent',
   'chestEasePercent','waistEasePercent','hipsEasePercent','lengthBonusPercent','buttons','necklineDropMm','collarHeightMm','cuffDepthMm','waistbandDepthMm','strapLengthMm','strapWidthMm','bagLining','bagPocket']);
 export const revisionPatchSchema = z.object({
   decision: z.enum(['edit', 'question', 'redesign']),
@@ -39,7 +39,7 @@ const editInstructions = [
   'For the bridal slip use necklineDropMm for the front drop below the straps. For the bomber, collarHeightMm, cuffDepthMm and waistbandDepthMm change actual rib pieces. Their defaults are 32, 58 and 63 mm. The bridal neckline default drop is 35 mm.',
   'For a boxed bag, set bagLining or bagPocket to 0 or 1, or edit the width, height, depth or specified strap dimensions. Use redesign for a change of closure.',
   'For a catalog blazer, use its percentage ease and length controls, or set button count. For a catalog shark use scalePercent. Never treat percentages as millimeters.',
-  'For limbs, set shoulderMm to the desired measured skin width or set curlAtTip to 1 or 0. Set uprightCurl to 1 for a four-panel upturned curl or 0 for sideways two-panel bends. If a shoulder width is absent, it has no numeric baseline for relative edits.',
+  'For limbs, set shoulderMm to the desired measured skin width. For open, outward-reaching curls set straightLeadFraction (0 to 0.6) so the arm travels outward before bending, retaining its total reach and curl unless asked to change them. Before a curved section, around 0.2 to 0.35 is a useful start for a broad curl. Setting curlAtTip to 1 or 0 selects a blended or uniform bend across the whole limb and clears the straight segment. Set uprightCurl to 1 for a four-panel upturned curl or 0 for sideways two-panel bends. If a shoulder width is absent, it has no numeric baseline for relative edits.',
   'Use redesign only for an explicit request to add/remove a component, change the construction or create a different design.',
   'The prior visual review identifies discrepancies in the last assembled draft. Use those observations when the user asks you to fix a previous problem. Preserve details they did not ask to change.',
   'For eyes or other embroidered details use embroideryWidthMm. Index -1 selects both named eyes, other indices select one embroidery item. A relative change uses the real printed width. Select a size that clears the sewing edge. For positional edits use embroideryFrontHeight (fraction from base to crown) or embroideryFrontLateral (signed fraction of local half-width). Index -1 moves the pair with equal, opposite lateral values or a common height; use unsigned lateral half-spacing when editing the pair.',
@@ -54,9 +54,8 @@ function updateNumber(before: number, edit: Operation) {
 
 function applyEdit(plan: Proposal, edit: Operation, context: Context, changes: Map<string, [number,number]>) {
   const field = edit.field;
-  const put = (name:string, current:number) => {
+  const put = (name:string, current:number, after=updateNumber(current, edit)) => {
     if (changes.has(name)) throw Error('Each part measurement can change only once in a revision.');
-    const after = updateNumber(current, edit);
     if (after !== current) changes.set(name,[current,after]);
     return after;
   };
@@ -168,7 +167,7 @@ function applyEdit(plan: Proposal, edit: Operation, context: Context, changes: M
     }
     return;
   }
-  if (field === 'reach' || field === 'curl' || field === 'root' || field === 'tip' || field === 'center' || field === 'shoulderMm' || field === 'curlAtTip' || field === 'uprightCurl') {
+  if (field === 'reach' || field === 'curl' || field === 'root' || field === 'tip' || field === 'center' || field === 'shoulderMm' || field === 'curlAtTip' || field === 'straightLeadFraction' || field === 'uprightCurl') {
     const limbs = shape.limbs.filter(limb => edit.index === -1 || limb.sector === edit.index);
     if (!limbs.length) throw Error('Choose an attached limb visible on the current design.');
     for (const limb of limbs) {
@@ -178,7 +177,17 @@ function applyEdit(plan: Proposal, edit: Operation, context: Context, changes: M
         limb.curlPlane=put(name,Number(limb.curlPlane==='upright'))?'upright':'flat';
       } else if (field === 'curlAtTip') {
         if (edit.operation !== 'set' || (edit.value !== 0 && edit.value !== 1)) throw Error('Select a curl profile for this limb.');
-        limb.curlAtTip = Boolean(put(name,Number(limb.curlAtTip ?? false)));
+        limb.curlAtTip = Boolean(put(name,Number(limb.straightLeadFraction===undefined && !!limb.curlAtTip)));
+        if(limb.straightLeadFraction!==undefined) {
+          put('sector '+limb.sector+' straight lead',limb.straightLeadFraction,0);
+          delete limb.straightLeadFraction;
+        }
+      } else if (field === 'straightLeadFraction') {
+        if(limb.straightLeadFraction===undefined && limb.curlAtTip)put('sector '+limb.sector+' progressive curl',1,0);
+        const lead=put('sector '+limb.sector+' straight lead',limb.straightLeadFraction??0);
+        delete limb.curlAtTip;
+        if(lead===0)delete limb.straightLeadFraction;
+        else limb.straightLeadFraction=lead;
       } else if (field === 'shoulderMm' && limb.shoulderMm === undefined) {
         if (edit.operation !== 'set') throw Error('Choose a width in millimeters for the limb shoulder.');
         limb.shoulderMm = put(name,0);

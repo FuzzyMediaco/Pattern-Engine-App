@@ -1,0 +1,445 @@
+{
+  "turtle": {
+    "proposal": {
+      "version": 1,
+      "name": "Baby Turtle",
+      "material": "minky",
+      "color": "#739B64",
+      "dimensions": {
+        "height": 54,
+        "width": 115,
+        "depth": 94
+      },
+      "shape": {
+        "kind": "surface",
+        "sides": 6,
+        "stations": [
+          [
+            0,
+            1,
+            1,
+            0,
+            0
+          ],
+          [
+            0.33,
+            1,
+            1,
+            0,
+            0
+          ],
+          [
+            0.66,
+            0.86,
+            0.86,
+            0,
+            0
+          ],
+          [
+            1,
+            0.32,
+            0.3,
+            0,
+            0
+          ]
+        ],
+        "limbs": [
+          {
+            "name": "Rounded head",
+            "sector": 1,
+            "center": 0.5,
+            "root": 0.94,
+            "reach": 38,
+            "tip": 0.85,
+            "curl": 19,
+            "shoulderMm": 25,
+            "curlAtTip": false,
+            "curlPlane": "upright"
+          },
+          {
+            "name": "Front flipper A",
+            "sector": 0,
+            "center": 0.5,
+            "root": 0.65,
+            "reach": 31,
+            "tip": 0.5,
+            "curl": -8,
+            "curlAtTip": false,
+            "curlPlane": "flat"
+          },
+          {
+            "name": "Front flipper B",
+            "sector": 2,
+            "center": 0.5,
+            "root": 0.65,
+            "reach": 31,
+            "tip": 0.5,
+            "curl": 8,
+            "curlAtTip": false,
+            "curlPlane": "flat"
+          },
+          {
+            "name": "Rear flipper A",
+            "sector": 5,
+            "center": 0.5,
+            "root": 0.55,
+            "reach": 26,
+            "tip": 0.43,
+            "curl": -5,
+            "curlAtTip": false,
+            "curlPlane": "flat"
+          },
+          {
+            "name": "Rear flipper B",
+            "sector": 3,
+            "center": 0.5,
+            "root": 0.55,
+            "reach": 26,
+            "tip": 0.43,
+            "curl": 5,
+            "curlAtTip": false,
+            "curlPlane": "flat"
+          },
+          {
+            "name": "Tapered tail",
+            "sector": 4,
+            "center": 0.5,
+            "root": 0.22,
+            "reach": 24,
+            "tip": 0.15,
+            "curl": 0,
+            "curlAtTip": false,
+            "curlPlane": "flat"
+          }
+        ],
+        "contrast": true,
+        "undersideColor": "#D9DFAB",
+        "gap": 55
+      }
+    },
+    "locks": {}
+  },
+  "octopus-reference": {
+    "proposal": {
+      "version": 1,
+      "name": "Terracotta Curl Octopus",
+      "material": "minky",
+      "color": "#B88162",
+      "dimensions": {
+        "height": 304.8,
+        "width": 370.5340596653213,
+        "depth": 376.8488065519839
+      },
+      "shape": {
+        "kind": "surface",
+        "sides": 8,
+        "stations": [
+          [
+            0,
+            0.76,
+            0.78,
+            0,
+            0
+          ],
+          [
+            0.14,
+            0.87,
+            0.88,
+            0,
+            0
+          ],
+          [
+            0.32,
+            0.97,
+            0.97,
+            0,
+            0
+          ],
+          [
+            0.51,
+            1,
+            1,
+            0,
+            0
+          ],
+          [
+            0.69,
+            0.93,
+            0.92,
+            0,
+            0
+          ],
+          [
+            0.84,
+            0.73,
+            0.72,
+            0,
+            0
+          ],
+          [
+            0.94,
+            0.46,
+            0.45,
+            0,
+            0
+          ],
+          [
+            1,
+            0.19,
+            0.19,
+            0,
+            0
+          ]
+        ],
+        "limbs": [
+          {
+            "name": "Arm 1",
+            "sector": 0,
+            "center": 0.5,
+            "root": 0.78,
+            "reach": 151,
+            "tip": 0.72,
+            "curl": 132,
+            "shoulderMm": 58,
+            "curlAtTip": false,
+            "curlPlane": "upright"
+          },
+          {
+            "name": "Arm 2",
+            "sector": 1,
+            "center": 0.5,
+            "root": 0.8,
+            "reach": 163,
+            "tip": 0.74,
+            "curl": 144,
+            "shoulderMm": 60,
+            "curlAtTip": false,
+            "curlPlane": "upright"
+          },
+          {
+            "name": "Arm 3",
+            "sector": 2,
+            "center": 0.5,
+            "root": 0.8,
+            "reach": 158,
+            "tip": 0.74,
+            "curl": 140,
+            "shoulderMm": 60,
+            "curlAtTip": false,
+            "curlPlane": "upright"
+          },
+          {
+            "name": "Arm 4",
+            "sector": 3,
+            "center": 0.5,
+            "root": 0.78,
+            "reach": 148,
+            "tip": 0.72,
+            "curl": 134,
+            "shoulderMm": 58,
+            "curlAtTip": false,
+            "curlPlane": "upright"
+          },
+          {
+            "name": "Arm 5",
+            "sector": 4,
+            "center": 0.5,
+            "root": 0.75,
+            "reach": 142,
+            "tip": 0.7,
+            "curl": 128,
+            "shoulderMm": 55,
+            "curlAtTip": false,
+            "curlPlane": "upright"
+          },
+          {
+            "name": "Arm 6",
+            "sector": 5,
+            "center": 0.5,
+            "root": 0.77,
+            "reach": 152,
+            "tip": 0.72,
+            "curl": 139,
+            "shoulderMm": 57,
+            "curlAtTip": false,
+            "curlPlane": "upright"
+          },
+          {
+            "name": "Arm 7",
+            "sector": 6,
+            "center": 0.5,
+            "root": 0.77,
+            "reach": 146,
+            "tip": 0.71,
+            "curl": 136,
+            "shoulderMm": 57,
+            "curlAtTip": false,
+            "curlPlane": "upright"
+          },
+          {
+            "name": "Arm 8",
+            "sector": 7,
+            "center": 0.5,
+            "root": 0.75,
+            "reach": 155,
+            "tip": 0.73,
+            "curl": 142,
+            "shoulderMm": 55,
+            "curlAtTip": false,
+            "curlPlane": "upright"
+          }
+        ],
+        "contrast": false,
+        "gap": 85,
+        "embroidery": [
+          {
+            "name": "Left dark eye",
+            "style": "circle",
+            "sector": 1,
+            "triangle": 6,
+            "frontPosition": {
+              "lateral": -0.39,
+              "height": 0.52
+            },
+            "size": 0.45,
+            "widthMm": 11
+          },
+          {
+            "name": "Right dark eye",
+            "style": "circle",
+            "sector": 2,
+            "triangle": 6,
+            "frontPosition": {
+              "lateral": 0.39,
+              "height": 0.52
+            },
+            "size": 0.45,
+            "widthMm": 11
+          }
+        ]
+      }
+    },
+    "locks": {
+      "height": 304.8
+    }
+  },
+  "turtle-clearance": {
+    "proposal": {
+      "version": 1,
+      "name": "Pebble the Baby Turtle",
+      "material": "minky",
+      "color": "#659059",
+      "dimensions": {
+        "height": 46,
+        "width": 178,
+        "depth": 150
+      },
+      "shape": {
+        "kind": "surface",
+        "sides": 10,
+        "stations": [
+          [
+            0,
+            1,
+            1,
+            0,
+            0
+          ],
+          [
+            0.34739130434782606,
+            1,
+            1,
+            0,
+            0
+          ],
+          [
+            0.673695652173913,
+            0.75,
+            0.79,
+            0,
+            0
+          ],
+          [
+            1,
+            0.28,
+            0.29,
+            0,
+            0
+          ]
+        ],
+        "limbs": [
+          {
+            "name": "Rounded head",
+            "sector": 2,
+            "center": 0.5,
+            "root": 0.94,
+            "reach": 30,
+            "tip": 0.85,
+            "curl": 15,
+            "shoulderMm": 33,
+            "curlAtTip": false,
+            "curlPlane": "upright"
+          },
+          {
+            "name": "Left front flipper",
+            "sector": 0,
+            "center": 0.5,
+            "root": 0.72,
+            "reach": 33,
+            "tip": 0.66,
+            "curl": 12,
+            "curlAtTip": false,
+            "curlPlane": "flat"
+          },
+          {
+            "name": "Right front flipper",
+            "sector": 4,
+            "center": 0.5,
+            "root": 0.72,
+            "reach": 33,
+            "tip": 0.66,
+            "curl": -12,
+            "curlAtTip": false,
+            "curlPlane": "flat"
+          },
+          {
+            "name": "Right rear flipper",
+            "sector": 5,
+            "center": 0.5,
+            "root": 0.59,
+            "reach": 26,
+            "tip": 0.62,
+            "curl": 0,
+            "curlAtTip": false,
+            "curlPlane": "flat"
+          },
+          {
+            "name": "Left rear flipper",
+            "sector": 9,
+            "center": 0.5,
+            "root": 0.59,
+            "reach": 26,
+            "tip": 0.62,
+            "curl": 0,
+            "curlAtTip": false,
+            "curlPlane": "flat"
+          },
+          {
+            "name": "Tiny tapered tail",
+            "sector": 7,
+            "center": 0.5,
+            "root": 0.15,
+            "reach": 24,
+            "tip": 0.15,
+            "curl": 38,
+            "curlAtTip": false,
+            "curlPlane": "upright"
+          }
+        ],
+        "contrast": true,
+        "gap": 65
+      }
+    },
+    "locks": {}
+  }
+}

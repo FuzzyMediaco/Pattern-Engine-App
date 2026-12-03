@@ -54,7 +54,8 @@ export function limbSizing(loft: Loft, limb: Limb, allowance: number) {
   const mouth = safeRoot+limb.root*(maxRoot-safeRoot);
   const safeTip=Math.max(8,2*allowance+(upright?6:2));
   const tip=safeTip+limb.tip*(Math.min(120,mouth-2)-safeTip);
-  const profile={shoulderMm:limb.shoulderMm,curlAtTip:limb.curlAtTip,curlPlane:limb.curlPlane};
+  const profile={shoulderMm:limb.shoulderMm,curlAtTip:limb.curlAtTip,curlPlane:limb.curlPlane,
+    straightLeadFraction:limb.straightLeadFraction};
   const form:Appendage={kind:'swept-appendage',reach:limb.reach,mouth,tipWidth:tip,curlDegrees:upright?Math.abs(limb.curl):limb.curl,...profile};
   return {maxRoot,safeRoot,safeTip,mouth,tip,profile,form};
 }

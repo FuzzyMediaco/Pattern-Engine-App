@@ -6,8 +6,9 @@ import {transcribeVoice} from './transcription';
 import {digest,reviewOwner,reviewHash} from './reviewTicket';
 import {SilhouetteConflict} from '../src/ai/plushSilhouette';
 import {reconcilePlushSilhouette} from '../src/ai/compile';
+import {sameDraftGeometry} from '../src/ai/draftComparison';
 import {checkStepAnswer,stepAnswerSchema} from '../src/ai/sewingStep';
-import { correctedProposal } from './reviewCorrection';
+import { chooseReviewCorrection } from './reviewCorrection';
 import {trialOpening} from './trialTransfer';
 import { planRevision, revisionPatchSchema } from './revision';
 import { z } from 'zod';
@@ -18,7 +19,7 @@ import { callModel, intakePrompt, models, planPrompt, sampleFitQuestion, reviewe
 import { InferenceBudget } from './budget';
 import { isBoundedJpeg } from './images';
 import { explicitBriefChecks, preservePreviousChecks } from '../src/ai/briefConstraints';
-import { verifyPlanDraft } from './planDraft';
+import { fitEstimatedBend,verifyPlanDraft } from './planDraft';
 import { checkBrief, checkRevisionPlausibility, normalizeSectionHeights, reconcileAppendageDirections, reconcileAttachmentBanks, reconcileEstimatedAttachmentSize, reconcileEyePair, restoreConfirmedDimensions, restoreUnrequestedBodyDimensions, reconcileExplicitChoices, reconcilePolygonCorners } from '../src/ai/compile';
 
 export { InferenceBudget };
@@ -67,10 +68,11 @@ async function parseBody(request: Request) {
   if (!checked.success) throw new RequestError(400, 'This design request has unsupported values or attachments.');
   if (checked.data.photos.length && !checked.data.photoConsent)
     throw new RequestError(403, 'Reference photos need your permission before cloud analysis.');
-  const images = checked.data.stage === 'review' ? [...checked.data.photos,...checked.data.renders] : checked.data.photos;
+  const parsed=checked.data;
+  const images = parsed.stage === 'review' ? [...parsed.photos,...parsed.renders,...(parsed.baselineRender?[parsed.baselineRender]:[])] : parsed.photos;
   if (!images.every(image => isBoundedJpeg(image.base64)))
     throw new RequestError(400, 'Use a valid JPEG reference or assembly view up to 512 pixels wide and high.');
-  return checked.data;
+  return parsed;
 }
 
 export default {
@@ -275,8 +277,9 @@ export default {
           } catch (error) {
             if(error instanceof SilhouetteConflict)return json({stage:'plan',model:modelName(model),
               result:{kind:'question',message:error.message,choices:[],grounding:result.grounding}});
-            let finding = error instanceof Error ? error.message : 'The proposed geometry could not be developed.';
-            if (/requested face has .* polygon corners/.test(finding)) {
+            let failure=error;
+            const message=()=>failure instanceof Error ? failure.message : 'The proposed geometry could not be developed.';
+            if (/requested face has .* polygon corners/.test(message())) {
               const adjustment = reconcilePolygonCorners(result.proposal,decision.checks);
               if (adjustment) {
                 result.changes = [adjustment,...result.changes].slice(0,6);
@@ -284,10 +287,10 @@ export default {
                   checkBrief(result.proposal,decision.checks,context.locks);
                   verifyPlanDraft({...context.prior,version:1,proposal:result.proposal,locks:context.locks,grounding:result.grounding},context.units);
                   break;
-                } catch (remaining) { finding = remaining instanceof Error ? remaining.message : finding; }
+                } catch (remaining) { failure=remaining; }
               }
             }
-            if (/Place one visible eye on each side/.test(finding)) {
+            if (/Place one visible eye on each side/.test(message())) {
               const adjustment = reconcileEyePair(result.proposal,decision.checks);
               if (adjustment) {
                 result.changes = [adjustment,...result.changes].slice(0,6);
@@ -297,11 +300,11 @@ export default {
                   verifyPlanDraft({...context.prior,version:1,proposal:result.proposal,locks:context.locks,grounding:result.grounding},context.units);
                   break;
                 } catch (remaining) {
-                  finding = remaining instanceof Error ? remaining.message : finding;
+                  failure=remaining;
                 }
               }
             }
-            if (/needs more stitching room next to its attachment/.test(finding) &&
+            if (/needs more stitching room next to its attachment/.test(message()) &&
                 !/\b(?:narrower|smaller|slimmer)\b[^.!?]{0,20}\b(?:base|bottom)\b/i.test(context.request)) {
               const adjustment = reconcileAttachmentBanks(result.proposal,decision.checks,context.units) ??
                 (!context.prior ? reconcileEstimatedAttachmentSize(result.proposal,decision.checks,context.locks,context.units) : undefined);
@@ -310,10 +313,10 @@ export default {
                 try {
                   verifyPlanDraft({...context.prior,version:1,proposal:result.proposal,locks:context.locks,grounding:result.grounding},context.units);
                   break;
-                } catch (remaining) { finding = remaining instanceof Error ? remaining.message : finding; }
+                } catch (remaining) { failure=remaining; }
               }
             }
-            if (finding.includes(' in the proposed layout.') && !context.prior) {
+            if (message().includes(' in the proposed layout.') && !context.prior) {
               try {
                 const adjustment = reconcileAppendageDirections(result.proposal,decision.checks,context.units,context.request);
                 if (adjustment) {
@@ -321,8 +324,18 @@ export default {
                   verifyPlanDraft({version:1,proposal:result.proposal,locks:context.locks,grounding:result.grounding},context.units);
                   break;
                 }
-              } catch (remaining) { finding = remaining instanceof Error ? remaining.message : finding; }
+              } catch (remaining) { failure=remaining; }
             }
+            if(!context.prior) {
+              const repair=fitEstimatedBend({version:1,proposal:result.proposal,locks:context.locks,grounding:result.grounding},
+                context.units,decision.checks,context.request,failure);
+              if(repair) {
+                result.proposal=repair.proposal;
+                result.changes=[repair.note,...result.changes].slice(0,6);
+                break;
+              }
+            }
+            const finding=message();
             if (attempt === 2) return json({stage:'plan',model:modelName(model),result:{
               kind:'unsupported',message:context.prior
                 ? 'I couldn’t make that change sewable while keeping the rest of your design. Your previous design is ready to use. Tell me which part is most important to change first.'
@@ -344,30 +357,42 @@ export default {
       const {round, checks} = phase;
       const constraints = JSON.parse(checks);
       const model = models.vision;
-      const {correctionTargets,...result} = await run(model, reviewerOutput, reviewPrompt(data.context, data.proposal, data.renders.length, data.sewingEvidence),
-        [...data.renders, ...data.photos], 500);
+      const baseline=round ? data.baselineRender : undefined;
+      const {correctionTargets,comparison,...result} = await run(model, reviewerOutput,
+        reviewPrompt(data.context,data.proposal,data.renders.length,data.sewingEvidence,!!baseline),
+        [...data.renders,...(baseline?[baseline]:[]),...data.photos],500);
       const targets=(correctionTargets ?? []).filter(target=>{
         if (!result.findings[target.findingIndex]) return false;
         const field=target.field;
         if (field==='height' || field==='width' || field==='depth') return data.context.locks[field]===undefined;
         return field!=='lengthMm' || data.context.locks.height===undefined;
       });
-      if (round || result.verdict !== 'revise' || !targets.length) return json({ stage: 'review', result, model: modelName(model) });
+      if (round || result.verdict !== 'revise' || !targets.length) return json({ stage:'review',result,model:modelName(model),
+        ...(baseline && comparison==='closer' && {closerThanInitial:true}) });
 
       // The review step names a discrepancy. Ask once for a correction, which
       // must be drafted and validated by the client before its separate review.
       let replacement: Proposal | undefined;
       try {
         const correction = await run(models.complex, planForMethod(data.proposal.shape.kind),
-          planPrompt(data.context, { proposal: data.proposal, findings: [...result.findings,'Only correct these fields in the rendered proposal: '+JSON.stringify(targets)] },data.proposal.shape.kind,constraints),
+          planPrompt(data.context, { proposal: data.proposal, sewingEvidence:data.sewingEvidence,
+            findings: [...result.findings,'Only correct these fields in the rendered proposal: '+JSON.stringify(targets)] },data.proposal.shape.kind,constraints),
           [], 3800);
-        const edited=correctedProposal(data.proposal,correction.proposal,targets,result.findings,data.context.locks);
-        if (!edited) throw Error('The review found no applicable change in the cutting proposal.');
-        if (sampleFitQuestion(edited,data.context)) throw Error('The corrected fit block needs confirmation.');
-        checkRevisionPlausibility(edited,data.proposal,result.findings.join(' '));
-        checkBrief(edited,constraints,data.context.locks);
-        verifyPlanDraft({...data.context.prior,version:1,proposal:edited,locks:data.context.locks,grounding:correction.grounding},data.context.units);
-        replacement = edited;
+        const draft=(proposal:Proposal)=>verifyPlanDraft({...data.context.prior,version:1,proposal,
+          locks:data.context.locks,grounding:correction.grounding},data.context.units);
+        let renderedDraft:ReturnType<typeof draft>;
+        replacement=chooseReviewCorrection(data.proposal,correction.proposal,targets,result.findings,data.context.locks,(edited,changes)=>{
+          if (sampleFitQuestion(edited,data.context)) throw Error('The corrected fit block needs confirmation.');
+          if(constraints.inwardLimbTips && changes.some(target=>target.field==='straightLeadFraction' || target.field==='curlAtTip'))
+            reconcilePlushSilhouette(edited,{inwardLimbTips:true},data.context.locks,data.context.request);
+          checkRevisionPlausibility(edited,data.proposal,result.findings.join(' '));
+          checkBrief(edited,constraints,data.context.locks);
+          const revised=draft(edited);
+          if(revised && edited.shape.kind==='surface' && changes.some(target=>!['color','contrast','undersideColor'].includes(target.field))) {
+            renderedDraft??=draft(data.proposal);
+            if(renderedDraft && sameDraftGeometry(renderedDraft,revised)) throw Error('The visual correction leaves the pattern geometry unchanged.');
+          }
+        });
       } catch {
         console.log(JSON.stringify({ event: 'design-correction-unavailable' }));
       }

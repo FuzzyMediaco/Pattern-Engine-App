@@ -229,15 +229,15 @@ function PatternEngineStudio() {
                 const corrected = await runDraftJob({ type: 'draft', spec: { ...replacement, proficiencyLevel } }, controller.signal, setDraftStage);
                 if (sameDraftGeometry(pattern, corrected)) throw Error('The proposed correction did not change the cutting geometry.');
                 if (exportBlockers(corrected).length) throw Error('The corrected draft did not pass the sewing checks.');
-                const adjustedViews = [renderAssemblyPreview(corrected),renderAssemblyPreview(corrected,1)].filter((url): url is string => Boolean(url));
-                if (!adjustedViews.length) throw Error('The corrected draft has no assembled preview.');
+                const correctedView=renderAssemblyPreview(corrected);
+                if (!correctedView) throw Error('The corrected draft has no assembled preview.');
                 const checked = await sendReview({ ...data, proposal: outcome.replacement, ticket: outcome.ticket, sewingEvidence:sewingEvidence(corrected),
-                  renders: await Promise.all(adjustedViews.map(resizeReference)) },controller.signal, connection);
-                if (checked.result.verdict === 'pass') {
+                  renders:[await resizeReference(correctedView)],baselineRender:renders[0] },controller.signal, connection);
+                if (checked.result.verdict === 'pass' || checked.closerThanInitial) {
                   setDesignHistory(items => [...items.slice(-11),{spec,pattern}]);
                   pattern = corrected;
                   outcome = checked;
-                  showToast('Applied and reviewed a geometry correction.');
+                  showToast(checked.result.verdict==='pass' ? 'Applied and reviewed a geometry correction.' : 'Updated the draft. Review the remaining visual notes.');
                 }
               } catch (error) {
                 if (controller.signal.aborted) throw error;

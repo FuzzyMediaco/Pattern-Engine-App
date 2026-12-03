@@ -21,6 +21,7 @@ const limb = z.object({
   reach: z.number().min(24).max(850), tip: z.number().min(.15).max(.85),
   curl: z.number().min(-155).max(155),
   shoulderMm: z.number().min(16).max(200).optional(), curlAtTip: z.boolean().optional(),
+  straightLeadFraction: z.number().min(0).max(.6).optional(),
   curlPlane:z.enum(['flat','upright']).optional(),
 }).strict();
 const point = z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]);
@@ -98,7 +99,8 @@ export const designRequestSchema = z.discriminatedUnion('stage', [
   }).strict(),
   z.object({
     stage: z.literal('review'), provider: designProviderSchema.optional(), ticket: z.uuid(), context: designContext, proposal: proposalSchema,
-    sewingEvidence:sewingEvidenceSchema.optional(), renders: z.array(image).min(1).max(2), photoConsent: z.boolean(), photos: z.array(image).max(3),
+    sewingEvidence:sewingEvidenceSchema.optional(), renders: z.array(image).min(1).max(2), baselineRender:image.optional(),
+    photoConsent: z.boolean(), photos: z.array(image).max(3),
   }).strict(),
 ]);
 export type DesignRequest = z.infer<typeof designRequestSchema>;
@@ -114,6 +116,7 @@ export const guideReplySchema=z.object({stage:z.literal('guide'),result:stepAnsw
 export const reviewReplySchema = z.object({
   stage: z.literal('review'), result: reviewResponseSchema, model: short,
   replacement: proposalSchema.optional(),
+  closerThanInitial:z.literal(true).optional(),
   ticket: z.uuid().optional(),
 }).strict();
 

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Design, Endpoint } from './design';
+import type { Appendage } from './appendage';
 import { embroideryOnLoft } from './embroidery';
 import { loftRing, type Loft } from './loft';
 import { loftDesign } from './loftDesign';
@@ -48,7 +49,7 @@ function shell(intent: PlushIntent): Loft {
   };
 }
 
-export function attachLimb(design: Design, host: Design['joins'][number], sector: number, label: string, reach: number, curl: number, mouth: number, contrast: boolean, taper = Math.max(11, mouth * .32), center = .5, profile: {shoulderMm?:number;curlAtTip?:boolean;curlPlane?:'flat'|'upright'} = {}) {
+export function attachLimb(design: Design, host: Design['joins'][number], sector: number, label: string, reach: number, curl: number, mouth: number, contrast: boolean, taper = Math.max(11, mouth * .32), center = .5, profile: Pick<Appendage,'shoulderMm'|'curlAtTip'|'straightLeadFraction'> & {curlPlane?:'flat'|'upright'} = {}) {
   const name = 'limb-' + (sector + 1);
   const top = name + '-top', under = name + '-under';
   const {curlPlane,...shaft}=profile;
