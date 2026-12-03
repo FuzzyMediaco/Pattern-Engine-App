@@ -660,7 +660,8 @@ const miterHem = define('miter-hem', command => [command.piece], () => [], (stat
   }
   return {
     pieces:[command.piece], marks, lengthMm:2*depth,
-    details:'Two '+depth+' mm turns on each straight edge. Total cut extension: '+2*depth+' mm per edge.',
+    details:'Two '+depth+' mm turns on each straight edge. Total cut extension: '+2*depth+' mm per edge. '+
+      (command.stitch==='blind'?'Secure the turned hem with hand stitches or a machine blind hem.':'Topstitch the inner turn.'),
     autoHems:Array.from({length:cut.definition.quantity},(_,copy)=>rails.map(({edge})=>({
       edge:{piece:command.piece,copy,edge:edge.id},mm:2*depth,
     }))).flat(),

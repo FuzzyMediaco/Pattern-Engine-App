@@ -269,6 +269,7 @@ test('cut dimensions are measured on the offset contour separately from finished
   assert.ok(turns[0].points.every(point=>Math.abs(point.y+25.4)<1e-7));
   assert.ok(turns[1].points.every(point=>Math.abs(point.y)<1e-7));
   assert.ok(result.techPack.assemblySteps.some(step=>step.instruction.includes('machine blind hem')));
+  assert.match(cadRegistry['miter-hem'].inspect(lowerCadProgram(program).state,'turn')!.details!,/machine blind hem/);
   program.measures[1].targetMm=457.2;
   assert.ok(exportBlockers(draft(program)).some(reason=>/Cut width|missing physical evidence/.test(reason)));
 });
