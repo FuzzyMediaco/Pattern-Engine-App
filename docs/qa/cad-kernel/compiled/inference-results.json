@@ -1,0 +1,1043 @@
+{
+  "date": "2026-12-03",
+  "sourceCorpus": "../../open-cad/briefs.json",
+  "referenceMedia": "../../open-cad/references",
+  "priorReleaseAccepted": 0,
+  "priorReleaseTotal": 60,
+  "freshBlindSet": {
+    "requiredCompleteIndependentDesigns": 54,
+    "total": 60,
+    "run": false,
+    "score": null
+  },
+  "estimatedBilledMicroUsdThisTurn": 5658662,
+  "unreconciledReservationMicroUsdThisTurn": 6300500,
+  "method": "Real provider sessions ran through an isolated Worker, using available curated QA reference images. The release score also requires a blinded corpus, independently reviewed reference resemblance and valid revised physical construction. Raw tool traces and provider headers are excluded.",
+  "runs": [
+    {
+      "id": "kernel-assembly-pilot",
+      "purpose": "OpenAI assembly and export pilot on an earlier working snapshot",
+      "provider": "openai",
+      "runConcluded": true,
+      "selected": 5,
+      "attempted": 5,
+      "charged": 436000,
+      "held": 0,
+      "limitMicroUsd": 11000000,
+      "providerReceipts": 36,
+      "firstDraftsClearingExportSafety": 0,
+      "firstAndRevisionClearingDraftChecks": 0,
+      "attachedReferenceSessions": 1,
+      "initialMedianMs": 44461,
+      "primaryOutcomes": {
+        "missing or invalid hardware evidence": 1,
+        "bounded session unresolved": 1,
+        "provider or tool contract": 2,
+        "measurement scope or geometric dimension": 1
+      },
+      "cases": [
+        {
+          "id": "19",
+          "provider": "openai",
+          "title": "Zippered Crossbody Pouch with Gusset",
+          "family": "bag",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 163435,
+            "outcome": "unsupported",
+            "reason": [
+              "hardware-evidence: The closure needs physically registered hardware marks on both matching rails."
+            ]
+          },
+          "evaluation": "missing or invalid hardware evidence"
+        },
+        {
+          "id": "25",
+          "provider": "openai",
+          "title": "Floor Cushion with Piped Edge and Handle",
+          "family": "furniture",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 90978,
+            "outcome": "unsupported",
+            "reason": [
+              "This construction is still unresolved. Your existing project is available to revise."
+            ]
+          },
+          "evaluation": "bounded session unresolved"
+        },
+        {
+          "id": "46",
+          "provider": "openai",
+          "title": "Cylinder pouf cover with handle",
+          "family": "home goods",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 42792,
+            "outcome": "unsupported",
+            "reason": [
+              "tool-schema: inspect edges: Invalid input: expected array, received boolean"
+            ]
+          },
+          "evaluation": "provider or tool contract"
+        },
+        {
+          "id": "47",
+          "provider": "openai",
+          "title": "Mitered linen napkin set",
+          "family": "home goods",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 44461,
+            "outcome": "unsupported",
+            "reason": [
+              "construction-check: Custom · Finished napkin width (558.8 vs 457.2 mm)"
+            ]
+          },
+          "evaluation": "measurement scope or geometric dimension"
+        },
+        {
+          "id": "52",
+          "provider": "openai",
+          "title": "Insulated pot cozy with lid",
+          "family": "outdoor equipment",
+          "referenceCount": 1,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 36104,
+            "outcome": "unsupported",
+            "reason": [
+              "construction-check: [\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"proposal\",\n      \"shape\",\n      \"assemblies\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+            ]
+          },
+          "evaluation": "provider or tool contract"
+        }
+      ]
+    },
+    {
+      "id": "kernel-hem-trace",
+      "purpose": "OpenAI reproduction of confusion between cut extent and finished extent",
+      "provider": "openai",
+      "runConcluded": true,
+      "selected": 1,
+      "attempted": 1,
+      "charged": 63388,
+      "held": 0,
+      "limitMicroUsd": 5000000,
+      "providerReceipts": 7,
+      "firstDraftsClearingExportSafety": 0,
+      "firstAndRevisionClearingDraftChecks": 0,
+      "attachedReferenceSessions": 0,
+      "initialMedianMs": 47227,
+      "primaryOutcomes": {
+        "bounded session unresolved": 1
+      },
+      "cases": [
+        {
+          "id": "47",
+          "provider": "openai",
+          "title": "Mitered linen napkin set",
+          "family": "home goods",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 47227,
+            "outcome": "unsupported",
+            "reason": [
+              "This construction is still unresolved. Your existing project is available to revise."
+            ]
+          },
+          "evaluation": "bounded session unresolved"
+        }
+      ]
+    },
+    {
+      "id": "kernel-compiled-openai",
+      "purpose": "OpenAI retest of five known cases before the later prompt, guide and preview repairs",
+      "provider": "openai",
+      "runConcluded": true,
+      "selected": 5,
+      "attempted": 5,
+      "charged": 389094,
+      "held": 0,
+      "limitMicroUsd": 11000000,
+      "providerReceipts": 35,
+      "firstDraftsClearingExportSafety": 0,
+      "firstAndRevisionClearingDraftChecks": 0,
+      "attachedReferenceSessions": 1,
+      "initialMedianMs": 57997,
+      "primaryOutcomes": {
+        "bounded session unresolved": 4,
+        "seams, placement or physical ownership": 1
+      },
+      "cases": [
+        {
+          "id": "19",
+          "provider": "openai",
+          "title": "Zippered Crossbody Pouch with Gusset",
+          "family": "bag",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 99191,
+            "outcome": "unsupported",
+            "reason": [
+              "This construction is still unresolved. Your existing project is available to revise."
+            ]
+          },
+          "evaluation": "bounded session unresolved"
+        },
+        {
+          "id": "25",
+          "provider": "openai",
+          "title": "Floor Cushion with Piped Edge and Handle",
+          "family": "furniture",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 71697,
+            "outcome": "unsupported",
+            "reason": [
+              "This construction is still unresolved. Your existing project is available to revise."
+            ]
+          },
+          "evaluation": "bounded session unresolved"
+        },
+        {
+          "id": "46",
+          "provider": "openai",
+          "title": "Cylinder pouf cover with handle",
+          "family": "home goods",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 57997,
+            "outcome": "unsupported",
+            "reason": [
+              "unknown-edge: No outlined edge top on top-welt."
+            ]
+          },
+          "evaluation": "seams, placement or physical ownership"
+        },
+        {
+          "id": "47",
+          "provider": "openai",
+          "title": "Mitered linen napkin set",
+          "family": "home goods",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 57120,
+            "outcome": "unsupported",
+            "reason": [
+              "candidate-limit: The bounded design run has used its allowed inference steps."
+            ]
+          },
+          "evaluation": "bounded session unresolved"
+        },
+        {
+          "id": "52",
+          "provider": "openai",
+          "title": "Insulated pot cozy with lid",
+          "family": "outdoor equipment",
+          "referenceCount": 1,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 42819,
+            "outcome": "unsupported",
+            "reason": [
+              "This construction is still unresolved. Your existing project is available to revise."
+            ]
+          },
+          "evaluation": "bounded session unresolved"
+        }
+      ]
+    },
+    {
+      "id": "kernel-compiled-corpus",
+      "purpose": "All original briefs through a fixed in-turn Worker snapshot. The later congruent-layer preview, intake scoping and rotated placement fixes were developed while this run was in flight.",
+      "provider": "openai",
+      "runConcluded": false,
+      "selected": 60,
+      "attempted": 45,
+      "charged": 4770180,
+      "held": 4285500,
+      "providerReceipts": 322,
+      "firstDraftsClearingExportSafety": 0,
+      "firstAndRevisionClearingDraftChecks": 0,
+      "attachedReferenceSessions": 5,
+      "initialMedianMs": 86299,
+      "primaryOutcomes": {
+        "assembly solver": 2,
+        "measurement scope or geometric dimension": 7,
+        "provider or tool contract": 4,
+        "other construction or intake issue": 4,
+        "seams, placement or physical ownership": 22,
+        "missing or invalid hardware evidence": 3,
+        "user clarification": 2,
+        "bounded session unresolved": 1
+      },
+      "cases": [
+        {
+          "id": "01",
+          "provider": "openai",
+          "title": "Wrap Skirt with Curved Hem",
+          "family": "clothing",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 112099,
+            "outcome": "unsupported",
+            "reason": [
+              "assembly-unresolved: The assembled preview did not converge within its measured gap and deformation limits."
+            ]
+          },
+          "evaluation": "assembly solver"
+        },
+        {
+          "id": "02",
+          "provider": "openai",
+          "title": "Fully Lined Waistcoat",
+          "family": "clothing",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 39150,
+            "outcome": "unsupported",
+            "reason": [
+              "feature-dimension: Shoulder width must be between 220 and 700 mm."
+            ]
+          },
+          "evaluation": "measurement scope or geometric dimension"
+        },
+        {
+          "id": "03",
+          "provider": "openai",
+          "title": "Pleated Pinafore Dress",
+          "family": "clothing",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 41498,
+            "outcome": "unsupported",
+            "reason": [
+              "tool-schema: parameter value.scale: Too big: expected number to be <=20"
+            ]
+          },
+          "evaluation": "provider or tool contract"
+        },
+        {
+          "id": "04",
+          "provider": "openai",
+          "title": "Raglan Quilted Vest",
+          "family": "clothing",
+          "referenceCount": 1,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 148934,
+            "outcome": "unsupported",
+            "reason": [
+              "window-clearance: Move the opening or change its dimensions so the full facing fits inside the host stitch outline."
+            ]
+          },
+          "evaluation": "other construction or intake issue"
+        },
+        {
+          "id": "05",
+          "provider": "openai",
+          "title": "Bias-Cut Slip Skirt",
+          "family": "clothing",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 57937,
+            "outcome": "unsupported",
+            "reason": [
+              "construction-check: Custom · Bias half-wrap panel — cut mirrored pair copy 2 has an unassigned rail on waist for 500 mm."
+            ]
+          },
+          "evaluation": "seams, placement or physical ownership"
+        },
+        {
+          "id": "06",
+          "provider": "openai",
+          "title": "Kimono-Sleeve Jacket with Patch Pockets",
+          "family": "clothing",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 99547,
+            "outcome": "unsupported",
+            "reason": [
+              "assembly-unresolved: The assembled preview did not converge within its measured gap and deformation limits."
+            ]
+          },
+          "evaluation": "assembly solver"
+        },
+        {
+          "id": "07",
+          "provider": "openai",
+          "title": "Sitting Fox with Posable Tail",
+          "family": "animal plush",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 72956,
+            "outcome": "unsupported",
+            "reason": [
+              "instance-ownership: Place every physical copy in a finished item. Unassigned: head-side@0, head-side@1, body-gore-a@0, body-gore-b@0, body-gore-c@0, body-gore-d@0, body-gore-e@0, body-gore-f@0."
+            ]
+          },
+          "evaluation": "seams, placement or physical ownership"
+        },
+        {
+          "id": "08",
+          "provider": "openai",
+          "title": "Long Dachshund with Segmented Body",
+          "family": "animal plush",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 115964,
+            "outcome": "unsupported",
+            "reason": [
+              "overlay-order: Use starts-aligned edges or an explicit interior host placement for an overlay."
+            ]
+          },
+          "evaluation": "seams, placement or physical ownership"
+        },
+        {
+          "id": "09",
+          "provider": "openai",
+          "title": "Hedgehog with Quilted Spines",
+          "family": "animal plush",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 55673,
+            "outcome": "unsupported",
+            "reason": [
+              "repeated-candidate: Inspect the failed rail and change a physical row before verifying the same candidate again."
+            ]
+          },
+          "evaluation": "seams, placement or physical ownership"
+        },
+        {
+          "id": "10",
+          "provider": "openai",
+          "title": "Elephant with Lined Ears and Curved Trunk",
+          "family": "animal plush",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 80785,
+            "outcome": "unsupported",
+            "reason": [
+              "repeated-candidate: Inspect the failed rail and change a physical row before verifying the same candidate again."
+            ]
+          },
+          "evaluation": "seams, placement or physical ownership"
+        },
+        {
+          "id": "11",
+          "provider": "openai",
+          "title": "Rabbit with Zip Pocket Belly",
+          "family": "animal plush",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 68214,
+            "outcome": "unsupported",
+            "reason": [
+              "window-clearance: Move the opening or change its dimensions so the full facing fits inside the host stitch outline."
+            ]
+          },
+          "evaluation": "other construction or intake issue"
+        },
+        {
+          "id": "12",
+          "provider": "openai",
+          "title": "Jointed Teddy Bear",
+          "family": "animal plush",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 68153,
+            "outcome": "unsupported",
+            "reason": [
+              "tool-schema: loft outputs: Too small: expected array to have >=6 items"
+            ]
+          },
+          "evaluation": "provider or tool contract"
+        },
+        {
+          "id": "13",
+          "provider": "openai",
+          "title": "Four-Winged Dragonfly Dragon",
+          "family": "imaginary creature",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 86299,
+            "outcome": "unsupported",
+            "reason": [
+              "overlay-containment: The overlay stitch outline has to fit entirely inside the host fabric."
+            ]
+          },
+          "evaluation": "seams, placement or physical ownership"
+        },
+        {
+          "id": "14",
+          "provider": "openai",
+          "title": "Cloud Spirit with Dangling Rain Tails",
+          "family": "imaginary creature",
+          "referenceCount": 1,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 91436,
+            "outcome": "unsupported",
+            "reason": [
+              "measure-scope: Use a body target, a cut extent, a stitch outline extent, or walked landmark terms."
+            ]
+          },
+          "evaluation": "measurement scope or geometric dimension"
+        },
+        {
+          "id": "15",
+          "provider": "openai",
+          "title": "Moss Troll with Removable Cape",
+          "family": "imaginary creature",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 85260,
+            "outcome": "unsupported",
+            "reason": [
+              "construction-check: The confirmed height needs a finished landmark measurement at 260 mm."
+            ]
+          },
+          "evaluation": "measurement scope or geometric dimension"
+        },
+        {
+          "id": "16",
+          "provider": "openai",
+          "title": "Sea Serpent with Spine Fins",
+          "family": "imaginary creature",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 101714,
+            "outcome": "unsupported",
+            "reason": [
+              "instance-ownership: Place every physical copy in a finished item. Unassigned: fin@14, fin@15, fin@16, fin@17, fin@18, fin@19, fin@20, fin@21."
+            ]
+          },
+          "evaluation": "seams, placement or physical ownership"
+        },
+        {
+          "id": "17",
+          "provider": "openai",
+          "title": "Winged Cat Griffin",
+          "family": "imaginary creature",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 100766,
+            "outcome": "unsupported",
+            "reason": [
+              "operation-geometry: The smaller opening must be at least 10 mm in diameter, or zero for a pointed cone."
+            ]
+          },
+          "evaluation": "other construction or intake issue"
+        },
+        {
+          "id": "18",
+          "provider": "openai",
+          "title": "Mushroom Sprite with Detachable Cap",
+          "family": "imaginary creature",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 119167,
+            "outcome": "unsupported",
+            "reason": [
+              "overlay-containment: The overlay stitch outline has to fit entirely inside the host fabric."
+            ]
+          },
+          "evaluation": "seams, placement or physical ownership"
+        },
+        {
+          "id": "19",
+          "provider": "openai",
+          "title": "Zippered Crossbody Pouch with Gusset",
+          "family": "bag",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 184828,
+            "outcome": "unsupported",
+            "reason": [
+              "hardware-evidence: The closure needs physically registered hardware marks on both matching rails."
+            ]
+          },
+          "evaluation": "missing or invalid hardware evidence"
+        },
+        {
+          "id": "20",
+          "provider": "openai",
+          "title": "Drawstring Backpack with Zip Pocket",
+          "family": "bag",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 65161,
+            "outcome": "unsupported",
+            "reason": [
+              "construction-check: Custom · Physical cut instances match each finished configuration (7 vs 1 assemblies)"
+            ]
+          },
+          "evaluation": "seams, placement or physical ownership"
+        },
+        {
+          "id": "21",
+          "provider": "openai",
+          "title": "Boxy Tote with Flap",
+          "family": "bag",
+          "referenceCount": 1,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 14581,
+            "outcome": "unsupported",
+            "reason": [
+              "No geometry changed. Should I draft the 280 × 200 × 100 mm flap satchel using the photo as color inspiration, or match the open-top tote in the photo?"
+            ]
+          },
+          "evaluation": "user clarification"
+        },
+        {
+          "id": "22",
+          "provider": "openai",
+          "title": "Roll-Top Dry Bag with Folding Closure",
+          "family": "bag",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 71000,
+            "outcome": "unsupported",
+            "reason": [
+              "hardware-clearance: The fasteners have insufficient spacing or clearance from the edge."
+            ]
+          },
+          "evaluation": "missing or invalid hardware evidence"
+        },
+        {
+          "id": "23",
+          "provider": "openai",
+          "title": "Convertible Waist Bag with Divided Compartments",
+          "family": "bag",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 125738,
+            "outcome": "unsupported",
+            "reason": [
+              "unknown-edge: No outlined edge front_zip_line on shell_faces."
+            ]
+          },
+          "evaluation": "seams, placement or physical ownership"
+        },
+        {
+          "id": "24",
+          "provider": "openai",
+          "title": "Pleated Bucket Bag with Base Insert",
+          "family": "bag",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 102735,
+            "outcome": "unsupported",
+            "reason": [
+              "overlay-containment: The overlay stitch outline has to fit entirely inside the host fabric."
+            ]
+          },
+          "evaluation": "seams, placement or physical ownership"
+        },
+        {
+          "id": "25",
+          "provider": "openai",
+          "title": "Floor Cushion with Piped Edge and Handle",
+          "family": "furniture",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 85745,
+            "outcome": "unsupported",
+            "reason": [
+              "measure-axis: Use one finished landmark measure per named envelope axis."
+            ]
+          },
+          "evaluation": "measurement scope or geometric dimension"
+        },
+        {
+          "id": "26",
+          "provider": "openai",
+          "title": "Slipcover for Stool with Skirted Hem",
+          "family": "furniture",
+          "referenceCount": 1,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 69149,
+            "outcome": "unsupported",
+            "reason": [
+              "hardware-evidence: The closure needs physically registered hardware marks on both matching rails."
+            ]
+          },
+          "evaluation": "missing or invalid hardware evidence"
+        },
+        {
+          "id": "27",
+          "provider": "openai",
+          "title": "Tufted Bench Cushion",
+          "family": "furniture",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 56576,
+            "outcome": "unsupported",
+            "reason": [
+              "construction-check: Custom · Physical cut instances match each finished configuration (18 vs 1 assemblies)"
+            ]
+          },
+          "evaluation": "seams, placement or physical ownership"
+        },
+        {
+          "id": "28",
+          "provider": "openai",
+          "title": "Folding Camp Footstool Cover with Pockets",
+          "family": "furniture",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 38805,
+            "outcome": "unsupported",
+            "reason": [
+              "provider-schema: The provider failed to return the required structured tool response."
+            ]
+          },
+          "evaluation": "provider or tool contract"
+        },
+        {
+          "id": "29",
+          "provider": "openai",
+          "title": "Roman Shade with Cord Rings",
+          "family": "furniture",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 42961,
+            "outcome": "unsupported",
+            "reason": [
+              "instance-ownership: Place every physical copy in a finished item. Unassigned: face@0, shade-lining@0."
+            ]
+          },
+          "evaluation": "seams, placement or physical ownership"
+        },
+        {
+          "id": "30",
+          "provider": "openai",
+          "title": "Bean Bag Chair Outer Cover",
+          "family": "furniture",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 15085,
+            "outcome": "unsupported",
+            "reason": [
+              "No cuts drafted; the 1000 mm height and 650 mm width remain locked. A 700 mm round base needs six bottom seams of about 366.5 mm each. If 650 mm is the panel’s widest point, the panels can taper to fit that base. If 650 mm is the bottom seam length, the base needs a diameter of about 1241 mm. Which did you intend?"
+            ]
+          },
+          "evaluation": "user clarification"
+        },
+        {
+          "id": "31",
+          "provider": "openai",
+          "title": "Wire-edged fairy wings with harness straps",
+          "family": "costume",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 117783,
+            "outcome": "unsupported",
+            "reason": [
+              "construction-check: The confirmed width needs a finished landmark measurement at 25.4 mm."
+            ]
+          },
+          "evaluation": "measurement scope or geometric dimension"
+        },
+        {
+          "id": "32",
+          "provider": "openai",
+          "title": "Pirate captain waistcoat, lined",
+          "family": "costume",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 90339,
+            "outcome": "unsupported",
+            "reason": [
+              "construction-check: Custom · Shaped half back, cut on fold copy 1 assigns the same rail twice on shoulder for 45.64 mm."
+            ]
+          },
+          "evaluation": "seams, placement or physical ownership"
+        },
+        {
+          "id": "33",
+          "provider": "openai",
+          "title": "Segmented dragon tail with belt",
+          "family": "costume",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 40691,
+            "outcome": "unsupported",
+            "reason": [
+              "This construction is still unresolved. Your existing project is available to revise."
+            ]
+          },
+          "evaluation": "bounded session unresolved"
+        },
+        {
+          "id": "34",
+          "provider": "openai",
+          "title": "Jester collar with eight points",
+          "family": "costume",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 117066,
+            "outcome": "unsupported",
+            "reason": [
+              "repeated-candidate: Inspect the failed rail and change a physical row before verifying the same candidate again."
+            ]
+          },
+          "evaluation": "seams, placement or physical ownership"
+        },
+        {
+          "id": "35",
+          "provider": "openai",
+          "title": "Knight surcoat with side lacing",
+          "family": "costume",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 78118,
+            "outcome": "unsupported",
+            "reason": [
+              "construction-check: Custom · Matching surcoat front and back copy 1 assigns the same rail twice on lace-right for 247.65 mm."
+            ]
+          },
+          "evaluation": "seams, placement or physical ownership"
+        },
+        {
+          "id": "36",
+          "provider": "openai",
+          "title": "Domed mushroom cap hat",
+          "family": "costume",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 27572,
+            "outcome": "unsupported",
+            "reason": [
+              "Yes. The 1 in (25.4 mm) lock should apply to the finished gill pleat width, not the overall cap width. That leaves the round cap 16 in (406.4 mm) across and 7 in (177.8 mm) high. The checkpoint still locks overall width at 1 in, so no geometry was changed; reassign that lock before drafting."
+            ]
+          },
+          "evaluation": "measurement scope or geometric dimension"
+        },
+        {
+          "id": "37",
+          "provider": "openai",
+          "title": "Lined zip crossbody bag with gusset",
+          "family": "accessory",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 150828,
+            "outcome": "unsupported",
+            "reason": [
+              "seam-length: The walked lengths of strap-fixed-end disagree."
+            ]
+          },
+          "evaluation": "seams, placement or physical ownership"
+        },
+        {
+          "id": "38",
+          "provider": "openai",
+          "title": "Reversible bucket hat",
+          "family": "accessory",
+          "referenceCount": 1,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 171051,
+            "outcome": "unsupported",
+            "reason": [
+              "provider-schema: The provider failed to return the required structured tool response."
+            ]
+          },
+          "evaluation": "provider or tool contract"
+        },
+        {
+          "id": "39",
+          "provider": "openai",
+          "title": "Magnetic envelope clutch",
+          "family": "accessory",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 91973,
+            "outcome": "unsupported",
+            "reason": [
+              "interior-join: An internal mark is not a cut opening. Use an overlay or draft a cut boundary."
+            ]
+          },
+          "evaluation": "seams, placement or physical ownership"
+        },
+        {
+          "id": "40",
+          "provider": "openai",
+          "title": "Fold-over key wallet with card slots",
+          "family": "accessory",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 87769,
+            "outcome": "unsupported",
+            "reason": [
+              "unknown-feature: No operation has ID anchor_insert."
+            ]
+          },
+          "evaluation": "other construction or intake issue"
+        },
+        {
+          "id": "41",
+          "provider": "openai",
+          "title": "Structured zip glasses case",
+          "family": "accessory",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 108860,
+            "outcome": "unsupported",
+            "reason": [
+              "seam-length: The walked lengths of lid-zip-rail1 disagree."
+            ]
+          },
+          "evaluation": "seams, placement or physical ownership"
+        },
+        {
+          "id": "42",
+          "provider": "openai",
+          "title": "Curved-zip belt bag",
+          "family": "accessory",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 96724,
+            "outcome": "unsupported",
+            "reason": [
+              "rim-structure: Match full contours with the same named edges and order, or join distinct intervals explicitly."
+            ]
+          },
+          "evaluation": "seams, placement or physical ownership"
+        },
+        {
+          "id": "43",
+          "provider": "openai",
+          "title": "Lined Roman shade",
+          "family": "home goods",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 112262,
+            "outcome": "unsupported",
+            "reason": [
+              "construction-check: The confirmed height needs a finished landmark measurement at 1219.2 mm."
+            ]
+          },
+          "evaluation": "measurement scope or geometric dimension"
+        },
+        {
+          "id": "44",
+          "provider": "openai",
+          "title": "Piped bolster cushion cover",
+          "family": "home goods",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 83787,
+            "outcome": "unsupported",
+            "reason": [
+              "construction-check: Custom · Bias piping for 3/16 in cord — cut two copy 1 assigns the same rail twice on rail for 558.58 mm."
+            ]
+          },
+          "evaluation": "seams, placement or physical ownership"
+        },
+        {
+          "id": "45",
+          "provider": "openai",
+          "title": "Quilted table runner with mitered ends",
+          "family": "home goods",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 111168,
+            "outcome": "unsupported",
+            "reason": [
+              "repeated-candidate: Inspect the failed rail and change a physical row before verifying the same candidate again."
+            ]
+          },
+          "evaluation": "seams, placement or physical ownership"
+        }
+      ]
+    },
+    {
+      "id": "kernel-compiled-anthropic-check",
+      "purpose": "Anthropic transport check on the later tool contract",
+      "provider": "anthropic",
+      "runConcluded": true,
+      "selected": 1,
+      "attempted": 1,
+      "charged": 0,
+      "held": 2015000,
+      "limitMicroUsd": 3000000,
+      "providerReceipts": 0,
+      "firstDraftsClearingExportSafety": 0,
+      "firstAndRevisionClearingDraftChecks": 0,
+      "attachedReferenceSessions": 0,
+      "initialMedianMs": 655,
+      "primaryOutcomes": {
+        "provider workspace": 1
+      },
+      "cases": [
+        {
+          "id": "47",
+          "provider": "anthropic",
+          "title": "Mitered linen napkin set",
+          "family": "home goods",
+          "referenceCount": 0,
+          "initial": {
+            "status": 503,
+            "elapsedMs": 655,
+            "outcome": "error",
+            "reason": "The Anthropic key needs a workspace. The owner can configure ANTHROPIC_WORKSPACE_ID in the Worker."
+          },
+          "evaluation": "provider workspace"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1674 @@
+{
+  "date": "2026-12-03",
+  "evidenceSource": "local deterministic figures, real cutting exports and test-account browser sessions",
+  "campaign": {
+    "briefCount": 50,
+    "independentSizeRuns": 68,
+    "counts": {
+      "passed": 50
+    },
+    "sourceTreeSha256s": [
+      "64c7ff216128402bc2a31102588d3cb99b3d275bf25fb2893ba6899d16902730"
+    ]
+  },
+  "sweep": {
+    "attempts": 2640,
+    "passed": 2640,
+    "failed": 0,
+    "repeatMismatches": 0
+  },
+  "prints": {
+    "KERNEL-A": {
+      "a0": {
+        "passed": true,
+        "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+        "pageCount": 1,
+        "calibration": [
+          {
+            "targetMm": 100,
+            "widthMm": 100,
+            "heightMm": 100,
+            "passed": true
+          },
+          {
+            "targetMm": 101.6,
+            "widthMm": 101.592,
+            "heightMm": 101.593,
+            "passed": true
+          }
+        ],
+        "pieces": [
+          {
+            "pieceKey": "panel",
+            "name": "Curved main panel",
+            "passed": true,
+            "widthMm": 256.377,
+            "heightMm": 174.781,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 256.376,
+            "expectedHeightMm": 174.781,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 256.875,
+            "rasterInkHeightMm": 175.25,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 256.375,
+            "rasterCenterlineHeightMm": 174.75,
+            "rasterMaxErrorMm": 0.031
+          },
+          {
+            "pieceKey": "insert",
+            "name": "Open patch pocket",
+            "passed": true,
+            "widthMm": 120,
+            "heightMm": 76.001,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 120,
+            "expectedHeightMm": 76,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 120.5,
+            "rasterInkHeightMm": 76.5,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 120,
+            "rasterCenterlineHeightMm": 76,
+            "rasterMaxErrorMm": 0.001
+          }
+        ],
+        "issues": [],
+        "evidenceHash": "40693734ca4f14f18bee3aa5a707b126202986a1490ae4f1994d1fa4156f35db"
+      },
+      "a4": {
+        "passed": true,
+        "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+        "pageCount": 6,
+        "calibration": [
+          {
+            "targetMm": 100,
+            "widthMm": 100,
+            "heightMm": 100,
+            "passed": true
+          },
+          {
+            "targetMm": 101.6,
+            "widthMm": 101.592,
+            "heightMm": 101.598,
+            "passed": true
+          }
+        ],
+        "pieces": [
+          {
+            "pieceKey": "panel",
+            "name": "Curved main panel",
+            "passed": true,
+            "widthMm": 256.376,
+            "heightMm": 174.781,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 256.376,
+            "expectedHeightMm": 174.781,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A1",
+              "A2",
+              "B1",
+              "B2"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 256.875,
+            "rasterInkHeightMm": 175.25,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 256.375,
+            "rasterCenterlineHeightMm": 174.75,
+            "rasterMaxErrorMm": 0.031
+          },
+          {
+            "pieceKey": "insert",
+            "name": "Open patch pocket",
+            "passed": true,
+            "widthMm": 120,
+            "heightMm": 76.001,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 120,
+            "expectedHeightMm": 76,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A2",
+              "A3"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 120.5,
+            "rasterInkHeightMm": 76.5,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 120,
+            "rasterCenterlineHeightMm": 76,
+            "rasterMaxErrorMm": 0.001
+          }
+        ],
+        "issues": [],
+        "evidenceHash": "4753d18ebd187fb4e41ead6fa5db627c1974a1e209cd54ba225be9148370e04a"
+      },
+      "letter": {
+        "passed": true,
+        "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+        "pageCount": 6,
+        "calibration": [
+          {
+            "targetMm": 100,
+            "widthMm": 100,
+            "heightMm": 99.995,
+            "passed": true
+          },
+          {
+            "targetMm": 101.6,
+            "widthMm": 101.592,
+            "heightMm": 101.594,
+            "passed": true
+          }
+        ],
+        "pieces": [
+          {
+            "pieceKey": "panel",
+            "name": "Curved main panel",
+            "passed": true,
+            "widthMm": 256.376,
+            "heightMm": 174.781,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 256.376,
+            "expectedHeightMm": 174.781,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A1",
+              "A2",
+              "B1",
+              "B2"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 256.9,
+            "rasterInkHeightMm": 175.275,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 256.4,
+            "rasterCenterlineHeightMm": 174.775,
+            "rasterMaxErrorMm": 0.024
+          },
+          {
+            "pieceKey": "insert",
+            "name": "Open patch pocket",
+            "passed": true,
+            "widthMm": 120,
+            "heightMm": 76.001,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 120,
+            "expectedHeightMm": 76,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A2",
+              "A3"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 120.525,
+            "rasterInkHeightMm": 76.5,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 120.025,
+            "rasterCenterlineHeightMm": 76,
+            "rasterMaxErrorMm": 0.025
+          }
+        ],
+        "issues": [],
+        "evidenceHash": "273cd27cc4adcb8ad431b59adf4581d21b8f5deaca542e04ecd6942699b87e29"
+      }
+    },
+    "KERNEL-B": {
+      "a0": {
+        "passed": true,
+        "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+        "pageCount": 1,
+        "calibration": [
+          {
+            "targetMm": 100,
+            "widthMm": 100,
+            "heightMm": 100,
+            "passed": true
+          },
+          {
+            "targetMm": 101.6,
+            "widthMm": 101.592,
+            "heightMm": 101.593,
+            "passed": true
+          }
+        ],
+        "pieces": [
+          {
+            "pieceKey": "panel",
+            "name": "Curved main panel",
+            "passed": true,
+            "widthMm": 256.377,
+            "heightMm": 197.264,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 256.376,
+            "expectedHeightMm": 197.264,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 256.875,
+            "rasterInkHeightMm": 197.75,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 256.375,
+            "rasterCenterlineHeightMm": 197.25,
+            "rasterMaxErrorMm": 0.014
+          },
+          {
+            "pieceKey": "insert",
+            "name": "Open patch pocket",
+            "passed": true,
+            "widthMm": 120,
+            "heightMm": 76.001,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 120,
+            "expectedHeightMm": 76,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 120.5,
+            "rasterInkHeightMm": 76.5,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 120,
+            "rasterCenterlineHeightMm": 76,
+            "rasterMaxErrorMm": 0.001
+          }
+        ],
+        "issues": [],
+        "evidenceHash": "04d4878f5184ed63e00589144226974e80a38dc26d50d74a1c7c98f077e765af"
+      },
+      "a4": {
+        "passed": true,
+        "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+        "pageCount": 6,
+        "calibration": [
+          {
+            "targetMm": 100,
+            "widthMm": 100,
+            "heightMm": 100,
+            "passed": true
+          },
+          {
+            "targetMm": 101.6,
+            "widthMm": 101.592,
+            "heightMm": 101.598,
+            "passed": true
+          }
+        ],
+        "pieces": [
+          {
+            "pieceKey": "panel",
+            "name": "Curved main panel",
+            "passed": true,
+            "widthMm": 256.376,
+            "heightMm": 197.264,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 256.376,
+            "expectedHeightMm": 197.264,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A1",
+              "A2",
+              "B1",
+              "B2"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 256.875,
+            "rasterInkHeightMm": 197.75,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 256.375,
+            "rasterCenterlineHeightMm": 197.25,
+            "rasterMaxErrorMm": 0.014
+          },
+          {
+            "pieceKey": "insert",
+            "name": "Open patch pocket",
+            "passed": true,
+            "widthMm": 120,
+            "heightMm": 76.001,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 120,
+            "expectedHeightMm": 76,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A2",
+              "A3"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 120.5,
+            "rasterInkHeightMm": 76.5,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 120,
+            "rasterCenterlineHeightMm": 76,
+            "rasterMaxErrorMm": 0.001
+          }
+        ],
+        "issues": [],
+        "evidenceHash": "280116c966fe2dfb95f97da38ab0230c81081871e6f495f3c7701a067a93aa93"
+      },
+      "letter": {
+        "passed": true,
+        "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+        "pageCount": 6,
+        "calibration": [
+          {
+            "targetMm": 100,
+            "widthMm": 100,
+            "heightMm": 99.995,
+            "passed": true
+          },
+          {
+            "targetMm": 101.6,
+            "widthMm": 101.592,
+            "heightMm": 101.594,
+            "passed": true
+          }
+        ],
+        "pieces": [
+          {
+            "pieceKey": "panel",
+            "name": "Curved main panel",
+            "passed": true,
+            "widthMm": 256.376,
+            "heightMm": 197.264,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 256.376,
+            "expectedHeightMm": 197.264,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A1",
+              "A2",
+              "B1",
+              "B2"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 256.9,
+            "rasterInkHeightMm": 197.775,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 256.4,
+            "rasterCenterlineHeightMm": 197.275,
+            "rasterMaxErrorMm": 0.024
+          },
+          {
+            "pieceKey": "insert",
+            "name": "Open patch pocket",
+            "passed": true,
+            "widthMm": 120,
+            "heightMm": 76.001,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 120,
+            "expectedHeightMm": 76,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A2",
+              "A3"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 120.525,
+            "rasterInkHeightMm": 76.5,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 120.025,
+            "rasterCenterlineHeightMm": 76,
+            "rasterMaxErrorMm": 0.025
+          }
+        ],
+        "issues": [],
+        "evidenceHash": "20e750b9d7a6f57bb2ec48fc756ca3948bbe0b2c0545d93fee1f281ebc8d03b7"
+      }
+    },
+    "KERNEL-C": {
+      "a0": {
+        "passed": true,
+        "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+        "pageCount": 1,
+        "calibration": [
+          {
+            "targetMm": 100,
+            "widthMm": 100,
+            "heightMm": 100,
+            "passed": true
+          },
+          {
+            "targetMm": 101.6,
+            "widthMm": 101.592,
+            "heightMm": 101.593,
+            "passed": true
+          }
+        ],
+        "pieces": [
+          {
+            "pieceKey": "frontFace",
+            "name": "Rounded front",
+            "passed": true,
+            "widthMm": 236,
+            "heightMm": 166,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 236,
+            "expectedHeightMm": 166,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 236.5,
+            "rasterInkHeightMm": 166.5,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 236,
+            "rasterCenterlineHeightMm": 166,
+            "rasterMaxErrorMm": 0
+          },
+          {
+            "pieceKey": "backFace",
+            "name": "Rounded back",
+            "passed": true,
+            "widthMm": 236,
+            "heightMm": 166,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 236,
+            "expectedHeightMm": 166,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 236.5,
+            "rasterInkHeightMm": 166.5,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 236,
+            "rasterCenterlineHeightMm": 166,
+            "rasterMaxErrorMm": 0
+          },
+          {
+            "pieceKey": "side",
+            "name": "Curved sidewall",
+            "passed": true,
+            "widthMm": 721.665,
+            "heightMm": 71,
+            "maxErrorMm": 0.001,
+            "expectedWidthMm": 721.664,
+            "expectedHeightMm": 71,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 722.125,
+            "rasterInkHeightMm": 71.5,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 721.625,
+            "rasterCenterlineHeightMm": 71,
+            "rasterMaxErrorMm": 0.039
+          },
+          {
+            "pieceKey": "windowFace",
+            "name": "Zipper facing",
+            "passed": true,
+            "widthMm": 154,
+            "heightMm": 105,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 154,
+            "expectedHeightMm": 105,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 154.5,
+            "rasterInkHeightMm": 105.5,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 154,
+            "rasterCenterlineHeightMm": 105,
+            "rasterMaxErrorMm": 0
+          },
+          {
+            "pieceKey": "pocketBack",
+            "name": "Pocket backing",
+            "passed": true,
+            "widthMm": 154,
+            "heightMm": 105,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 154,
+            "expectedHeightMm": 105,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 154.5,
+            "rasterInkHeightMm": 105.5,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 154,
+            "rasterCenterlineHeightMm": 105,
+            "rasterMaxErrorMm": 0
+          }
+        ],
+        "issues": [],
+        "evidenceHash": "ebc925d491108be2263a30bd883604158f1a72c68dbee6271a60716c45569844"
+      },
+      "a4": {
+        "passed": true,
+        "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+        "pageCount": 9,
+        "calibration": [
+          {
+            "targetMm": 100,
+            "widthMm": 100,
+            "heightMm": 100,
+            "passed": true
+          },
+          {
+            "targetMm": 101.6,
+            "widthMm": 101.592,
+            "heightMm": 101.598,
+            "passed": true
+          }
+        ],
+        "pieces": [
+          {
+            "pieceKey": "frontFace",
+            "name": "Rounded front",
+            "passed": true,
+            "widthMm": 236,
+            "heightMm": 166,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 236,
+            "expectedHeightMm": 166,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A1",
+              "A2",
+              "B1",
+              "B2"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 236.5,
+            "rasterInkHeightMm": 166.5,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 236,
+            "rasterCenterlineHeightMm": 166,
+            "rasterMaxErrorMm": 0
+          },
+          {
+            "pieceKey": "backFace",
+            "name": "Rounded back",
+            "passed": true,
+            "widthMm": 236,
+            "heightMm": 166,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 236,
+            "expectedHeightMm": 166,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A2",
+              "A3",
+              "B2",
+              "B3"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 236.5,
+            "rasterInkHeightMm": 166.5,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 236,
+            "rasterCenterlineHeightMm": 166,
+            "rasterMaxErrorMm": 0
+          },
+          {
+            "pieceKey": "side",
+            "name": "Curved sidewall",
+            "passed": true,
+            "widthMm": 721.664,
+            "heightMm": 71,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 721.664,
+            "expectedHeightMm": 71,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "B1",
+              "B2",
+              "B3",
+              "B4",
+              "B5"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 722.125,
+            "rasterInkHeightMm": 71.5,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 721.625,
+            "rasterCenterlineHeightMm": 71,
+            "rasterMaxErrorMm": 0.039
+          },
+          {
+            "pieceKey": "windowFace",
+            "name": "Zipper facing",
+            "passed": true,
+            "widthMm": 154,
+            "heightMm": 105,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 154,
+            "expectedHeightMm": 105,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "B1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 154.5,
+            "rasterInkHeightMm": 105.5,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 154,
+            "rasterCenterlineHeightMm": 105,
+            "rasterMaxErrorMm": 0
+          },
+          {
+            "pieceKey": "pocketBack",
+            "name": "Pocket backing",
+            "passed": true,
+            "widthMm": 154,
+            "heightMm": 105,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 154,
+            "expectedHeightMm": 105,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "B2"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 154.5,
+            "rasterInkHeightMm": 105.5,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 154,
+            "rasterCenterlineHeightMm": 105,
+            "rasterMaxErrorMm": 0
+          }
+        ],
+        "issues": [],
+        "evidenceHash": "075c28bc23825beb78d9bd645a80fedda4cf679bff110f7400d57f31e9ceadfd"
+      },
+      "letter": {
+        "passed": true,
+        "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+        "pageCount": 10,
+        "calibration": [
+          {
+            "targetMm": 100,
+            "widthMm": 100,
+            "heightMm": 99.995,
+            "passed": true
+          },
+          {
+            "targetMm": 101.6,
+            "widthMm": 101.592,
+            "heightMm": 101.594,
+            "passed": true
+          }
+        ],
+        "pieces": [
+          {
+            "pieceKey": "frontFace",
+            "name": "Rounded front",
+            "passed": true,
+            "widthMm": 236,
+            "heightMm": 166,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 236,
+            "expectedHeightMm": 166,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A1",
+              "A2",
+              "B1",
+              "B2"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 236.525,
+            "rasterInkHeightMm": 166.525,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 236.025,
+            "rasterCenterlineHeightMm": 166.025,
+            "rasterMaxErrorMm": 0.025
+          },
+          {
+            "pieceKey": "backFace",
+            "name": "Rounded back",
+            "passed": true,
+            "widthMm": 236,
+            "heightMm": 166,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 236,
+            "expectedHeightMm": 166,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A2",
+              "A3",
+              "B2",
+              "B3"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 236.525,
+            "rasterInkHeightMm": 166.525,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 236.025,
+            "rasterCenterlineHeightMm": 166.025,
+            "rasterMaxErrorMm": 0.025
+          },
+          {
+            "pieceKey": "side",
+            "name": "Curved sidewall",
+            "passed": true,
+            "widthMm": 721.664,
+            "heightMm": 71,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 721.664,
+            "expectedHeightMm": 71,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "B1",
+              "B2",
+              "B3",
+              "B4"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 722.2,
+            "rasterInkHeightMm": 71.5,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 721.7,
+            "rasterCenterlineHeightMm": 71,
+            "rasterMaxErrorMm": 0.036
+          },
+          {
+            "pieceKey": "windowFace",
+            "name": "Zipper facing",
+            "passed": true,
+            "widthMm": 154,
+            "heightMm": 105,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 154,
+            "expectedHeightMm": 105,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "B1",
+              "C1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 154.5,
+            "rasterInkHeightMm": 105.525,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 154,
+            "rasterCenterlineHeightMm": 105.025,
+            "rasterMaxErrorMm": 0.025
+          },
+          {
+            "pieceKey": "pocketBack",
+            "name": "Pocket backing",
+            "passed": true,
+            "widthMm": 154,
+            "heightMm": 105,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 154,
+            "expectedHeightMm": 105,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "B2",
+              "C2"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 154.5,
+            "rasterInkHeightMm": 105.525,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 154,
+            "rasterCenterlineHeightMm": 105.025,
+            "rasterMaxErrorMm": 0.025
+          }
+        ],
+        "issues": [],
+        "evidenceHash": "b4c58e7874f7cc743a9ce1cec1bd56ce3e8ad1cb63359d3d301bbdd811871efc"
+      }
+    },
+    "KERNEL-D": {
+      "a0": {
+        "passed": true,
+        "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+        "pageCount": 1,
+        "calibration": [
+          {
+            "targetMm": 100,
+            "widthMm": 100,
+            "heightMm": 100,
+            "passed": true
+          },
+          {
+            "targetMm": 101.6,
+            "widthMm": 101.592,
+            "heightMm": 101.593,
+            "passed": true
+          }
+        ],
+        "pieces": [
+          {
+            "pieceKey": "gore0",
+            "name": "Gore 1",
+            "passed": true,
+            "widthMm": 67.296,
+            "heightMm": 173.745,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 67.296,
+            "expectedHeightMm": 173.745,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 67.75,
+            "rasterInkHeightMm": 174.25,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 67.25,
+            "rasterCenterlineHeightMm": 173.75,
+            "rasterMaxErrorMm": 0.046
+          },
+          {
+            "pieceKey": "gore1",
+            "name": "Gore 2",
+            "passed": true,
+            "widthMm": 68.904,
+            "heightMm": 172.566,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 68.904,
+            "expectedHeightMm": 172.566,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 69.375,
+            "rasterInkHeightMm": 173,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 68.875,
+            "rasterCenterlineHeightMm": 172.5,
+            "rasterMaxErrorMm": 0.066
+          },
+          {
+            "pieceKey": "gore2",
+            "name": "Gore 3",
+            "passed": true,
+            "widthMm": 78.797,
+            "heightMm": 173.197,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 78.797,
+            "expectedHeightMm": 173.197,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 79.25,
+            "rasterInkHeightMm": 173.75,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 78.75,
+            "rasterCenterlineHeightMm": 173.25,
+            "rasterMaxErrorMm": 0.053
+          },
+          {
+            "pieceKey": "gore3",
+            "name": "Gore 4",
+            "passed": true,
+            "widthMm": 80.875,
+            "heightMm": 179.55,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 80.875,
+            "expectedHeightMm": 179.55,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 81.375,
+            "rasterInkHeightMm": 180,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 80.875,
+            "rasterCenterlineHeightMm": 179.5,
+            "rasterMaxErrorMm": 0.05
+          },
+          {
+            "pieceKey": "gore4",
+            "name": "Gore 5",
+            "passed": true,
+            "widthMm": 66.844,
+            "heightMm": 183.423,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 66.844,
+            "expectedHeightMm": 183.423,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 67.375,
+            "rasterInkHeightMm": 184,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 66.875,
+            "rasterCenterlineHeightMm": 183.5,
+            "rasterMaxErrorMm": 0.077
+          },
+          {
+            "pieceKey": "gore5",
+            "name": "Gore 6",
+            "passed": true,
+            "widthMm": 73.653,
+            "heightMm": 177.184,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 73.653,
+            "expectedHeightMm": 177.184,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 74.125,
+            "rasterInkHeightMm": 177.75,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 73.625,
+            "rasterCenterlineHeightMm": 177.25,
+            "rasterMaxErrorMm": 0.066
+          },
+          {
+            "pieceKey": "gore6",
+            "name": "Gore 7",
+            "passed": true,
+            "widthMm": 71.751,
+            "heightMm": 175.359,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 71.751,
+            "expectedHeightMm": 175.359,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 72.25,
+            "rasterInkHeightMm": 175.75,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 71.75,
+            "rasterCenterlineHeightMm": 175.25,
+            "rasterMaxErrorMm": 0.109
+          },
+          {
+            "pieceKey": "gore7",
+            "name": "Gore 8",
+            "passed": true,
+            "widthMm": 66.766,
+            "heightMm": 175.653,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 66.766,
+            "expectedHeightMm": 175.653,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 67.25,
+            "rasterInkHeightMm": 176.25,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 66.75,
+            "rasterCenterlineHeightMm": 175.75,
+            "rasterMaxErrorMm": 0.097
+          },
+          {
+            "pieceKey": "baseCap",
+            "name": "Lower cap",
+            "passed": true,
+            "widthMm": 149.005,
+            "heightMm": 100.563,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 149.005,
+            "expectedHeightMm": 100.563,
+            "maxOutlineDistanceMm": 0.124,
+            "tiles": [
+              "A1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 149.375,
+            "rasterInkHeightMm": 101,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 148.875,
+            "rasterCenterlineHeightMm": 100.5,
+            "rasterMaxErrorMm": 0.13
+          },
+          {
+            "pieceKey": "endCap",
+            "name": "Upper cap",
+            "passed": true,
+            "widthMm": 90.278,
+            "heightMm": 70.754,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 90.278,
+            "expectedHeightMm": 70.754,
+            "maxOutlineDistanceMm": 0.124,
+            "tiles": [
+              "A1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 90.75,
+            "rasterInkHeightMm": 71.25,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 90.25,
+            "rasterCenterlineHeightMm": 70.75,
+            "rasterMaxErrorMm": 0.028
+          }
+        ],
+        "issues": [],
+        "evidenceHash": "5e1721454f6f58405e4a0583d311093d0824f03709608884b13113d5c6fd35f1"
+      },
+      "a4": {
+        "passed": true,
+        "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+        "pageCount": 10,
+        "calibration": [
+          {
+            "targetMm": 100,
+            "widthMm": 100,
+            "heightMm": 100,
+            "passed": true
+          },
+          {
+            "targetMm": 101.6,
+            "widthMm": 101.592,
+            "heightMm": 101.598,
+            "passed": true
+          }
+        ],
+        "pieces": [
+          {
+            "pieceKey": "gore0",
+            "name": "Gore 1",
+            "passed": true,
+            "widthMm": 67.296,
+            "heightMm": 173.745,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 67.296,
+            "expectedHeightMm": 173.745,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "B2",
+              "C2"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 67.75,
+            "rasterInkHeightMm": 174.25,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 67.25,
+            "rasterCenterlineHeightMm": 173.75,
+            "rasterMaxErrorMm": 0.046
+          },
+          {
+            "pieceKey": "gore1",
+            "name": "Gore 2",
+            "passed": true,
+            "widthMm": 68.904,
+            "heightMm": 172.566,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 68.904,
+            "expectedHeightMm": 172.566,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "B1",
+              "C1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 69.375,
+            "rasterInkHeightMm": 173,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 68.875,
+            "rasterCenterlineHeightMm": 172.5,
+            "rasterMaxErrorMm": 0.066
+          },
+          {
+            "pieceKey": "gore2",
+            "name": "Gore 3",
+            "passed": true,
+            "widthMm": 78.797,
+            "heightMm": 173.197,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 78.797,
+            "expectedHeightMm": 173.197,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A2",
+              "A3",
+              "B2"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 79.25,
+            "rasterInkHeightMm": 173.75,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 78.75,
+            "rasterCenterlineHeightMm": 173.25,
+            "rasterMaxErrorMm": 0.053
+          },
+          {
+            "pieceKey": "gore3",
+            "name": "Gore 4",
+            "passed": true,
+            "widthMm": 80.875,
+            "heightMm": 179.55,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 80.875,
+            "expectedHeightMm": 179.55,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A2",
+              "B2"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 81.375,
+            "rasterInkHeightMm": 180,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 80.875,
+            "rasterCenterlineHeightMm": 179.5,
+            "rasterMaxErrorMm": 0.05
+          },
+          {
+            "pieceKey": "gore4",
+            "name": "Gore 5",
+            "passed": true,
+            "widthMm": 66.844,
+            "heightMm": 183.423,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 66.844,
+            "expectedHeightMm": 183.423,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "B1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 67.375,
+            "rasterInkHeightMm": 184,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 66.875,
+            "rasterCenterlineHeightMm": 183.5,
+            "rasterMaxErrorMm": 0.077
+          },
+          {
+            "pieceKey": "gore5",
+            "name": "Gore 6",
+            "passed": true,
+            "widthMm": 73.653,
+            "heightMm": 177.184,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 73.653,
+            "expectedHeightMm": 177.184,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A1",
+              "B1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 74.125,
+            "rasterInkHeightMm": 177.75,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 73.625,
+            "rasterCenterlineHeightMm": 177.25,
+            "rasterMaxErrorMm": 0.066
+          },
+          {
+            "pieceKey": "gore6",
+            "name": "Gore 7",
+            "passed": true,
+            "widthMm": 71.751,
+            "heightMm": 175.359,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 71.751,
+            "expectedHeightMm": 175.359,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "B2"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 72.25,
+            "rasterInkHeightMm": 175.75,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 71.75,
+            "rasterCenterlineHeightMm": 175.25,
+            "rasterMaxErrorMm": 0.109
+          },
+          {
+            "pieceKey": "gore7",
+            "name": "Gore 8",
+            "passed": true,
+            "widthMm": 66.767,
+            "heightMm": 175.653,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 66.766,
+            "expectedHeightMm": 175.653,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "B2"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 67.25,
+            "rasterInkHeightMm": 176.25,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 66.75,
+            "rasterCenterlineHeightMm": 175.75,
+            "rasterMaxErrorMm": 0.097
+          },
+          {
+            "pieceKey": "baseCap",
+            "name": "Lower cap",
+            "passed": true,
+            "widthMm": 149.005,
+            "heightMm": 100.563,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 149.005,
+            "expectedHeightMm": 100.563,
+            "maxOutlineDistanceMm": 0.124,
+            "tiles": [
+              "A1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 149.375,
+            "rasterInkHeightMm": 101,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 148.875,
+            "rasterCenterlineHeightMm": 100.5,
+            "rasterMaxErrorMm": 0.13
+          },
+          {
+            "pieceKey": "endCap",
+            "name": "Upper cap",
+            "passed": true,
+            "widthMm": 90.278,
+            "heightMm": 70.754,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 90.278,
+            "expectedHeightMm": 70.754,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "C1",
+              "C2"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 90.75,
+            "rasterInkHeightMm": 71.25,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 90.25,
+            "rasterCenterlineHeightMm": 70.75,
+            "rasterMaxErrorMm": 0.028
+          }
+        ],
+        "issues": [],
+        "evidenceHash": "03bf69c2de490306ca050b80a5e23bacabc484a84f9a54c942c04e3937df7676"
+      },
+      "letter": {
+        "passed": true,
+        "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+        "pageCount": 9,
+        "calibration": [
+          {
+            "targetMm": 100,
+            "widthMm": 100,
+            "heightMm": 99.995,
+            "passed": true
+          },
+          {
+            "targetMm": 101.6,
+            "widthMm": 101.592,
+            "heightMm": 101.594,
+            "passed": true
+          }
+        ],
+        "pieces": [
+          {
+            "pieceKey": "gore0",
+            "name": "Gore 1",
+            "passed": true,
+            "widthMm": 67.296,
+            "heightMm": 173.745,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 67.296,
+            "expectedHeightMm": 173.745,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "C2"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 67.75,
+            "rasterInkHeightMm": 174.25,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 67.25,
+            "rasterCenterlineHeightMm": 173.75,
+            "rasterMaxErrorMm": 0.046
+          },
+          {
+            "pieceKey": "gore1",
+            "name": "Gore 2",
+            "passed": true,
+            "widthMm": 68.904,
+            "heightMm": 172.566,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 68.904,
+            "expectedHeightMm": 172.566,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "B1",
+              "C1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 69.375,
+            "rasterInkHeightMm": 173.025,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 68.875,
+            "rasterCenterlineHeightMm": 172.525,
+            "rasterMaxErrorMm": 0.041
+          },
+          {
+            "pieceKey": "gore2",
+            "name": "Gore 3",
+            "passed": true,
+            "widthMm": 78.797,
+            "heightMm": 173.197,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 78.797,
+            "expectedHeightMm": 173.197,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A2",
+              "B2"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 79.25,
+            "rasterInkHeightMm": 173.65,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 78.75,
+            "rasterCenterlineHeightMm": 173.15,
+            "rasterMaxErrorMm": 0.047
+          },
+          {
+            "pieceKey": "gore3",
+            "name": "Gore 4",
+            "passed": true,
+            "widthMm": 80.875,
+            "heightMm": 179.55,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 80.875,
+            "expectedHeightMm": 179.55,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A2",
+              "B1",
+              "B2"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 81.4,
+            "rasterInkHeightMm": 180.025,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 80.9,
+            "rasterCenterlineHeightMm": 179.525,
+            "rasterMaxErrorMm": 0.025
+          },
+          {
+            "pieceKey": "gore4",
+            "name": "Gore 5",
+            "passed": true,
+            "widthMm": 66.844,
+            "heightMm": 183.423,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 66.844,
+            "expectedHeightMm": 183.423,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "B1",
+              "C1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 67.375,
+            "rasterInkHeightMm": 183.9,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 66.875,
+            "rasterCenterlineHeightMm": 183.4,
+            "rasterMaxErrorMm": 0.031
+          },
+          {
+            "pieceKey": "gore5",
+            "name": "Gore 6",
+            "passed": true,
+            "widthMm": 73.653,
+            "heightMm": 177.184,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 73.653,
+            "expectedHeightMm": 177.184,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "B1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 74.125,
+            "rasterInkHeightMm": 177.75,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 73.625,
+            "rasterCenterlineHeightMm": 177.25,
+            "rasterMaxErrorMm": 0.066
+          },
+          {
+            "pieceKey": "gore6",
+            "name": "Gore 7",
+            "passed": true,
+            "widthMm": 71.751,
+            "heightMm": 175.359,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 71.751,
+            "expectedHeightMm": 175.359,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "B2",
+              "C2"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 72.25,
+            "rasterInkHeightMm": 175.9,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 71.75,
+            "rasterCenterlineHeightMm": 175.4,
+            "rasterMaxErrorMm": 0.041
+          },
+          {
+            "pieceKey": "gore7",
+            "name": "Gore 8",
+            "passed": true,
+            "widthMm": 66.766,
+            "heightMm": 175.653,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 66.766,
+            "expectedHeightMm": 175.653,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "B2",
+              "C2"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 67.25,
+            "rasterInkHeightMm": 176.15,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 66.75,
+            "rasterCenterlineHeightMm": 175.65,
+            "rasterMaxErrorMm": 0.016
+          },
+          {
+            "pieceKey": "baseCap",
+            "name": "Lower cap",
+            "passed": true,
+            "widthMm": 149.005,
+            "heightMm": 100.563,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 149.005,
+            "expectedHeightMm": 100.563,
+            "maxOutlineDistanceMm": 0.124,
+            "tiles": [
+              "A1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 149.375,
+            "rasterInkHeightMm": 101,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 148.875,
+            "rasterCenterlineHeightMm": 100.5,
+            "rasterMaxErrorMm": 0.13
+          },
+          {
+            "pieceKey": "endCap",
+            "name": "Upper cap",
+            "passed": true,
+            "widthMm": 90.278,
+            "heightMm": 70.754,
+            "maxErrorMm": 0,
+            "expectedWidthMm": 90.278,
+            "expectedHeightMm": 70.754,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "C1",
+              "C2"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 90.65,
+            "rasterInkHeightMm": 71.125,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 90.15,
+            "rasterCenterlineHeightMm": 70.625,
+            "rasterMaxErrorMm": 0.129
+          }
+        ],
+        "issues": [],
+        "evidenceHash": "40adeaa61177f84f380be2cf56a67747b1436615c354b74eccfab68c7c04624f"
+      }
+    }
+  },
+  "browser": [
+    {
+      "case": "KERNEL-A",
+      "viewport": 1440,
+      "theme": "light",
+      "browser": "chromium",
+      "signInFixture": true,
+      "interactiveWebgl": false,
+      "a4Pages": 6,
+      "reopenedSameSvg": true
+    },
+    {
+      "case": "KERNEL-B",
+      "viewport": 390,
+      "theme": "dark",
+      "browser": "chromium",
+      "signInFixture": true,
+      "interactiveWebgl": false,
+      "a4Pages": 6,
+      "reopenedSameSvg": false
+    },
+    {
+      "case": "KERNEL-A",
+      "viewport": 390,
+      "theme": "light",
+      "browser": "firefox",
+      "signInFixture": true,
+      "interactiveWebgl": false,
+      "a4Pages": 6,
+      "reopenedSameSvg": false
+    },
+    {
+      "case": "KERNEL-C",
+      "viewport": 1440,
+      "theme": "dark",
+      "browser": "chromium",
+      "signInFixture": true,
+      "interactiveWebgl": true,
+      "a4Pages": 9,
+      "reopenedSameSvg": true
+    },
+    {
+      "case": "KERNEL-D",
+      "viewport": 390,
+      "theme": "light",
+      "browser": "chromium",
+      "signInFixture": true,
+      "interactiveWebgl": true,
+      "a4Pages": 10,
+      "reopenedSameSvg": false
+    }
+  ],
+  "assetSha256": {
+    "asymmetric-loft-a0.pdf": "bf527aab6436dd9e0733636c2e1cd73e6e28ee8ecdc72f4fb4d8ac7faac0b5df",
+    "asymmetric-loft-assembly.png": "d5d393ead4f9abab26d5b20eeaa94a0277d6749bf3d650045124838e3c2304dd",
+    "asymmetric-loft-export.png": "b85d273c59b0b887e8c13c33d7a343f4080f704808c3e97e6ca7ed5378a4f945",
+    "asymmetric-loft.svg": "2db9d28308123791527580907917a7c83e795014102f8176252b3e9c96d892ff",
+    "curved-shell-a0.pdf": "a0c0318b8d28a5dd97a819127d7688c03f781b14d11e5d3d41582d6740e469a5",
+    "curved-shell-assembly.png": "68cada5e3d46123a06426f3e8163ed8304a6427bdf31d6f5332b30873713d721",
+    "curved-shell-export.png": "1ccae96cfa4cdd24290fb593fc06c8df884d8aa4a55883f812b9479cf485c39e",
+    "curved-shell.svg": "d814ef8e9a525246ae93b0e8543abb43f6b87ee406b49059828f2b8962475ea2"
+  }
+}
