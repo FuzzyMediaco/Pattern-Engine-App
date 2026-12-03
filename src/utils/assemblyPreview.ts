@@ -7,6 +7,7 @@ import {catalogAssembly} from './catalogAssembly';
 import { garmentAssembly } from './garmentAssembly';
 import {isRelaxedPose,type GarmentPoseInput} from './garmentPose';
 import { componentAssembly } from './componentAssembly';
+import {cadAssembly,cadColor} from './cadAssembly';
 import { flatSewnForm } from './flatSewnForms';
 import { sewnDetails, sewnForm, fabricInstanceScale, type FabricPose } from './sewnForms';
 import type { PatternPiece, UniversalPatternBundle } from '../types/pattern';
@@ -219,7 +220,7 @@ export function buildAssemblyPiece(pattern: UniversalPatternBundle, piece: Patte
   instances: FabricPose[];
   scale: THREE.Vector3;
 } {
-  const sewn = blazerAssembly(pattern, piece, unit, pose) ?? garmentAssembly(pattern, piece, unit, pose) ?? catalogAssembly(pattern,piece,unit) ?? componentAssembly(pattern, piece, unit) ?? sewnForm(pattern, piece, unit) ?? flatSewnForm(pattern, piece, unit);
+  const sewn = cadAssembly(pattern,piece,unit) ?? blazerAssembly(pattern, piece, unit, pose) ?? garmentAssembly(pattern, piece, unit, pose) ?? catalogAssembly(pattern,piece,unit) ?? componentAssembly(pattern, piece, unit) ?? sewnForm(pattern, piece, unit) ?? flatSewnForm(pattern, piece, unit);
   if (sewn) return sewn;
   const { x, y, z } = piece.assembly3D?.scale ?? { x: 1, y: 1, z: 1 };
   return {
@@ -230,6 +231,8 @@ export function buildAssemblyPiece(pattern: UniversalPatternBundle, piece: Patte
 }
 
 export function pieceColor(piece: PatternPiece, pattern: UniversalPatternBundle): string {
+  const draftedColor=cadColor(pattern,piece);
+  if(draftedColor)return draftedColor;
   if (pattern.draftSpec?.componentDesign?.bomber) {
     if (piece.fabricZone==='Contrast') return '#'+new THREE.Color(pattern.primaryColor).lerp(new THREE.Color('#302420'),.34).getHexString();
     if (piece.fabricZone==='Lining') return '#'+new THREE.Color(pattern.primaryColor).lerp(new THREE.Color('#ddd2c5'),.34).getHexString();
@@ -377,7 +380,7 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
   if (!ctx) return;
 
   const design = pattern.draftSpec?.componentDesign;
-  const smoothSurface = Boolean(pattern.draftSpec?.constructionId === 'hi' || design?.fill || design?.bomber ||
+  const smoothSurface = Boolean(pattern.draftSpec?.constructionId === 'hi' || design?.fill || design?.bomber || design?.cad ||
     (pattern.draftSpec?.constructionId === 'jaeger' && isRelaxedPose(pose)) ||
     design?.panels.some(panel => panel.form.kind === 'developed-strip'));
   const pieceScale = scaleForPattern(pattern.pieces);

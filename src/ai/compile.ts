@@ -17,6 +17,7 @@ import {loftRing,type Loft} from '../local/developable/loft';
 import { loftDesign } from '../local/developable/loftDesign';
 import { formatLength } from '../local/intakeDimensions';
 import { hasCrossingBoundary } from '../local/offsetBoundaries';
+import { compileCad } from '../local/developable/cadCompile';
 import type { Axis, BriefChecks, Proposal, SavedDesign } from './protocol';
 
 const port = (panel: string, edge: string): Endpoint => ({ panel, edge, copy: 0 });
@@ -200,6 +201,21 @@ export function buildCloudSpec(design: SavedDesign, units: UnitSystem, sourceTyp
   for (const [axis, mm] of Object.entries(design.locks))
     if (mm !== plan.dimensions[axis as Axis]) throw Error('The proposal changed the confirmed ' + axis + '.');
   if(plan.shape.kind==='bag')return bagCloudSpec(design,units,sourceType,prior);
+  if(plan.shape.kind==='cad'){
+    const {design:componentDesign,envelope}=compileCad(plan.shape,plan.color);
+    for(const axis of ['width','height','depth'] as const){
+      const locked=design.locks[axis];
+      if(locked!==undefined && Math.abs(envelope[axis]-locked)>.75)
+        throw Error('The assembled '+axis+' is '+envelope[axis].toFixed(2)+' mm. Adjust the actual geometry or placement to keep the confirmed '+locked+' mm.');
+    }
+    return {constructionId:'components',componentDesign,cloudDesign:design,objectName:plan.name,
+      category:'Custom construction',subSilhouette:'Authored panels and measured seams',primaryColor:plan.color,
+      unitSystem:units,sourceType,baseSize:prior?.baseSize??'Custom',seamAllowanceMm:allowance,
+      scaleMm:envelope,targetDimensionsSummary:summarizeCloudDesign(plan,units),
+      fabricType:plan.material,options:prior?.options,gradingStyle:'single-size',
+      closures:componentDesign.joins.filter(seam=>seam.zipperMm).map(seam=>'Zipper · '+seam.zipperMm!.toFixed(1)+' mm usable teeth'),
+      additionalNotes:'Use a fabric sample to check the assembled shape, movement and material response before cutting your final fabric.'};
+  }
   if(plan.shape.kind==='garment'){
     const shape=plan.shape, supplied=design.garmentMeasurements ?? prior?.cloudDesign?.garmentMeasurements;
     const block=supplied ?? blocks[shape.block], graph=garmentDesign(shape,block);
@@ -255,7 +271,7 @@ export function geometrySignature(design?: Design) {
   return design && JSON.stringify({
     panels: design.panels.map(({label: _label, material: _material, ...panel}) => panel),
     joins: design.joins, lofts: design.lofts, finishes: design.finishes,
-    patchPocket: design.patchPocket,
+    patchPocket: design.patchPocket,cad:design.cad,
     embroidery: design.embroidery?.map(({label: _label,...detail})=>detail),
   });
 }
@@ -268,6 +284,8 @@ export function describeCloudRevision(previous: Proposal, next: Proposal, units:
   }
   const a = previous.shape, b = next.shape;
   if (a.kind !== b.kind) return [...changes, 'Changed the construction and its seam layout.'];
+  if(a.kind==='cad' && b.kind==='cad' && JSON.stringify(a)!==JSON.stringify(b))
+    changes.push('Rebuilt the affected measured panels, connections and assembly.');
   if (a.kind === 'surface' && b.kind === 'surface') {
     if (a.sides !== b.sides) changes.push('Changed the shell from '+a.sides+' to '+b.sides+' panels.');
     if (JSON.stringify(a.stations) !== JSON.stringify(b.stations)) changes.push('Reshaped the body cross-sections.');

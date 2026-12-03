@@ -12,6 +12,7 @@ import {patchPocketPlacement, declarePatchPocket, pocketPrep, pocketAttach} from
 import { embroideryOnLoft } from './embroidery';
 import { type Point, geometryPath, pt, sampleGeometry, translateGeometry } from './geometry';
 import { applyBomberMaterials, bomberNotions, bomberPreparation, declareBomber } from './bomberDetails';
+import { cadOnlayTitle, declareCadOnlays } from './cadOnlays';
 
 function bounds(points: Point[]) {
   return {
@@ -142,6 +143,12 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
     step(pocketPrep,'At the marked top, fold the 20 mm allowance twice to the wrong side, 10 mm each time. Stitch the pocket mouth 8 mm below the finished top, catching the inner fold. Press the other three allowances to the wrong side on the marked finished edges. Trim bulk at the lower corners.',[placement.patch]);
     step(pocketAttach,'Keep the sidewall flat, right side up. Transfer all three printed pocket placement lines. Lay the pocket right side up with the sides and bottom on those lines. Sew the marked U-shaped path 2 mm inside the folded edges. Backstitch each upper corner. Keep the '+placement.openingWidth+' mm mouth free and test access before closing the wall.',[placement.patch,placement.wall]);
   }
+  for(const onlay of design.cad?.onlays??[]){
+    step(cadOnlayTitle(onlay),onlay.openingEdge!==undefined
+      ? 'Double-turn the 20 mm opening allowance to the wrong side and edgestitch it. Press the remaining allowances under, clip inside curves, and topstitch only the marked attachment edges to the host before joining the surrounding panels. Keep the finished opening free.'
+      : 'Transfer the complete placement outline to the right side of the host. Press the layer allowances under, clip inside curves, and topstitch it along the transferred path while the host is flat.',
+      [onlay.piece,onlay.host]);
+  }
   if (design.bomber) {
     step('Fit the shell before cutting final fabric', (spec.additionalNotes ?? '') +
       ' Baste the set-in sleeves and try the shell over your intended layers. Check movement, wrist reach and waistband comfort.', [...surfaces.keys()]);
@@ -224,8 +231,9 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
   }
   for (const [i, j] of design.joins.entries()) {
     if (!j.turningGapMm) continue;
+    const filled=design.cad ? design.cad.faces.some(face=>face.piece===j.a.panel && !!face.padding) : stuff;
     step('Turn and close S' + (i + 1), 'Turn through the marked opening. ' +
-      (stuff ? 'Push out the ends and add filling a little at a time. Distribute it evenly and check that the seams are smooth. ' : '') +
+      (filled ? 'Push out the ends and add filling a little at a time. Distribute it evenly and check that the seams are smooth. ' : '') +
       'Fold the allowance inward and close the gap with small alternating hand stitches between the folded edges.', [j.a.panel, j.b.panel]);
   }
   for (const [i, f] of design.finishes.entries()) {
@@ -237,7 +245,10 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
     }
     step('Finish edge '+(i+1), cutLabel(f.edge,piece)+'. '+(f.treatment==='bind'
       ? 'Join bias strips as needed, align with the marked opening and sew continuously across adjacent sections. Wrap the cut edge and secure the binding from the wrong side. Enclose the tape ends at a zipper.'
-      : 'Let the garment hang, then check the hem is level. Press the marked allowance to the inside and stitch the hem without stretching it.'),[f.edge.panel]);
+      : (design.cad ? (f.turns && f.allowanceMm
+        ? 'Press '+Number((f.allowanceMm/f.turns).toFixed(2))+' mm to the wrong side '+(f.turns===2?'twice':'once')+'. Stitch the pressed hem without stretching the edge.'
+        : 'Press the marked allowance to the wrong side and stitch the hem without stretching the edge.')
+        : 'Let the garment hang, then check the hem is level. Press the marked allowance to the inside and stitch the hem without stretching it.')),[f.edge.panel]);
   }
   if(!design.bomber && garment?.style==='bomber')step('Thread the waist and wrist elastic', 'Thread 25 mm elastic into the waist casing and 20 mm elastic into each cuff. Check the waist and wrist lengths on the wearer before trimming. Anchor each waist end securely at the zipper allowance. Overlap cuff ends by 20 mm, secure with a box stitch, distribute fullness evenly and stitch casing openings closed.',[...surfaces.keys()]);
   if (design.fit) step('Bind the stitched waist', 'Press the folded darts and seam allowances toward the centre. Match the waist edges and bind the complete rim with lightweight bias binding. Enclose the cut edge and fold the tape ends away from the zipper teeth, then check that the closure still opens freely.',design.panels.map(p=>p.id));
@@ -280,7 +291,8 @@ export function draftComponents(input: ConfirmedDraftSpec) {
     techPack: {
       fabricSummary: fabric, estimatedYardage: '', materials: [],
       notions: [
-        ...design.joins.filter(j=>j.zipperMm).map(j=>({item:j.zipperStyle==='separating'?'Separating front zipper':'Invisible zipper',spec:'Usable teeth: '+j.zipperMm+' mm',quantity:'1'})),
+        ...design.joins.filter(j=>j.zipperMm).map(j=>({item:design.cad?'Closed-end zipper':j.zipperStyle==='separating'?'Separating front zipper':'Invisible zipper',
+          spec:'Usable teeth: '+(design.cad?Number(j.zipperMm!.toFixed(1)):j.zipperMm)+' mm',quantity:'1'})),
         ...(design.bomber ? bomberNotions(design.bomber) : garment?.kind==='garment' && garment.style==='bomber' && body ? [
           {item:'Waist elastic',spec:'25 mm wide. Fit to wearer before trimming.',quantity:Math.ceil((body.hip+60)/10)*10+' mm stock'},
           {item:'Cuff elastic',spec:'20 mm wide. Fit at wrist before joining.',quantity:'2 lengths of '+(body.wrist+45)+' mm stock'},
@@ -301,6 +313,12 @@ export function draftComponents(input: ConfirmedDraftSpec) {
     },
   };
   const declare = (g: GraphBuilder) => {
+    for (const item of design.cad?.separate??[])g.separateItem(item);
+    for (const measure of design.cad?.measures??[])g.dimension(measure.label,measure.targetMm,
+      measure.edges.map(name=>{
+        const [panel,edge]=name.split('.');
+        return {ref:locate({panel,edge,copy:0},surfaces).ref};
+      }));
     if (design.bomber) declareBomber(g,design.bomber);
     else if (garment?.kind==='garment' && body){
       // Both endpoints are existing sewing-line vertices in the actual flat
@@ -375,6 +393,7 @@ export function draftComponents(input: ConfirmedDraftSpec) {
     }
     const pocket=patchPocketPlacement(design,spec.seamAllowanceMm);
     if (pocket) declarePatchPocket(g,pocket);
+    declareCadOnlays(g,design);
     const assembled = new Set<string>();
     for (const [i, j] of design.joins.entries()) {
       const a = locate(j.a, surfaces).ref, b = locate(j.b, surfaces).ref;
@@ -418,6 +437,7 @@ export function draftComponents(input: ConfirmedDraftSpec) {
       };
       if (!j.turningGapMm) {
         g.join(id, a, b, step, options);
+        if(design.cad&&j.zipperMm)g.opening('Zipper opening '+id,[a,b],j.zipperMm,step);
         continue;
       }
       const length = g.length(a);

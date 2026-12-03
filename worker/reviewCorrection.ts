@@ -7,10 +7,12 @@ const shellFields=['stations','embroidery','contrast','undersideColor','gap'] as
 const coverFields=['contour','silhouette','corner','reinforce','pocket','base','gap'] as const;
 const garmentFields=['lengthMm','bustEaseMm','waistEaseMm','hipEaseMm','hemSweepMm','collarHeightMm','necklineDropMm'] as const;
 const foundationFields=['scalePercent','buttons','chestEasePercent','waistEasePercent','hipsEasePercent','lengthBonusPercent'] as const;
+const cadFields=['cadOutline','cadSize','cadPlacement'] as const;
 export const correctionTargetSchema=z.object({
   findingIndex:z.number().int().min(0).max(5),
-  field:z.enum([...axes,...limbFields,...shellFields,...coverFields,...garmentFields,...foundationFields,'limbCount','color']),
+  field:z.enum([...axes,...limbFields,...shellFields,...coverFields,...garmentFields,...foundationFields,...cadFields,'limbCount','color']),
   sector:z.number().int().min(-1).max(11).optional(),
+  partId:z.string().regex(/^[a-zA-Z][a-zA-Z0-9-]{0,23}$/).optional(),
 }).strict();
 type Target=z.infer<typeof correctionTargetSchema>;
 function includes<K extends string>(choices:readonly K[],field:string):field is K {return choices.some(v=>v===field);}
@@ -26,7 +28,7 @@ export function correctedProposal(rendered:Proposal, candidate:Proposal, targets
   const plan=structuredClone(rendered);
   const dst=plan.shape,src=candidate.shape;
   if(dst.kind!==src.kind) return;
-  for(const {field,sector,findingIndex} of targets) {
+  for(const {field,sector,findingIndex,partId} of targets) {
     if(!findings[findingIndex]) continue;
     if(includes(axes,field)) {
       if(locks[field]===undefined) copy(plan.dimensions,candidate.dimensions,field);
@@ -53,6 +55,21 @@ export function correctedProposal(rendered:Proposal, candidate:Proposal, targets
       if(field==='lengthMm' && locks.height!==undefined)continue;
       copy(dst,src,field);
       if(field==='lengthMm')plan.dimensions.height=dst.lengthMm;
+    } else if(dst.kind==='cad'&&src.kind==='cad'&&includes(cadFields,field)){
+      const part=dst.parts.find(item=>item.id===partId),update=src.parts.find(item=>item.id===partId);
+      if(!part||!update||part.method!==update.method||part.copyOf!==update.copyOf)continue;
+      if(field==='cadOutline')copy(part,update,'path');
+      if(field==='cadSize'){
+        copy(part,update,'size');
+        copy(part,update,'depth');
+      }
+      if(field==='cadPlacement'){
+        copy(part,update,'at');
+        copy(part,update,'angle');
+        const placed=dst.onlays.find(item=>item.piece===partId);
+        const amended=src.onlays.find(item=>item.piece===partId);
+        if(placed&&amended?.host===placed.host)copy(placed,amended,'offset');
+      }
     } else if(dst.kind==='catalog' && src.kind==='catalog' && includes(foundationFields,field)) {
       const a=dst.selection,b=src.selection;
       if(a.foundation==='hi' && b.foundation==='hi' && field==='scalePercent') copy(a,b,field);

@@ -4,6 +4,7 @@ import {sewingEvidenceSchema} from './sewingEvidence';
 import { garmentMeasurementsSchema, garmentPlanSchema } from './garmentPlan';
 import { catalogPlanSchema } from './catalogPlan';
 import { bagPlanSchema } from './bagPlan';
+import { cadShapeSchema } from '../local/developable/cadSchema';
 
 const short = z.string().trim().min(1).max(80);
 const detail = z.string().trim().min(1).max(600);
@@ -44,7 +45,7 @@ export const designShapeSchema = z.discriminatedUnion('kind', [
       color:z.string().regex(/^#[0-9a-fA-F]{6}$/).optional()}).strict().optional(),
     base: z.enum(['open', 'filled']), reinforce: z.boolean(), gap: z.number().min(55).max(200),
   }).strict(),
-  garmentPlanSchema, catalogPlanSchema, bagPlanSchema,
+  garmentPlanSchema, catalogPlanSchema, bagPlanSchema, cadShapeSchema,
 ]);
 export const proposalSchema = z.object({
   version: z.literal(1), name: short, material, color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
@@ -143,12 +144,13 @@ export type BriefChecks = z.infer<typeof briefChecksSchema>;
 /** Evaluate feasibility separately so the planning model has to specify
  * geometry after the intake model identifies a supported method. */
 export const intakeDecisionSchema = z.object({
-  method: z.enum(['surface','enclosure','garment','catalog','bag','question','unsupported']),
+  method: z.enum(['cad','surface','enclosure','garment','catalog','bag','question','unsupported']),
   message: z.string().trim().max(600), choices: z.array(short).max(3), grounding, checks: briefChecksSchema,
 }).strict();
 
 const plan = planResponseSchema.options[0];
 const selectedPlan = {
+  cad:plan.extend({proposal:proposalSchema.extend({shape:cadShapeSchema})}),
   garment:plan.extend({proposal:proposalSchema.extend({shape:garmentPlanSchema})}),
   catalog:plan.extend({proposal:proposalSchema.extend({shape:catalogPlanSchema})}),
   bag:plan.extend({proposal:proposalSchema.extend({shape:bagPlanSchema})}),

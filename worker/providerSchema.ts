@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import {intakeDecisionSchema} from '../src/ai/protocol';
+import {intakeDecisionSchema,planForMethod} from '../src/ai/protocol';
 import {packedIntakeSchema,unpackIntake} from './intakeWire';
 
 type JsonSchema = {
@@ -14,6 +14,7 @@ type JsonSchema = {
  * Exact tuple lengths and measurement bounds are enforced again by the original Zod schema. */
 export function providerSchema<T>(schema: z.ZodType<T>, provider: 'openai' | 'anthropic') {
   const packed=provider==='anthropic' && schema===(intakeDecisionSchema as z.ZodType);
+  const authoringCad=schema===planForMethod('cad');
   const source: JsonSchema = z.toJSONSchema(packed?packedIntakeSchema:schema) as JsonSchema;
   function convert(node: JsonSchema): JsonSchema {
     const result: JsonSchema = {};
@@ -26,12 +27,16 @@ export function providerSchema<T>(schema: z.ZodType<T>, provider: 'openai' | 'an
     const alternatives = node.oneOf ?? node.anyOf;
     if (alternatives) result.anyOf = alternatives.map(convert);
     if (node.properties) {
+      // Claude caps both optional properties and union parameters. In CAD,
+      // use required nullable keys on authored parts only. Joins and the
+      // top-level editor stay sparse enough to fit both independent caps.
+      const fixedProperties=provider==='openai'||authoringCad&&Object.hasOwn(node.properties,'copyOf');
       const required = new Set(node.required);
       result.properties = Object.fromEntries(Object.entries(node.properties).map(([key,child])=>{
         const item = convert(child);
-        return [key,provider === 'openai' && !required.has(key) ? {anyOf:[item,{type:'null'}]} : item];
+        return [key,fixedProperties && !required.has(key) ? {anyOf:[item,{type:'null'}]} : item];
       }));
-      result.required = provider === 'openai' ? Object.keys(node.properties) : [...required];
+      result.required = fixedProperties ? Object.keys(node.properties) : [...required];
       result.additionalProperties = false;
     }
     if (node.prefixItems) {

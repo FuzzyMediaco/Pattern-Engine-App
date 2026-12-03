@@ -20,6 +20,7 @@ import { InferenceBudget } from './budget';
 import { isBoundedJpeg } from './images';
 import { explicitBriefChecks, preservePreviousChecks } from '../src/ai/briefConstraints';
 import { fitEstimatedBend,verifyPlanDraft } from './planDraft';
+import {cadReviewPrompt,cadReviewSchema} from './cadReview';
 import { checkBrief, checkRevisionPlausibility, normalizeSectionHeights, reconcileAppendageDirections, reconcileAttachmentBanks, reconcileEstimatedAttachmentSize, reconcileEyePair, restoreConfirmedDimensions, restoreUnrequestedBodyDimensions, reconcileExplicitChoices, reconcilePolygonCorners } from '../src/ai/compile';
 
 export { InferenceBudget };
@@ -231,7 +232,7 @@ export default {
       }
       if (data.stage === 'plan') {
         if (!data.context.request && !data.photos.length) throw new RequestError(400, 'Describe the design or add a reference.');
-        if (provider !== 'cloudflare' && data.context.prior && !data.photos.length) {
+        if (provider !== 'cloudflare' && data.context.prior && data.context.prior.proposal.shape.kind!=='cad' && !data.photos.length) {
           const revision = await planRevision(data.context,prompt=>run(models.complex,revisionPatchSchema,prompt,[],3000));
           if (revision && !(revision.result.kind==='question' && revision.result.diagnostics?.length)) {
             const {result,checks} = revision;
@@ -253,7 +254,8 @@ export default {
         const context = { ...data.context, grounding: decision.grounding };
         const schema = planForMethod(method);
         let model = data.photos.length ? models.vision : models.complex;
-        let result = await run(model,schema,planPrompt(context,undefined,method,decision.checks),data.photos,3800);
+        const outputLimit=method==='cad'?5600:3800;
+        let result = await run(model,schema,planPrompt(context,undefined,method,decision.checks),data.photos,outputLimit);
         for (let attempt = 0; attempt <= 2; attempt++) {
           try {
             const question = sampleFitQuestion(result.proposal,context);
@@ -272,9 +274,15 @@ export default {
             if(silhouette.length)result.changes=[...silhouette,...result.changes].slice(0,6);
             checkRevisionPlausibility(result.proposal,context.prior?.proposal,context.request);
             checkBrief(result.proposal,decision.checks,context.locks);
-            verifyPlanDraft({...context.prior,version:1,proposal:result.proposal,locks:context.locks,grounding:result.grounding},context.units);
+            const compiled=verifyPlanDraft({...context.prior,version:1,proposal:result.proposal,locks:context.locks,grounding:result.grounding},context.units);
+            if(result.proposal.shape.kind==='cad'&&compiled){
+              const audit=await run(models.complex,cadReviewSchema,cadReviewPrompt(context,result.proposal,compiled),[],650);
+              if(audit.missing.length)throw Error(audit.missing.map(({feature,evidence})=>feature+' — '+evidence).join(' ').slice(0,1100));
+            }
             break;
           } catch (error) {
+            if(error instanceof RequestError || error instanceof ExternalTrialError || error instanceof ExternalProviderError || error instanceof ShapeError)
+              throw error;
             if(error instanceof SilhouetteConflict)return json({stage:'plan',model:modelName(model),
               result:{kind:'question',message:error.message,choices:[],grounding:result.grounding}});
             let failure=error;
@@ -344,8 +352,10 @@ export default {
             }});
             model = models.complex;
             result = await run(model,schema,planPrompt(context,{
-              proposal:result.proposal,findings:[finding],
-            },method,decision.checks),[],3800);
+              proposal:result.proposal,findings:[finding,...(method==='cad'&&attempt===1 ? [
+                'This second failure needs a different arrangement or construction strategy. Preserve the requested shape, dimensions and essential features. Do not repeat the previous topology unchanged.',
+              ]:[])],
+            },method,decision.checks),[],outputLimit);
           }
         }
         const ticket = await budget.issue(ticketOwner, await reviewHash(result.proposal,data.context.locks),0,JSON.stringify(decision.checks));
@@ -377,7 +387,7 @@ export default {
         const correction = await run(models.complex, planForMethod(data.proposal.shape.kind),
           planPrompt(data.context, { proposal: data.proposal, sewingEvidence:data.sewingEvidence,
             findings: [...result.findings,'Only correct these fields in the rendered proposal: '+JSON.stringify(targets)] },data.proposal.shape.kind,constraints),
-          [], 3800);
+          [], data.proposal.shape.kind==='cad'?5600:3800);
         const draft=(proposal:Proposal)=>verifyPlanDraft({...data.context.prior,version:1,proposal,
           locks:data.context.locks,grounding:correction.grounding},data.context.units);
         let renderedDraft:ReturnType<typeof draft>;
@@ -388,12 +398,19 @@ export default {
           checkRevisionPlausibility(edited,data.proposal,result.findings.join(' '));
           checkBrief(edited,constraints,data.context.locks);
           const revised=draft(edited);
-          if(revised && edited.shape.kind==='surface' && changes.some(target=>!['color','contrast','undersideColor'].includes(target.field))) {
+          if(revised && (edited.shape.kind==='surface'||edited.shape.kind==='cad') &&
+            changes.some(target=>!['color','contrast','undersideColor','cadPlacement'].includes(target.field))) {
             renderedDraft??=draft(data.proposal);
             if(renderedDraft && sameDraftGeometry(renderedDraft,revised)) throw Error('The visual correction leaves the pattern geometry unchanged.');
           }
         });
+        if(replacement?.shape.kind==='cad'){
+          const compiled=draft(replacement);
+          if(!compiled || (await run(models.complex,cadReviewSchema,cadReviewPrompt(data.context,replacement,compiled),[],650)).missing.length)
+            replacement=undefined;
+        }
       } catch {
+        replacement=undefined;
         console.log(JSON.stringify({ event: 'design-correction-unavailable' }));
       }
       const ticket = replacement ? await budget.issue(ticketOwner, await reviewHash(replacement,data.context.locks),1,checks) : undefined;
