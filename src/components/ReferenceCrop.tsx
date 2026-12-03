@@ -1,11 +1,11 @@
-import { useEffect,useRef,useState } from 'react';
+import { useRef, useState } from 'react';
+import { Check } from 'lucide-react';
+import { IconButton, StudioSheet } from './StudioControls';
 
 export function ReferenceCrop({src,onApply,onClose}:{src:string;onApply:(data:string)=>void;onClose:()=>void}) {
-  const dialog=useRef<HTMLDialogElement>(null);
   const image=useRef<HTMLImageElement>(null);
   const [crop,setCrop]=useState({left:0,top:0,right:0,bottom:0});
   const [error,setError]=useState('');
-  useEffect(()=>{dialog.current?.showModal();},[]);
   function apply() {
     const img=image.current;
     if(!img?.naturalWidth)return;
@@ -21,11 +21,8 @@ export function ReferenceCrop({src,onApply,onClose}:{src:string;onApply:(data:st
     ctx.drawImage(img,w*crop.left/100,h*crop.top/100,width,height,0,0,canvas.width,canvas.height);
     onApply(canvas.toDataURL('image/jpeg',.9));
   }
-  return <dialog ref={dialog} className="reference-crop" onCancel={onClose} aria-labelledby="crop-title">
-    <div className="flex items-center justify-between gap-2">
-      <h2 id="crop-title">Crop to the subject</h2>
-      <button type="button" onClick={onClose} className="studio-quiet">Cancel</button>
-    </div>
+  return <StudioSheet title="Crop to the subject" closeLabel="Cancel" onClose={onClose}
+    footer={<><span>Use cropped photo</span><IconButton label="Use cropped photo" tone="primary" onClick={apply}><Check aria-hidden /></IconButton></>}>
     <div className="reference-crop-image">
       <img ref={image} src={src} alt="Uncropped reference" />
       <span aria-hidden="true" style={{left:crop.left+'%',top:crop.top+'%',right:crop.right+'%',bottom:crop.bottom+'%'}} />
@@ -37,6 +34,5 @@ export function ReferenceCrop({src,onApply,onClose}:{src:string;onApply:(data:st
         </label>)}
     </div>
     {error && <p role="alert">{error}</p>}
-    <button type="button" onClick={apply} className="studio-primary">Use cropped photo</button>
-  </dialog>;
+  </StudioSheet>;
 }

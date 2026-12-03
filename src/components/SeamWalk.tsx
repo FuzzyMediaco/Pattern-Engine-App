@@ -1,4 +1,6 @@
 import { useEffect, useId, useMemo, useState } from 'react';
+import { Pause, Play, Scan, ZoomIn } from 'lucide-react';
+import { IconButton } from './StudioControls';
 import type { ConstructionJoin, Point2D, UniversalPatternBundle } from '../types/pattern';
 import { seamWalk } from '../local/sewingGuide';
 
@@ -132,14 +134,14 @@ export function SeamWalk({ pattern, join }: { pattern: UniversalPatternBundle; j
         ))}
       </svg>
       {sameCopy && !marking && <p>Two views of the same fabric copy.</p>}
-      <button
+      <IconButton
+        label={detail ? 'View whole pieces' : 'Inspect stitch edges'}
         className="walk-zoom"
-        type="button"
         aria-pressed={detail}
         onClick={() => setDetailChoice(!detail)}
       >
-        {detail ? 'View whole pieces' : 'Inspect stitch edges'}
-      </button>
+        {detail ? <Scan aria-hidden /> : <ZoomIn aria-hidden />}
+      </IconButton>
       <div className="walk-copies">
         {sides.map((s, i) => (
           <div key={i}>
@@ -163,15 +165,15 @@ export function SeamWalk({ pattern, join }: { pattern: UniversalPatternBundle; j
         }}
       />
       <div className="walk-actions">
-        <button
-          type="button"
+        <IconButton
+          label={playing ? 'Pause' : percent >= 100 ? 'Replay seam walk' : 'Play seam walk'}
           onClick={() => {
             if (!playing && percent >= 100) setPercent(0);
             setPlaying(!playing);
           }}
         >
-          {playing ? 'Pause' : percent >= 100 ? 'Replay seam walk' : 'Play seam walk'}
-        </button>
+          {playing ? <Pause aria-hidden /> : <Play aria-hidden />}
+        </IconButton>
         <span>
           {sides.map((s) => mm((s.length * percent) / 100)).join(' / ')}{' '}
           {marking ? 'along marked line' : 'from matched starts'}

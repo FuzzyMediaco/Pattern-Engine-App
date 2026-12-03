@@ -1,3 +1,5 @@
+import { Check, Plus, Trash2 } from 'lucide-react';
+import { IconButton } from './StudioControls';
 import ComponentWorkbench from './ComponentWorkbench';
 import { useId, useState } from 'react';
 import type { ConfirmedDraftSpec } from '../types/pattern';
@@ -91,7 +93,8 @@ function NumericField({
       )}
       {maybeCm && <div className="measurement-caution" role="status">
         This is a large measurement in inches. Did you measure in centimetres?
-        <button type="button" onClick={()=>{setEditing(null);onValue(round(asCm));}}>Use {round(asCm/10)} cm</button>
+        <span>Use {round(asCm/10)} cm</span>
+        <IconButton label={`Use ${round(asCm/10)} cm`} onClick={()=>{setEditing(null);onValue(round(asCm));}}><Check aria-hidden /></IconButton>
       </div>}
       {field && <details className="measure-help">
         <summary>How to measure {label.toLowerCase()}</summary>
@@ -291,15 +294,12 @@ function CustomPanels({ spec, onChange }: Props) {
               onChange={(e) => patch(i, { note: e.target.value })}
             />
           </label>
-          <button type="button" className="min-h-8 text-xs underline" onClick={() => remove(i)}>
-            Remove piece {i + 1}
-          </button>
+          <IconButton label={`Remove piece ${i + 1}`} onClick={() => remove(i)}><Trash2 aria-hidden /></IconButton>
         </fieldset>
       ))}
-      <button
-        type="button"
+      <IconButton
+        label="Add piece"
         disabled={pieces.length >= 40}
-        className="rounded-lg border border-edge px-3 py-2 text-xs font-medium"
         onClick={() =>
           onChange({
             ...spec,
@@ -316,8 +316,8 @@ function CustomPanels({ spec, onChange }: Props) {
           })
         }
       >
-        Add piece
-      </button>
+        <Plus aria-hidden />
+      </IconButton>
       <PanelJoins spec={spec} onChange={onChange} />
     </div>
   );

@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
-import {createPortal} from 'react-dom';
-import {UserRound,X} from 'lucide-react';
+import { Check, ChevronDown, CreditCard, LogOut, Search, ShieldCheck, UserRound, UserRoundMinus, UserRoundPlus } from 'lucide-react';
+import { IconButton, StudioSheet } from './StudioControls';
 import {accountRequest,useAccountControls} from './AccountGate';
 import {plans,findPlan,type OwnerDashboard,type StudioAccount,type StudioSession} from '../ai/plans';
 
@@ -48,18 +48,20 @@ function OwnerPanel(){
     </dl>}
     <form className="account-search" onSubmit={(e:FormEvent)=>{e.preventDefault();void load(filter.trim());}}>
       <label>Find a member by email<input type="search" value={filter} onChange={e=>setFilter(e.target.value)}/></label>
-      <button type="submit" className="account-secondary" disabled={busy}>Search</button>
+      <IconButton type="submit" label="Search" disabled={busy}><Search aria-hidden /></IconButton>
     </form>
     {error&&<p className="account-error" role="alert">{error}</p>}
     {busy&&<p role="status" className="account-muted">Updating members…</p>}
     {dashboard&&<ul className="account-members">{dashboard.members.map(member=><li key={member.email}>
       <div><strong>{member.email}</strong><span>{member.role==='owner'?'Owner':member.complimentary?'Complimentary access':
         member.plans.map(id=>{const p=findPlan(id);return p?providerName(p.provider)+' '+p.name:'';}).filter(Boolean).join(' · ')||'Free account'}</span></div>
-      {member.role==='member'&&<button type="button" disabled={busy} className="account-secondary" onClick={()=>void setComplimentary(member)}
-        aria-label={(member.complimentary?'Remove':'Grant')+' complimentary access for '+member.email}>{member.complimentary?'Remove access':'Grant free access'}</button>}
+      {member.role==='member'&&<IconButton disabled={busy} onClick={()=>void setComplimentary(member)}
+        label={(member.complimentary?'Remove':'Grant')+' complimentary access for '+member.email}>
+        {member.complimentary ? <UserRoundMinus aria-hidden /> : <UserRoundPlus aria-hidden />}
+      </IconButton>}
     </li>)}</ul>}
     {dashboard&&!dashboard.members.length&&!busy&&<p className="account-muted">No members found.</p>}
-    {dashboard?.nextCursor && <button className="account-secondary" disabled={busy} onClick={()=>void load(query,dashboard.nextCursor)}>Load more members</button>}
+    {dashboard?.nextCursor && <IconButton label="Load more members" disabled={busy} onClick={()=>void load(query,dashboard.nextCursor)}><ChevronDown aria-hidden /></IconButton>}
   </section>;
 }
 
@@ -87,25 +89,23 @@ function PasswordForm(){
     finally{inFlight.current=false;setBusy(false);}
   }
   return <details className="account-password">
-    <summary className="account-link">Change password</summary>
+    <summary>Change password</summary>
     <form className="account-form" onSubmit={submit}>
       <label>Current password<input name="currentPassword" type="password" autoComplete="current-password" required minLength={10} maxLength={128}/></label>
       <label>New password<input name="newPassword" type="password" autoComplete="new-password" required minLength={10} maxLength={128}/></label>
       <label>Confirm new password<input name="confirmPassword" type="password" autoComplete="new-password" required minLength={10} maxLength={128}/></label>
       <p className="account-muted">Use 10 to 128 characters. Changing your password signs you out on all devices.</p>
       {error&&<p role="alert" className="account-error">{error}</p>}
-      <button className="account-primary" type="submit" disabled={busy}>{busy?'Updating…':'Update password'}</button>
+      <IconButton tone="primary" label="Update password" type="submit" disabled={busy} aria-busy={busy}><Check aria-hidden /></IconButton>
     </form>
   </details>;
 }
 
 function AccountDialog({close}:{close:()=>void}){
   const {session,apply}=useAccountControls(),account=session.account!;
-  const ref=useRef<HTMLDialogElement>(null);
   const [screen,setScreen]=useState<'plans'|'admin'>('plans');
   const [provider,setProvider]=useState<'anthropic'|'openai'>('anthropic');
   const [error,setError]=useState(''),[busy,setBusy]=useState('');
-  useEffect(()=>{const dialog=ref.current;dialog?.showModal();return ()=>dialog?.close();},[]);
   async function change(action:'logout'|'checkout'|'portal',id?:string){
     if(busy)return;setBusy(id??action);setError('');
     try{
@@ -120,46 +120,48 @@ function AccountDialog({close}:{close:()=>void}){
   }
   const privileged=account.role==='owner'||account.complimentary;
   const subscribed=account.plans.some(id=>findPlan(id)?.provider===provider);
-  return createPortal(<dialog className="account-dialog" ref={ref} aria-labelledby="account-dialog-title" onCancel={close}
-    onClick={e=>{if(e.target===e.currentTarget){const box=e.currentTarget.getBoundingClientRect();if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)close();}}}>
-    <div className="account-dialog-heading"><div><h2 id="account-dialog-title">Studio account</h2><p>{account.email}</p></div>
-      <button type="button" className="account-close" aria-label="Close account" onClick={close}><X size={20}/></button></div>
+  return <StudioSheet title="Studio account" closeLabel="Close account" onClose={close} className="account-dialog"
+    footer={<><span>{busy==='logout'?'Signing out…':'Sign out'}</span><IconButton label="Sign out" disabled={Boolean(busy)}
+      onClick={()=>void change('logout')} tip="above"><LogOut aria-hidden /></IconButton></>}>
+    <p className="account-address">{account.email}</p>
     {account.role==='owner'&&<nav className="account-tabs" aria-label="Account views">
-      <button aria-current={screen==='plans'?'page':undefined} onClick={()=>setScreen('plans')}>Membership</button>
-      <button aria-current={screen==='admin'?'page':undefined} onClick={()=>setScreen('admin')}>Owner dashboard</button>
+      <IconButton label="Membership" aria-current={screen==='plans'?'page':undefined} onClick={()=>setScreen('plans')}><UserRound aria-hidden /></IconButton>
+      <IconButton label="Owner dashboard" aria-current={screen==='admin'?'page':undefined} onClick={()=>setScreen('admin')}><ShieldCheck aria-hidden /></IconButton>
     </nav>}
     {screen==='admin'?<OwnerPanel/>:<section className="account-plans">
       <h3>Design services</h3>
       <p className="account-muted">{privileged?'Your account has complimentary access to the enabled AI design services.':
         'Drafting, editing and pattern exports are free. A subscription adds a monthly AI allowance for the provider you choose.'}</p>
       {!privileged&&<>
-        <div className="account-switch" role="group" aria-label="Plan provider">
-          {(['anthropic','openai'] as const).map(id=><button key={id} aria-pressed={id===provider} onClick={()=>setProvider(id)}>{providerName(id)}</button>)}
-        </div>
+        <label className="studio-setting-row">Plan provider
+          <select aria-label="Plan provider" className="studio-input" value={provider}
+            onChange={event=>setProvider(event.target.value as 'anthropic'|'openai')}>
+            <option value="anthropic">Claude</option><option value="openai">OpenAI</option>
+          </select>
+        </label>
         <ul className="account-offers">{plans.filter(p=>p.provider===provider).map(p=><li key={p.id}>
           <div><h4>{providerName(provider)} {p.name}</h4><span>{dollars(p.allowanceCents/100)} of AI usage per month</span></div>
           <div className="account-price"><strong>{dollars(p.chargeCents/100)}</strong><span> / month</span></div>
           {account.plans.includes(p.id)?<span className="account-active">Active plan</span>:
-            <button disabled={!session.checkoutAvailable||Boolean(busy)||subscribed} className="account-secondary"
-              aria-label={'Choose '+providerName(provider)+' '+p.name} onClick={()=>void change('checkout',p.id)}>
-              {busy===p.id?'Opening…':'Choose plan'}</button>}
+            <IconButton disabled={!session.checkoutAvailable||Boolean(busy)||subscribed}
+              label={'Choose '+providerName(provider)+' '+p.name} aria-busy={busy===p.id} onClick={()=>void change('checkout',p.id)}>
+              <CreditCard aria-hidden />
+            </IconButton>}
         </li>)}</ul>
         {!session.checkoutAvailable&&<p className="account-muted">Subscription checkout is currently unavailable.</p>}
       </>}
-      {account.plans.length>0&&session.checkoutAvailable&&<button className="account-secondary" disabled={Boolean(busy)} onClick={()=>void change('portal')}>Manage billing</button>}
+      {account.plans.length>0&&session.checkoutAvailable&&<div className="studio-setting-row"><span>Manage billing</span><IconButton label="Manage billing" disabled={Boolean(busy)}
+        onClick={()=>void change('portal')}><CreditCard aria-hidden /></IconButton></div>}
     </section>}
     {error&&<p role="alert" className="account-error">{error}</p>}
-    <footer>
-      <PasswordForm/>
-      <button className="account-link" disabled={Boolean(busy)} onClick={()=>void change('logout')}>{busy==='logout'?'Signing out…':'Sign out'}</button>
-    </footer>
-  </dialog>,document.body);
+    <PasswordForm/>
+  </StudioSheet>;
 }
 
 export function AccountMenu(){
   const {session}=useAccountControls();
   const [open,setOpen]=useState(false);
   if(!session.account)return null;
-  return <><button type="button" className="account-launch" aria-label="Studio account" aria-haspopup="dialog" onClick={()=>setOpen(true)}>
-    <UserRound size={18}/><span>Account</span></button>{open&&<AccountDialog close={()=>setOpen(false)}/>}</>;
+  return <><IconButton label="Studio account" aria-haspopup="dialog" onClick={()=>setOpen(true)}>
+    <UserRound aria-hidden /></IconButton>{open&&<AccountDialog close={()=>setOpen(false)}/>}</>;
 }

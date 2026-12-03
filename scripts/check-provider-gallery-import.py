@@ -7,7 +7,7 @@ import json
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from hosted_studio_fixture import open_studio
+from hosted_studio_fixture import open_pattern_export, open_studio
 
 import fitz
 from playwright.sync_api import sync_playwright
@@ -50,11 +50,12 @@ def test_project(browser, url, folder):
         )
         page.get_by_role("button", name="Assembly", exact=True).click()
         page.locator("canvas").first.wait_for()
-        paper = page.get_by_role("combobox", name="Print Paper Format")
-        if not paper.is_visible():
-            page.get_by_role("button", name="Options", exact=True).click()
+        panel = open_pattern_export(page)
+        paper = panel.get_by_role("combobox", name="Print Paper Format")
         paper.select_option("a0")
-        svg, pdf = download(page, "SVG"), download(page, "Print PDF")
+        pdf = download(page, "Print PDF")
+        panel.get_by_label("File format", exact=True).select_option("svg")
+        svg = download(page, "Download SVG")
         expected_pages = json.loads((folder / "pdf-measurements.json").read_text())[
             "pageCount"
         ]

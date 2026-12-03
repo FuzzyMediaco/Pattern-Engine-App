@@ -4,15 +4,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import {
-  ChevronDown,
-  ChevronUp,
-  Eye,
-  Layers,
-  RotateCcw,
-  RotateCw,
-  Scissors,
-} from 'lucide-react';
+import { Box, ChevronDown, ChevronUp, Layers, RotateCcw, RotateCw, Scissors, Shirt, Wind } from 'lucide-react';
+import { IconButton } from './StudioControls';
+import { safePreviewUrl } from '../local/librarySvg';
 import { buildAssemblyPiece, scaleForPattern, pieceColor, renderAssemblyPreview } from '../utils/assemblyPreview';
 import {supportsGarmentPose, type GarmentPose} from '../utils/garmentPose';
 import { sewnDetails, fabricInstanceScale } from '../utils/sewnForms';
@@ -25,7 +19,6 @@ interface Object3DViewerProps {
   selectedPieceKey: string | null;
   onSelectPiece: (pieceKey: string | null) => void;
   focusTriggerNonce?: number;
-  previewUrl?: string;
   pose: GarmentPose;
   onPoseChange: (pose:GarmentPose) => void;
 }
@@ -105,7 +98,6 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
   selectedPieceKey,
   onSelectPiece,
   focusTriggerNonce = 0,
-  previewUrl,
   pose,
   onPoseChange,
 }) => {
@@ -125,9 +117,12 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
     ? (pose === 'relaxed' ? 'Approximate worn drape' : 'Construction assembly')
     : 'Approximate assembly';
   const [webglError, setWebglError] = useState<string | null>(null);
-  const staticPreview=useMemo(() => webglError && (garment
-    ? renderAssemblyPreview(pattern,0,pose)
-    : previewUrl ?? renderAssemblyPreview(pattern)),[webglError,garment,pattern,pose,previewUrl]);
+  const [fallbackAngle, setFallbackAngle] = useState(0);
+  const [sceneReady, setSceneReady] = useState(false);
+  const staticPreview = useMemo(() => {
+    if (webglError) return renderAssemblyPreview(pattern, fallbackAngle, pose);
+    return safePreviewUrl(pattern.finishedPreviewImageUrl);
+  }, [webglError, pattern, fallbackAngle, pose]);
 
   // Refs synced to animation loop
   const explodeRef = useRef(0);
@@ -138,6 +133,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
   const requestRenderRef = useRef<() => void>(() => {});
   const focusTriggerRef = useRef<() => void>(() => {});
   const resetViewRef = useRef<() => void>(() => {});
+  const nudgeViewRef = useRef<(key: string) => void>(() => {});
 
   useEffect(() => {
     explodeRef.current = explodeFactor;
@@ -167,6 +163,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
+    setSceneReady(false);
 
     let renderer: THREE.WebGLRenderer;
     try {
@@ -482,6 +479,19 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         scheduleRender();
       };
 
+      nudgeViewRef.current = (key) => {
+        isFocusing = false;
+        switch (key) {
+          case 'ArrowLeft': controls.rotateLeft(Math.PI / 12); break;
+          case 'ArrowRight': controls.rotateLeft(-Math.PI / 12); break;
+          case 'ArrowUp': controls.rotateUp(Math.PI / 18); break;
+          case 'ArrowDown': controls.rotateUp(-Math.PI / 18); break;
+          case '+': case '=': controls.dollyIn(1 / 1.15); break;
+          case '-': controls.dollyOut(1 / 1.15); break;
+        }
+        scheduleRender();
+      };
+
       // Update piece highlight visuals & exploded offset
       let lastShadowPose='', lastShadowExplode=-1;
       const syncPieceStates = () => {
@@ -602,24 +612,9 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         renderer.compile(scene, camera);
       }
 
-      let resizeRaf = 0;
-      const ro = new ResizeObserver(() => {
-        cancelAnimationFrame(resizeRaf);
-        resizeRaf = requestAnimationFrame(() => {
-          if (!container) return;
-          const w = Math.max(100, container.clientWidth);
-          const h = Math.max(100, container.clientHeight);
-          const oldDistance = fitHome();
-          camera.aspect = w / h;
-          camera.updateProjectionMatrix();
-          const homeDistance = fitHome();
-          controls.maxDistance = Math.max(5.5, homeDistance * 3);
-          defaultCamPos.copy(modelCenter).addScaledVector(homeDirection, homeDistance);
-          camera.position.sub(controls.target).multiplyScalar(homeDistance / oldDistance).add(controls.target);
-          renderer.setSize(w, h);
-          scheduleRender();
-        });
-      });
+      const drawSize = renderer.getSize(new THREE.Vector2());
+      const isVisible = () => !document.hidden && container.clientWidth > 0 && container.clientHeight > 0;
+      const ro = new ResizeObserver(() => scheduleRender());
       ro.observe(container);
 
       // Coalesced on-demand animation loop + software-WebGL afterDraw gating
@@ -654,9 +649,28 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         pollTimeoutId = window.setTimeout(poll, 5);
       };
 
+      let firstFrame = true;
       const drawFrame = (now: number) => {
         rafId = 0;
         if (disposed) return;
+        if (!isVisible()) {
+          renderBusy = false;
+          return;
+        }
+
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        if (w !== drawSize.x || h !== drawSize.y) {
+          const oldDistance = fitHome();
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+          const homeDistance = fitHome();
+          controls.maxDistance = Math.max(5.5, homeDistance * 3);
+          defaultCamPos.copy(modelCenter).addScaledVector(homeDirection, homeDistance);
+          camera.position.sub(controls.target).multiplyScalar(homeDistance / oldDistance).add(controls.target);
+          renderer.setSize(w, h);
+          drawSize.set(w, h);
+        }
 
         const dt = Math.min(0.1, (now - prevTs) / 1000);
         prevTs = now;
@@ -698,6 +712,10 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
 
         const finishDraw = () => {
           renderBusy = false;
+          if (firstFrame && !disposed) {
+            setSceneReady(true);
+            firstFrame = false;
+          }
           if (!disposed && (renderDirty || keepAnimating)) {
             renderDirty = false;
             scheduleRender();
@@ -712,7 +730,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
       };
 
       function scheduleRender() {
-        if (disposed) return;
+        if (disposed || !isVisible()) return;
         if (renderBusy) {
           renderDirty = true;
           return;
@@ -722,6 +740,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         renderDirty = false;
         rafId = requestAnimationFrame(drawFrame);
       }
+      document.addEventListener('visibilitychange', scheduleRender);
       requestRenderRef.current = scheduleRender;
 
       if (selectedKeyRef.current) {
@@ -732,9 +751,9 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
       return () => {
         disposed = true;
         cancelAnimationFrame(rafId);
-        cancelAnimationFrame(resizeRaf);
         clearTimeout(pollTimeoutId);
         ro.disconnect();
+        document.removeEventListener('visibilitychange', scheduleRender);
         renderer.domElement.removeEventListener('pointerdown', onPointerDown);
         renderer.domElement.removeEventListener('pointermove', onPointerMove);
         renderer.domElement.removeEventListener('pointerup', onPointerUp);
@@ -757,145 +776,60 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
     }
   }, [pattern,pose,garment]);
 
-  const posePicker=garment && <div role="group" aria-label="Garment pose"
-    className="inline-flex rounded-lg border border-line bg-paper p-0.5 text-xs text-ink shadow-sm">
-    {([{pose:'relaxed',label:'Worn drape'},{pose:'construction',label:'Construction'}] as const).map(option => (
-      <button key={option.pose} type="button" aria-pressed={pose===option.pose} onClick={()=>onPoseChange(option.pose)}
-        className={'min-h-11 rounded-md px-3 font-medium '+(pose===option.pose?'bg-soft text-berry':'hover:bg-tinted')}>
-        {option.label}
-      </button>
-    ))}
+  const posePicker = garment && <div className="assembly-pose" role="group" aria-label="Garment pose">
+    <IconButton label="Worn drape" tip="above" aria-pressed={pose === 'relaxed'} onClick={() => onPoseChange('relaxed')}>
+      <Shirt aria-hidden />
+    </IconButton>
+    <IconButton label="Construction" tip="above" aria-pressed={pose === 'construction'} onClick={() => onPoseChange('construction')}>
+      <Box aria-hidden />
+    </IconButton>
   </div>;
-  const studyButton=studyAvailable && <button type="button"
-    className="absolute right-3 top-3 z-10 min-h-11 rounded-lg border border-edge bg-paper px-3 text-xs text-ink"
-    onClick={()=>setShowStudy(true)}>Study fabric</button>;
-  const study=showStudy&&studyAvailable&&<LoftSimulation key={pattern.id} pattern={pattern} onClose={()=>setShowStudy(false)} />;
-  if (webglError) {
-    return (
-      <figure className="relative flex h-full min-h-56 w-full items-center justify-center bg-tinted">
-        {staticPreview && <img src={staticPreview} alt={`Assembly of ${pattern.title}`} className="absolute inset-0 h-full w-full object-contain" />}
-        {posePicker && <div className="absolute top-3 left-3 z-10">{posePicker}</div>}
-        {studyButton}{study}
-        <figcaption className="absolute bottom-3 rounded-lg bg-paper/95 px-3 py-1.5 text-xs text-muted">
-          {assemblyLabel} · Static view
-        </figcaption>
-      </figure>
-    );
-  }
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-tinted select-none">
-      {studyButton}{study}
-      {/* Three.js Canvas Mount */}
-      <div ref={mountRef} className="h-full w-full" />
-
-      {/* Lightweight Top Corner Part Readout (no blur over WebGL canvas) */}
-      <div className="pointer-events-none absolute top-3.5 left-3.5 right-3.5 flex items-start justify-between gap-2">
-        <div className="rounded-lg border border-line bg-paper/95 px-3 py-1.5 shadow-sm">
-          <div className="text-xs font-medium text-berry">
-            {assemblyLabel}<span className="hidden sm:inline"> · Drag to turn, scroll to zoom</span>
-          </div>
-          <div className={'text-xs font-semibold text-ink mt-0.5 '+(selectedPieceKey || hoveredPieceName ? '' : 'hidden sm:block')}>
-            {hoveredPieceName
-              ? `Click to inspect: ${hoveredPieceName}`
-              : selectedPieceKey
-                ? `Selected: ${pattern.pieces.find((p) => p.pieceKey === selectedPieceKey)?.name ?? selectedPieceKey}`
-                : 'Click any fabric panel to sync with the 2D pattern'}
-          </div>
-        </div>
+    <div className="assembly-viewer">
+      <div className="assembly-caption">
+        <span>{assemblyLabel}{webglError ? ' · Static view' : ''}</span>
+        {selectedPieceKey && <strong>{pattern.pieces.find(piece => piece.pieceKey === selectedPieceKey)?.name}</strong>}
+        {!selectedPieceKey && hoveredPieceName && <strong>{hoveredPieceName}</strong>}
       </div>
-
-      {/* Collapsible Bottom 3D Studio Controls Dock */}
-      <div className={'absolute z-10 flex flex-col items-center gap-1.5 max-w-[95%] '+(controlsCollapsed && !studyAvailable
-        ? 'top-2 right-2 sm:top-auto sm:bottom-3.5 sm:right-auto sm:left-1/2 sm:-translate-x-1/2'
-        : 'bottom-3.5 left-1/2 -translate-x-1/2')}>
-        {controlsCollapsed ? (
-          <div className="flex flex-col items-end gap-1.5 sm:flex-row sm:items-center">
-          {posePicker}
-          <button
-            aria-label="Show 3D controls" onClick={() => setControlsCollapsed(false)}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-paper border border-line text-xs font-medium text-ink hover:border-accent shadow-sm transition-colors"
-          >
-            <ChevronUp className="w-3.5 h-3.5 text-berry" />
-            <span className="sm:hidden">Controls</span><span className="hidden sm:inline">Show 3D controls</span>
-          </button>
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-center justify-center gap-2.5 px-3.5 py-2 rounded-2xl bg-paper border border-line shadow-md">
-            {posePicker}
-            <label className="flex items-center gap-2 text-xs font-medium text-ink">
-              <Layers className="w-3.5 h-3.5 text-berry" />
-              <span>Explode</span>
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.05}
-                value={explodeFactor}
-                onChange={(e) => setExplodeFactor(Number(e.target.value))}
-                className="mauve-slider w-20 cursor-pointer"
-                aria-label="Explode assembled pieces"
-              />
+      <div className="assembly-scene">
+        {staticPreview && <img src={staticPreview} className="assembly-placeholder" alt={webglError ? `Assembly of ${pattern.title}` : ''} />}
+        {!webglError && <div ref={mountRef} className="assembly-webgl" data-ready={sceneReady || undefined}
+          role="group" tabIndex={0} aria-label="Interactive assembly. Use arrow keys to rotate and plus or minus to zoom."
+          onKeyDown={(event) => {
+            if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', '+', '=', '-'].includes(event.key)) return;
+            event.preventDefault();
+            nudgeViewRef.current(event.key);
+          }} />}
+        {showStudy && studyAvailable && <LoftSimulation key={pattern.id} pattern={pattern} onClose={() => setShowStudy(false)} />}
+      </div>
+      <div className="assembly-dock" aria-label="Assembly tools" role="group">
+        {posePicker}
+        {studyAvailable && <IconButton label="Study fabric" tip="above" aria-pressed={showStudy} onClick={() => setShowStudy(open => !open)}><Wind aria-hidden /></IconButton>}
+        {webglError ? (
+          <IconButton label="Turn" tip="above" onClick={() => setFallbackAngle(angle => (angle + 1) % 4)}><RotateCw aria-hidden /></IconButton>
+        ) : <>
+          {!controlsCollapsed && <>
+            <label className="assembly-explode" title="Explode assembled pieces">
+              <Layers size={17} aria-hidden />
+              <input type="range" min={0} max={1} step={0.05} value={explodeFactor} className="mauve-slider"
+                aria-label="Explode assembled pieces" onChange={event => setExplodeFactor(Number(event.target.value))} />
             </label>
-
-            <button
-              onClick={() => setAutoRotate((v) => !v)}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
-                autoRotate
-                  ? 'bg-action text-white'
-                  : 'bg-tinted text-muted hover:bg-soft'
-              }`}
-            >
-              <RotateCw className="w-3 h-3" />
-              Spin
-            </button>
-
-            <button
-              onClick={() => setShowSeamLines((v) => !v)}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
-                showSeamLines
-                  ? 'bg-tinted border border-edge text-berry'
-                  : 'bg-tinted text-muted'
-              }`}
-            >
-              <Scissors className="w-3 h-3" />
-              Seams
-            </button>
-
-            <button
-              onClick={() => {
-                onSelectPiece(null);
-                setExplodeFactor(0);
-                resetViewRef.current();
-              }}
-              className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-tinted text-muted hover:bg-soft transition-colors"
-              title="Reset 3D camera & selection"
-            >
-              <RotateCcw className="w-3 h-3" />
-              Reset
-            </button>
-
-            <button
-              onClick={() => setControlsCollapsed(true)}
-              className="p-1 rounded-md text-muted hover:text-ink hover:bg-tinted"
-              title="Hide controls"
-              aria-label="Hide 3D controls"
-            >
-              <ChevronDown className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
+            <IconButton label="Spin" tip="above" aria-pressed={autoRotate} onClick={() => setAutoRotate(spinning => !spinning)}><RotateCw aria-hidden /></IconButton>
+            <IconButton label="Seams" tip="above" aria-pressed={showSeamLines} onClick={() => setShowSeamLines(shown => !shown)}><Scissors aria-hidden /></IconButton>
+            <IconButton label="Reset 3D camera & selection" tip="above" onClick={() => {
+              onSelectPiece(null);
+              setAutoRotate(false);
+              setExplodeFactor(0);
+              resetViewRef.current();
+            }}><RotateCcw aria-hidden /></IconButton>
+          </>}
+          <IconButton label={controlsCollapsed ? 'Show 3D controls' : 'Hide 3D controls'} tip="above"
+            aria-expanded={!controlsCollapsed} onClick={() => setControlsCollapsed(collapsed => !collapsed)}>
+            {controlsCollapsed ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}
+          </IconButton>
+        </>}
       </div>
-
-      {/* Subtle Empty Pieces Guard */}
-      {pattern.pieces.length === 0 && (
-        <div className="absolute inset-0 flex items-center justify-center bg-tinted/80">
-          <div className="flex items-center gap-2 text-xs text-muted">
-            <Eye className="w-4 h-4 text-berry" />
-            Draft a pattern to preview its interactive 3D structure.
-          </div>
-        </div>
-      )}
     </div>
   );
 };

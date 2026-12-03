@@ -4,6 +4,18 @@ from urllib.parse import urlsplit
 from playwright.sync_api import expect
 
 
+def open_pattern_export(page, format='pdf'):
+    panel = page.get_by_role('dialog', name='Export pattern', exact=True)
+    if not panel.is_visible():
+        page.get_by_role('button', name='Export pattern', exact=True).click(timeout=60000)
+    panel.get_by_label('File format', exact=True).select_option(format)
+    return panel
+
+
+def close_pattern_export(page):
+    page.get_by_role('button', name='Close export pattern', exact=True).click()
+
+
 def open_studio(page, url):
     target = urlsplit(url)
     if target.scheme not in ('http', 'https') or target.hostname not in ('localhost', '127.0.0.1', '::1'):

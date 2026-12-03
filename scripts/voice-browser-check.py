@@ -38,10 +38,10 @@ with sync_playwright() as playwright:
             'choices':[],'grounding':{'observations':[],'uncertainties':[]}}})
     page.route('**/api/design/status',status);page.route('**/api/design/transcribe',audio);page.route('**/api/design',design)
     unexpected=open_studio(page,args.base_url)
-    tools=page.locator('details.intake-tools')
-    tools.locator('summary').first.click()
+    page.get_by_role('button',name='Project tools',exact=True).click()
     page.get_by_label('Studio trial pass').fill(token)
     page.get_by_role('button',name='Unlock providers').click()
+    page.get_by_role('button',name='Close project tools',exact=True).click()
     for provider in ['anthropic','openai']:
         selector=page.get_by_role('combobox',name='Design service')
         selector.select_option(provider)

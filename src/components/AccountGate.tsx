@@ -2,7 +2,11 @@ import {createContext,Fragment,useContext,useEffect,useRef,useState,type FormEve
 import wordmark from '../../brand/pattern-engine/wordmark-horizontal.svg?inline';
 import reversedWordmark from '../../brand/pattern-engine/wordmark-horizontal-reversed.svg?inline';
 import {z} from 'zod';
+import { Eye, EyeOff, LoaderCircle, LogIn, RotateCcw, UserRoundPlus } from 'lucide-react';
 import {plans,type StudioSession} from '../ai/plans';
+import sampleAssembly from '../assets/studio-octopus.webp';
+import { PatternLoading } from './PatternLoading';
+import { IconButton } from './StudioControls';
 import './studioAccount.css';
 
 const sessionResponse=z.object({
@@ -52,6 +56,7 @@ function Credentials({apply,notice}:{apply:(session:StudioSession)=>void;notice:
   const [mode,setMode]=useState<'login'|'signup'>('login');
   const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[claim,setClaim]=useState('');
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
+  const [showPassword,setShowPassword]=useState(false);
   const inFlight=useRef(false);
   const signup=mode==='signup';
   async function submit(event:FormEvent<HTMLFormElement>){
@@ -64,23 +69,41 @@ function Credentials({apply,notice}:{apply:(session:StudioSession)=>void;notice:
     finally{inFlight.current=false;setBusy(false);}
   }
   function changeMode(){
-    setMode(signup?'login':'signup');setError('');setPassword('');setClaim('');
+    setMode(signup?'login':'signup');setError('');setPassword('');setClaim('');setShowPassword(false);
   }
-  return <main className="account-entry"><section className="account-entry-card" aria-labelledby="account-title">
+  return <main className="account-entry account-credentials"><section className="account-entry-card" aria-labelledby="account-title">
     <Wordmark/>
     <h1 id="account-title">{signup?'Create your studio account':'Sign in to your studio'}</h1>
-    <p className="account-muted">{signup?'Draft patterns for free. Add a provider plan when you want online design help.':'Open your workspace to draft, revise and print a sewing pattern.'}</p>
+    {signup && <p className="account-muted">Draft and export sewing patterns from your account.</p>}
     {notice&&!signup&&<p role="status">{notice}</p>}
     <form className="account-form" onSubmit={submit}>
       <label>Email<input required inputMode="email" type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)}/></label>
-      <label>Password<input required type="password" minLength={10} maxLength={128} autoComplete={signup?'new-password':'current-password'} value={password} onChange={e=>setPassword(e.target.value)}/>
-        {signup&&<small className="account-muted">Use 10 to 128 characters.</small>}</label>
+      <div className="account-password-field">
+        <label>Password<input required type={showPassword?'text':'password'} minLength={10} maxLength={128}
+          autoComplete={signup?'new-password':'current-password'} value={password} onChange={e=>setPassword(e.target.value)}/>
+          {signup&&<small className="account-muted">Use 10 to 128 characters.</small>}</label>
+        <IconButton label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword(value => !value)}>
+          {showPassword ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+        </IconButton>
+      </div>
       {signup && <details><summary>Have an owner claim?</summary><label>Owner claim<input type="password" autoComplete="off" value={claim} onChange={e=>setClaim(e.target.value)}/></label></details>}
       {error && <p role="alert" className="account-error">{error}</p>}
-      <button disabled={busy} className="account-primary" type="submit">{busy?'Working…':signup?'Create account':'Sign in'}</button>
+      <div className="account-entry-action">
+        <span>{busy?'Checking your account…':signup?'Create account':'Sign in'}</span>
+        <IconButton label={signup?'Create account':'Sign in'} tone="primary" type="submit" disabled={busy} aria-busy={busy}>
+          {busy ? <LoaderCircle className="studio-spinner" aria-hidden /> : signup ? <UserRoundPlus aria-hidden /> : <LogIn aria-hidden />}
+        </IconButton>
+      </div>
     </form>
-    <button type="button" disabled={busy} className="account-link" onClick={changeMode}>{signup?'Already registered? Sign in':'New to Pattern Engine? Create an account'}</button>
-  </section></main>;
+    <div className="account-entry-action account-entry-switch"><span>{signup?'Already registered?':'New to Pattern Engine?'}</span>
+      <IconButton label={signup?'Already registered? Sign in':'New to Pattern Engine? Create an account'} disabled={busy} onClick={changeMode}>
+        {signup ? <LogIn aria-hidden /> : <UserRoundPlus aria-hidden />}
+      </IconButton>
+    </div>
+  </section><figure className="account-sample" aria-label="Example from the drafting studio">
+    <img src={sampleAssembly} alt="Approximate assembly of the octopus plush pattern" width="585" height="400" />
+    <figcaption>Octopus plush <span>Approximate assembly</span></figcaption>
+  </figure></main>;
 }
 
 export function AccountGate({children}:{children:ReactNode}){
@@ -150,9 +173,10 @@ export function AccountGate({children}:{children:ReactNode}){
 
   if(!onWebsite)return <main className="account-entry"><section className="account-entry-card"><Wordmark/>
     <h1>Open Pattern Engine online</h1><a className="account-link" href="https://patternengine.app/">Go to the studio website</a></section></main>;
-  if(!session)return <main className="account-entry"><section className="account-entry-card"><Wordmark/>
-    <h1>{error?'Studio access is unavailable':'Opening your studio…'}</h1>
-    {error&&<><p role="alert">{error}</p><button className="account-primary" onClick={()=>{setError('');setVersion(v=>v+1);}}>Retry</button></>}</section></main>;
+  if (!session) return <main className="account-entry">{error ? <section className="account-entry-card"><Wordmark />
+    <h1>Studio access is unavailable</h1><p role="alert">{error}</p>
+    <IconButton label="Retry" tone="primary" onClick={()=>{setError('');setVersion(v=>v+1);}}><RotateCcw aria-hidden /></IconButton>
+  </section> : <PatternLoading title="Opening your studio…" />}</main>;
   return <AccountContext.Provider value={{session,apply}}>{session.account
     ? <Fragment key={session.account.email+'/'+(session.workspaceId??'')}>{children}</Fragment>
     : <Credentials apply={apply} notice={notice}/>}</AccountContext.Provider>;

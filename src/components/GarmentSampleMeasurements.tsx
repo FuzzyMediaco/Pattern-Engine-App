@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Check } from 'lucide-react';
+import { IconButton } from './StudioControls';
 import {blocks,garmentMeasurementsSchema,type GarmentMeasurements} from '../ai/garmentPlan';
 import {buildCloudSpec} from '../ai/compile';
 import {formatLength,mmPerUnit} from '../local/intakeDimensions';
@@ -51,7 +53,9 @@ function BodyFields({spec,reference,onChange}:{spec:ConfirmedDraftSpec;reference
       <input className="studio-input" type="number" step="any" value={changes[key]??(reference[key]===undefined?'':Number((reference[key]/factor).toFixed(3)))}
         onChange={e=>setChanges({...changes,[key]:e.currentTarget.value})}/></label>)}
     <p className="text-sm">Garment length {formatLength(shape.lengthMm,spec.unitSystem)} · Hem sweep {formatLength(shape.hemSweepMm,spec.unitSystem)}</p>
-    <button type="button" className="studio-button" disabled={!Object.keys(changes).length} onClick={apply}>Apply to fitting pattern</button>
+    <div className="studio-setting-row"><span>Apply to fitting pattern</span>
+      <IconButton label="Apply to fitting pattern" disabled={!Object.keys(changes).length} onClick={apply}><Check aria-hidden /></IconButton>
+    </div>
     {error && <p role="alert" className="text-sm text-urgent">{error}</p>}
   </section>;
 }

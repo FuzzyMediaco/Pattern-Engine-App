@@ -1,4 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
+import { LoaderCircle, Send } from 'lucide-react';
+import { IconButton } from './StudioControls';
 import {askSewingStep,providerNames,type DesignConnection} from '../ai/client';
 import {stepContext} from '../ai/sewingStep';
 import type {UniversalPatternBundle} from '../types/pattern';
@@ -36,9 +38,11 @@ export function StepQuestion({pattern,index,seamId,service}:Props) {
           value={question} maxLength={700} onChange={e=>setQuestion(e.target.value)} placeholder="Which edges do I match?" />
       </label>
       <p className="text-xs text-muted">Sends your question and this step’s instructions with {seamId?'the selected seam and its fabric copies':'its pieces and seams'}.</p>
-      <button type="submit" className="studio-primary" disabled={busy||!question.trim()}>{busy?'Reading this step…':'Ask'}</button>
+      <IconButton label={busy ? 'Reading this step…' : 'Ask'} type="submit" tone="primary" disabled={busy||!question.trim()}>
+        {busy ? <LoaderCircle className="studio-spinner" aria-hidden /> : <Send aria-hidden />}
+      </IconButton>
     </form>
-    <div aria-live="polite" className="mt-2 whitespace-pre-line text-ink">{reply?.result.answer||error}</div>
+    <div aria-live="polite" className="mt-2 whitespace-pre-line text-ink">{busy ? 'Reading this step…' : reply?.result.answer || error}</div>
     {reply && <p className="mt-1 text-xs text-muted">{[...reply.result.seamIds,...reply.result.pieceIds].join(' · ')}</p>}
   </details>;
 }

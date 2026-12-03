@@ -1,3 +1,5 @@
+import { Check } from 'lucide-react';
+import { IconButton } from './StudioControls';
 import { useState } from 'react';
 import type { ConfirmedDraftSpec } from '../types/pattern';
 import type { DesignIntent, PlushIntent } from '../local/developable/compose';
@@ -39,7 +41,9 @@ export function DesignParameters({spec,onChange}:{spec:ConfirmedDraftSpec;onChan
   return <div className="design-fields">
     {design.kind==='plush-shell' ? <>
       {field('Finished height',design.height,height=>update({...design,height,heightConfirmed:true}))}
-      {!design.heightConfirmed && <button type="button" className="studio-quiet" onClick={()=>update({...design,heightConfirmed:true})}>Use this height</button>}
+      {!design.heightConfirmed && <div className="studio-setting-row"><span>Use this height</span>
+        <IconButton label="Use this height" onClick={()=>update({...design,heightConfirmed:true})}><Check aria-hidden /></IconButton>
+      </div>}
       {field('Body width',design.bodyWidth,bodyWidth=>update({...design,bodyWidth}))}
       {field('Body depth',design.bodyDepth,bodyDepth=>update({...design,bodyDepth}))}
       {field('Limb length',design.armReach,armReach=>update({...design,armReach}))}

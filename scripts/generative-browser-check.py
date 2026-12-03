@@ -4,7 +4,7 @@ import json
 import subprocess
 from pathlib import Path
 
-from hosted_studio_fixture import open_studio
+from hosted_studio_fixture import close_pattern_export, open_pattern_export, open_studio
 
 import fitz
 from playwright.sync_api import expect, sync_playwright
@@ -18,10 +18,9 @@ def send(page, prompt):
 
 def draft(page):
     page.get_by_role('button', name='Preview pattern', exact=True).click()
-    pdf = page.get_by_role('button', name='Print PDF', exact=True)
-    pdf.wait_for(timeout=60000)
-    assert pdf.is_enabled(), page.locator('.print-status:visible').inner_text()
-    return pdf
+    sheet = open_pattern_export(page)
+    assert sheet.get_by_role('button', name='Print PDF', exact=True).is_enabled(), sheet.locator('.print-status').inner_text()
+    close_pattern_export(page)
 
 
 def download(page, button, file):
@@ -35,13 +34,14 @@ def capture(page, nav, folder, name, capture_output=True):
     page.get_by_role('button', name='Assembly', exact=True).click()
     page.screenshot(path=folder / (name+'-assembly.png'))
     if capture_output:
-        paper = page.get_by_role('combobox', name='Print Paper Format')
-        if not paper.is_visible():
-            page.get_by_role('button', name='Options', exact=True).click()
+        sheet = open_pattern_export(page)
+        paper = sheet.get_by_role('combobox', name='Print Paper Format')
         paper.select_option('a0')
         page.screenshot(path=folder/(name+'-export.png'))
-        download(page, page.get_by_role('button', name='SVG', exact=True), folder / (name+'.svg'))
-        download(page, page.get_by_role('button', name='Print PDF', exact=True), folder / (name+'.pdf'))
+        download(page, sheet.get_by_role('button', name='Print PDF', exact=True), folder / (name+'.pdf'))
+        sheet.get_by_label('File format', exact=True).select_option('svg')
+        download(page, sheet.get_by_role('button', name='Download SVG', exact=True), folder / (name+'.svg'))
+        close_pattern_export(page)
         with fitz.open(folder / (name+'.pdf')) as document:
             text = ''.join(sheet.get_text() for sheet in document)
             assert '100 mm' in text and '4 in' in text

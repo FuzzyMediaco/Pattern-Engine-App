@@ -76,6 +76,7 @@ jobs:
             sleep 1
           done
           python scripts/check-account-browser.py http://localhost:3010/
+          python scripts/check-studio-layout.py http://localhost:3010/ --out artifacts/studio-redesign
           python scripts/voice-browser-check.py http://localhost:3010/ --audio docs/qa/garment-studio-release/openai-voice-octopus/synthetic-brief.wav
           python scripts/component-preview-check.py http://localhost:3010/ --out artifacts/component-lab/ui
           python scripts/production-browser-check.py http://localhost:3010/ --out artifacts/production-lab/ui
@@ -109,4 +110,5 @@ jobs:
             artifacts/production-lab
             artifacts/generative-lab
             artifacts/cloud-design
+            artifacts/studio-redesign
           retention-days: 30

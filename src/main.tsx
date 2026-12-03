@@ -1,7 +1,9 @@
 import { lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AccountGate } from './components/AccountGate';
+import { PatternLoading } from './components/PatternLoading';
 import './index.css';
+import './studio.css';
 
 const Studio = lazy(() => import('./App'));
 
@@ -17,7 +19,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 
 createRoot(document.getElementById('root')!).render(
   <AccountGate>
-    <Suspense fallback={<main role="status">Opening your studio…</main>}>
+    <Suspense fallback={<main className="account-entry"><PatternLoading title="Opening your studio…" /></main>}>
       <Studio />
     </Suspense>
   </AccountGate>,

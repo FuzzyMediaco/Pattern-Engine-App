@@ -1,5 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
+import { Mic, Send, Square, Upload, X } from 'lucide-react';
 import {maxVoiceSeconds,pcmVoice,voiceDuration,voiceSampleRate} from '../ai/voicePcm';
+import { IconButton } from './StudioControls';
 
 type Props={
   serviceName:string;
@@ -64,21 +66,26 @@ export function VoiceClip({serviceName,transcribe,insert}:Props) {
     catch(e){if(!controller.signal.aborted&&attempt.current===version)setError((e as Error).message);}
     finally{if(attempt.current===version){setState('idle');uploading.current=null;}}
   }
-  const button='rounded-lg border border-edge px-2.5 py-1.5 text-xs font-medium disabled:opacity-50';
-  return <div className="space-y-2 text-xs text-ink">
+  return <div className="space-y-2 text-xs text-ink" onDragOver={event => {
+    if (event.dataTransfer.types.includes('Files')) event.preventDefault();
+  }} onDrop={event => {
+    event.preventDefault();
+    const file = event.dataTransfer.files[0];
+    if (file && state === 'idle') void prepare(file, ++attempt.current);
+  }}>
     <p>Record or choose up to one minute. The clip stays here until you send it to OpenAI. Check measurements and colors in the editable transcript before sending your brief to {serviceName}.</p>
     <div className="flex flex-wrap items-center gap-2">
       <input type="file" accept="audio/*" aria-label="Choose voice recording" ref={picker} hidden onChange={e=>{
         const f=e.currentTarget.files?.[0];e.currentTarget.value='';if(f)void prepare(f,++attempt.current);
       }}/>
       {!clip&&state!=='recording'&&<>
-        {typeof MediaRecorder!=='undefined'&&!!navigator.mediaDevices?.getUserMedia&&<button className={button} type="button" disabled={state!=='idle'} onClick={()=>void record()}>Record a clip</button>}
-        <button className={button} type="button" disabled={state!=='idle'} onClick={()=>picker.current?.click()}>Choose audio</button>
+        {typeof MediaRecorder!=='undefined'&&!!navigator.mediaDevices?.getUserMedia&&<IconButton label="Record a clip" disabled={state!=='idle'} onClick={()=>void record()}><Mic aria-hidden /></IconButton>}
+        <IconButton label="Choose audio" disabled={state!=='idle'} onClick={()=>picker.current?.click()}><Upload aria-hidden /></IconButton>
       </>}
-      {state==='recording'&&<button className={button} type="button" onClick={()=>recording.current?.stop()}>Finish recording</button>}
+      {state==='recording'&&<IconButton label="Finish recording" onClick={()=>recording.current?.stop()}><Square aria-hidden /></IconButton>}
       {clip&&<><span>{voiceDuration(clip).toFixed(1)} seconds</span>
-        <button className="rounded-lg bg-action px-3 py-1.5 font-medium text-white disabled:opacity-50" type="button" disabled={state!=='idle'} onClick={()=>void upload()}>Send clip to OpenAI</button>
-        <button type="button" className={button} onClick={()=>{attempt.current++;uploading.current?.abort();setClip(undefined);setState('idle');setError('');}}>{state==='sending'?'Cancel transcription':'Remove'}</button></>}
+        <IconButton label="Send clip to OpenAI" tone="primary" disabled={state!=='idle'} onClick={()=>void upload()}><Send aria-hidden /></IconButton>
+        <IconButton label={state==='sending'?'Cancel transcription':'Remove recording'} onClick={()=>{attempt.current++;uploading.current?.abort();setClip(undefined);setState('idle');setError('');}}><X aria-hidden /></IconButton></>}
     </div>
     <span role="status">{state==='loading'?'Preparing microphone or audio…':state==='recording'?'Recording on this device…':state==='sending'?'OpenAI is transcribing…':''}</span>
     {error&&<p role="alert" className="text-urgent">{error}</p>}

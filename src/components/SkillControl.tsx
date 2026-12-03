@@ -1,5 +1,7 @@
 import { useId } from 'react';
+import { Check } from 'lucide-react';
 import { skillLevels } from '../local/skillGuide';
+import { IconButton } from './StudioControls';
 
 interface Props {
   level: number;
@@ -28,11 +30,9 @@ export function SkillControl({ level, onChange, onApply, busy, applied }: Props)
         aria-describedby={id + '-help'}
       />
       <p id={id + '-help'}>{skillLevels[level - 1]}</p>
-      {onApply && applied !== level && (
-        <button type="button" className="studio-primary" onClick={onApply} disabled={busy}>
-          Update instructions
-        </button>
-      )}
+      {onApply && applied !== level && <IconButton tone="primary" label="Update instructions" onClick={onApply} disabled={busy}>
+        <Check aria-hidden />
+      </IconButton>}
     </div>
   );
 }

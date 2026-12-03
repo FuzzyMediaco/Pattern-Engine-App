@@ -1,5 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
-import { Download, FolderOpen, Save, Trash2, Upload } from 'lucide-react';
+import { Download, FolderOpen, Search, Save, Trash2, Undo2, Upload, X } from 'lucide-react';
+import { IconButton } from './StudioControls';
+import { safePreviewUrl } from '../local/librarySvg';
 import type { UniversalPatternBundle } from '../types/pattern';
 import { deletePattern, importPattern, savePattern, type LibraryWorkspace } from '../local/library';
 import { comparePatterns } from '../local/libraryCompare';
@@ -17,9 +19,6 @@ interface Props {
   onNotice: (message: string) => void;
 }
 
-const panelClass = 'rounded-2xl border border-line bg-paper p-4 md:p-6 space-y-4';
-const buttonClass =
-  'min-h-10 inline-flex items-center justify-center gap-2 rounded-xl border border-edge bg-paper px-3 py-2 text-sm font-medium text-berry hover:bg-tinted disabled:opacity-50';
 const signed = (n: number) => (n > 0 ? '+' + n : String(n));
 
 function exportJson(title: string, suffix: string, value: unknown) {
@@ -37,6 +36,9 @@ export function LocalLibrary({ workspace, activePattern, patterns, onLoad, onRef
   const [referenceId, setReferenceId] = useState('');
   const [external, setExternal] = useState<Reference | null>(null);
   const [deleting, setDeleting] = useState('');
+  const [lastDeleted, setLastDeleted] = useState<UniversalPatternBundle | null>(null);
+  const [search, setSearch] = useState('');
+  const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const importInput = useRef<HTMLInputElement>(null);
@@ -59,220 +61,141 @@ export function LocalLibrary({ workspace, activePattern, patterns, onLoad, onRef
     }
   };
 
+  const visible = patterns.filter(pattern => pattern.title.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
+
+  function importFile(file?: File) {
+    if (!file || busy) return;
+    void run(async () => {
+      const pattern = await importPattern(await readProjectFile(file), workspace);
+      await onRefresh();
+      onLoad(pattern);
+      onNotice('Opened “' + pattern.title + '” from this device.');
+    });
+  }
+
+  function compareFile(file?: File) {
+    if (!file || busy) return;
+    void run(async () => {
+      if (file.size > maxProjectBytes) throw new Error('Choose a reference file smaller than 32 MB.');
+      if (/\.json$/i.test(file.name) || file.type === 'application/json') {
+        setReferenceFile(await readProjectFile(file));
+        setExternal(null);
+      } else {
+        const ref: Reference = /\.svg$/i.test(file.name) || file.type === 'image/svg+xml'
+          ? { kind: 'vector', vector: readSvgReference(await file.text(), file.name) }
+          : await visualReference(file);
+        setReferenceFile(null);
+        setExternal(ref);
+      }
+      setReferenceId('');
+    });
+  }
+
   return (
-    <div className="mx-auto max-w-5xl space-y-5 text-ink">
-      {error && (
-        <p role="alert" className="rounded-xl border border-edge bg-soft p-3 text-sm">
-          {error}
-        </p>
-      )}
-      <section className={panelClass} aria-labelledby="project-heading">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 id="project-heading" className="text-xl font-display font-semibold">
-              Project library
-            </h2>
-            <p className="mt-1 text-sm text-muted">
-              Projects are saved in this browser. Export a JSON copy to back up a draft or move it to another
-              device.
-            </p>
-          </div>
-          <button
-            type="button"
-            className={buttonClass}
-            disabled={busy}
-            onClick={() => importInput.current?.click()}
-          >
-            <Upload size={16} />
-            Import project
-          </button>
-        </div>
-        <input
-          type="file"
-          accept=".json,application/json"
-          aria-label="Import project JSON"
-          hidden
-          ref={importInput}
-          onChange={(e) => {
-            const file = e.currentTarget.files?.[0];
-            e.currentTarget.value = '';
-            if (file)
-              void run(async () => {
-                const pattern = await importPattern(await readProjectFile(file), workspace);
-                await onRefresh();
-                onLoad(pattern);
-                onNotice('Opened “' + pattern.title + '” from this device.');
-              });
+    <div className="library-workspace">
+      {error && <p role="alert" className="library-alert">{error}</p>}
+      <section className="library-projects" aria-labelledby="project-heading">
+        <header className="library-heading"
+          data-file-drag={dragging || undefined}
+          onDragOver={event => {
+            if (!event.dataTransfer.types.includes('Files')) return;
+            event.preventDefault();
+            setDragging(true);
           }}
-        />
-        {activePattern && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-tinted p-3 text-sm">
-            <div>
-              <span className="text-muted">In the studio</span>
-              <p className="font-semibold">{activePattern.title}</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                className={buttonClass}
-                disabled={busy}
-                onClick={() =>
-                  void run(async () => {
-                    await savePattern(activePattern,workspace);
-                    await onRefresh();
-                    onNotice('Project saved on this device.');
-                  })
-                }
-              >
-                <Save size={15} />
-                Save project
-              </button>
-              <button
-                type="button"
-                className={buttonClass}
-                onClick={() => exportJson(activePattern.title, 'spec', activePattern)}
-              >
-                <Download size={15} />
-                Export JSON
-              </button>
-            </div>
+          onDragLeave={event => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+          }}
+          onDrop={event => {
+            event.preventDefault();
+            setDragging(false);
+            importFile(event.dataTransfer.files[0]);
+          }}>
+          <div>
+            <h2 id="project-heading">{dragging ? 'Drop a project JSON' : 'Saved projects'}</h2>
+            <p className="studio-subtle">Stored in this browser</p>
           </div>
-        )}
-        {patterns.length === 0 ? (
-          <p className="text-sm text-muted">Your saved patterns will appear here.</p>
-        ) : (
-          <ul className="divide-y divide-line">
-            {patterns.map((pattern) => (
-              <li key={pattern.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                <div className="min-w-0">
-                  <p className="font-medium break-words">{pattern.title}</p>
-                  <p className="text-xs text-muted">
-                    {pattern.pieces.length} pieces · {pattern.baseSize} ·{' '}
-                    {new Date(pattern.createdAt).toLocaleDateString()}
-                  </p>
+          <IconButton label="Import project" tone="primary" disabled={busy} onClick={() => importInput.current?.click()}><Upload aria-hidden /></IconButton>
+        </header>
+        <input type="file" accept=".json,application/json" aria-label="Import project JSON" hidden ref={importInput}
+          onChange={event => {
+            importFile(event.currentTarget.files?.[0]);
+            event.currentTarget.value = '';
+          }} />
+        {activePattern && <div className="library-active">
+          <div><span className="studio-subtle">In the studio</span><p>{activePattern.title}</p></div>
+          <div className="library-actions">
+            <IconButton label="Save project" disabled={busy} onClick={() => void run(async () => {
+              await savePattern(activePattern, workspace);
+              await onRefresh();
+              onNotice('Project saved on this device.');
+            })}><Save aria-hidden /></IconButton>
+            <IconButton label="Export JSON" onClick={() => exportJson(activePattern.title, 'spec', activePattern)}><Download aria-hidden /></IconButton>
+          </div>
+        </div>}
+        {patterns.length > 0 && <label className="library-search">
+          <Search size={17} aria-hidden />
+          <input type="search" aria-label="Search projects" placeholder="Search projects" value={search} onChange={event => setSearch(event.target.value)} />
+        </label>}
+        {lastDeleted && <div className="library-active" role="status">
+          <p>Removed {lastDeleted.title}</p>
+          <IconButton label="Undo project deletion" disabled={busy} onClick={() => void run(async () => {
+            await savePattern(lastDeleted, workspace);
+            await onRefresh();
+            setLastDeleted(null);
+            onNotice('Project restored.');
+          })}><Undo2 aria-hidden /></IconButton>
+        </div>}
+        {!visible.length ? <p className="studio-subtle">{patterns.length ? 'No matching projects.' : 'Saved projects will appear here.'}</p> :
+          <ul className="library-list">
+            {visible.map(pattern => {
+              const preview = safePreviewUrl(pattern.finishedPreviewImageUrl);
+              return <li key={pattern.id}>
+                <div className="library-item">
+                  {preview && <img src={preview} alt="" loading="lazy" />}
+                  <div><p>{pattern.title}</p><span className="studio-subtle">{pattern.pieces.length} pieces · {pattern.baseSize} · {new Date(pattern.createdAt).toLocaleDateString()}</span></div>
                 </div>
-                {deleting === pattern.id ? (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm">Delete this saved copy?</span>
-                    <button
-                      type="button"
-                      className={buttonClass}
-                      disabled={busy}
-                      onClick={() =>
-                        void run(async () => {
-                          await deletePattern(pattern.id,workspace);
-                          setDeleting('');
-                          await onRefresh();
-                          onNotice('Saved copy deleted.');
-                        })
-                      }
-                    >
-                      Delete
-                    </button>
-                    <button type="button" className={buttonClass} onClick={() => setDeleting('')}>
-                      Cancel
-                    </button>
-                  </div>
-                ) : (
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      className={buttonClass}
-                      onClick={() => onLoad(pattern)}
-                      aria-label={'Open ' + pattern.title}
-                    >
-                      <FolderOpen size={15} />
-                      Open
-                    </button>
-                    <button
-                      type="button"
-                      className={buttonClass}
-                      onClick={() => exportJson(pattern.title, 'spec', pattern)}
-                      aria-label={'Export ' + pattern.title}
-                    >
-                      <Download size={16} />
-                    </button>
-                    <button
-                      type="button"
-                      className={buttonClass}
-                      onClick={() => setDeleting(pattern.id)}
-                      aria-label={'Delete ' + pattern.title}
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
+                {deleting === pattern.id ? <div className="library-actions">
+                  <span className="studio-subtle">Delete this saved copy?</span>
+                  <IconButton label="Confirm deletion" tone="danger" disabled={busy} onClick={() => void run(async () => {
+                    await deletePattern(pattern.id, workspace);
+                    setDeleting('');
+                    setLastDeleted(pattern);
+                    await onRefresh();
+                  })}><Trash2 aria-hidden /></IconButton>
+                  <IconButton label="Cancel deletion" onClick={() => setDeleting('')}><X aria-hidden /></IconButton>
+                </div> : <div className="library-actions">
+                  <IconButton label={'Open ' + pattern.title} onClick={() => onLoad(pattern)}><FolderOpen aria-hidden /></IconButton>
+                  <IconButton label={'Export ' + pattern.title} onClick={() => exportJson(pattern.title, 'spec', pattern)}><Download aria-hidden /></IconButton>
+                  <IconButton label={'Delete ' + pattern.title} onClick={() => setDeleting(pattern.id)}><Trash2 aria-hidden /></IconButton>
+                </div>}
+              </li>;
+            })}
+          </ul>}
       </section>
-      <section className={panelClass} aria-labelledby="comparison-heading">
-        <h2 id="comparison-heading" className="text-lg font-display font-semibold">
-          Compare pattern geometry
-        </h2>
+      <details className="studio-disclosure library-comparison" onDragOver={event => {
+        if (event.dataTransfer.types.includes('Files')) event.preventDefault();
+      }} onDrop={event => {
+        event.preventDefault();
+        if (!activePattern) return;
+        event.currentTarget.open = true;
+        compareFile(event.dataTransfer.files[0]);
+      }}>
+        <summary>Compare pattern geometry</summary>
         {activePattern ? (
           <>
             <p className="text-sm text-muted">
               Compare “{activePattern.title}” with a saved project, an exported SVG, a PDF or an image.
             </p>
             <div className="flex flex-wrap items-center gap-2">
-              <select
-                aria-label="Saved reference project"
-                value={referenceId}
-                className={buttonClass}
-                onChange={(e) => {
-                  setReferenceFile(null);
-                  setExternal(null);
-                  setReferenceId(e.target.value);
-                }}
-              >
+              <select aria-label="Saved reference project" value={referenceId} className="studio-input max-w-72"
+                onChange={event => { setReferenceFile(null); setExternal(null); setReferenceId(event.target.value); }}>
                 <option value="">Choose saved reference</option>
-                {patterns.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.title}
-                  </option>
-                ))}
+                {patterns.map(pattern => <option key={pattern.id} value={pattern.id}>{pattern.title}</option>)}
               </select>
-              <button
-                type="button"
-                className={buttonClass}
-                disabled={busy}
-                onClick={() => compareInput.current?.click()}
-              >
-                <Upload size={15} />
-                Compare reference file
-              </button>
+              <IconButton label="Compare reference file" disabled={busy} onClick={() => compareInput.current?.click()}><Upload aria-hidden /></IconButton>
             </div>
-            <input
-              type="file"
-              accept=".json,.svg,.pdf,.png,.jpg,.jpeg,.webp"
-              aria-label="Reference project or drawing"
-              hidden
-              ref={compareInput}
-              onChange={(e) => {
-                const file = e.currentTarget.files?.[0];
-                e.currentTarget.value = '';
-                if (file)
-                  void run(async () => {
-                    if (file.size > maxProjectBytes)
-                      throw new Error('Choose a reference file smaller than 32 MB.');
-                    if (/\.json$/i.test(file.name) || file.type === 'application/json') {
-                      const ref = await readProjectFile(file);
-                      setReferenceFile(ref);
-                      setExternal(null);
-                    } else {
-                      const ref: Reference =
-                        /\.svg$/i.test(file.name) || file.type === 'image/svg+xml'
-                          ? { kind: 'vector', vector: readSvgReference(await file.text(), file.name) }
-                          : await visualReference(file);
-                      setReferenceFile(null);
-                      setExternal(ref);
-                    }
-                    setReferenceId('');
-                  });
-              }}
-            />
+            <input type="file" accept=".json,.svg,.pdf,.png,.jpg,.jpeg,.webp" aria-label="Reference project or drawing" hidden ref={compareInput}
+              onChange={event => { compareFile(event.currentTarget.files?.[0]); event.currentTarget.value = ''; }} />
             {external && (
               <ReferenceReview
                 active={activePattern}
@@ -290,14 +213,7 @@ export function LocalLibrary({ workspace, activePattern, patterns, onLoad, onRef
                       removed · seam allowance {signed(report.allowanceDeltaMm)} mm
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    className={buttonClass}
-                    onClick={() => exportJson(activePattern.title, 'comparison', report)}
-                  >
-                    <Download size={15} />
-                    Export comparison
-                  </button>
+                  <IconButton label="Export comparison" onClick={() => exportJson(activePattern.title, 'comparison', report)}><Download aria-hidden /></IconButton>
                 </div>
                 {report.added.length > 0 && (
                   <p className="text-sm">Added pieces · {report.added.join(', ')}</p>
@@ -352,7 +268,7 @@ export function LocalLibrary({ workspace, activePattern, patterns, onLoad, onRef
             Open or draft a pattern to compare it against a reference project.
           </p>
         )}
-      </section>
+      </details>
     </div>
   );
 }

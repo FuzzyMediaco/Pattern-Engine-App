@@ -1,3 +1,5 @@
+import { ArrowUp, Check, DoorOpen, Link2, Plus, Redo2, Scissors, Trash2, Undo2, Unlink2, MoveUp } from 'lucide-react';
+import { IconButton } from './StudioControls';
 import OutlineSketch from './OutlineSketch';
 import { useState } from 'react';
 import type { ConfirmedDraftSpec } from '../types/pattern';
@@ -10,7 +12,6 @@ import { exampleLoft, loftCircumferenceLoss, type Loft } from '../local/developa
 import { mmPerUnit, singleLength } from '../local/intakeDimensions';
 
 const field = 'min-h-11 w-full rounded-lg border border-edge bg-paper px-2 text-sm text-ink';
-const button = 'min-h-11 rounded-lg border border-edge px-3 text-sm text-ink hover:bg-tinted disabled:opacity-45';
 const dimensions: Record<string, string> = {
   width: 'Stitch width', height: 'Stitch height', corner: 'Corner radius', diameter: 'Diameter',
   largeDiameter: 'Large opening diameter', smallDiameter: 'Small opening diameter',
@@ -52,7 +53,7 @@ function OutlineEditor({ form, update }: { form: Extract<ComponentForm, { kind: 
       <textarea className={field + ' h-36 py-2 font-mono'} spellCheck={false}
         value={text ?? JSON.stringify(form.geometry, null, 2)} onChange={e => setText(e.currentTarget.value)} />
     </label>
-    <button className={button} type="button" onClick={() => {
+    <IconButton label="Apply outline" onClick={() => {
       try {
         const geometry = geometrySchema.parse(text === null ? form.geometry : JSON.parse(text));
         sampleGeometry(geometry);
@@ -60,7 +61,7 @@ function OutlineEditor({ form, update }: { form: Extract<ComponentForm, { kind: 
         setText(null);
         setError('');
       } catch (problem) { setError(problem instanceof Error ? problem.message : 'The outline could not be read.'); }
-    }}>Apply outline</button>
+    }}><Check aria-hidden /></IconButton>
     {error && <p role="alert" className="break-words text-sm">{error}</p>}
   </div>;
 }
@@ -148,34 +149,34 @@ export default function ComponentWorkbench({ spec, onChange }: {
       <p className="text-sm text-muted">An alternate size keeps the same assembly. Enter its own measurements before drafting a nested sheet.</p>
       <label className="block text-sm">New size name<input className={field} value={sizeName} maxLength={24} onChange={e => setSizeName(e.currentTarget.value)} /></label>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={button} disabled={!sizeName.trim() || alternates.length >= 5 ||
+        <IconButton label="Add measured size" disabled={!sizeName.trim() || alternates.length >= 5 ||
           [spec.baseSize, ...alternates.map(item => item.label)].some(name => name.toLowerCase() === sizeName.trim().toLowerCase())} onClick={() => {
           const label = sizeName.trim();
           onChange({ ...spec, gradingStyle: 'multi-size', componentSizes: [...alternates, { label, design: structuredClone(design) }] });
           setSize(label); setSizeName(''); setBack([]); setAhead([]);
-        }}>Add measured size</button>
-        {alternate && <button type="button" className={button} onClick={() => {
+        }}><Plus aria-hidden /></IconButton>
+        {alternate && <IconButton label={'Use ' + alternate.label + ' as base'} onClick={() => {
           onChange({ ...spec, baseSize: alternate.label, componentDesign: alternate.design,
             componentSizes: alternates.map(item => item.label === alternate.label
               ? { label: spec.baseSize, design: spec.componentDesign ?? starterDesign('cover') } : item) });
           setSize(''); setBack([]); setAhead([]);
-        }}>Use {alternate.label} as base</button>}
-        {alternate && <button type="button" className={button} onClick={() => {
+        }}><ArrowUp aria-hidden /></IconButton>}
+        {alternate && <IconButton label={'Remove ' + alternate.label} onClick={() => {
           const remaining = alternates.filter(item => item.label !== alternate.label);
           onChange({ ...spec, componentSizes: remaining, gradingStyle: remaining.length ? 'multi-size' : 'single-size' });
           setSize(''); setBack([]); setAhead([]);
-        }}>Remove {alternate.label}</button>}
+        }}><Trash2 aria-hidden /></IconButton>}
       </div>
     </details>
     <div className="flex flex-wrap gap-2">
-      <button type="button" className={button} disabled={!back.length} onClick={() => {
+      <IconButton label="Undo design edit" disabled={!back.length} onClick={() => {
         setAhead([design, ...ahead]); setBack(back.slice(0, -1));
         write(back.at(-1)!);
-      }}>Undo design edit</button>
-      <button type="button" className={button} disabled={!ahead.length} onClick={() => {
+      }}><Undo2 aria-hidden /></IconButton>
+      <IconButton label="Redo design edit" disabled={!ahead.length} onClick={() => {
         setBack([...back, design]); setAhead(ahead.slice(1));
         write(ahead[0]);
-      }}>Redo design edit</button>
+      }}><Redo2 aria-hidden /></IconButton>
       <label className="block text-sm">Load a starter
         <select className={field} value="" onChange={e => {
           const choice = e.currentTarget.value as Starter;
@@ -211,13 +212,13 @@ export default function ComponentWorkbench({ spec, onChange }: {
         ] as const).map(([key,label])=><LengthField key={key} units={spec.unitSystem} label={label}
           value={design.fit![key]} update={value=>set({...design,fit:{...design.fit!,[key]:value,confirmed:false}})} />)}
       </div>
-      <button type="button" className={button} onClick={()=>{
+      <IconButton label={design.fit.confirmed ? 'Rebuild from these measurements' : 'Use these measured dimensions'} onClick={()=>{
         try {
           const next=fittedSkirt({...design.fit!,confirmed:true});
           set(componentDesignSchema.parse(next));
           setFitError('');
         } catch (error){setFitError(error instanceof Error?error.message:'Check the fit measurements.');}
-      }}>{design.fit.confirmed?'Rebuild from these measurements':'Use these measured dimensions'}</button>
+      }}><Check aria-hidden /></IconButton>
       {fitError&&<p role="alert" className="break-words text-sm">{fitError}</p>}
     </fieldset>}
     <details className="space-y-2 rounded-lg border border-edge p-3">
@@ -238,23 +239,23 @@ export default function ComponentWorkbench({ spec, onChange }: {
                 units={spec.unitSystem} value={station[key]} update={value => writeLoft({
                   ...loft, stations: loft.stations.map((s,j) => j===i ? { ...s, [key]: value } : s),
                 })} />)}
-              <button type="button" className={button} disabled={loft.stations.length <= 2}
-                onClick={() => writeLoft({ ...loft, stations: loft.stations.filter((_,j)=>j!==i) })}>Remove section</button>
+              <IconButton label="Remove section" disabled={loft.stations.length <= 2}
+                onClick={() => writeLoft({ ...loft, stations: loft.stations.filter((_,j)=>j!==i) })}><Trash2 aria-hidden /></IconButton>
             </fieldset>)}
-            <button type="button" className={button} disabled={loft.stations.length >= 9} onClick={() => {
+            <IconButton label="Add section" disabled={loft.stations.length >= 9} onClick={() => {
               const last=loft.stations.at(-1)!;
               writeLoft({ ...loft, stations: [...loft.stations, { ...last, height:last.height+100 }] });
-            }}>Add section</button>
+            }}><Plus aria-hidden /></IconButton>
             {loft.sides >= 6 && loft.sides <= 12 && Number.isInteger(loft.sides) &&
               <p className="text-sm text-muted">Largest perimeter difference from a smooth section: {Math.max(...loftCircumferenceLoss(loft).map(s=>s.differencePercent)).toFixed(1)}%.</p>}
           </>;
         })()}
       </fieldset>)}
-      <button type="button" className={button} disabled={(design.lofts?.length ?? 0)>=4} onClick={()=>{
+      <IconButton label="Add surface target" disabled={(design.lofts?.length ?? 0)>=4} onClick={()=>{
         let n=(design.lofts?.length ?? 0)+1;
         while (design.lofts?.some(loft=>loft.id==='surface-'+n)) n++;
         set({ ...design, lofts: [...(design.lofts ?? []), exampleLoft('surface-'+n)] });
-      }}>Add surface target</button>
+      }}><Plus aria-hidden /></IconButton>
     </details>
     {design.panels.map(panel => <fieldset className="space-y-2 rounded-lg border border-edge p-3" key={panel.id}>
       <legend className="px-1 text-sm font-semibold">{panel.label}</legend>
@@ -314,17 +315,17 @@ export default function ComponentWorkbench({ spec, onChange }: {
         <input type="checkbox" checked={!!panel.mirror} onChange={e => changePanel({ ...panel, mirror: e.currentTarget.checked })} />
         Cut mirrored pairs
       </label>
-      <button type="button" className={button} disabled={design.panels.length === 1} onClick={() => set({
+      <IconButton label={'Remove ' + panel.label} disabled={design.panels.length === 1} onClick={() => set({
         ...design, panels: design.panels.filter(p => p.id !== panel.id),
         joins: design.joins.filter(j => j.a.panel !== panel.id && j.b.panel !== panel.id),
         finishes: design.finishes.filter(f => f.edge.panel !== panel.id),
-      })}>Remove {panel.label}</button>
+      })}><Trash2 aria-hidden /></IconButton>
     </fieldset>)}
-    <button type="button" className={button} disabled={design.panels.length >= 40} onClick={() => {
+    <IconButton label="Add component" disabled={design.panels.length >= 40} onClick={() => {
       let n = design.panels.length + 1;
       while (design.panels.some(p => p.id === 'panel' + n)) n++;
       set({ ...design, panels: [...design.panels, { id: 'panel' + n, label: 'Panel ' + n, form: defaultForm('panel'), quantity: 1, material: 'Main' }] });
-    }}>Add component</button>
+    }}><Plus aria-hidden /></IconButton>
     <fieldset className="space-y-2 rounded-lg border border-edge p-3">
       <legend className="px-1 text-sm font-semibold">Seams and edge finishes</legend>
       <p className="text-sm text-muted">{available.size} unassigned edges. Seams sew in list order.</p>
@@ -366,25 +367,25 @@ export default function ComponentWorkbench({ spec, onChange }: {
                 update={ratio => update({ ...join, ratio })} />}
           </>}
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={button} disabled={!i} onClick={() => {
+            <IconButton label="Sew earlier" disabled={!i} onClick={() => {
               const joins = [...design.joins];
               [joins[i-1], joins[i]] = [joins[i], joins[i-1]];
               set({ ...design, joins });
-            }}>Sew earlier</button>
-            <button type="button" className={button} onClick={() => set({ ...design, joins: design.joins.filter((_, n) => n !== i) })}>Remove seam</button>
+            }}><MoveUp aria-hidden /></IconButton>
+            <IconButton label="Remove seam" onClick={() => set({ ...design, joins: design.joins.filter((_, n) => n !== i) })}><Unlink2 aria-hidden /></IconButton>
           </div>
         </div>;
       })}
       {design.finishes.map((finish, i) => <div className="flex flex-wrap items-center gap-2 text-sm" key={endpointKey(finish.edge)}>
         {edgeLabel(finish.edge)} · {human(finish.treatment)}
-        <button type="button" className={button} onClick={() => set({ ...design, finishes: design.finishes.filter((_, n) => n !== i) })}>Remove finish</button>
+        <IconButton label="Remove finish" onClick={() => set({ ...design, finishes: design.finishes.filter((_, n) => n !== i) })}><Trash2 aria-hidden /></IconButton>
       </div>)}
       <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={joiningLayer}
         onChange={event => { setJoiningLayer(event.currentTarget.checked); setSecond(''); }} />Attach backing layer</label>
       {chooseEdge(first, setFirst, joiningLayer ? 'Backing edge' : 'First edge')}
       {chooseEdge(second, setSecond, joiningLayer ? 'Host edge' : 'Second edge', joiningLayer ? allEdges : available)}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={button} disabled={first === second || !available.has(first) || !(joiningLayer ? allEdges : available).has(second)}
+        <IconButton label={joiningLayer ? 'Attach the backing edge' : 'Join edges'} disabled={first === second || !available.has(first) || !(joiningLayer ? allEdges : available).has(second)}
           onClick={() => {
             const j: Design['joins'][number] = {
               a: available.get(first)!.endpoint, b: (joiningLayer ? allEdges : available).get(second)!.endpoint,
@@ -392,12 +393,12 @@ export default function ComponentWorkbench({ spec, onChange }: {
             };
             set({ ...design, joins: joiningLayer ? [j, ...design.joins] : [...design.joins, j] });
             setFirst(''); setSecond('');
-          }}>{joiningLayer ? 'Attach the backing edge' : 'Join edges'}</button>
-        {(['finish', 'hem', 'open'] as const).map(treatment => <button key={treatment} type="button" className={button}
+          }}><Link2 aria-hidden /></IconButton>
+        {(['finish', 'hem', 'open'] as const).map(treatment => <IconButton key={treatment} label={treatment === 'open' ? 'Leave opening' : human(treatment) + ' first edge'}
           disabled={!available.has(first)} onClick={() => {
             set({ ...design, finishes: [...design.finishes, { edge: available.get(first)!.endpoint, treatment }] });
             setFirst('');
-          }}>{treatment === 'open' ? 'Leave opening' : human(treatment) + ' first edge'}</button>)}
+          }}>{treatment === 'open' ? <DoorOpen aria-hidden /> : treatment === 'hem' ? <Scissors aria-hidden /> : <Check aria-hidden />}</IconButton>)}
       </div>
     </fieldset>
   </section>;

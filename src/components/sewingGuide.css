@@ -143,8 +143,8 @@
   padding-top: 0.7rem;
   margin-top: 0.8rem;
 }
-.guide-controls button:not(.studio-primary),
-.walk-actions button,
+.guide-controls button:not(.studio-icon),
+.walk-actions button:not(.studio-icon),
 .guide-link {
   min-height: 44px;
   padding: 0.4rem 0.75rem;
@@ -208,4 +208,26 @@
   color: var(--mauve-accent-deep);
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+.sewing-guide { border-radius: var(--studio-radius); padding: 10px var(--studio-pad); }
+.sewing-guide article { scroll-margin-top: calc(var(--studio-header-size) + 8px); }
+.guide-progress { flex: 1; display: grid; gap: 5px; }
+.guide-progress p { color: var(--mauve-ink); font-weight: 650; }
+.guide-progress p span { color: var(--mauve-muted); font-weight: 500; }
+.guide-progress progress { width: min(100%, 420px); height: 7px; accent-color: var(--mauve-accent); }
+.sewing-guide .guide-step-title { margin-top: 6px; font-size: clamp(1.22rem, 3vw, 1.65rem); }
+.guide-page { grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); margin: 8px 0; }
+.guide-drawing:empty { display: none; }
+.guide-page:has(.guide-drawing:empty) { grid-template-columns: 1fr; }
+.guide-drawing .ink-on-paper { overflow: auto; border-radius: var(--studio-radius); }
+.guide-drawing .ink-on-paper svg { max-width: 100%; max-height: 320px; }
+.guide-controls { gap: var(--studio-gap); justify-content: center; border-top: 1px solid var(--mauve-border); }
+.guide-controls .studio-icon { flex: none; padding: 0; }
+.guide-controls .studio-icon:not([data-tone='primary']) { background: var(--mauve-tinted); }
+.guide-index { margin-top: 8px; max-height: none; }
+.guide-index button[aria-current='step'] { color: var(--mauve-accent-deep); font-weight: 650; }
+@media (max-width: 767px) {
+  .guide-page { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .guide-controls { position: sticky; bottom: calc(var(--studio-nav-size) + env(safe-area-inset-bottom)); z-index: 2; background: var(--mauve-surface); padding-block: 4px; }
 }

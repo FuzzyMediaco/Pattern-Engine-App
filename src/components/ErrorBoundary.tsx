@@ -1,4 +1,6 @@
 import React from 'react';
+import { RotateCcw } from 'lucide-react';
+import { IconButton } from './StudioControls';
 
 interface State {
   hasError: boolean;
@@ -27,12 +29,9 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
             <p className="text-sm text-muted leading-relaxed break-words">
               {this.state.message}
             </p>
-            <button
-              onClick={() => window.location.reload()}
-              className="px-4 py-2 text-sm font-medium text-white bg-[#2563EB] rounded-lg hover:bg-blue-700 transition-colors"
-            >
-              Reload Studio
-            </button>
+            <div className="studio-setting-row"><span>Reload Studio</span>
+              <IconButton label="Reload Studio" tone="primary" onClick={() => window.location.reload()}><RotateCcw aria-hidden /></IconButton>
+            </div>
           </div>
         </div>
       );

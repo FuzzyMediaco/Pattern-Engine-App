@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path
 
-from hosted_studio_fixture import open_studio
+from hosted_studio_fixture import close_pattern_export, open_pattern_export, open_studio
 
 from playwright.sync_api import sync_playwright
 
@@ -23,26 +23,24 @@ def check(page, target, out, width, theme):
     page.screenshot(path=out / f'{width}-{theme}-workbench.png')
     page.get_by_role('button', name='Preview pattern', exact=True).click()
 
-    print_pdf = page.get_by_role('button', name='Print PDF', exact=True)
-    print_pdf.wait_for(timeout=60000)
-    assert print_pdf.is_enabled()
+    page.get_by_role('button', name='Pattern pieces', exact=True).click(timeout=60000)
     page.screenshot(path=out / f'{width}-{theme}-cutting.png')
+    export = open_pattern_export(page)
+    print_pdf = export.get_by_role('button', name='Print PDF', exact=True)
+    assert print_pdf.is_enabled()
     with page.expect_download(timeout=60000) as event:
         print_pdf.click()
     result = out / f'{width}-{theme}-pattern.pdf'
     event.value.save_as(result)
     assert result.read_bytes().startswith(b'%PDF-')
+    close_pattern_export(page)
 
-    view = page.get_by_role('button', name='Expand assembly preview', exact=True)
-    if view.count():
-        view.first.click()
-        dialog = page.get_by_role('dialog')
-        dialog.wait_for()
-        page.screenshot(path=out / f'{width}-{theme}-assembly.png')
-        page.get_by_role('button', name='Close preview', exact=True).click()
+    page.get_by_role('button', name='Assembly', exact=True).click()
+    page.get_by_role('region', name='Assembly view').wait_for()
+    page.screenshot(path=out / f'{width}-{theme}-assembly.png')
 
     page.get_by_role('button', name='Edit component design', exact=True).click()
-    assert design.is_visible()
+    design.wait_for()
     page.get_by_role('button', name='Add component', exact=True).click()
     page.get_by_role('button', name='Undo design edit', exact=True).click()
     assert not page.get_by_text('Panel 3', exact=True).count()

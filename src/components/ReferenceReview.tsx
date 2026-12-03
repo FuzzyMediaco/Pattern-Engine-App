@@ -1,3 +1,5 @@
+import { Download, RotateCcw } from 'lucide-react';
+import { IconButton } from './StudioControls';
 import { useEffect, useMemo, useState } from 'react';
 import type { UniversalPatternBundle } from '../types/pattern';
 import { buildStandaloneSvg } from '../utils/patternExporter';
@@ -42,7 +44,6 @@ interface Pixel {
   y: number;
 }
 const separation = (p: Pixel[]) => (p.length === 2 ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) : 0);
-const control = 'min-h-10 rounded-lg border border-edge bg-paper px-3 text-sm text-berry';
 
 function RasterMeasure({ url, name }: { url: string; name: string }) {
   const [known, setKnown] = useState('50');
@@ -124,7 +125,7 @@ function RasterMeasure({ url, name }: { url: string; name: string }) {
             setKnown(e.target.value);
             setPoints([]);
           }}
-          className={control + ' w-20'}
+          className="studio-input w-24"
         />
       </label>
       <p className="text-sm">
@@ -136,9 +137,7 @@ function RasterMeasure({ url, name }: { url: string; name: string }) {
         <p className="font-semibold">Measured distance · {(separation(points) * ratio).toFixed(1)} mm</p>
       )}
       {calibration.length > 0 && (
-        <button type="button" className={control} onClick={reset}>
-          Reset ruler
-        </button>
+        <IconButton label="Reset ruler" onClick={reset}><RotateCcw aria-hidden /></IconButton>
       )}
     </div>
   );
@@ -249,9 +248,7 @@ export function ReferenceReview({
           </li>
         ))}
       </ul>
-      <button type="button" className={control} onClick={() => onExport(report)}>
-        Export comparison
-      </button>
+      <IconButton label="Export comparison" onClick={() => onExport(report)}><Download aria-hidden /></IconButton>
     </div>
   );
 }
