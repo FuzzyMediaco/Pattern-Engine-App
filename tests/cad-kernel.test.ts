@@ -357,6 +357,7 @@ test('a faced zipper pocket supplies a measured slit, two pocket walls and an ac
   const graph=result.constructionGraph!.sizes[0];
   assert.equal(graph.openings[0].minimumMm,100);
   assert.equal(graph.joins.length,8);
+  assert.equal(kernelAssemblyEvidence(result).status,'seam-constrained');
   assert.equal(result.pieces.find(piece=>piece.pieceKey==='bag')?.heightMm,82);
   assert.equal(graph.guideMarks?.filter(mark=>mark.kind==='slit').length,6);
   assert.ok(result.techPack.notions?.some(notion=>notion.item==='Closed-end zipper' && notion.spec?.startsWith('100 mm')));

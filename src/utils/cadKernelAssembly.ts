@@ -200,9 +200,28 @@ function samplePair(join: ConstructionJoin, a: Mesh, b: Mesh) {
 
 type Sew = { join: ConstructionJoin; a: Mesh; b: Mesh; pairs: ReturnType<typeof samplePair> };
 
-function seedNeighbor(sew: Sew, swap: boolean, closed: boolean) {
+function seedMatchingLayer(source:Mesh,target:Mesh,seams:Sew[]) {
+  if (source.padded || target.padded || source.flat.length!==target.flat.length ||
+      source.flat.some((point,i)=>Math.hypot(point.x-target.flat[i].x,point.y-target.flat[i].y)>1e-6)) return false;
+  const sameBoundary=seams.filter(link=>link.a===source && link.b===target || link.a===target && link.b===source);
+  const matched=sameBoundary.every(({join})=>join.a.kind==='rim' && join.b.kind==='rim' && !join.connection &&
+    join.orientation==='same' && join.easeRatio===1 && join.a.start===join.b.start && join.a.end===join.b.end);
+  if (!matched) return false;
+  const perimeter=source.flat.slice(0,source.border).reduce((total,point,i)=>{
+    const next=source.flat[(i+1)%source.border];
+    return total+Math.hypot(next.x-point.x,next.y-point.y);
+  },0);
+  const sewn=sameBoundary.reduce((length,{join,a})=>length+measureRef(join.a,a.piece),0);
+  if (Math.abs(perimeter-sewn)>.01) return false;
+  target.position=source.position.map(point=>point.clone());
+  target.placed=true;
+  return true;
+}
+
+function seedNeighbor(sew: Sew, swap: boolean, closed: boolean, seams:Sew[]) {
   const { a, b, pairs } = sew;
   const source = swap ? b : a, target = swap ? a : b;
+  if (seedMatchingLayer(source,target,seams)) return true;
   const left = swap ? 'b' : 'a', right = swap ? 'a' : 'b';
   const middle = Math.floor(pairs.length / 2), p = pairs[middle];
   const sourcePoint = position(source, p[left], new THREE.Vector3()), targetPoint = position(target, p[right], new THREE.Vector3());
@@ -311,8 +330,8 @@ function solve(pattern: UniversalPatternBundle) {
     if (!local.some(mesh=>mesh.placed)) local[0].placed=true;
     const queue=local.filter(mesh=>mesh.placed);
     for (const current of queue) for (const sew of seams) {
-      if (sew.a === current && !sew.b.placed && seedNeighbor(sew, false, padded[item])) queue.push(sew.b);
-      else if (sew.b === current && !sew.a.placed && seedNeighbor(sew, true, padded[item])) queue.push(sew.a);
+      if (sew.a === current && !sew.b.placed && seedNeighbor(sew,false,padded[item],seams)) queue.push(sew.b);
+      else if (sew.b === current && !sew.a.placed && seedNeighbor(sew,true,padded[item],seams)) queue.push(sew.a);
     }
     if (local.some(mesh=>!mesh.placed)) throw Error('One layer has no usable preview constraint.');
     const result = relax(local, seams);

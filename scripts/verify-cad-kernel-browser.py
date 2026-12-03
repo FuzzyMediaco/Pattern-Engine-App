@@ -31,11 +31,13 @@ with sync_playwright() as pw:
   bundle=root/'letter'/'after'/case
   page.get_by_label('Import project JSON').set_input_files(bundle/'project.json')
   page.get_by_role('button',name='Preview assembled object' if width<768 else 'Assembly',exact=True).click()
-  expect(page.locator('.assembly-webgl[data-ready="true"], .assembly-placeholder[alt]:not([alt=""])').first).to_be_visible(timeout=24000)
-  try:
-   expect(page.locator('.assembly-webgl[data-ready="true"]')).to_be_visible(timeout=8000)
-  except AssertionError:
-   expect(page.locator('.assembly-placeholder').first).to_be_visible()
+  ready=page.locator('.assembly-webgl[data-ready="true"]')
+  preview=ready if case in ('KERNEL-C','KERNEL-D') else page.locator(
+   '.assembly-webgl[data-ready="true"]:visible, .assembly-placeholder[alt]:not([alt=""]):visible').first
+  expect(preview).to_be_visible(timeout=60000)
+  if case in ('KERNEL-C','KERNEL-D'):
+   expect(page.get_by_text('Seam-constrained preview',exact=True)).to_be_visible()
+  interactive=ready.is_visible()
   page.screenshot(path=browser_dir/(stem+'-assembly.png'),animations='disabled')
   if width<768:
    page.get_by_role('navigation',name='Mobile navigation').get_by_role('button',name='Print or export',exact=True).click()
@@ -72,7 +74,7 @@ with sync_playwright() as pw:
   assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
   assert not errors,errors
   assert not unexpected,unexpected
-  result=dict(case=case,viewport=width,theme=theme,browser=engine,signInFixture=True,a4Pages=pages,reopenedSameSvg=reopened)
+  result=dict(case=case,viewport=width,theme=theme,browser=engine,signInFixture=True,interactiveWebgl=interactive,a4Pages=pages,reopenedSameSvg=reopened)
   print(result,flush=True)
   results.append(result)
   ctx.close()
