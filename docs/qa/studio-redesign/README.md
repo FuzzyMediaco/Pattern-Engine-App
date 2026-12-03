@@ -5,7 +5,7 @@ December 3, 2026. The “before” captures are from the authenticated live audi
 - The phone captures show intake, the drafting animation, pattern, open 3D controls, the export map, and the illustrated guide. [Phone before and after](phone-before-after.webp)
 - The desktop captures show intake and the split workspace with independent panels collapsed for more room. [Desktop before and after](desktop-before-after.webp)
 
-The browser suite exercised Chromium and Firefox. Captures cover light and dark at 390 px and 1440 px. The measured component and fabric study workflow also ran at 820 px. The native keyboard is a device follow-up. The mobile keyboard-space test shrinks the browser viewport with the composer focused, and checks that the full Send target stays accessible.
+The browser suite exercised Chromium and Firefox. Captures cover light and dark at 390 px and 1440 px. The measured component and fabric study workflow also ran at 820 px. The mobile keyboard-space checks shrink the browser viewport with the composer focused. Send and photo consent stay accessible at 667 × 215 with three attachments. The native keyboard is a device follow-up.
 
 The browser saved and opened a real 12-inch octopus and printed 52 occupied pattern sheets each in Letter and A4, and three in A0. These counts match the displayed map. The page count refers to the cutting sheets. The calibration and map/guide pages may add pages to a downloaded PDF. Existing gallery SVG outlines were compared directly after project import and verified across the octopus, bomber, wedding dress, shark, blazer and mixer cover.
 

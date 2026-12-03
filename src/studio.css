@@ -216,10 +216,10 @@
 .intake-example strong, .intake-example small { display: block; }
 .intake-example small { color: var(--mauve-muted); font-size: .75rem; }
 .intake-composer, .intake-action { padding: 5px 8px; }
-.intake-composer { position: relative; }
+.intake-composer { position: relative; display: flex; flex-direction: column; }
 .intake-composer[data-photo-drag] { outline: 2px dashed var(--mauve-accent); outline-offset: -3px; }
 .intake-drop-hint { color: var(--mauve-accent-deep); font-size: .8rem; }
-.intake-entry { gap: 4px; }
+.intake-entry { flex: none; gap: 4px; }
 .intake-entry input { min-width: 0; flex: 1; min-height: var(--studio-target); padding: 6px 9px; border-radius: 9px; border: 1px solid var(--mauve-edge); background: var(--mauve-bg); }
 .intake-entry input::placeholder { color: var(--mauve-muted); }
 .intake-composer select { min-height: 33px; margin-bottom: 2px; }
@@ -240,6 +240,11 @@
   .studio-mobile-nav [aria-current='page']::before { position: absolute; content: ''; width: 4px; height: 4px; border-radius: 100%; background: currentColor; bottom: 3px; }
   html[data-studio-keyboard] .studio-mobile-nav { display: none; }
   html[data-studio-keyboard] .studio-main { padding-bottom: 0; }
+  html[data-studio-keyboard] :is(.intake-heading, .intake-action) { display: none; }
+  html[data-studio-keyboard] .intake-stream { padding-block: 0; }
+  html[data-studio-keyboard] .intake-composer { flex: 0 1 auto; min-block-size: 0; max-block-size: 100%; }
+  html[data-studio-keyboard] .intake-options { min-block-size: 0; overflow-y: auto; }
+  html[data-studio-keyboard] .intake-voice-panel { max-block-size: 35%; overflow-y: auto; }
   .cutting-workspace, .studio-canvas-empty, .intake-rail { border: 0; border-radius: 0; }
   .studio-subpage { padding-top: 12px; }
   .studio-sheet { inset: auto 0 max(0px, calc(100dvh - var(--studio-viewport, 100dvh))) 0; margin: 0; width: 100%; max-width: none; border-radius: var(--studio-sheet-radius) var(--studio-sheet-radius) 0 0; max-height: min(88dvh, calc(var(--studio-viewport, 100dvh) - 10px)); }

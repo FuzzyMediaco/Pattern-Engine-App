@@ -369,7 +369,7 @@ export const IntakeRail: React.FC<Props> = ({
 
       {/* Live Audio Transcription Panel */}
       {(showVoiceBar || isListening || isConnecting || voiceError) && (
-        <div className="px-4 py-3 border-b border-line bg-soft/75 space-y-2">
+        <div className="intake-voice-panel px-4 py-3 border-b border-line bg-soft/75 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-ink">
               {isConnecting
@@ -639,34 +639,36 @@ export const IntakeRail: React.FC<Props> = ({
           void attachPhotos(Array.from(event.dataTransfer.files));
         }}
       >
-        {photoDrag && <p className="intake-drop-hint">Drop up to three reference photos</p>}
-        {attachedImages.length > 0 && <div className="flex flex-wrap items-center gap-2">
-          {attachedImages.map((image, index) => <div key={index} className="flex items-center rounded-lg border border-line">
-            <IconButton label={'Crop photo '+(index+1)} onClick={()=>setCropIndex(index)} tip="above">
-              <img className="h-11 w-11 rounded object-cover" src={image.previewUrl} alt={'Reference photo ' + (index + 1)} />
-            </IconButton>
-            <IconButton label={'Remove photo ' + (index + 1)} tip="above"
-              onClick={() => { setConsent(null); setAttachedImages(images => images.filter((_, i) => i !== index)); }}><X aria-hidden /></IconButton>
-          </div>)}
-        </div>}
-        {cloudMode && attachedImages.length > 0 && <label className="flex items-start gap-2 text-xs text-muted">
-          <input type="checkbox" checked={photoConsent} onChange={event => setConsent(event.target.checked && provider ? {provider, photos: attachedImages} : null)} />
-          Send these photos to {providerNames[provider!]} for this design and its visual review.
-        </label>}
-        {photoError && <p role="alert" className="text-xs">{photoError}</p>}
+        <div className="intake-options">
+          {photoDrag && <p className="intake-drop-hint">Drop up to three reference photos</p>}
+          {attachedImages.length > 0 && <div className="flex flex-wrap items-center gap-2">
+            {attachedImages.map((image, index) => <div key={index} className="flex items-center rounded-lg border border-line">
+              <IconButton label={'Crop photo '+(index+1)} onClick={()=>setCropIndex(index)} tip="above">
+                <img className="h-11 w-11 rounded object-cover" src={image.previewUrl} alt={'Reference photo ' + (index + 1)} />
+              </IconButton>
+              <IconButton label={'Remove photo ' + (index + 1)} tip="above"
+                onClick={() => { setConsent(null); setAttachedImages(images => images.filter((_, i) => i !== index)); }}><X aria-hidden /></IconButton>
+            </div>)}
+          </div>}
+          {cloudMode && attachedImages.length > 0 && <label className="flex items-start gap-2 text-xs text-muted">
+            <input type="checkbox" checked={photoConsent} onChange={event => setConsent(event.target.checked && provider ? {provider, photos: attachedImages} : null)} />
+            Send these photos to {providerNames[provider!]} for this design and its visual review.
+          </label>}
+          {photoError && <p role="alert" className="text-xs">{photoError}</p>}
 
-        {providers.length || pausedProviders.length ? <label className="flex flex-wrap items-center gap-2 text-xs text-muted">
-          <span>Design service</span>
-          <select className="rounded border border-line bg-paper px-2 py-1 text-ink" value={provider ?? 'on-device'}
-            aria-label="Design service" disabled={isSending || isDrafting || checkingTrial}
-            onChange={event => onProviderChange(event.target.value as DesignProvider | 'on-device')}>
-            <option value="on-device">On-device</option>
-            {providers.map(name => <option key={name} value={name}>{providerNames[name]}</option>)}
-            {pausedProviders.map(name => <option key={name} value={name} disabled>{providerNames[name]} · paused for billing</option>)}
-          </select>
-          {provider && <span>Sends project text and assembly views.</span>}
-        </label> : <p className="text-xs text-muted">On-device drafting{statusError && ' · Online service unavailable'}{trialAvailable && ' · Unlock online providers in Project tools'}</p>}
-        {pausedProviders.length > 0 && <p className="text-xs text-muted">{pausedProviders.map(name => providerNames[name]).join(' and ')} paused for billing.</p>}
+          {providers.length || pausedProviders.length ? <label className="flex flex-wrap items-center gap-2 text-xs text-muted">
+            <span>Design service</span>
+            <select className="rounded border border-line bg-paper px-2 py-1 text-ink" value={provider ?? 'on-device'}
+              aria-label="Design service" disabled={isSending || isDrafting || checkingTrial}
+              onChange={event => onProviderChange(event.target.value as DesignProvider | 'on-device')}>
+              <option value="on-device">On-device</option>
+              {providers.map(name => <option key={name} value={name}>{providerNames[name]}</option>)}
+              {pausedProviders.map(name => <option key={name} value={name} disabled>{providerNames[name]} · paused for billing</option>)}
+            </select>
+            {provider && <span>Sends project text and assembly views.</span>}
+          </label> : <p className="text-xs text-muted">On-device drafting{statusError && ' · Online service unavailable'}{trialAvailable && ' · Unlock online providers in Project tools'}</p>}
+          {pausedProviders.length > 0 && <p className="text-xs text-muted">{pausedProviders.map(name => providerNames[name]).join(' and ')} paused for billing.</p>}
+        </div>
         <div className="intake-entry">
           <IconButton label="Upload Reference Image" tip="above" onClick={() => fileInputRef.current?.click()}><ImagePlus aria-hidden /></IconButton>
           <IconButton label={transcribeClip ? 'Voice input' : 'Toggle On-device dictation'} tip="above"

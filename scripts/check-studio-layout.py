@@ -1,10 +1,12 @@
 """Verify the compact editor, using actual drafts and a local sign-in fixture."""
 
 import argparse
+from io import BytesIO
 import re
 from pathlib import Path
 
 import fitz
+from PIL import Image
 from playwright.sync_api import expect, sync_playwright
 
 from hosted_studio_fixture import close_pattern_export, open_pattern_export, open_studio
@@ -164,6 +166,32 @@ def check(page, target, output, width, height, theme):
     assert not external, external
 
 
+def check_landscape_composer(page, target, output):
+    page.route('**/api/design/status', lambda route: route.fulfill(json={'enabled': True, 'providers': ['cloudflare']}))
+    external = open_studio(page, target)
+    photo = BytesIO()
+    Image.new('RGB', (32, 24), '#e2bc91').save(photo, format='PNG')
+    page.locator('input[type=file][multiple]').set_input_files([
+        {'name': f'angle-{view}.png', 'mimeType': 'image/png', 'buffer': photo.getvalue()}
+        for view in range(1, 4)
+    ])
+    crop = control(page, 'Crop photo 2')
+    crop.click()
+    expect(page.get_by_role('dialog', name='Crop to the subject')).to_be_visible()
+    page.keyboard.press('Escape')
+    expect(crop).to_be_focused()
+    page.get_by_role('textbox', name='Project description').fill('Sew an octopus from these references.')
+    page.set_viewport_size({'width': 667, 'height': 215})
+    expect(page.locator('html')).to_have_attribute('data-studio-keyboard', '')
+    expect(control(page, 'Send')).to_be_in_viewport(ratio=1)
+    consent = page.get_by_role('checkbox', name='Send these photos', exact=False)
+    consent.scroll_into_view_if_needed()
+    expect(consent).to_be_in_viewport(ratio=1)
+    expect(control(page, 'Send')).to_be_in_viewport(ratio=1)
+    page.screenshot(path=output / 'landscape-reference-keyboard-space.png')
+    assert not external, external
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('url')
@@ -180,4 +208,9 @@ if __name__ == '__main__':
             check(context.new_page(), args.url, output, width, height, theme)
             context.close()
             print(f'{width}px {theme}: compact workspace and recovery checks passed', flush=True)
+        context = browser.new_context(viewport={'width': 667, 'height': 375}, has_touch=True, color_scheme='dark',
+                                      service_workers='block')
+        check_landscape_composer(context.new_page(), args.url, args.out)
+        context.close()
+        print('Short landscape keyboard space: Send and photo consent stay accessible with three references.', flush=True)
         browser.close()
