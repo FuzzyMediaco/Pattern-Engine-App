@@ -1,0 +1,20 @@
+{
+  "upstreamCalls": 4,
+  "settledMicroUsd": 39390,
+  "sessions": [
+    {
+      "id": "bomber",
+      "request": "A brown bomber jacket.",
+      "followup": "Use sample block A.",
+      "assistantQuestion": "Who are you sewing for? Start with one of the two fitting samples and adjust the measurements to suit. Sample A has a 90 cm chest; sample B has a 110 cm chest.",
+      "http": 200,
+      "result": "plan",
+      "message": "Here is a classic brown bomber on fitting sample A: set-in sleeves, a front zipper with facings, full lining, functional patch pockets, and a fold-over rib collar, cuffs and waistband. The brown twill is a starting choice and easy to change.",
+      "timeMs": 18175,
+      "spendAsOfReadMicroUsd": 39390,
+      "pieces": 11,
+      "blockers": [],
+      "geometry": "c69c556060c20c9c35911e5100be3d64138a532a1d1d284138d0cfd993c719b9"
+    }
+  ]
+}

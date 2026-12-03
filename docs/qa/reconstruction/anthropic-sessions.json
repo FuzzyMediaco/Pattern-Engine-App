@@ -1,0 +1,61 @@
+{
+  "upstreamCalls": 9,
+  "settledMicroUsd": 119804,
+  "sessions": [
+    {
+      "id": "baby-turtle",
+      "request": "Baby turtle stuffed animal.",
+      "http": 200,
+      "result": "plan",
+      "message": "A soft green baby turtle with a broad low domed shell and a cream belly. It has a rounded head reaching forward, four stubby flippers and a tiny tail. The shell is left plain with no face on it.",
+      "timeMs": 13028,
+      "spendAsOfReadMicroUsd": 26948,
+      "pieces": 26,
+      "blockers": [],
+      "geometry": "1ba8a35e8106d70ed2ad1ef1f38104d6de6ffacbbde14c3a0f973dfa1cec7c26"
+    },
+    {
+      "id": "bomber",
+      "request": "A brown bomber jacket.",
+      "followup": "Use sample block A.",
+      "assistantQuestion": "A bomber is something I can make: lined, with set-in sleeves, patch pockets, a zipper, and rib collar, cuffs and waistband. Before I start, who is it for, or what sample size should I use? Brown is easy to set as the color.",
+      "http": 200,
+      "result": "question",
+      "message": "Thanks, but I don't have a \"sample block A\" for the bomber. The only options I can set up are fit choices. Who is the bomber for, or what sample size should I use? If you have measurements, you can share them in mm and I'll work from those.",
+      "timeMs": 6975,
+      "spendAsOfReadMicroUsd": 44410
+    },
+    {
+      "id": "octopus-revise",
+      "request": "An original apricot stuffed octopus, 12 inches tall, with eight tapered arms curling upward over a cream underside.",
+      "http": 200,
+      "result": "plan",
+      "message": "A round apricot fleece octopus with a broad base and eight tapered arms whose tips curl upward, showing a cream underside. Two small matched eyes sit on the front. Arm lengths vary a little so the curls do not crowd each other. Sizes are estimates you can adjust.",
+      "timeMs": 11103,
+      "spendAsOfReadMicroUsd": 76034,
+      "pieces": 42,
+      "blockers": [],
+      "geometry": "d817eef17ec67a0bc3a36f353f06793fe996471f1376dc258f19d063339c960a",
+      "revision": {
+        "http": 200,
+        "kind": "plan",
+        "message": "All eight arms are lengthened by 20% and the head is widened by about 10% in width and depth. Height stays locked at 304.8 mm. Check the longer arms for drape and fit once the draft is assembled.",
+        "changed": true,
+        "blockers": [],
+        "lockedHeight": 304.8
+      }
+    },
+    {
+      "id": "vision-octopus-classic",
+      "request": "Make a stuffed octopus like this reference with eight arms. Keep it twelve inches tall.",
+      "http": 200,
+      "result": "plan",
+      "message": "Your octopus has a round plush head with two small embroidered eyes and no mouth. Eight evenly thick arms sit around the lower rim with upturned curls. Alternating curl directions and slightly different lengths give the wavy look and keep neighbors from tangling. Arm lengths are my estimates.",
+      "timeMs": 16834,
+      "spendAsOfReadMicroUsd": 119804,
+      "pieces": 44,
+      "blockers": [],
+      "geometry": "015889f82ebd364c9861cdc355fbbca0835127c216ba6a6b424b1e2396048f9a"
+    }
+  ]
+}

@@ -1,0 +1,155 @@
+{
+  "passed": true,
+  "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+  "pageCount": 1,
+  "calibration": [
+    {
+      "targetMm": 100,
+      "widthMm": 100,
+      "heightMm": 100,
+      "passed": true
+    },
+    {
+      "targetMm": 101.6,
+      "widthMm": 101.592,
+      "heightMm": 101.593,
+      "passed": true
+    }
+  ],
+  "pieces": [
+    {
+      "pieceKey": "bag-front",
+      "name": "Outer front panel",
+      "passed": true,
+      "widthMm": 345.001,
+      "heightMm": 217.5,
+      "maxErrorMm": 0.001,
+      "expectedWidthMm": 345,
+      "expectedHeightMm": 217.5,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 345.5,
+      "rasterInkHeightMm": 218,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 345,
+      "rasterCenterlineHeightMm": 217.5,
+      "rasterMaxErrorMm": 0
+    },
+    {
+      "pieceKey": "bag-back",
+      "name": "Outer back panel",
+      "passed": true,
+      "widthMm": 345.001,
+      "heightMm": 217.5,
+      "maxErrorMm": 0.001,
+      "expectedWidthMm": 345,
+      "expectedHeightMm": 217.5,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 345.5,
+      "rasterInkHeightMm": 218,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 345,
+      "rasterCenterlineHeightMm": 217.5,
+      "rasterMaxErrorMm": 0
+    },
+    {
+      "pieceKey": "lining-front",
+      "name": "Lining front panel",
+      "passed": true,
+      "widthMm": 345.001,
+      "heightMm": 217.5,
+      "maxErrorMm": 0.001,
+      "expectedWidthMm": 345,
+      "expectedHeightMm": 217.5,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 345.5,
+      "rasterInkHeightMm": 218,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 345,
+      "rasterCenterlineHeightMm": 217.5,
+      "rasterMaxErrorMm": 0
+    },
+    {
+      "pieceKey": "lining-back",
+      "name": "Lining back panel",
+      "passed": true,
+      "widthMm": 345.001,
+      "heightMm": 217.5,
+      "maxErrorMm": 0.001,
+      "expectedWidthMm": 345,
+      "expectedHeightMm": 217.5,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 345.5,
+      "rasterInkHeightMm": 218,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 345,
+      "rasterCenterlineHeightMm": 217.5,
+      "rasterMaxErrorMm": 0
+    },
+    {
+      "pieceKey": "patch-pocket",
+      "name": "Patch pocket",
+      "passed": true,
+      "widthMm": 125,
+      "heightMm": 77.6,
+      "maxErrorMm": 0,
+      "expectedWidthMm": 125,
+      "expectedHeightMm": 77.6,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 125.5,
+      "rasterInkHeightMm": 78.125,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 125,
+      "rasterCenterlineHeightMm": 77.625,
+      "rasterMaxErrorMm": 0.025
+    },
+    {
+      "pieceKey": "strap",
+      "name": "Wrist loop",
+      "passed": true,
+      "widthMm": 56,
+      "heightMm": 360.001,
+      "maxErrorMm": 0.001,
+      "expectedWidthMm": 56,
+      "expectedHeightMm": 360,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 56.5,
+      "rasterInkHeightMm": 360.5,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 56,
+      "rasterCenterlineHeightMm": 360,
+      "rasterMaxErrorMm": 0
+    }
+  ],
+  "issues": [],
+  "evidenceHash": "53cca1820069c0aa24752962baa3ca1d09295c57e7597b4a8b3c591321ef10be"
+}

@@ -1,0 +1,463 @@
+{
+  "passed": true,
+  "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+  "pageCount": 1,
+  "calibration": [
+    {
+      "targetMm": 100,
+      "widthMm": 100,
+      "heightMm": 100,
+      "passed": true
+    },
+    {
+      "targetMm": 101.6,
+      "widthMm": 101.592,
+      "heightMm": 101.593,
+      "passed": true
+    }
+  ],
+  "pieces": [
+    {
+      "pieceKey": "body-panel-1",
+      "name": "Side panel 1",
+      "passed": true,
+      "widthMm": 98.822,
+      "heightMm": 301.378,
+      "maxErrorMm": 0,
+      "expectedWidthMm": 98.822,
+      "expectedHeightMm": 301.378,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 99.375,
+      "rasterInkHeightMm": 301.875,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 98.875,
+      "rasterCenterlineHeightMm": 301.375,
+      "rasterMaxErrorMm": 0.053
+    },
+    {
+      "pieceKey": "body-panel-2",
+      "name": "Side panel 2",
+      "passed": true,
+      "widthMm": 105.174,
+      "heightMm": 293.911,
+      "maxErrorMm": 0,
+      "expectedWidthMm": 105.174,
+      "expectedHeightMm": 293.91,
+      "maxOutlineDistanceMm": 0.124,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 105.75,
+      "rasterInkHeightMm": 294.375,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 105.25,
+      "rasterCenterlineHeightMm": 293.875,
+      "rasterMaxErrorMm": 0.076
+    },
+    {
+      "pieceKey": "body-panel-3",
+      "name": "Side panel 3",
+      "passed": true,
+      "widthMm": 108.898,
+      "heightMm": 290.046,
+      "maxErrorMm": 0,
+      "expectedWidthMm": 108.898,
+      "expectedHeightMm": 290.045,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 109.375,
+      "rasterInkHeightMm": 290.5,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 108.875,
+      "rasterCenterlineHeightMm": 290,
+      "rasterMaxErrorMm": 0.045
+    },
+    {
+      "pieceKey": "body-panel-4",
+      "name": "Side panel 4",
+      "passed": true,
+      "widthMm": 105.174,
+      "heightMm": 293.912,
+      "maxErrorMm": 0,
+      "expectedWidthMm": 105.174,
+      "expectedHeightMm": 293.912,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 105.75,
+      "rasterInkHeightMm": 294.375,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 105.25,
+      "rasterCenterlineHeightMm": 293.875,
+      "rasterMaxErrorMm": 0.076
+    },
+    {
+      "pieceKey": "body-panel-5",
+      "name": "Side panel 5",
+      "passed": true,
+      "widthMm": 98.822,
+      "heightMm": 301.378,
+      "maxErrorMm": 0,
+      "expectedWidthMm": 98.822,
+      "expectedHeightMm": 301.378,
+      "maxOutlineDistanceMm": 0.124,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 99.375,
+      "rasterInkHeightMm": 301.875,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 98.875,
+      "rasterCenterlineHeightMm": 301.375,
+      "rasterMaxErrorMm": 0.053
+    },
+    {
+      "pieceKey": "body-panel-6",
+      "name": "Side panel 6",
+      "passed": true,
+      "widthMm": 98.822,
+      "heightMm": 301.378,
+      "maxErrorMm": 0,
+      "expectedWidthMm": 98.822,
+      "expectedHeightMm": 301.377,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 99.375,
+      "rasterInkHeightMm": 301.875,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 98.875,
+      "rasterCenterlineHeightMm": 301.375,
+      "rasterMaxErrorMm": 0.053
+    },
+    {
+      "pieceKey": "body-panel-7",
+      "name": "Side panel 7",
+      "passed": true,
+      "widthMm": 105.174,
+      "heightMm": 293.911,
+      "maxErrorMm": 0,
+      "expectedWidthMm": 105.174,
+      "expectedHeightMm": 293.91,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 105.625,
+      "rasterInkHeightMm": 294.5,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 105.125,
+      "rasterCenterlineHeightMm": 294,
+      "rasterMaxErrorMm": 0.09
+    },
+    {
+      "pieceKey": "body-panel-8",
+      "name": "Side panel 8",
+      "passed": true,
+      "widthMm": 108.898,
+      "heightMm": 290.046,
+      "maxErrorMm": 0,
+      "expectedWidthMm": 108.898,
+      "expectedHeightMm": 290.045,
+      "maxOutlineDistanceMm": 0.124,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 109.375,
+      "rasterInkHeightMm": 290.5,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 108.875,
+      "rasterCenterlineHeightMm": 290,
+      "rasterMaxErrorMm": 0.045
+    },
+    {
+      "pieceKey": "body-panel-9",
+      "name": "Side panel 9",
+      "passed": true,
+      "widthMm": 105.174,
+      "heightMm": 293.912,
+      "maxErrorMm": 0,
+      "expectedWidthMm": 105.174,
+      "expectedHeightMm": 293.912,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 105.625,
+      "rasterInkHeightMm": 294.375,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 105.125,
+      "rasterCenterlineHeightMm": 293.875,
+      "rasterMaxErrorMm": 0.049
+    },
+    {
+      "pieceKey": "body-panel-10",
+      "name": "Side panel 10",
+      "passed": true,
+      "widthMm": 98.822,
+      "heightMm": 301.378,
+      "maxErrorMm": 0,
+      "expectedWidthMm": 98.822,
+      "expectedHeightMm": 301.378,
+      "maxOutlineDistanceMm": 0.124,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 99.25,
+      "rasterInkHeightMm": 301.875,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 98.75,
+      "rasterCenterlineHeightMm": 301.375,
+      "rasterMaxErrorMm": 0.072
+    },
+    {
+      "pieceKey": "body-top",
+      "name": "Crown",
+      "passed": true,
+      "widthMm": 65.051,
+      "heightMm": 55.87,
+      "maxErrorMm": 0,
+      "expectedWidthMm": 65.05,
+      "expectedHeightMm": 55.87,
+      "maxOutlineDistanceMm": 0.124,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 65.5,
+      "rasterInkHeightMm": 56.375,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 65,
+      "rasterCenterlineHeightMm": 55.875,
+      "rasterMaxErrorMm": 0.05
+    },
+    {
+      "pieceKey": "body-bottom",
+      "name": "Underside",
+      "passed": true,
+      "widthMm": 279.515,
+      "heightMm": 225.86,
+      "maxErrorMm": 0,
+      "expectedWidthMm": 279.515,
+      "expectedHeightMm": 225.86,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 280,
+      "rasterInkHeightMm": 226.375,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 279.5,
+      "rasterCenterlineHeightMm": 225.875,
+      "rasterMaxErrorMm": 0.015
+    },
+    {
+      "pieceKey": "limb-1-dorsal-left",
+      "name": "Left flared wing dorsal left",
+      "passed": true,
+      "widthMm": 133.528,
+      "heightMm": 49.048,
+      "maxErrorMm": 0,
+      "expectedWidthMm": 133.528,
+      "expectedHeightMm": 49.047,
+      "maxOutlineDistanceMm": 0.124,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 134,
+      "rasterInkHeightMm": 49.625,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 133.5,
+      "rasterCenterlineHeightMm": 49.125,
+      "rasterMaxErrorMm": 0.077
+    },
+    {
+      "pieceKey": "limb-1-dorsal-right",
+      "name": "Left flared wing dorsal right",
+      "passed": true,
+      "widthMm": 133.528,
+      "heightMm": 49.048,
+      "maxErrorMm": 0,
+      "expectedWidthMm": 133.528,
+      "expectedHeightMm": 49.048,
+      "maxOutlineDistanceMm": 0.124,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 134,
+      "rasterInkHeightMm": 49.625,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 133.5,
+      "rasterCenterlineHeightMm": 49.125,
+      "rasterMaxErrorMm": 0.077
+    },
+    {
+      "pieceKey": "limb-1-ventral-left",
+      "name": "Left flared wing ventral left",
+      "passed": true,
+      "widthMm": 132.72,
+      "heightMm": 70.141,
+      "maxErrorMm": 0,
+      "expectedWidthMm": 132.719,
+      "expectedHeightMm": 70.14,
+      "maxOutlineDistanceMm": 0.124,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 133.25,
+      "rasterInkHeightMm": 70.625,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 132.75,
+      "rasterCenterlineHeightMm": 70.125,
+      "rasterMaxErrorMm": 0.03
+    },
+    {
+      "pieceKey": "limb-1-ventral-right",
+      "name": "Left flared wing ventral right",
+      "passed": true,
+      "widthMm": 132.72,
+      "heightMm": 70.141,
+      "maxErrorMm": 0,
+      "expectedWidthMm": 132.719,
+      "expectedHeightMm": 70.14,
+      "maxOutlineDistanceMm": 0.124,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 133.125,
+      "rasterInkHeightMm": 70.625,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 132.625,
+      "rasterCenterlineHeightMm": 70.125,
+      "rasterMaxErrorMm": 0.095
+    },
+    {
+      "pieceKey": "limb-5-dorsal-left",
+      "name": "Right flared wing dorsal left",
+      "passed": true,
+      "widthMm": 133.528,
+      "heightMm": 49.048,
+      "maxErrorMm": 0,
+      "expectedWidthMm": 133.528,
+      "expectedHeightMm": 49.047,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 134,
+      "rasterInkHeightMm": 49.5,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 133.5,
+      "rasterCenterlineHeightMm": 49,
+      "rasterMaxErrorMm": 0.048
+    },
+    {
+      "pieceKey": "limb-5-dorsal-right",
+      "name": "Right flared wing dorsal right",
+      "passed": true,
+      "widthMm": 133.528,
+      "heightMm": 49.048,
+      "maxErrorMm": 0,
+      "expectedWidthMm": 133.528,
+      "expectedHeightMm": 49.048,
+      "maxOutlineDistanceMm": 0.124,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 134,
+      "rasterInkHeightMm": 49.5,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 133.5,
+      "rasterCenterlineHeightMm": 49,
+      "rasterMaxErrorMm": 0.048
+    },
+    {
+      "pieceKey": "limb-5-ventral-left",
+      "name": "Right flared wing ventral left",
+      "passed": true,
+      "widthMm": 132.72,
+      "heightMm": 70.141,
+      "maxErrorMm": 0,
+      "expectedWidthMm": 132.72,
+      "expectedHeightMm": 70.14,
+      "maxOutlineDistanceMm": 0.124,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 133.25,
+      "rasterInkHeightMm": 70.625,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 132.75,
+      "rasterCenterlineHeightMm": 70.125,
+      "rasterMaxErrorMm": 0.03
+    },
+    {
+      "pieceKey": "limb-5-ventral-right",
+      "name": "Right flared wing ventral right",
+      "passed": true,
+      "widthMm": 132.72,
+      "heightMm": 70.141,
+      "maxErrorMm": 0,
+      "expectedWidthMm": 132.719,
+      "expectedHeightMm": 70.14,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 133.25,
+      "rasterInkHeightMm": 70.625,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 132.75,
+      "rasterCenterlineHeightMm": 70.125,
+      "rasterMaxErrorMm": 0.03
+    }
+  ],
+  "issues": [],
+  "evidenceHash": "7efc3826ddd3e6f33e4bc4bc91b3417475f83f42e84f262e207e76d7ac0e6624"
+}

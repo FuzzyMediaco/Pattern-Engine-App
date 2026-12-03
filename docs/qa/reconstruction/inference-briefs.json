@@ -1,0 +1,217 @@
+[
+  {
+    "id": "baby-turtle",
+    "request": "Baby turtle stuffed animal."
+  },
+  {
+    "id": "octopus",
+    "request": "A stuffed octopus 12 inches tall with eight curved tapered arms and a contrasting cream underside.",
+    "locks": {
+      "height": 304.8
+    }
+  },
+  {
+    "id": "bomber",
+    "request": "A brown bomber jacket.",
+    "followup": "Use sample block A."
+  },
+  {
+    "id": "fitted-cover",
+    "request": "Make a fitted sewing machine cover 420 by 210 by 290 mm, with a pocket for my pedal."
+  },
+  {
+    "id": "bridal",
+    "request": "An ivory fitted wedding slip dress with shoulder straps and a flared hem. Use sample block A."
+  },
+  {
+    "id": "strange-creature",
+    "request": "I want a bean-shaped lavender space monster with two long horns, two feet, a tiny tail, and three stitched eyes."
+  },
+  {
+    "id": "octopus-round",
+    "request": "Little round cartoon octopus, eight short soft arms, no facial appliqu\u00e9, seafoam fleece."
+  },
+  {
+    "id": "octopus-long",
+    "request": "An octopus plush for an adult with a compact rust-colored mantle and eight tapered arms that sweep softly to the left."
+  },
+  {
+    "id": "octopus-revise",
+    "request": "An original apricot stuffed octopus, 12 inches tall, with eight tapered arms curling upward over a cream underside.",
+    "revision": "Keep the same 12-inch height. Make all eight arms about 20% longer and widen the head a little.",
+    "locks": {
+      "height": 304.8
+    }
+  },
+  {
+    "id": "turtle-woodland",
+    "request": "A small woodland turtle with a low shell, four padded feet, a head with a gentle upward curve and a short tail. Sage green shell and cream belly."
+  },
+  {
+    "id": "turtle-sea",
+    "request": "Design a friendly sea turtle, with a low spruce-green shell, wider front flippers and shorter back flippers. Rounded padded head."
+  },
+  {
+    "id": "turtle-revise",
+    "request": "Baby turtle stuffed animal.",
+    "revision": "Keep the body and all pieces. Give the two front flippers a little more reach."
+  },
+  {
+    "id": "moonfish",
+    "request": "Soft toy like a flat oval moonfish with a contrasting belly and two shorter curved fins at the sides."
+  },
+  {
+    "id": "hybrid",
+    "request": "Make a squishy purple alien with an oval body, two stubby legs, two long curved antennae low on the sides, and three embroidered eyes."
+  },
+  {
+    "id": "crab",
+    "request": "Draw an orange plush crab with a squat cylindrical body, four narrow arms to each side and two larger claws."
+  },
+  {
+    "id": "ladybug",
+    "request": "A round ladybug cuddle pillow with a plush red dome and a contrasting black belly. No loose parts."
+  },
+  {
+    "id": "lobster",
+    "request": "A coral-colored stuffed lobster, with six small legs and two thick curling front claws."
+  },
+  {
+    "id": "forest-stone",
+    "request": "A quiet bean-shaped gray pillow plush with a flat base, faceted crown and three sewed-on circles."
+  },
+  {
+    "id": "cloud",
+    "request": "Sew a plump cloud pillow, an irregular outline with rounded lobes. No accessories after closing it."
+  },
+  {
+    "id": "botanical",
+    "request": "A plum velvet-looking plush with a low octagonal cushion and three curling root supports. Use minky."
+  },
+  {
+    "id": "travel-pillow",
+    "request": "Make an irregular filled reading cushion a child can lean against, 360 mm across and 100 mm thick. No straps."
+  },
+  {
+    "id": "cylinder-stool",
+    "request": "Sew a round removable cotton cover for a stool, 330 mm wide and deep, side drop 100 mm, open underneath."
+  },
+  {
+    "id": "mixer-cover",
+    "request": "Canvas cover for my mixer, 405 mm wide, 265 mm deep and 305 mm tall. Add a 145 mm by 100 mm patch pocket for attachments."
+  },
+  {
+    "id": "irregular-cover",
+    "request": "An open cover for an embroidery machine with a five-sided top, clipped at its back-left corner. 480 mm wide, 260 mm deep and 310 mm tall."
+  },
+  {
+    "id": "seat",
+    "request": "Elliptical navy cotton cushion with plain sidewalls, 480 mm by 320 mm flat and 80 mm thick."
+  },
+  {
+    "id": "quilted-bench-cover",
+    "request": "Make a rectangular slip-on cover for a 900 by 420 mm bench cushion, with 80 mm sides and reinforced top."
+  },
+  {
+    "id": "pedal-case",
+    "request": "A soft open cover to store a desktop pedal box, 240 mm wide, 110 mm deep and 90 mm high."
+  },
+  {
+    "id": "rack",
+    "request": "A six-sided open-bottom winter cover for a display stand, about 300 mm wide and 200 mm deep, 310 mm tall."
+  },
+  {
+    "id": "cushion-square",
+    "request": "Can I sew a square blue 400 mm cushion with boxed 90 mm sidewalls and a finished base?"
+  },
+  {
+    "id": "bomber-short",
+    "request": "A cropped taupe bomber jacket for fitting sample block A. I want patch pockets and a full lining."
+  },
+  {
+    "id": "bomber-roomy",
+    "request": "Make a lining and ribbed cuffs for a roomy navy bomber. Draft a whole jacket and use fitting sample B."
+  },
+  {
+    "id": "bomber-unlined",
+    "request": "Unlined set-in bomber in a medium pink cotton twill for a test garment. Use sample block A. No pockets, please."
+  },
+  {
+    "id": "bomber-revise",
+    "request": "A lined sienna bomber jacket with generous cuffs. Use fitting sample block A.",
+    "revision": "Make the cuffs 72 mm deep and narrow the waist ease by 20 mm."
+  },
+  {
+    "id": "bridal-square",
+    "request": "A cream simple wedding slip, shaped to hips and flaring to floor. Woven satin, back zip and shoulder straps. Fit sample A."
+  },
+  {
+    "id": "bridal-b",
+    "request": "Make a long flared bridal slip for fitting sample B. Thin straps, and a 1390 mm fitting length."
+  },
+  {
+    "id": "shark",
+    "request": "A playful gray, cream and dusty rose stuffed shark with dorsal fin at 95% of the Hi foundation."
+  },
+  {
+    "id": "jaeger",
+    "request": "Two-button wool blazer with welt pockets for fitting sample A."
+  },
+  {
+    "id": "shirt",
+    "request": "White woven cotton button-front shirt with long sleeves. Use fitting sample block A."
+  },
+  {
+    "id": "shirt-roomy",
+    "request": "A roomy woven cotton button-front shirt. Use fitting sample block B and 22 percent chest ease."
+  },
+  {
+    "id": "hoodie",
+    "request": "Oatmeal cotton sweatshirt hoodie, pullover with raglan sleeves, fitting sample block A."
+  },
+  {
+    "id": "sweatshirt",
+    "request": "A classic crewneck cotton French terry sweatshirt, roomy. Use fitting sample block B."
+  },
+  {
+    "id": "tee",
+    "request": "Dark teal cotton jersey short-sleeved tee in fitting sample block A. Slightly longer body."
+  },
+  {
+    "id": "joggers",
+    "request": "Cotton French terry elastic-waist joggers with front pockets and ribbed ankles, fitting sample B."
+  },
+  {
+    "id": "skirt",
+    "request": "A full plain circle skirt in woven cotton, with a longer swing. Use fitting sample block A."
+  },
+  {
+    "id": "bag-backpack",
+    "request": "A waxed canvas backpack with a zip, padded shoulder straps and a separate laptop compartment."
+  },
+  {
+    "id": "bag-travel",
+    "request": "A lined two-tone zippered travel pouch with a zipper tape on the top edge and two inner dividers."
+  },
+  {
+    "id": "complex-gown",
+    "request": "A fully integrated boned wedding dress with cutout back, internal cups and a detachable train."
+  },
+  {
+    "id": "tailored-trousers",
+    "request": "Tailored wool trousers with a fly, welt pockets, a shaped waistband and a pressed crease."
+  },
+  {
+    "id": "vision-octopus-classic",
+    "request": "Make a stuffed octopus like this reference with eight arms. Keep it twelve inches tall.",
+    "photo": "docs/qa/cloud-design/synthetic-reference.jpg",
+    "locks": {
+      "height": 304.8
+    }
+  },
+  {
+    "id": "vision-octopus-curled",
+    "request": "Use the reference as a style idea for an eight-armed plush with pronounced curls and a wide head.",
+    "photo": "derived crop of docs/qa/live-provider-gallery/revision-octopus/after/assembly.png"
+  }
+]

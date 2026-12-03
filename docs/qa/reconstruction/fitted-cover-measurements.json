@@ -1,0 +1,112 @@
+{
+  "passed": true,
+  "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+  "pageCount": 2,
+  "calibration": [
+    {
+      "targetMm": 100,
+      "widthMm": 100,
+      "heightMm": 100,
+      "passed": true
+    },
+    {
+      "targetMm": 101.6,
+      "widthMm": 101.592,
+      "heightMm": 101.593,
+      "passed": true
+    }
+  ],
+  "pieces": [
+    {
+      "pieceKey": "face",
+      "name": "Top panel",
+      "passed": true,
+      "widthMm": 440.001,
+      "heightMm": 230,
+      "maxErrorMm": 0.001,
+      "expectedWidthMm": 440,
+      "expectedHeightMm": 230,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 440.5,
+      "rasterInkHeightMm": 230.5,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 440,
+      "rasterCenterlineHeightMm": 230,
+      "rasterMaxErrorMm": 0
+    },
+    {
+      "pieceKey": "wall",
+      "name": "Sidewall",
+      "passed": true,
+      "widthMm": 1280.001,
+      "heightMm": 310.001,
+      "maxErrorMm": 0.001,
+      "expectedWidthMm": 1280,
+      "expectedHeightMm": 310,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1",
+        "A2"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 1280.5,
+      "rasterInkHeightMm": 310.5,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 1280,
+      "rasterCenterlineHeightMm": 310,
+      "rasterMaxErrorMm": 0
+    },
+    {
+      "pieceKey": "reinforcement",
+      "name": "Top reinforcement",
+      "passed": true,
+      "widthMm": 440.001,
+      "heightMm": 230,
+      "maxErrorMm": 0.001,
+      "expectedWidthMm": 440,
+      "expectedHeightMm": 230,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 440.5,
+      "rasterInkHeightMm": 230.5,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 440,
+      "rasterCenterlineHeightMm": 230,
+      "rasterMaxErrorMm": 0
+    },
+    {
+      "pieceKey": "patch-pocket",
+      "name": "External patch pocket",
+      "passed": true,
+      "widthMm": 260,
+      "heightMm": 210,
+      "maxErrorMm": 0,
+      "expectedWidthMm": 260,
+      "expectedHeightMm": 210,
+      "maxOutlineDistanceMm": 0.125,
+      "tiles": [
+        "A1"
+      ],
+      "vectorPassed": true,
+      "rasterPassed": true,
+      "rasterInkWidthMm": 260.5,
+      "rasterInkHeightMm": 210.5,
+      "rasterPenWidthMm": 0.5,
+      "rasterCenterlineWidthMm": 260,
+      "rasterCenterlineHeightMm": 210,
+      "rasterMaxErrorMm": 0
+    }
+  ],
+  "issues": [],
+  "evidenceHash": "03229e45c4f5e9352fedc37409f694a16eef1b21916f271b56a4716180e626e2"
+}

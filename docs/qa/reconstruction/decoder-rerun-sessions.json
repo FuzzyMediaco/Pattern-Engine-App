@@ -1,0 +1,110 @@
+{
+  "settledMicroUsd": 132470,
+  "upstreamCalls": 18,
+  "heldMicroUsd": 0,
+  "sessions": [
+    {
+      "id": "shirt",
+      "request": "White woven cotton button-front shirt with long sleeves. Use fitting sample block A.",
+      "http": 200,
+      "result": "plan",
+      "message": "The Simon foundation gives you a classic white woven cotton shirt with a button front and long sleeves, drafted from fitting sample block A.",
+      "timeMs": 8138,
+      "spendAsOfReadMicroUsd": 17554,
+      "pieces": 15,
+      "blockers": [],
+      "geometry": "c3506c62fd7d1258f50423c4da668a486c25f31bbfce23a0b2924307f7ff0a66",
+      "draftError": "doc.querySelector is not a function"
+    },
+    {
+      "id": "shirt-roomy",
+      "request": "A roomy woven cotton button-front shirt. Use fitting sample block B and 22 percent chest ease.",
+      "http": 200,
+      "result": "plan",
+      "message": "The Simon foundation gives you a woven cotton shirt in warm off-white, with a button front and a roomy fit through the chest.",
+      "timeMs": 8375,
+      "spendAsOfReadMicroUsd": 42620,
+      "pieces": 15,
+      "blockers": [],
+      "geometry": "f8c542e23b575874c55bf1e43b7c237e33b90b07bc7d7c246a0a9e16427eea12",
+      "draftError": "doc.querySelector is not a function"
+    },
+    {
+      "id": "hoodie",
+      "request": "Oatmeal cotton sweatshirt hoodie, pullover with raglan sleeves, fitting sample block A.",
+      "http": 200,
+      "result": "plan",
+      "message": "The Hugo hoodie uses fitting block A for a relaxed oatmeal cotton-knit pullover, with raglan seams running from the neckline to the underarms.",
+      "timeMs": 8573,
+      "spendAsOfReadMicroUsd": 68572,
+      "pieces": 10,
+      "blockers": [],
+      "geometry": "04ac3543b48b571fb1d7da4d4309e9c2db4d50ba316a0730afb8abd28863d584",
+      "draftError": "doc.querySelector is not a function"
+    },
+    {
+      "id": "baby-turtle",
+      "request": "Baby turtle stuffed animal.",
+      "http": 200,
+      "result": "plan",
+      "message": "Pebble is a soft green fleece turtle with a low, rounded shell, a broad little head, four padded feet, and a tapered tail that curls upward. This version will be larger than the original hand-sized sketch to leave room to sew the feet securely.",
+      "timeMs": 38522,
+      "spendAsOfReadMicroUsd": 90062,
+      "pieces": 36,
+      "blockers": [],
+      "geometry": "b84770d49fed990accd86a67ef5f9a0679103d1632dfbb67fa060c6574422e11"
+    },
+    {
+      "id": "sweatshirt",
+      "request": "A classic crewneck cotton French terry sweatshirt, roomy. Use fitting sample block B.",
+      "http": 200,
+      "result": "plan",
+      "message": "The Sven sweatshirt in sample block B keeps the classic crew neckline and gives you a roomy fit through the chest. Cotton French terry gives it the familiar looped inside, and the standard block length keeps the silhouette from looking deliberately long.",
+      "timeMs": 9356,
+      "spendAsOfReadMicroUsd": 96036,
+      "pieces": 7,
+      "blockers": [],
+      "geometry": "c9968b359e9355ba505cdf34d2aecf4fdad03662f16e99ab54d3d5aa44a516bf",
+      "draftError": "doc.querySelector is not a function"
+    },
+    {
+      "id": "tee",
+      "request": "Dark teal cotton jersey short-sleeved tee in fitting sample block A. Slightly longer body.",
+      "http": 200,
+      "result": "plan",
+      "message": "A dark teal cotton jersey tee with a hem that sits slightly lower, keeping the short sleeves and the standard block A fit.",
+      "timeMs": 8909,
+      "spendAsOfReadMicroUsd": 114556,
+      "pieces": 5,
+      "blockers": [],
+      "geometry": "2d6d43800b08ac2980e02bd7d30cd4ccbbb933436eed3341134d08c324a9358d",
+      "draftError": "doc.querySelector is not a function"
+    },
+    {
+      "id": "joggers",
+      "request": "Cotton French terry elastic-waist joggers with front pockets and ribbed ankles, fitting sample B.",
+      "http": 200,
+      "result": "plan",
+      "message": "These Paco joggers use sample B for fit, with a gathered elastic waist, front pockets, and legs that taper into rib-knit ankle cuffs. Charcoal cotton French terry gives the body a soft, casual finish.",
+      "timeMs": 9086,
+      "spendAsOfReadMicroUsd": 120460,
+      "pieces": 5,
+      "blockers": [],
+      "geometry": "ab77e4f7162e7c908ca17a07ff7e0123fd868487c2b00a183df2eca265878f0c",
+      "draftError": "doc.querySelector is not a function"
+    },
+    {
+      "id": "skirt",
+      "request": "A full plain circle skirt in woven cotton, with a longer swing. Use fitting sample block A.",
+      "http": 200,
+      "result": "plan",
+      "message": "The Sandy skirt keeps a plain look and a full, sweeping hem. The longer cut lets the woven cotton fall into deeper folds without narrowing the circle.",
+      "timeMs": 9467,
+      "spendAsOfReadMicroUsd": 132470,
+      "pieces": 2,
+      "blockers": [],
+      "geometry": "e18ddc0896ed6af9fa5fe660dd779ede481eca085989dc69753ad343e4b46e2c",
+      "draftError": "doc.querySelector is not a function"
+    }
+  ]
+}

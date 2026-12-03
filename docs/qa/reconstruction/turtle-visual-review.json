@@ -1,0 +1,27 @@
+{
+  "id": "turtle",
+  "inference": "live OpenAI through candidate Worker and browser",
+  "pieces": 22,
+  "checked": true,
+  "review": {
+    "model": "gpt-6.2-sol",
+    "status": "needs-work",
+    "findings": [
+      "The upright head reads as a narrow stalk rather than a rounded baby-turtle head. It projects 38 mm, with a 15.92 mm shoulder diameter and an 18.46 mm diameter where the rounded end begins. Shorten the projection toward 30 mm and broaden the shoulder and rounded end so the head looks stubby rather than tubular.",
+      "The shell has a tall, nearly straight lower wall and an abruptly flattened crown. The lowest two rings are both 115 mm wide, while the top ends in a 36.8 mm-wide panel. Keep the body envelope, but start the taper earlier and soften the transition into the crown for a more continuous dome.",
+      "The four flippers and small tapered tail are accounted for across the two views. The pale underside contrasts clearly with the green shell. The previews cannot confirm final stuffed length or how fully the minky will round out."
+    ]
+  },
+  "requests": [
+    {
+      "status": 200,
+      "kind": "plan"
+    },
+    {
+      "status": 200,
+      "kind": "review"
+    }
+  ],
+  "pageErrors": [],
+  "elapsedSeconds": 59.48
+}
