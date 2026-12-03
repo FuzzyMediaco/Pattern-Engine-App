@@ -492,5 +492,34 @@
       "issues": [],
       "evidenceHash": "b85efe1fa28a9c377b2c5e2ffca546347eee857cb65376d53e42a555663f68e9"
     }
-  ]
+  ],
+  "regressions": {
+    "candidateCodeCommit": "aae79f3b0dd3c71b919a19e9a6985f6df4dca185",
+    "testsPassed": 245,
+    "typescriptAndBuild": "passed",
+    "campaign": {
+      "briefCount": 50,
+      "independentSizeRuns": 68,
+      "counts": {
+        "passed": 50
+      },
+      "sourceTreeSha256s": [
+        "48b179354fb504de84e0227594f5ac23198425f94c9fc6e3861bb2a2cb8d04f2"
+      ]
+    },
+    "constructionSweep": {
+      "attempts": 2640,
+      "passed": 2640,
+      "failed": 0,
+      "unresolved": 0,
+      "unverified": 0,
+      "repeatMismatches": 0
+    },
+    "githubActions": {
+      "status": "jobs did not start",
+      "reason": "GitHub annotated an account payment or spending limit blocker before either job ran",
+      "run": "https://github.com/FuzzyMediaco/Pattern-Engine-App/actions/runs/47143620791"
+    },
+    "cloudflareBranchBuild": "passed"
+  }
 }

@@ -11,6 +11,8 @@ The [original 60-case corpus](../open-cad/briefs.json) and its [0/60 results](..
 
 ## Candidate quality checks
 
+Local checks passed 245 tests, strict application and Worker TypeScript checks, the production build, all 50 historical briefs and 2,640 parameter trials. The Cloudflare branch build passed. Account billing prevented GitHub Actions from starting. [Hosted check run](https://github.com/FuzzyMediaco/Pattern-Engine-App/actions/runs/47143620791)
+
 The original and revised organizer panels are deterministic CAD fixtures. They were authored to exercise curved boundaries and attached components. Their results are outside the independent release score. Both keep a 240 mm finished top run. The measured A4 cut depth changes from 174.781 mm to 197.264 mm. The revision changes the lower panel curve and preserves the patch pocket geometry, registered access and three placement seams.
 
 - [Desktop assembly](examples/panel-desktop.webp) and [phone revision](examples/panel-phone-revision.webp) and [phone export](examples/panel-phone-export.webp)

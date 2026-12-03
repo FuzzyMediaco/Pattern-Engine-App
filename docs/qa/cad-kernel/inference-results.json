@@ -5,13 +5,14 @@
     "independentlyReviewedComplete": 54,
     "outOf": 60
   },
-  "acceptedFreshCases": 0,
+  "acceptedFreshCases": null,
   "freshBlindedCorpusStatus": "Unrun. Original-corpus rerun and targeted fixes still showed construction failures.",
   "originalCorpusRerun": {
     "submissions": 60,
     "completedUnresolved": 16,
     "interruptedByReservationCeiling": 1,
-    "rejectedByCheckpointLeaseBeforeInference": 43
+    "rejectedByCheckpointLeaseBeforeInference": 43,
+    "accepted": 0
   },
   "totalEstimatedBilledMicroUsd": 3022818,
   "unconfirmedQaReservesMicroUsd": 10460000,
@@ -1202,7 +1203,7 @@
             "elapsedMs": 52165,
             "outcome": "unsupported",
             "reason": [
-              "construction-check: Custom · All boundaries assigned once: Napkin — cut four #1"
+              "construction-check: Custom \u00b7 All boundaries assigned once: Napkin \u2014 cut four #1"
             ]
           }
         }
