@@ -33,6 +33,7 @@ jobs:
           node scripts/external-provider-worker-e2e.mjs
           node scripts/check-provider-gateway.mjs
           node scripts/account-worker-e2e.mjs
+          node scripts/corpus-worker-e2e.mjs
           node scripts/voice-worker-e2e.mjs
           node scripts/check-online-studio.mjs
   campaign:
@@ -76,12 +77,12 @@ jobs:
             sleep 1
           done
           python scripts/check-account-browser.py http://localhost:3010/
-          python scripts/check-studio-layout.py http://localhost:3010/ --out artifacts/studio-redesign
-          python scripts/voice-browser-check.py http://localhost:3010/ --audio docs/qa/garment-studio-release/openai-voice-octopus/synthetic-brief.wav
-          python scripts/component-preview-check.py http://localhost:3010/ --out artifacts/component-lab/ui
-          python scripts/production-browser-check.py http://localhost:3010/ --out artifacts/production-lab/ui
-          python scripts/generative-browser-check.py http://localhost:3010/ --out artifacts/generative-lab --quick
-          python scripts/cloud-design-browser-check.py http://localhost:3010/ --out artifacts/cloud-design
+          python scripts/check-studio-layout.py 'http://localhost:3010/?workspace=draft' --out artifacts/studio-redesign
+          python scripts/voice-browser-check.py 'http://localhost:3010/?workspace=draft' --audio docs/qa/garment-studio-release/openai-voice-octopus/synthetic-brief.wav
+          python scripts/component-preview-check.py 'http://localhost:3010/?workspace=draft' --out artifacts/component-lab/ui
+          python scripts/production-browser-check.py 'http://localhost:3010/?workspace=draft' --out artifacts/production-lab/ui
+          python scripts/generative-browser-check.py 'http://localhost:3010/?workspace=draft' --out artifacts/generative-lab --quick
+          python scripts/cloud-design-browser-check.py 'http://localhost:3010/?workspace=draft' --out artifacts/cloud-design
       - name: Verify the component designs at true scale in three paper formats
         run: |
           for paper in letter a4 a0; do

@@ -1,7 +1,7 @@
 /** Both hosted entry points spend through the original provider Worker's
  * pinned Durable Object. Production has neither external model secret. */
 export const productionOrigin = 'https://pattern-engine.fuzzymedia.workers.dev';
-const providerOrigin = 'https://pattern-engine-provider-trial.fuzzymedia.workers.dev';
+export const providerOrigin = 'https://pattern-engine-provider-trial.fuzzymedia.workers.dev';
 
 /** Trust a custom domain only after an operator binds it to this Worker.
  * Version previews and the provider service never act as a production proxy. */
@@ -11,14 +11,14 @@ export function isProductionStudio(url: URL, customOrigin?: string) {
     !url.hostname.endsWith('.workers.dev') && !url.hostname.endsWith('.pages.dev'));
 }
 
-type ProviderRoute = '/api/design' | '/api/design/status' | '/api/design/trial-budget' | '/api/design/transcribe';
+type ProviderRoute = '/api/design' | '/api/design/status' | '/api/design/trial-budget' | '/api/design/transcribe' | '/api/corpus/assist';
 const secureResponse = (data: unknown, status = 200) => Response.json(data, {
   status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
 });
 
 export async function forwardProviderRequest(request: Request, service: Fetcher | undefined, route: ProviderRoute, customOrigin?: string, design?: unknown, accountRequired=false) {
   if (!service) return secureResponse({ error: 'The private design service is unavailable.' }, 503);
-  const writes = route === '/api/design' || route === '/api/design/transcribe';
+  const writes = route === '/api/design' || route === '/api/design/transcribe' || route === '/api/corpus/assist';
   const url = new URL(request.url);
   if (!isProductionStudio(url,customOrigin) || request.method !== (writes ? 'POST' : 'GET') ||
       (writes && request.headers.get('origin') !== url.origin))
@@ -90,7 +90,7 @@ function forwardSession(request: Request, headers: Headers) {
 
 /** No unbounded clone, JSON reserialization or content decoding, including
  * on chunked webhook deliveries. Stripe signs the original payload bytes. */
-async function limitedBody(request: Request, maximum: number): Promise<Uint8Array | null> {
+export async function limitedBody(request: Request, maximum: number): Promise<Uint8Array | null> {
   if (Number(request.headers.get('content-length')) > maximum) return null;
   if (!request.body) return new Uint8Array();
   const reader=request.body.getReader();

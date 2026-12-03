@@ -19,8 +19,8 @@ export function absoluteCatalogSegments(d: string) {
 const pathOf = (points: Point2D[]) =>
   points.map((p, i) => (i ? 'L' : 'M') + p.x + ' ' + p.y).join(' ') + ' Z';
 /** An external parallel allowance, unioned at intersecting concave corner offsets. */
-export function replaceCatalogCut(piece: PatternPiece, sa: number, foldX?: number) {
-  const source = piece.verticesMm.map((p) => ({
+export function catalogOutsideAllowance(points:Point2D[], name:string, sa:number, foldX?:number) {
+  const source = points.map((p) => ({
     X: Math.round(p.x * 1000),
     Y: Math.round(p.y * 1000),
   }));
@@ -29,12 +29,12 @@ export function replaceCatalogCut(piece: PatternPiece, sa: number, foldX?: numbe
   off.AddPath(source, ClipperLib.JoinType.jtMiter, ClipperLib.EndType.etClosedPolygon);
   off.Execute(solution, sa * 1000);
   if (solution.length !== 1)
-    throw Error('Unable to form a single outside cut contour on ' + piece.name);
+    throw Error('Unable to form a single outside cut contour on ' + name);
   if (foldX !== undefined) {
     // The allowance stops at the folded selvedge. Clip the true outside offset against that line.
     const scale = 1000,
       x = foldX * scale,
-      right = piece.verticesMm.reduce((sum, p) => sum + p.x, 0) / piece.verticesMm.length > foldX;
+      right = points.reduce((sum, p) => sum + p.x, 0) / points.length > foldX;
     const domain = [
       { X: right ? x : -1e8, Y: -1e8 },
       { X: right ? 1e8 : x, Y: -1e8 },
@@ -53,8 +53,10 @@ export function replaceCatalogCut(piece: PatternPiece, sa: number, foldX?: numbe
     );
     if (solution.length !== 1) throw Error('The folded shape splits into distinct cut surfaces.');
   }
-  const cut = solution[0].map((p) => ({ x: p.X / 1000, y: p.Y / 1000 }));
-  setCatalogCut(piece, cut);
+  return solution[0].map((p) => ({ x: p.X / 1000, y: p.Y / 1000 }));
+}
+export function replaceCatalogCut(piece: PatternPiece, sa: number, foldX?: number) {
+  setCatalogCut(piece,catalogOutsideAllowance(piece.verticesMm,piece.name,sa,foldX));
 }
 export function setCatalogCut(piece: PatternPiece, cut: Point2D[]) {
   const root = new DOMParser().parseFromString(

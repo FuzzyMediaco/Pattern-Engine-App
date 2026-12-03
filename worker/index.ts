@@ -1,4 +1,6 @@
-import {commercialGateway, forwardProviderRequest, isProductionStudio, productionOrigin, productionProviderStatus} from './providerGateway';
+import {commercialGateway, forwardProviderRequest, isProductionStudio, productionOrigin, productionProviderStatus, providerOrigin} from './providerGateway';
+import {corpusRoute, corpusErrorResponse, parseCorpusBody} from './corpusRoutes';
+import {assistDecisionSchema, corpusAssistSchema, corpusPrompt, verifyCorpusDecision} from './corpusAssist';
 import {accountRoute,billingWebhook,sessionDigest,type CommercialEnv} from './accountRoutes';
 import {accountConfigured} from './accounts';
 import {findPlan} from '../src/ai/plans';
@@ -81,6 +83,8 @@ export default {
     let pathname: string;
     try { pathname = decodeURIComponent(url.pathname); }
     catch { return json({error:'Invalid request path.'},400); }
+    if (/^\/+_pattern-corpus(?:\/|$)/i.test(pathname))
+      return json({error:'Use the pattern corpus within the studio.'},404);
     if (/^\/pattern-engine\.html\/*$/i.test(pathname))
       return json({error:'Pattern Engine is available in the online studio.'},410);
     if (pathname==='/sw.js' && (request.method==='GET' || request.method==='HEAD')) {
@@ -118,6 +122,7 @@ export default {
     const cloudflare = env.AI_SPEND_CAP_ENABLED === 'true' && Boolean(env.AI && env.AI_BUDGET);
     const production = isProductionStudio(url,env.STUDIO_CUSTOM_ORIGIN);
     const publicAccount=production && env.ACCOUNT_REQUIRED==='true';
+    if (publicAccount && url.pathname.startsWith('/api/corpus/')) return corpusRoute(request,env);
     const commerce=url.pathname.startsWith('/api/account/') || url.pathname==='/api/billing/webhook';
     if (production && commerce) {
       const result=await commercialGateway(request,env.PRIVATE_DESIGN,env.STUDIO_CUSTOM_ORIGIN);
@@ -148,6 +153,30 @@ export default {
     const account=session?await budget.member(session):null;
     const canUseProvider=(id:'openai'|'anthropic')=>Boolean(account && (account.identity.role==='owner' || account.identity.complimentary ||
       account.summary.plans.some(plan=>findPlan(plan)?.provider===id)));
+    if (url.origin===providerOrigin && url.pathname==='/api/corpus/assist' && request.method==='POST') {
+      try {
+        const data=await parseCorpusBody(request,corpusAssistSchema,10_500);
+        const {provider}=data;
+        if (!account) return json({error:'Sign in to use corpus assistance.'},401);
+        if (!trialAvailable || !available[provider] || !canUseProvider(provider))
+          return json({error:'This AI provider is unavailable for your account.'},403);
+        if (billingPaused(env,provider)) return json({error:'This AI provider is paused for billing.'},503);
+        const signal=AbortSignal.any([request.signal,AbortSignal.timeout(30_000)]);
+        const result=await callExternalModel({
+          provider,key:(provider==='openai' ? env.OPENAI_API_KEY : env.ANTHROPIC_API_KEY)!,
+          anthropicWorkspaceId:env.ANTHROPIC_WORKSPACE_ID,signal,
+          reserve:(id,max)=>reserveExternalTrial(budget,id,max,opening??null,{accountId:account.identity.id,provider}),
+          observe:(usage,valid)=>console.log(JSON.stringify({event:'corpus-assist',provider,...usage,valid})),
+        },assistDecisionSchema,corpusPrompt(provider,data),[],850);
+        return json(verifyCorpusDecision(data,result,externalModels[provider]));
+      } catch (error) {
+        if (error instanceof ExternalTrialError || error instanceof ExternalProviderError)
+          return json({error:error.message},error.status);
+        if (error instanceof ShapeError)
+          return json({error:'The AI response did not match the evidence. The original matches are still available.'},502);
+        return corpusErrorResponse(error);
+      }
+    }
     if (url.pathname==='/api/design/trial-budget' && request.method==='GET') {
       if (!opening || !env.AI_BUDGET || !(await trialPassMatches(request,env))) return json({error:'Unavailable.'},404);
       const inferenceEnabled=trialAvailable && (available.openai && !billingPaused(env,'openai') || available.anthropic && !billingPaused(env,'anthropic'));

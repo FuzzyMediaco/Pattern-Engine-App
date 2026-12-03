@@ -8,10 +8,11 @@ import { buildCloudSpec, describeCloudRevision, summarizeCloudDesign } from './a
 import type { Context, DesignProvider, VisionImage } from './ai/protocol';
 import { formatDesignSummary } from './local/generativeIntake';
 import React, { useMemo, useEffect, useRef, useState } from 'react';
-import { BookOpen, Box, Download, FolderOpen, MessageSquare, PanelLeftClose, PanelLeftOpen, PanelRightOpen, Scissors } from 'lucide-react';
+import { BookOpen, Box, Download, FolderOpen, MessageSquare, PanelLeftClose, PanelLeftOpen, PanelRightOpen, Scissors, Search } from 'lucide-react';
 import wordmark from '../brand/pattern-engine/wordmark-horizontal.svg?inline';
 import reversedWordmark from '../brand/pattern-engine/wordmark-horizontal-reversed.svg?inline';
 import { AdaptiveQuizModal } from './components/AdaptiveQuizModal';
+import { CorpusWorkspace } from './components/CorpusWorkspace';
 import { DraftingCanvas, type StudioViewMode } from './components/DraftingCanvas';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { IntakeRail } from './components/IntakeRail';
@@ -34,7 +35,7 @@ import type {
   UniversalPatternBundle,
 } from './types/pattern';
 
-type DesktopTab = 'studio' | 'techpack' | 'library';
+type DesktopTab = 'corpus' | 'studio' | 'techpack' | 'library';
 type MobilePane = 'intake' | 'canvas' | 'techpack' | 'library';
 type IntakeTurn = {
   text: string;
@@ -55,7 +56,9 @@ function PatternEngineStudio() {
   const cloudContext = useRef<Context | undefined>(undefined);
   const review = useRef<{ provider: DesignProvider; ticket: string; spec: ConfirmedDraftSpec; context: Context; photos: VisionImage[] } | undefined>(undefined);
   const checkedDraft = useRef<{spec:ConfirmedDraftSpec; pattern:UniversalPatternBundle; level:number} | null>(null);
-  const [activeTab, setActiveTab] = useState<DesktopTab>('studio');
+  const [activeTab, setActiveTab] = useState<DesktopTab>(
+    () => new URLSearchParams(location.search).get('workspace')==='draft' ? 'studio' : 'corpus',
+  );
   const [mobilePane, setMobilePane] = useState<MobilePane>('intake');
   const [isStudioOpen, setIsStudioOpen] = useState(true);
   const [chatOpen, setChatOpen] = useState(true);
@@ -536,7 +539,7 @@ function PatternEngineStudio() {
     if (pane === 'intake') setChatOpen(true);
   }
 
-  const title = activeTab === 'library' ? 'Pattern library' : activeTab === 'techpack' ? 'Sewing instructions'
+  const title = activeTab === 'corpus' ? 'Pattern search' : activeTab === 'library' ? 'Pattern library' : activeTab === 'techpack' ? 'Sewing instructions'
     : pendingSpec?.objectName || activePattern?.title || 'Drafting studio';
 
   function inspect(mode:StudioViewMode) {
@@ -560,7 +563,7 @@ function PatternEngineStudio() {
       <a className="studio-skip" href="#main-content">Skip to workspace</a>
       <header className="studio-header">
         <button type="button" aria-label="Pattern Engine" title="Pattern Engine" className="studio-brand"
-          onClick={() => openArea('studio', 'intake')}>
+          onClick={() => openArea('corpus', 'intake')}>
           <picture>
             <source media="(prefers-color-scheme: dark)" srcSet={reversedWordmark} />
             <img src={wordmark} alt="" className="studio-wordmark" width="164" height="35" />
@@ -586,6 +589,8 @@ function PatternEngineStudio() {
 
       <div className="studio-body">
         <nav className="studio-navigation" aria-label="Main navigation">
+          <IconButton label="Pattern search" aria-current={activeTab==='corpus' ? 'page' : undefined}
+            onClick={()=>openArea('corpus','intake')}><Search aria-hidden/></IconButton>
           <IconButton label="Drafting Studio" aria-current={activeTab === 'studio' ? 'page' : undefined}
             onClick={() => openArea('studio', activePattern ? 'canvas' : 'intake')}><Scissors aria-hidden /></IconButton>
           <IconButton label="Tech Pack" aria-current={activeTab === 'techpack' ? 'page' : undefined}
@@ -595,6 +600,10 @@ function PatternEngineStudio() {
         </nav>
 
         <main id="main-content" className="studio-main" tabIndex={-1}>
+          <div className="studio-subpage" hidden={activeTab!=='corpus'}>
+            <CorpusWorkspace workspace={workspace} providers={service.providers.filter(p=>p==='openai'||p==='anthropic')}
+              onOpenStudio={()=>openArea('studio','intake')}/>
+          </div>
           <div className="studio-split" hidden={activeTab !== 'studio'} data-chat={chatOpen ? 'expanded' : 'collapsed'}
             data-chat-only={isStudioOpen ? undefined : ''}>
             <div id="studio-conversation" className="studio-intake-column">
@@ -635,7 +644,9 @@ function PatternEngineStudio() {
         </main>
       </div>
 
-      <nav className="studio-mobile-nav" aria-label="Mobile navigation">
+      <nav className="studio-mobile-nav" aria-label="Mobile navigation" data-corpus-tab>
+        <IconButton label="Pattern search" tip="above" aria-current={activeTab==='corpus' ? 'step' : undefined}
+          onClick={()=>openArea('corpus','intake')}><Search aria-hidden/></IconButton>
         <IconButton label="Intake" tip="above" aria-current={activeTab === 'studio' && mobilePane === 'intake' ? 'step' : undefined}
           onClick={() => openArea('studio', 'intake')}><MessageSquare aria-hidden /></IconButton>
         <IconButton label="Preview assembled object" tip="above" disabled={!activePattern} aria-current={activeTab === 'studio' && mobilePane === 'canvas' && viewMode==='3d' ? 'step' : undefined}
