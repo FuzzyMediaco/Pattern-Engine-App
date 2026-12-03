@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildStandaloneSvg } from '../src/utils/patternExporter';
 import { exportBlockers } from '../src/utils/exportReadiness';
+import { cadKernelAssembly, kernelAssemblyEvidence } from '../src/utils/cadKernelAssembly';
 import { draftLocalPattern } from '../src/local/construction';
 import { curveLength, splitCurve, trimCurve, walkCurve } from '../src/local/developable/cadCurves';
 import { lowerCadProgram } from '../src/local/developable/cadKernel';
@@ -256,13 +257,18 @@ test('cut dimensions are measured on the offset contour separately from finished
   program.pieces=[rectangle('panel',457.2,457.2)];
   program.parameters[0].value=457.2;
   program.finishes=[];
-  program.features=[{op:'miter-hem',id:'turn',piece:'panel',depthMm:25.4}];
+  program.features=[{op:'miter-hem',id:'turn',piece:'panel',depthMm:25.4,printTurns:true,stitch:'blind'}];
   program.measures.push({id:'cutWidth', label:'Cut width', targetMm:558.8, toleranceMm:.1, scope:'cut',
     provenance:'supplied', terms:[], cut:{piece:'panel',axis:'width'}});
   program.evidence=[{id:'cutMeasure',label:'Cut size on exported line',handles:['cutWidth']}];
   const result=draft(program);
   assert.deepEqual(exportBlockers(result),[]);
   assert.equal(result.constructionGraph!.sizes[0].measures[1].targetMm,558.8);
+  const turns=result.pieces[0].constructionMarks!.filter(mark=>mark.kind==='hem-fold');
+  assert.equal(turns.length,8);
+  assert.ok(turns[0].points.every(point=>Math.abs(point.y+25.4)<1e-7));
+  assert.ok(turns[1].points.every(point=>Math.abs(point.y)<1e-7));
+  assert.ok(result.techPack.assemblySteps.some(step=>step.instruction.includes('machine blind hem')));
   program.measures[1].targetMm=457.2;
   assert.ok(exportBlockers(draft(program)).some(reason=>/Cut width|missing physical evidence/.test(reason)));
 });
@@ -274,4 +280,175 @@ test('a missing or duplicated finish identifies the physical rail and extent in 
   const duplicate=base();
   duplicate.finishes.push({id:'anotherFinish',edge:edge('panel','right'),kind:'finish'});
   assert.ok(exportBlockers(draft(duplicate)).some(reason=>/copy 1 assigns the same rail twice on right for 80 mm/.test(reason)));
+});
+
+test('a swept curved profile closes exact shell rails with a measured partial zipper and assigns every connected copy', () => {
+  const program=base();
+  program.pieces=[];
+  program.finishes=[];
+  program.measures=[{...program.measures[0],terms:[],outline:{piece:'panel',axis:'width'}}];
+  program.assemblies[0]={...program.assemblies[0],construction:'shell',includeAttached:true};
+  program.features=[
+    {op:'profile',id:'makeProfile',output:cut('panel'),shape:'rectangle',widthMm:{ref:'requestedWidth'},heightMm:80,cornerMm:16},
+    {op:'layer',id:'cloneProfile',source:'panel',role:'lining',output:cut('back')},
+    {op:'perimeter-band',id:'sewWall',source:'panel',output:cut('wall'),widthMm:50,
+      sew:{sourceCopy:0,bandCopy:0,far:{piece:'back',copy:0},
+        rimZipper:{side:'near',edge:'top',style:'closed-end',teethMm:60,center:.5}}},
+  ];
+  const result=draft(program);
+  assert.deepEqual(exportBlockers(result),[]);
+  const graph=result.constructionGraph!.sizes[0];
+  assert.deepEqual(graph.finishedItems,[[{piece:'panel',copy:0},{piece:'wall',copy:0},{piece:'back',copy:0}]]);
+  assert.equal(graph.joins.length,19);
+  const zipper=graph.openings.find(o=>o.label==='sewWall-near1 zipper')!;
+  assert.equal(zipper.minimumMm,60);
+  assert.equal(graph.joins.filter(joint=>joint.step==='Join sewWall-near1').length,3);
+  assert.match(buildStandaloneSvg(result,{multiSize:false,showSeamAllowance:true}),/sewWall-near1/);
+  const status=kernelAssemblyEvidence(result);
+  assert.equal(status.status,'seam-constrained');
+  const wall=cadKernelAssembly(result,result.pieces.find(piece=>piece.pieceKey==='wall')!,1)!;
+  wall.geometry.computeBoundingBox();
+  const bounds=wall.geometry.boundingBox!;
+  assert.ok(Math.abs(bounds.max.z-bounds.min.z-50)<.2);
+  assert.ok(Math.abs(bounds.max.x-bounds.min.x-120)<.2);
+  program.pieces.push(rectangle('loose',30,30));
+  assert.throws(()=>lowerCadProgram(program),/Unassigned: loose@0/);
+});
+
+test('each repeat collects its own attached patch without consuming the host perimeter', () => {
+  const program=base();
+  program.pieces[0].quantity=2;
+  const tag=rectangle('tag',25.4,25.4);
+  tag.quantity=2;
+  program.pieces.push(tag);
+  program.assemblies=[{id:'set',label:'Repeated piece',purpose:'finished',includeAttached:true,separateCopies:true,
+    members:[{kind:'piece',piece:'panel',copy:'all'}]}];
+  program.finishes=[];
+  program.features=[
+    {op:'miter-hem',id:'turnRims',piece:'panel',depthMm:6},
+    {op:'apply-layer',id:'mountTags',source:'tag',host:'panel',copies:'all',location:pt(8,10)},
+  ];
+  program.evidence=[{id:'quantity',label:'Two finished items with one tag each',handles:['set','mountTags']}];
+  const pattern=draft(program);
+  assert.deepEqual(exportBlockers(pattern),[]);
+  const graph=pattern.constructionGraph!.sizes[0];
+  assert.deepEqual(graph.finishedItems,[[instance('panel',0),instance('tag',0)],[instance('panel',1),instance('tag',1)]].map(item=>
+    item.map(({piece,copy})=>({piece,copy}))));
+  assert.equal(graph.guideMarks!.filter(mark=>mark.ref.piece==='panel').length,16);
+  assert.equal(graph.finishes.length,8);
+  assert.equal(kernelAssemblyEvidence(pattern).status,'seam-constrained');
+  program.joints.push({id:'crossRepeat',kind:'seam',a:edge('panel','right',0),b:edge('panel','left',1),orientation:'opposite'});
+  assert.throws(()=>lowerCadProgram(program),/attachment crosses two finished items/);
+});
+
+test('a faced zipper pocket supplies a measured slit, two pocket walls and an accessible sewing order', () => {
+  const program=base();
+  program.pieces=[rectangle('panel',200,160)];
+  program.parameters[0].value=200;
+  program.assemblies[0].includeAttached=true;
+  program.features=[{
+    op:'zip-window',id:'mouth',host:{piece:'panel',copy:0},facing:cut('face'),
+    center:pt(100,42),teethMm:100,windowHeightMm:10,marginMm:12,
+    pocket:{back:cut('bag'),depthMm:60},
+  }];
+  program.evidence=[{id:'closedPocket',label:'100 mm zipper access into a 60 mm deep pocket',handles:['mouth','face','bag','mouth-bag-bottom']}];
+  const result=draft(program);
+  assert.deepEqual(exportBlockers(result),[]);
+  const graph=result.constructionGraph!.sizes[0];
+  assert.equal(graph.openings[0].minimumMm,100);
+  assert.equal(graph.joins.length,8);
+  assert.equal(result.pieces.find(piece=>piece.pieceKey==='bag')?.heightMm,82);
+  assert.equal(graph.guideMarks?.filter(mark=>mark.kind==='slit').length,6);
+  assert.ok(result.techPack.notions?.some(notion=>notion.item==='Closed-end zipper' && notion.spec?.startsWith('100 mm')));
+  const steps=result.techPack.assemblySteps;
+  assert.ok(steps.findIndex(step=>step.instruction.includes('slash the marked opening'))<steps.findIndex(step=>step.title==='Join mouth-bag-top'));
+  assert.match(buildStandaloneSvg(result,{multiSize:false,showSeamAllowance:true}),/Cut after stitching/);
+  const saved=structuredClone(result);
+  saved.constructionGraph!.sizes[0].guideMarks=saved.constructionGraph!.sizes[0].guideMarks?.filter(mark=>mark.kind!=='slit');
+  assert.ok(exportBlockers(saved).length);
+  const window=program.features[0];
+  assert.equal(window.op,'zip-window');
+  window.center=pt(100,140);
+  assert.throws(()=>lowerCadProgram(program),/full facing fits inside the host stitch outline/);
+});
+
+test('a perimeter band can delegate its open rim to a measured drawcord casing', () => {
+  const program=base();
+  program.finishes=[];
+  program.assemblies[0].includeAttached=true;
+  program.features=[
+    {op:'perimeter-band',id:'wall',source:'panel',output:cut('strip'),widthMm:42,sew:{sourceCopy:0,bandCopy:0,farFinish:'by-operation'}},
+    {op:'channel',id:'cord',edge:edge('strip','farRim'),depthMm:16,insert:'drawcord',insertWidthMm:4,insertLengthMm:460},
+  ];
+  const {state}=lowerCadProgram(program);
+  assert.equal(state.edge(edge('strip','farRim')).length,400);
+  const result=draft(program);
+  assert.deepEqual(exportBlockers(result),[]);
+  const guide=result.constructionGraph!.sizes[0].guideMarks!;
+  assert.equal(guide.filter(mark=>mark.kind==='slit').length,2);
+  assert.ok(result.techPack.notions?.some(notion=>notion.item==='drawcord' && notion.spec==='4 mm × 460 mm'));
+  const steps=result.techPack.assemblySteps.map(step=>step.title);
+  assert.ok(steps.indexOf('Join wall-close')<steps.indexOf('Prepare cord'));
+  const channel=program.features[1];
+  assert.equal(channel.op,'channel');
+  channel.insertLengthMm=410;
+  assert.throws(()=>lowerCadProgram(program),/enough stock/);
+  program.features.pop();
+  assert.ok(exportBlockers(draft(program)).some(reason=>/unassigned rail/.test(reason)));
+});
+
+test('knife pleat uptake walks a real receiving rail and baste instructions come first', () => {
+  const program=base();
+  program.pieces.push(rectangle('gathered',160,90));
+  program.assemblies[0].includeAttached=true;
+  program.finishes=program.finishes.filter(finish=>finish.edge.edge!=='top');
+  program.features=[
+    {op:'finish-edges',id:'finishExtras',piece:'gathered',edges:['top','right','left'],treatment:'finish'},
+    {op:'pleated-join',id:'pleats',source:edge('gathered','bottom'),target:edge('panel','top'),
+      count:2,depthMm:10,bastingDepthMm:25,orientation:'opposite'},
+  ];
+  program.measures.push({id:'folded',label:'Pleated rail',scope:'component',provenance:'supplied',targetMm:120,toleranceMm:.1,
+    terms:[{edge:edge('gathered','bottom')}],takeUp:['pleats']});
+  const {state}=lowerCadProgram(program);
+  assert.equal(cadRegistry['pleated-join'].inspect(state,'pleats')?.takeUpMm,40);
+  const result=draft(program);
+  assert.deepEqual(exportBlockers(result),[]);
+  const graph=result.constructionGraph!.sizes[0];
+  assert.equal(graph.joins.length,5);
+  assert.equal(graph.measures.at(-1)?.takeUpMm,40);
+  assert.ok(result.techPack.assemblySteps.findIndex(step=>step.title==='Join pleats-intake1')<
+    result.techPack.assemblySteps.findIndex(step=>step.title==='Join pleats-stitch0'));
+  const pleats=program.features[1];
+  assert.equal(pleats.op,'pleated-join');
+  pleats.depthMm=8;
+  assert.throws(()=>lowerCadProgram(program),/must walk the receiving rail/);
+});
+
+test('a capped, asymmetric loft compiles and closes the actual developed gore meshes', () => {
+  const program=base();
+  program.pieces=[];
+  program.finishes=[];
+  program.measures=[{id:'lowerSpan',label:'Lower cap stitch width',targetMm:130,toleranceMm:.1,scope:'finished',
+    provenance:'supplied',terms:[],outline:{piece:'baseCap',axis:'width'}}];
+  program.assemblies[0]={...program.assemblies[0],label:'Tapered volume',construction:'padded',
+    members:[instance('gore0')],includeAttached:true};
+  program.features=[{
+    op:'loft',id:'volume',outputs:Array.from({length:8},(_,i)=>cut('gore'+i)),
+    stations:[{height:0,width:130,depth:84},{height:80,width:145,depth:88,offsetZ:12},{height:155,width:72,depth:54,offsetX:11,offsetZ:21}],
+    sew:{lower:cut('baseCap'),upper:cut('endCap'),opening:{sector:0,lengthMm:40}},
+  }];
+  const result=draft(program);
+  assert.deepEqual(exportBlockers(result),[]);
+  const graph=result.constructionGraph!.sizes[0];
+  assert.equal(graph.finishedItems?.[0].length,10);
+  assert.equal(graph.joins.length,26);
+  assert.equal(graph.openings[0].minimumMm,40);
+  assert.equal(kernelAssemblyEvidence(result).status,'seam-constrained');
+  const tip=cadKernelAssembly(result,result.pieces.find(piece=>piece.pieceKey==='endCap')!,1)!;
+  tip.geometry.computeBoundingBox();
+  assert.ok(Math.abs(tip.geometry.boundingBox!.max.y-155)<.2);
+  const loft=program.features[0];
+  assert.equal(loft.op,'loft');
+  delete loft.sew!.opening;
+  assert.ok(exportBlockers(draft(program)).some(reason=>/turning or filling access/.test(reason)));
 });

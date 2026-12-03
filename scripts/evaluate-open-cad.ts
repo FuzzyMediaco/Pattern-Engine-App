@@ -18,7 +18,7 @@ import {buildStandaloneSvg} from '../src/utils/patternExporter';
 
 const {values}=parseArgs({options:{
   provider:{type:'string'}, out:{type:'string'}, references:{type:'string'},
-  ids:{type:'string'}, kernel:{type:'boolean'},
+  ids:{type:'string'}, kernel:{type:'boolean'}, trace:{type:'boolean'}, corpus:{type:'string',default:'docs/qa/open-cad/briefs.json'},
   from:{type:'string',default:'1'}, to:{type:'string',default:'60'},
   concurrency:{type:'string',default:'1'}, 'max-usd':{type:'string'},
 }});
@@ -37,7 +37,7 @@ if(!key)throw Error('Set the selected provider credential as an environment vari
 
 const corpus=z.object({examples:z.array(z.object({
   title:z.string(),family:z.string(),mode:z.string(),brief:z.string(),revision:z.string(),
-})).length(60)}).parse(JSON.parse(readFileSync('docs/qa/open-cad/briefs.json','utf8')));
+})).min(1).max(60)}).parse(JSON.parse(readFileSync(values.corpus!,'utf8')));
 const ids=values.ids?.split(',').map(id=>id.trim().padStart(2,'0'));
 const fixtures=corpus.examples.slice(start-1,stop).map((item,i)=>({...item,id:String(i+start).padStart(2,'0')}))
   .filter(item=>!ids||ids.includes(item.id));
@@ -52,10 +52,11 @@ const endpoint='http://localhost/api/design';
 const upstream=openai?'https://api.openai.com/v1/responses':'https://api.anthropic.com/v1/messages';
 const limitMicroUsd=Math.floor(maximumUsd*1_000_000);
 let charged=0,held=0,stopRequests=false;
-const runtime=new Miniflare(convertV4MiniflareOptions({
+const script=(await build({entryPoints:['worker/index.ts'],write:false,bundle:true,format:'esm',
+  platform:'browser',external:['cloudflare:workers'],target:'es2022',logLevel:'silent'})).outputFiles[0].text;
+const createRuntime=()=>new Miniflare(convertV4MiniflareOptions({
   modules:true,
-  script:(await build({entryPoints:['worker/index.ts'],write:false,bundle:true,format:'esm',
-    platform:'browser',external:['cloudflare:workers'],target:'es2022',logLevel:'silent'})).outputFiles[0].text,
+  script,
   compatibilityDate:'2026-11-27',
   bindings:{EXTERNAL_AI_TRIAL_ENABLED:'true',EXTERNAL_AI_TRIAL_TOKEN:pass,
     ...(values.kernel&&{CAD_KERNEL_TRIAL_ENABLED:'true'}),
@@ -69,6 +70,8 @@ const runtime=new Miniflare(convertV4MiniflareOptions({
     if(!Number.isSafeInteger(max)||max<1||max>128_000)
       return Response.json({error:{code:'invalid-token-limit'}},{status:400});
     const reserve=openai?4_200_000+15*max:2_000_000+10*max;
+    while (!stopRequests && charged+reserve<=limitMicroUsd && charged+held+reserve>limitMicroUsd)
+      await new Promise(resolve=>setTimeout(resolve,100));
     if(stopRequests||charged+held+reserve>limitMicroUsd){
       append('calls.jsonl',{status:429,reason:'QA budget',charged,held});
       return Response.json({error:{code:'qa-budget'}},{status:429});
@@ -79,6 +82,16 @@ const runtime=new Miniflare(convertV4MiniflareOptions({
         redirect:'error',signal:AbortSignal.timeout(90_000)});
       const text=await res.text();
       const receipt=JSON.parse(text),usage=receipt.usage;
+      if (values.trace && res.ok) {
+        const response=openai
+          ? receipt.output?.filter((block:{type:string})=>block.type==='message').flatMap((block:{content?:unknown[]})=>block.content??[])
+          : receipt.content;
+        const detail=body.input?.[0]?.content?.[0]?.text??body.messages?.[0]?.content?.at(-1)?.text;
+        const prompt=typeof detail==='string' && detail.trimStart().startsWith('{')?JSON.parse(detail):null;
+        // The trace is local QA evidence limited to curated design fixtures.
+        // Provider headers, credentials and image bytes are excluded.
+        append('trace.jsonl',{diagnostic:prompt?.diagnostic,stage:prompt?.compiled?'audit':prompt?.checkpoint?'draft':'brief',response});
+      }
       const input=usage?.input_tokens+(usage?.cache_read_input_tokens??0),output=usage?.output_tokens;
       if(Number.isSafeInteger(input)&&input>=0&&Number.isSafeInteger(output)&&output>=0&&!usage.cache_creation_input_tokens){
         const actual=openai&&input>16_000?input*4+output*15:input*2+output*10;
@@ -104,7 +117,7 @@ function photos(id:string):VisionImage[]{
     .map(path=>({mimeType:'image/jpeg',base64:readFileSync(path).toString('base64')}));
 }
 
-async function turn(context:Context,images:VisionImage[],file:string){
+async function turn(runtime:Miniflare,context:Context,images:VisionImage[],file:string){
   const start=performance.now();
   const response=await runtime.dispatchFetch(endpoint,{method:'POST',
     headers:{origin:'http://localhost',authorization:'Bearer '+pass,'content-type':'application/json'},
@@ -125,30 +138,40 @@ async function turn(context:Context,images:VisionImage[],file:string){
   return {record:{...record,method:result.proposal.shape.kind,pieces:draft.pieces.length,blockers},spec,draft};
 }
 
-let cursor=0;
+let attempted=0;
 try{
-  await Promise.all(Array.from({length:concurrency},async()=>{
-    while(cursor<fixtures.length&&!stopRequests){
-      const fixture=fixtures[cursor++];
-      const images=photos(fixture.id),record:Record<string,unknown>={id:fixture.id,provider,
-        title:fixture.title,family:fixture.family,referenceCount:images.length};
-      try{
-        const context:Context={request:fixture.brief,units:'mm',history:[],locks:readLocks(fixture.brief)};
-        const first=await turn(context,images,fixture.id);
-        record.initial=first.record;
-        if(first.draft&&first.spec&&!stopRequests){
-          const spec:ConfirmedDraftSpec=first.spec;
-          const changed=await turn({...context,request:fixture.revision,locks:readLocks(fixture.revision,spec),
-            history:[{role:'user',text:fixture.brief.slice(0,600)}],prior:spec.cloudDesign},[],fixture.id+'-revision');
-          record.revision={...changed.record,geometryChanged:changed.draft?!sameDraftGeometry(first.draft,changed.draft):undefined};
+  // Each short batch uses a separate local account simulation. The same outer
+  // ledger bounds paid provider calls across all batches and their revisions.
+  const batchSize=7;
+  for(let start=0;start<fixtures.length&&!stopRequests;start+=batchSize) {
+    const runtime=createRuntime();
+    const batch=fixtures.slice(start,start+batchSize);
+    let cursor=0;
+    try{
+      await Promise.all(Array.from({length:concurrency},async()=>{
+        while(cursor<batch.length&&!stopRequests){
+          const fixture=batch[cursor++];
+          attempted++;
+          const images=photos(fixture.id),record:Record<string,unknown>={id:fixture.id,provider,
+            title:fixture.title,family:fixture.family,referenceCount:images.length};
+          try{
+            const context:Context={request:fixture.brief,units:'mm',history:[],locks:readLocks(fixture.brief)};
+            const first=await turn(runtime,context,images,fixture.id);
+            record.initial=first.record;
+            if(first.draft&&first.spec&&!stopRequests){
+              const spec:ConfirmedDraftSpec=first.spec;
+              const changed=await turn(runtime,{...context,request:fixture.revision,locks:readLocks(fixture.revision,spec),
+                history:[{role:'user',text:fixture.brief.slice(0,600)}],prior:spec.cloudDesign},[],fixture.id+'-revision');
+              record.revision={...changed.record,geometryChanged:changed.draft?!sameDraftGeometry(first.draft,changed.draft):undefined};
+            }
+          }catch(error){
+            record.error=error instanceof Error?error.message:'Quality check failed.';
+          }
+          append('sessions.jsonl',record);
         }
-      }catch(error){
-        record.error=error instanceof Error?error.message:'Quality check failed.';
-      }
-      append('sessions.jsonl',record);
-    }
-  }));
+      }));
+    }finally{await runtime.dispose();}
+  }
 }finally{
-  await runtime.dispose();
-  writeFileSync(resolve(out,'summary.json'),JSON.stringify({selected:fixtures.length,attempted:cursor,charged,held,limitMicroUsd},null,2)+'\n');
+  writeFileSync(resolve(out,'summary.json'),JSON.stringify({selected:fixtures.length,attempted,charged,held,limitMicroUsd},null,2)+'\n');
 }

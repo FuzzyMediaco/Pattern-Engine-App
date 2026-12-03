@@ -54,9 +54,10 @@ export function parameterResolver(parameters: CadProgram['parameters']) {
 
 export interface CadMark {
   id: string;
-  type: 'placement' | 'fold' | 'opening';
+  type: 'placement' | 'fold' | 'opening' | 'slit' | 'hem-fold';
   points: Point[];
   copy?: number;
+  label?: string;
 }
 export interface ResolvedCut {
   definition: CadCut;
@@ -70,6 +71,8 @@ export interface ResolvedCut {
   origin: Point;
   grain?: [Point, Point];
 }
+
+export const cutInstances = (definition: CadCut) => definition.quantity * (definition.foldEdge ? 2 : 1);
 export interface FeatureEvidence {
   id: string;
   operation: string;
@@ -81,6 +84,7 @@ export interface FeatureEvidence {
   takeUpMm?: number;
   hardware?: { item: string; spec: string; quantity: number };
   instruction?: string;
+  stage?: 'flat-prep' | 'after-joins';
   dart?: { edge: EdgeHandle; leg1: Point; leg2: Point; tip: Point };
   allowance?: { edge: EdgeHandle; mm: number; hem: boolean; turns: 1 | 2 };
   autoHems?: { edge: EdgeHandle; mm: number }[];
@@ -119,7 +123,7 @@ export class CadState {
 
   piece(id: string, copy = 0) {
     const piece = this.pieces.get(id);
-    if (!piece || copy < 0 || copy >= piece.definition.quantity * (piece.definition.foldEdge ? 2 : 1))
+    if (!piece || copy < 0 || copy >= cutInstances(piece.definition))
       throw new CadConstraint('unknown-instance', 'No physical copy ' + (copy + 1) + ' for ' + id + '.', { piece: id });
     return piece;
   }
@@ -170,7 +174,9 @@ export class CadState {
       throw new CadConstraint('duplicate-mark', 'A handle for ' + mark.id + ' is already defined on ' + id + '.', { piece: id });
     const length = mark.points.slice(1).reduce((sum,point,i)=>sum+Math.hypot(point.x-mark.points[i].x,point.y-mark.points[i].y),0);
     if (length < .05) throw new CadConstraint('mark-degenerate','A construction mark must have measured length.',{piece:id});
-    if (!containsPlacement(piece.points, mark.points, .12))
+    // A generated hem guide lies in the cut extension. Its complete span
+    // is checked against the independently recomputed cutting boundary.
+    if (mark.type!=='hem-fold' && !containsPlacement(piece.points, mark.points, .12))
       throw new CadConstraint('mark-outside', 'The ' + mark.id + ' mark leaves the fabric on ' + id + '.', { piece: id });
     piece.marks.set(mark.id, mark);
   }

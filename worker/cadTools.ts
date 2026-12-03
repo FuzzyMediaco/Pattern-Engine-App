@@ -24,7 +24,7 @@ const operationNames = Object.keys(cadOperations) as (keyof typeof cadOperations
 const toolNames = [...collectionName.options, ...operationNames, 'remove', 'inspect'] as const;
 const inspectSchema = z.strictObject({
   piece: cadId.optional(), operation: cadId.optional(),
-  edges: cadId.array().max(12).optional(), copy: z.number().int().min(0).max(15).optional(),
+  edges: z.union([cadId.array().max(12),z.literal(true)]).optional(), copy: z.number().int().min(0).max(31).optional(),
 });
 const removeTables = new Map<string,keyof typeof collections>(collectionName.options.flatMap(table =>
   [[table,table],[collections[table],table]]));
@@ -79,7 +79,7 @@ const schemaDocs = {
 
 export function cadToolInstructions(relevant: string[] = []) {
   return {
-    editing: 'Pass tool name and a JSON-string arguments object. Type signatures show optional fields with ?. All IDs begin with a letter and contain only letters, digits, underscores or hyphens. Write to replace a row by ID. Remove {table,id} deletes an unlocked row. Inspect {piece,copy,edges} walks edges or inspect {operation} shows results or an operation signature. Use after:[IDs] on operations and joints to specify dependency order.',
+    editing: 'Pass tool name and a JSON-string arguments object. Type signatures show optional fields with ?. All IDs begin with a letter and contain only letters, digits, underscores or hyphens. Write to replace a row by ID. Remove {table,id} deletes an unlocked row. Inspect {piece,copy,edges} walks edges: use an array of edge IDs or true for all. Inspect {operation} shows results or an operation signature. Use after:[IDs] on operations and joints to specify dependency order.',
     types: {
       Mm: 'number or {ref:<parameter id>, scale?:number, offset?:number}',
       Point: '{x:Mm, y:Mm}',
@@ -89,7 +89,8 @@ export function cadToolInstructions(relevant: string[] = []) {
     },
     planning: schemaDocs.plan,
     drafting: schemaDocs.draft,
-    operations: Object.fromEntries(Object.entries(schemaDocs.features).filter(([name]) => relevant.includes(name) || ['span','layer','join-edges','finish-edges'].includes(name))),
+    operations: Object.fromEntries(Object.entries(schemaDocs.features).filter(([name]) => relevant.includes(name) ||
+      ['profile','layer','span','perimeter-band','sew-rims','join-edges','finish-edges','apply-layer'].includes(name))),
     availableOperationTools: operationNames,
   };
 }
@@ -165,7 +166,13 @@ export function applyCadTools(program: AuthoringProgram, calls: Call[], requirem
 
 export function inspectToolBatch(program: AuthoringProgram, requests: z.infer<typeof inspectSchema>[]) {
   const state = materializeCadCuts(program);
-  if (!requests.length) return { pieces: [...state.pieces.keys()], operations: [...state.reports.keys()] };
+  if (!requests.length) return {
+    pieces: [...state.pieces].map(([id,piece])=>({id,cuts:piece.definition.quantity,stock:piece.definition.material,
+      widthMm:Math.max(...piece.points.map(point=>point.x))-piece.origin.x,
+      heightMm:Math.max(...piece.points.map(point=>point.y))-piece.origin.y})),
+    operations: [...state.reports].map(([id,report])=>({id,pieces:report.pieces,
+      joints:report.automaticJoints?.length,finishes:report.automaticFinishes?.length})),
+  };
   return requests.slice(0, 12).map(request => {
     if (request.operation) return state.reports.get(request.operation) ?? {
       availableOperations: [...state.reports.keys()], tools: schemaDocs.features[request.operation],
@@ -173,8 +180,9 @@ export function inspectToolBatch(program: AuthoringProgram, requests: z.infer<ty
     if (!request.piece) return { pieces: [...state.pieces.keys()] };
     const cut = state.piece(request.piece, request.copy ?? 0);
     const handles = [...cut.ranges.keys(), ...cut.intervals.keys(), ...cut.marks.keys()];
-    return { piece: request.piece, handles: request.edges?.length ? request.edges : handles.slice(0, 24),
-      lengthsMm: (request.edges?.length ? request.edges : handles.slice(0, 24)).map(edge => ({
+    const selected=Array.isArray(request.edges)&&request.edges.length?request.edges:handles.slice(0,24);
+    return { piece: request.piece, handles:selected,
+      lengthsMm:selected.map(edge => ({
         edge, length: state.edge({ piece: request.piece!, copy: request.copy ?? 0, edge }).length,
       })) };
   });

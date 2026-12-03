@@ -569,7 +569,12 @@ export function checkConstruction(bundle: UniversalPatternBundle): ConstructionR
         !finished.has(undefined) && finished.size === representatives.length && count === finished.size,
         count, representatives.length, 'assemblies',
       );
-      for (const guide of sg.guideMarks ?? []) check('markings', guide.label, validRef(guide.ref));
+      for (const {kind,label,ref} of sg.guideMarks ?? []) {
+        const p=byKey.get(ref.piece);
+        const valid=kind==='hem-fold' ? !!p && Number.isInteger(ref.copy) && ref.copy>=0 && ref.copy<physicalCopies(p) &&
+          containsPlacement(p.seamAllowanceVerticesMm??[],ref.points,.1) && measureRef(ref,p)>0 : validRef(ref);
+        check('markings',label,valid);
+      }
       for (const [key, segments] of inserted) {
         segments.sort((a, b) => a[0] - b[0]);
         check(

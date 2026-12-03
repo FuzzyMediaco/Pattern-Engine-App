@@ -13,7 +13,8 @@ args=parser.parse_args()
 root=args.artifacts
 browser_dir=root/'browser'
 browser_dir.mkdir(exist_ok=True)
-cases=[('KERNEL-A',1440,960,'light','chromium'),('KERNEL-B',390,844,'dark','chromium'),('KERNEL-A',390,844,'light','firefox')]
+cases=[('KERNEL-A',1440,960,'light','chromium'),('KERNEL-B',390,844,'dark','chromium'),('KERNEL-A',390,844,'light','firefox'),
+ ('KERNEL-C',1440,960,'dark','chromium'),('KERNEL-D',390,844,'light','chromium')]
 results=[]
 with sync_playwright() as pw:
  for case,width,height,theme,engine in cases:
@@ -61,7 +62,8 @@ with sync_playwright() as pw:
    expect(page.get_by_text('Project saved on this device.',exact=True)).to_be_visible()
    page.reload(wait_until='domcontentloaded')
    page.get_by_role('navigation',name='Main navigation').get_by_role('button',name='Library & QA').click()
-   page.get_by_role('button',name='Open Curved organizer panel',exact=False).first.click()
+   name=json.loads((bundle/'project.json').read_text())['draftSpec']['objectName']
+   page.get_by_role('button',name='Open '+name,exact=False).first.click()
    panel=open_pattern_export(page,'svg')
    with page.expect_download(timeout=24000) as event:
     panel.get_by_role('button',name='Download SVG',exact=True).click()

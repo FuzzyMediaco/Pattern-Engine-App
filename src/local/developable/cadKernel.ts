@@ -2,7 +2,7 @@ import type { AssemblyStep, ConstructionRef, PatternPiece } from '../../types/pa
 import { line, locateRef, measureRef, rim, type GraphBuilder } from '../graphBuilder';
 import { cadProgramSchema, type CadJoint, type CadProgram, type EdgeHandle } from './cadProgramSchema';
 import { executeCadFeatures } from './cadRegistry';
-import { CadConstraint, CadState, uniqueById, type ResolvedCut } from './cadState';
+import { CadConstraint, CadState, cutInstances, uniqueById, type ResolvedCut } from './cadState';
 import type { Design } from './design';
 import { pt, type Point } from './geometry';
 
@@ -11,7 +11,7 @@ const keyOf = ({ piece, copy }: Instance) => piece + '@' + copy;
 const handleKey = (edge: EdgeHandle) => keyOf(edge) + '.' + edge.edge;
 type ResolvedRim = Extract<ConstructionRef, { kind: 'rim' }>;
 
-function assembleMembership(program: CadProgram, state: CadState) {
+function assembleMembership(program: CadProgram, state: CadState, declaredJoints: CadJoint[]) {
   const definitions = uniqueById(program.assemblies, 'assembly');
   const descending = new Set<string>();
   const used = new Set<string>();
@@ -29,37 +29,78 @@ function assembleMembership(program: CadProgram, state: CadState) {
           throw new CadConstraint('assembly-dependency', 'A finished item cannot be nested as a subassembly.');
         return unfold(member.assembly);
       }
-      state.piece(member.piece, member.copy);
-      return [{ piece: member.piece, copy: member.copy }];
+      if (member.copy !== 'all') {
+        state.piece(member.piece, member.copy);
+        return [{ piece: member.piece, copy: member.copy }];
+      }
+      return Array.from({length:cutInstances(state.piece(member.piece).definition)},(_,copy)=>({piece:member.piece,copy}));
     });
     descending.delete(id);
     return all;
   }
   const roots = new Map<string, Instance[]>();
   const owners = new Map<string, string>();
+  const rootDefinitions = new Map<string, CadProgram['assemblies'][number]>();
+  if (program.assemblies.some(group=>group.separateCopies && (group.purpose!=='finished' || group.members.length!==1 ||
+      group.members[0].kind!=='piece' || group.members[0].copy!=='all')))
+    throw new CadConstraint('assembly-repeat','Repeat a finished item from one anchor template with copy:all. Use real joints to attach each anchor’s component copies.');
   for (const group of program.assemblies.filter(value => value.purpose === 'finished')) {
     const all = unfold(group.id);
-    for (const member of all) {
-      const key = keyOf(member);
-      if (owners.has(key)) throw new CadConstraint('instance-ownership', key + ' is listed in more than one assembly position.');
-      owners.set(key, group.id);
+    const stride=group.separateCopies && state.piece(all[0].piece).definition.foldEdge?2:1;
+    const configurations=group.separateCopies?all.filter((_,index)=>index%stride===0).map(anchor=>all.slice(anchor.copy,anchor.copy+stride)):[all];
+    for (const members of configurations) {
+      const root=group.separateCopies?group.id+'@'+members[0].copy:group.id;
+      for (const member of members) {
+        const key = keyOf(member);
+        if (owners.has(key)) throw new CadConstraint('instance-ownership', key + ' is listed in more than one assembly position.');
+        owners.set(key,root);
+      }
+      roots.set(root,members);
+      rootDefinitions.set(root,group);
     }
-    roots.set(group.id, all);
   }
-  let instances = 0;
-  for (const [id, piece] of state.pieces) {
-    const count = piece.definition.quantity * (piece.definition.foldEdge ? 2 : 1);
-    instances += count;
-    for (let copy = 0; copy < count; copy++) if (!owners.has(keyOf({ piece: id, copy })))
-      throw new CadConstraint('instance-ownership', 'Place every physical copy of ' + id + ' in a finished item.', { piece: id });
+  const instances = [...state.pieces].flatMap(([piece,cut])=>
+    Array.from({length:cutInstances(cut.definition)},(_,copy)=>({piece,copy})));
+  if (!instances.length || instances.length > 96) throw new CadConstraint('instance-limit', 'A program needs between 1 and 96 physical pieces.');
+  if (program.assemblies.some(group=>group.purpose==='finished' && group.includeAttached)) {
+    const adjacency=new Map<string,Instance[]>();
+    function attach(a:Instance,b:Instance) {
+      const list=adjacency.get(keyOf(a))??[];
+      list.push(b);
+      adjacency.set(keyOf(a),list);
+    }
+    for (const {a,b} of declaredJoints) {
+      state.piece(a.piece,a.copy);
+      state.piece(b.piece,b.copy);
+      attach(a,b);
+      attach(b,a);
+    }
+    for (const member of instances) {
+      if (!(member.copy % 2) || !state.piece(member.piece).definition.foldEdge) continue;
+      const mate={piece:member.piece,copy:member.copy-1};
+      attach(member,mate);
+      attach(mate,member);
+    }
+    for (const [root,members] of roots) {
+      if (!rootDefinitions.get(root)?.includeAttached) continue;
+      for (const member of members) for (const next of adjacency.get(keyOf(member))??[]) {
+        const owner=owners.get(keyOf(next));
+        if (owner===root) continue;
+        if (owner) throw new CadConstraint('assembly-crossing','An attachment crosses two finished items.',{piece:next.piece});
+        owners.set(keyOf(next),root);
+        members.push({piece:next.piece,copy:next.copy});
+      }
+    }
   }
-  if (!instances || instances > 96) throw new CadConstraint('instance-limit', 'A program needs between 1 and 96 physical pieces.');
+  const unassigned=instances.filter(instance=>!owners.has(keyOf(instance)));
+  if (unassigned.length)
+    throw new CadConstraint('instance-ownership', 'Place every physical copy in a finished item. Unassigned: '+unassigned.slice(0,8).map(keyOf).join(', ')+'.',
+      {piece:unassigned[0].piece,repair:['add the specific physical copy to its finished item','use includeAttached on a named finished item if a verified attachment connects the copy']});
   if (used.size !== definitions.size) throw new CadConstraint('unattached-assembly', 'Assign every subassembly to a finished item.');
-  return { roots, owners };
+  return { roots, owners, rootDefinitions };
 }
 
-function validateJoints(program: CadProgram, state: CadState, owners: Map<string, string>) {
-  const declaredJoints = [...[...state.reports.values()].flatMap(report=>report.automaticJoints ?? []), ...program.joints];
+function validateJoints(declaredJoints: CadJoint[], state: CadState, owners: Map<string, string>) {
   if (declaredJoints.length > 180) throw new CadConstraint('joint-limit','The draft exceeds 180 sewn or hardware joins.');
   const byId = uniqueById(declaredJoints, 'joint');
   const declared = new Set<string>();
@@ -134,11 +175,22 @@ function validateJoints(program: CadProgram, state: CadState, owners: Map<string
     }
     if (joint.zipper) {
       const teeth = state.mm(joint.zipper.teethMm);
-      if (kind !== 'seam' || mode !== 'match' || teeth < 30 || teeth > 1800 ||
-          Math.abs(teeth - first.length) > 1 || Math.abs(teeth - second.length) > 1)
-        throw new CadConstraint('zipper-length', 'Register both zipper rails to the usable teeth length.', {
+      const length = Math.min(first.length,second.length);
+      const center = joint.zipper.center;
+      const inset = center===undefined ? 0 : Math.min(center,1-center)*length - teeth/2;
+      const full = Math.abs(teeth-first.length)<=1 && Math.abs(teeth-second.length)<=1;
+      const fits = center===undefined ? full : inset>=5 || full && center===.5;
+      if (kind !== 'seam' || mode !== 'match' || teeth < 30 || teeth > 1800 || !fits ||
+        joint.correspondence?.length && Math.abs(teeth-length)>1)
+        throw new CadConstraint('zipper-length', 'Use full-length zipper rails or mark a shorter opening with at least 5 mm of joined seam beyond both stops.', {
           operation: joint.id, actual: Math.min(first.length, second.length), expected: teeth,
         });
+      if (center!==undefined) for (const [i,bank] of [first,second].entries()) {
+        const middle=i && joint.orientation==='opposite'?1-center:center, half=teeth/(2*bank.length);
+        const a=bank.at(Math.max(0,middle-half)), b=bank.at(Math.min(1,middle+half));
+        if (Math.abs(Math.min(teeth,bank.length)-Math.hypot(b.x-a.x,b.y-a.y)) > .2)
+          throw new CadConstraint('zipper-bend','Place this straight zipper on a straight section or draft dedicated curved zipper tape.', {operation:joint.id});
+      }
     }
     active.delete(joint.id);
     declared.add(joint.id);
@@ -166,8 +218,11 @@ export function lowerCadProgram(input: unknown) {
   }
   const program = parsed.data;
   const state = materializeCadCuts(program);
-  const membership = assembleMembership(program, state);
-  const joints = validateJoints(program, state, membership.owners);
+  const reports=[...state.reports.values()];
+  const declaredJoints=[...reports.filter(report=>report.stage==='flat-prep').flatMap(report=>report.automaticJoints??[]),
+    ...reports.filter(report=>report.stage!=='flat-prep').flatMap(report=>report.automaticJoints??[]),...program.joints];
+  const membership = assembleMembership(program, state,declaredJoints);
+  const joints = validateJoints(declaredJoints, state, membership.owners);
   const finishes = [...[...state.reports.values()].flatMap(report=>report.automaticFinishes ?? []),...program.finishes];
   if (finishes.length > 200) throw new CadConstraint('finish-limit','The draft exceeds 200 distinct finished rails.');
   uniqueById(finishes, 'finish');
@@ -185,11 +240,13 @@ export function lowerCadProgram(input: unknown) {
     if (measure.axis) axes.add(measure.axis);
     if (state.mm(measure.targetMm) <= 0)
       throw new CadConstraint('measure-target', 'A target distance must be positive.', { operation: measure.id });
-    if ((measure.scope === 'body' || measure.scope === 'cut') && measure.terms.length ||
+    if ((measure.scope === 'body' || measure.scope === 'cut' || measure.outline) && measure.terms.length ||
+        measure.outline && !['finished','component'].includes(measure.scope) ||
         (measure.scope === 'cut') !== Boolean(measure.cut))
-      throw new CadConstraint('measure-scope', 'Supply body measurements as targets and cut measurements with the cut piece and axis.', { operation: measure.id });
+      throw new CadConstraint('measure-scope', 'Use a body target, a cut extent, a stitch outline extent, or walked landmark terms.', { operation: measure.id });
     if (measure.cut) state.piece(measure.cut.piece);
-    if (measure.scope !== 'body' && measure.scope !== 'cut' && !measure.terms.length)
+    if (measure.outline) state.piece(measure.outline.piece);
+    if (measure.scope !== 'body' && measure.scope !== 'cut' && !measure.outline && !measure.terms.length)
       throw new CadConstraint('measure-landmark', 'A component or finished measurement needs physical landmarks.', { operation: measure.id });
     for (const edge of measure.terms) state.edge(edge.edge);
     if (new Set(measure.takeUp ?? []).size !== (measure.takeUp?.length ?? 0))
@@ -269,7 +326,7 @@ export function kernelInstructions(kernel: LoweredKernel, nominalAllowance: numb
   const folded = pieces.filter(piece => piece.cutOnFold);
   if (folded.length) step(prepareFold, 'Place the printed fold line against the fabric fold. Keep the fold intact when cutting and unfold the cut piece before assembling.', folded.map(piece => piece.pieceKey));
   for (const feature of kernel.state.reports.values())
-    if (feature.instruction) step(featureTitle(feature.id), feature.instruction, feature.pieces);
+    if (feature.instruction && feature.stage!=='after-joins') step(featureTitle(feature.id),feature.instruction,feature.pieces);
   for (const finish of kernel.finishes) {
     const text = { finish: 'Finish the raw edge using a stitch appropriate to the material.', bind: 'Wrap the raw edge in the specified binding and secure it without stretching the edge.',
       hem: 'Turn at the printed stitch line and secure the hem without stretching the cloth.', open: 'Finish the edge and keep it open for the indicated access.' }[finish.kind];
@@ -278,18 +335,22 @@ export function kernelInstructions(kernel: LoweredKernel, nominalAllowance: numb
   for (const joint of kernel.joints) {
     const start = 'Match the registered marks on ' + describe(joint.a) + ' and ' + describe(joint.b) + '. ';
     const orientation = joint.orientation === 'same' ? 'Align starts and ends.' : 'Align the start of either edge to the end of the other.';
-    const sewing = joint.kind === 'overlay' ? 'Baste the marked backing or overlay in place before surrounding seams.'
+    const sewing = joint.zipper ? 'Install the closure between the registered stops. Sew any marked shoulder seams beyond the stops, leaving the teeth unobstructed.'
+      : joint.kind === 'overlay' ? 'Baste the marked backing or overlay in place before surrounding seams.'
       : joint.kind === 'hardware' || joint.kind === 'removable' ? 'Engage the registered fasteners. Check that the overlap closes and opens freely.'
       : joint.kind === 'fold' ? 'Fold the marked rails together and secure the fold.'
       : 'Sew right sides together along the printed stitch lines. The default seam allowance is ' + nominalAllowance + ' mm.';
-    const zip = joint.zipper && ' Open the ' + joint.zipper.style + ' zipper and baste its tape to the marked rails. Use a zipper foot. Check both stops and test the slider before closing adjoining seams.';
+    const zip = joint.zipper && ' Baste the ' + kernel.state.mm(joint.zipper.teethMm) + ' mm ' + joint.zipper.style +
+      ' zipper tape to the marked rails. Use a zipper foot. Check both stops and test the slider before closing adjoining seams.';
     const ease = joint.mode && joint.mode !== 'match' ? ' ' + joint.mode + ' the indicated run evenly between matched stations.' : '';
     const gap = joint.openingMm === undefined ? '' : ' Leave the marked ' + kernel.state.mm(joint.openingMm) + ' mm turning gap open.';
     step(joinTitle(joint.id), (joint.instruction ?? start + orientation + ' ' + sewing) + (zip ?? '') + ease + gap, [joint.a.piece, joint.b.piece]);
   }
+  for (const feature of kernel.state.reports.values())
+    if (feature.instruction && feature.stage==='after-joins') step(featureTitle(feature.id),feature.instruction,feature.pieces);
   for (const joint of kernel.joints.filter(joint => joint.openingMm !== undefined)) {
-    const group = kernel.membership.owners.get(keyOf(joint.a));
-    const filled = kernel.program.assemblies.some(assembly => assembly.id === group && assembly.construction === 'padded');
+    const group = kernel.membership.owners.get(keyOf(joint.a))!;
+    const filled = kernel.membership.rootDefinitions.get(group)?.construction==='padded';
     step(turningTitle(joint.id), 'Turn through the marked gap. ' + (filled ? 'Insert filling in small amounts without straining the seams. ' : '') +
       'Check the shape and alignment, then close the folded gap with small hand stitches.', [joint.a.piece, joint.b.piece]);
   }
@@ -326,12 +387,13 @@ export function declareKernel(kernel: LoweredKernel, g: GraphBuilder) {
     g.opening(id, refs, minimum, step);
   };
   for (const [id, cut] of state.pieces) {
-    const count = cut.definition.quantity * (cut.definition.foldEdge ? 2 : 1);
+    const count = cutInstances(cut.definition);
     for (const mark of cut.marks.values()) {
       for (const copy of mark.copy === undefined ? Array.from({ length: count }, (_, i) => i) : [mark.copy]) {
         const marker = ref({ piece: id, copy, edge: mark.id });
         if (marker.kind !== 'line') throw Error('Guide mark is not registered on a physical line.');
-        g.data.guideMarks.push({ ref: marker, kind: mark.type === 'opening' ? 'opening' : 'placement', label: mark.id });
+        const kind=mark.type==='opening' || mark.type==='slit' || mark.type==='hem-fold'?mark.type:'placement';
+        g.data.guideMarks.push({ref:marker,kind,label:mark.label??(mark.type==='slit'?'Cut after stitching · '+mark.id:mark.id)});
       }
     }
     for (const allowance of cut.definition.allowances ?? []) {
@@ -380,24 +442,35 @@ export function declareKernel(kernel: LoweredKernel, g: GraphBuilder) {
       overlay: joint.kind === 'overlay' && b.kind === 'rim' ? 'b' as const : connection && connection !== 'overlay' ? 'both' as const : undefined,
       insertion: mode !== 'match' ? mode + ' between registered stations' : undefined,
     };
-    if (joint.openingMm === undefined) {
+    const centeredZipper = joint.zipper?.center !== undefined && g.length(a) - state.mm(joint.zipper.teethMm) > 1;
+    if (joint.openingMm === undefined && !centeredZipper) {
       g.join(joint.id, a, b, step, options);
       if (joint.zipper) registerOpening(joint.id + ' zipper', joint.a, [a], state.mm(joint.zipper.teethMm) - 1, step);
       continue;
     }
-    if (a.kind !== 'rim' || b.kind !== 'rim') throw Error('A turning opening needs two physical rim intervals.');
-    const gap = state.mm(joint.openingMm), lo = .5 - gap / (2 * g.length(a)), hi = 1 - lo;
+    if (a.kind !== 'rim' || b.kind !== 'rim') throw Error('A seam opening needs two physical rim intervals.');
+    const gap = state.mm(joint.zipper?.teethMm ?? joint.openingMm!);
+    const center = joint.zipper?.center ?? .5;
+    const halfA=gap/(2*g.length(a)),halfB=centeredZipper?gap/(2*g.length(b)):halfA;
+    const lo = center-halfA, hi = center+halfA;
+    const lowB=center-halfB, highB=center+halfB;
     const slice = (r: ResolvedRim, from: number, to: number) => {
       const n = g.p(r.piece).verticesMm.length;
       return rim(r.piece, r.copy, from === 0 ? r.start : g.index(r, from) % n, to === 1 ? r.end : g.index(r, to) % n);
     };
     const paired = (from: number, to: number) => slice(b, ...(joint.orientation === 'same' ? [from, to] : [1 - to, 1 - from]) as [number, number]);
     const intervalOptions = { ...options, correspondence: undefined };
-    g.join(joint.id + ' start', slice(a, 0, lo), paired(0, lo), step, intervalOptions);
-    g.join(joint.id + ' end', slice(a, hi, 1), paired(hi, 1), step, intervalOptions);
+    g.join(joint.id + ' start', slice(a, 0, lo), paired(0, lowB), step, intervalOptions);
+    g.join(joint.id + ' end', slice(a, hi, 1), paired(highB, 1), step, intervalOptions);
     const opening = slice(a, lo, hi);
-    g.join(joint.id + ' close', opening, paired(lo, hi), turningTitle(joint.id), intervalOptions);
-    registerOpening(joint.id + ' gap', joint.a, [opening], gap, turningTitle(joint.id));
+    if (centeredZipper) {
+      const opposing=paired(lowB,highB);
+      g.join(joint.id,opening,opposing,step,intervalOptions);
+      registerOpening(joint.id+' zipper',joint.a,[opening],gap,step);
+    } else {
+      g.join(joint.id + ' close', opening, paired(lowB, highB), turningTitle(joint.id), intervalOptions);
+      registerOpening(joint.id + ' gap', joint.a, [opening], gap, turningTitle(joint.id));
+    }
   }
   for (const measure of program.measures) {
     if (measure.scope === 'body') continue;
@@ -408,16 +481,18 @@ export function declareKernel(kernel: LoweredKernel, g: GraphBuilder) {
       return sum + (feature.takeUpMm ?? 0)*count;
     }, 0);
     g.data.measures.push({ label: measure.label, targetMm: state.mm(measure.targetMm), toleranceMm: measure.toleranceMm,
-      comparison: 'exact', terms: measure.terms.map(term => ({ ref: ref(term.edge), factor: term.multiplier })), takeUpMm, cutSpan:measure.cut });
+      comparison: 'exact', terms: measure.terms.map(term => ({ ref: ref(term.edge), factor: term.multiplier })), takeUpMm,
+      ...(measure.cut && {cutSpan:measure.cut}),...(measure.outline && {span:measure.outline}) });
   }
-  for (const assembly of program.assemblies.filter(item => item.purpose === 'finished' && item.construction === 'padded')) {
-    const members = kernel.membership.roots.get(assembly.id)!;
+  for (const [id,members] of kernel.membership.roots) {
+    const assembly=kernel.membership.rootDefinitions.get(id)!;
+    if (assembly.construction!=='padded') continue;
     const minWidths = members.map(member => {
       const p = g.p(member.piece), stock = state.materials.get(state.piece(member.piece).definition.material)!;
       return { width: Math.min(p.widthMm, p.heightMm), thickness: stock.thicknessMm ?? .5 };
     });
     const minimum = Math.min(95, Math.max(16, Math.max(...minWidths.map(part => part.width * .24 + 8 * part.thickness))));
-    if (!(openings.get(assembly.id) ?? []).some(size => size + .01 >= minimum))
+    if (!(openings.get(id) ?? []).some(size => size + .01 >= minimum))
       g.block(assembly.label + ' needs a turning or filling access of at least ' + Math.ceil(minimum) + ' mm for the specified cuts and material.');
   }
 }
@@ -447,12 +522,14 @@ export function inspectCadProgram(kernel: LoweredKernel, graph?: GraphBuilder['d
   const measured = graph?.measures.map((measure,i) => ({
     id: measuredDefinitions[i]?.id,
     label: measure.label, expected: measure.targetMm, tolerance: measure.toleranceMm,
-    actual: measure.cutSpan ? cutExtent(measure.cutSpan) :
+    actual: measure.cutSpan ? cutExtent(measure.cutSpan) : measure.span ?
+      shapes.get(measure.span.piece)![measure.span.axis==='width'?'widthMm':'heightMm'] :
       measure.terms.reduce((total, term) => total + measureRef(term.ref, shapes.get(term.ref.piece)!) * (term.factor ?? 1), 0) - (measure.takeUpMm ?? 0),
   })) ?? [];
   const compiledJoins = new Set(graph?.joins.map(joint=>joint.id));
   const backedHandles = new Set([
     ...kernel.state.pieces.keys(), ...kernel.state.reports.keys(),
+    ...(graph?.finishedItems?kernel.program.assemblies.filter(group=>group.purpose==='finished').map(group=>group.id):[]),
     ...kernel.joints.filter(joint=>compiledJoins.has(joint.id) ||
       ['start','end','close'].every(part=>compiledJoins.has(joint.id+' '+part))).map(joint=>joint.id),
     ...kernel.finishes.map(finish => finish.id),

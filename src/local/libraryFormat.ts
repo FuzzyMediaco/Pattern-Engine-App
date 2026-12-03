@@ -55,7 +55,7 @@ const edgeRef = z.discriminatedUnion('kind', [
 const marks = z
   .array(
     z.object({
-      kind: z.enum(['notch', 'opening', 'nap', 'stretch', 'placement']),
+      kind: z.enum(['notch', 'opening', 'nap', 'stretch', 'placement', 'slit','hem-fold']),
       label,
       points: z.array(point).min(2).max(12000),
       copy: edgeCopy.optional(),
@@ -144,7 +144,7 @@ const constructionGraph = z.object({
         allowances: z.array(z.object({ ref: edgeRef, mm: z.number().min(0).max(75) })).max(7680).optional(),
         guideMarks: z.array(z.object({
           ref: z.object({ kind:z.literal('line'), piece:pieceKey, copy:edgeCopy, points:z.array(point).min(2).max(48) }),
-          kind: z.enum(['notch', 'opening', 'nap', 'stretch', 'placement']), label,
+          kind: z.enum(['notch', 'opening', 'nap', 'stretch', 'placement', 'slit','hem-fold']), label,
         })).max(8192).optional(),
         finishedItems: z.array(z.array(z.object({ piece:pieceKey, copy:edgeCopy })).min(1).max(96)).max(32).optional(),
         separateItems: z

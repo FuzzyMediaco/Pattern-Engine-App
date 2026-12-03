@@ -1,13 +1,13 @@
 import type { z } from 'zod';
 import { containsPlacement } from '../surfaceContainment';
-import { developTube } from './forms';
+import { buildForm, developTube } from './forms';
 import { fittedPanel } from './fit';
 import { computePolygonAreaSigned } from '../geometryTools';
-import { cadOperations, type CadCut, type CadProgram, type CadTool, type EdgeHandle } from './cadProgramSchema';
+import { cadOperations, type CadCut, type CadJoint, type CadProgram, type CadTool, type EdgeHandle } from './cadProgramSchema';
 import { mapOutline } from './cadCurves';
 import { CadConstraint, CadState, uniqueById, type FeatureEvidence } from './cadState';
 import { distance, pt, type Edge, type Point } from './geometry';
-import { loftCircumferenceLoss, loftSchema, unfoldLoft } from './loft';
+import { loftCap, loftCircumferenceLoss, resolveCadLoft, unfoldLoft, type CadLoft } from './loft';
 import { bodice, outline, setInSleeve, straight } from './setInBlock';
 
 type Operation<K extends CadTool['op']> = Extract<CadTool, { op: K }>;
@@ -55,6 +55,18 @@ function define<K extends CadTool['op']>(
     },
   };
 }
+
+const profile = define('profile', () => [], command => [command.output], (state, command) => {
+  const width = positive(state.mm(command.widthMm), 'Profile width', 10, 3000);
+  const height = positive(state.mm(command.heightMm), 'Profile height', 10, 3000);
+  const corner = positive(state.mm(command.cornerMm ?? 0), 'Corner radius', 0, Math.min(width, height) / 2 - .5);
+  if (command.shape === 'ellipse' && corner) throw new CadConstraint('profile-corner','An ellipse has continuous curvature. Choose a rectangle for separate rounded corners.');
+  const geometry = buildForm(command.shape === 'ellipse' ? {kind:'ellipse',width,height} : {kind:'panel',width,height,corner}).geometry;
+  const id = command.output.id;
+  state.addCut(command.output, geometry, [{id:'rim',first:geometry.edges[0].id,last:geometry.edges.at(-1)!.id}]);
+  return { pieces:[id], edges:geometry.edges.map(edge=>({piece:id,copy:0,edge:edge.id})),
+    details:'Finished stitch outline: ' + width + ' × ' + height + ' mm.' };
+});
 
 const transform = define('transform', command => [command.source], command => [command.output], (state, command) => {
   const source = state.piece(command.source);
@@ -125,7 +137,7 @@ const tube = define('tube', () => [], command => [command.output], (state, comma
     lengthMm:Math.hypot(length,(large-small)/2), details:'Developable circular section with measured rims.' };
 });
 
-const perimeterBand = define('perimeter-band', command => [command.source], command => [command.output], (state, command) => {
+const perimeterBand = define('perimeter-band', command => [command.source, ...(command.sew?.far ? [command.sew.far.piece] : [])], command => [command.output], (state, command) => {
   const source = state.piece(command.source), width = positive(state.mm(command.widthMm), 'Sidewall depth', 10, 1800);
   const edges = source.geometry.edges.map(edge => ({id:edge.id, length:state.edge({piece:command.source,copy:0,edge:edge.id}).length}));
   if (edges.length > 59) throw new CadConstraint('band-detail','The perimeter band supports up to 59 distinct sewn sections.');
@@ -137,11 +149,75 @@ const perimeterBand = define('perimeter-band', command => [command.source], comm
     near.push(straight('near' + (edges.length - i), pt(along, 0)));
   }
   const contour = outline(pt(0, 0), [...near, straight('seamEnd', pt(along, width)), ...far, straight('seamStart', pt(0, 0))]);
-  const piece = state.addCut(command.output, contour);
+  const piece = state.addCut(command.output, contour, [
+    {id:'nearRim',first:near[0].id,last:near.at(-1)!.id},
+    {id:'farRim',first:far[0].id,last:far.at(-1)!.id},
+  ]);
   if (!piece.grain) piece.grain = [pt(along * .2, width / 2), pt(along * .8, width / 2)];
-  const handles = edges.flatMap((_, i) => ['near', 'far'].map(side => ({piece:command.output.id,copy:0,edge:side+(i+1)})));
+  const band = command.output.id;
+  const config = command.sew;
+  const handles = ['nearRim','farRim','seamStart','seamEnd',
+    ...edges.flatMap((_,i)=>['near'+(i+1),'far'+(i+1)])].map(edge=>({piece:band,copy:config?.bandCopy??0,edge}));
+  const automaticJoints:CadJoint[] = [];
+  const automaticFinishes:CadProgram['finishes'] = [];
+  if (config) {
+    const {sourceCopy,bandCopy,far,farFinish,rimZipper,endZipper} = config;
+    state.piece(command.source, sourceCopy);
+    state.piece(band, bandCopy);
+    if (source.definition.foldEdge || (source.definition.mirror && sourceCopy % 2) ||
+      command.output.foldEdge || (command.output.mirror && bandCopy % 2))
+      throw new CadConstraint('band-instance','Use full templates for sewn sweep correspondences.');
+    if (far && farFinish || !far && !farFinish || rimZipper?.side==='far' && !far)
+      throw new CadConstraint('band-side','Choose either an attached far face or a finish for the entire open far rim.');
+    if (rimZipper && !edges.some(edge=>edge.id===rimZipper.edge))
+      throw new CadConstraint('band-opening','Choose an existing profile edge for a rim zipper.');
+    const end = far && state.piece(far.piece, far.copy);
+    if (far && end && (end.definition.foldEdge || (end.definition.mirror && far.copy % 2) ||
+      JSON.stringify(mapOutline(end.geometry,p=>pt(p.x-end.origin.x,p.y-end.origin.y))) !==
+      JSON.stringify(mapOutline(source.geometry,p=>pt(p.x-source.origin.x,p.y-source.origin.y)))))
+      throw new CadConstraint('band-profile','The far face must have the same stitch outline and rail order as the near face. Use layer to copy the face.');
+    const stem=command.id.slice(0,38);
+    automaticJoints.push({
+      id:stem+'-close', a:{piece:band,copy:bandCopy,edge:'seamEnd'}, b:{piece:band,copy:bandCopy,edge:'seamStart'},
+      kind:'seam',orientation:'opposite',zipper:endZipper,
+    });
+    for (const [i,edge] of edges.entries()) {
+      const nearId=stem+'-near'+(i+1), farId=stem+'-far'+(i+1);
+      const selected = rimZipper?.edge===edge.id ? {style:rimZipper.style,teethMm:rimZipper.teethMm,center:rimZipper.center} : undefined;
+      automaticJoints.push({
+        id:nearId, a:{piece:command.source,copy:sourceCopy,edge:edge.id}, b:{piece:band,copy:bandCopy,edge:'near'+(i+1)},
+        kind:'seam',orientation:'opposite',zipper:rimZipper?.side==='near'?selected:undefined,after:[stem+'-close'],
+      });
+      if (far) automaticJoints.push({
+        id:farId, a:{...far,edge:edge.id}, b:{piece:band,copy:bandCopy,edge:'far'+(i+1)},
+        kind:'seam',orientation:'same',zipper:rimZipper?.side==='far'?selected:undefined,after:[nearId],
+      });
+      else if (farFinish!=='by-operation') automaticFinishes.push({id:farId,edge:{piece:band,copy:bandCopy,edge:'far'+(i+1)},kind:farFinish!});
+    }
+  }
   return { pieces:[command.output.id], edges:handles, lengthMm:along,
-    details:'Near and far stations match the source perimeter in the order of its outline edges, starting at 1.' };
+    details:'Near and far stations match the source perimeter in the order of its outline edges, starting at 1. Sidewall depth: '+width+' mm.',
+    automaticJoints,automaticFinishes };
+});
+
+const sewRims = define('sew-rims',command=>[command.a.piece,command.b.piece],()=>[],(state,command)=>{
+  const a=state.piece(command.a.piece,command.a.copy), b=state.piece(command.b.piece,command.b.copy);
+  const outlineEdges=a.geometry.edges;
+  if (a.definition.foldEdge || b.definition.foldEdge || b.geometry.edges.length!==outlineEdges.length ||
+    outlineEdges.some((edge,i)=>edge.id!==b.geometry.edges[i].id))
+    throw new CadConstraint('rim-structure','Match full contours with the same named edges and order, or join distinct intervals explicitly.');
+  if ([command.opening?.edge,command.zipper?.edge].some(id=>id && !a.ranges.has(id)) ||
+    command.opening && command.zipper?.edge===command.opening.edge)
+    throw new CadConstraint('join-access','Place each opening on a distinct, existing contour edge.');
+  const automaticJoints:CadJoint[]=outlineEdges.map((edge,i)=>({
+    id:command.id.slice(0,39)+'-rail'+(i+1),a:{...command.a,edge:edge.id},b:{...command.b,edge:edge.id},
+    kind:command.kind,orientation:'same',
+    openingMm:command.opening?.edge===edge.id?command.opening.mm:undefined,
+    zipper:command.zipper?.edge===edge.id?{
+      style:command.zipper.style,teethMm:command.zipper.teethMm,center:command.zipper.center,
+    }:undefined,
+  }));
+  return {pieces:[...new Set([command.a.piece,command.b.piece])],automaticJoints};
 });
 
 const joinEdges = define('join-edges', command=>[command.a,command.b], () => [], (state, command) => {
@@ -156,7 +232,7 @@ const joinEdges = define('join-edges', command=>[command.a,command.b], () => [],
     return {
       id:command.id.slice(0,39)+'-rail'+(i+1), a, b, kind:command.kind, orientation:command.orientation,
       ...(command.opening?.edge===pair.a && {openingMm:command.opening.mm}),
-      ...(command.zipper?.edge===pair.a && {zipper:{style:command.zipper.style,teethMm:command.zipper.teethMm}}),
+      ...(command.zipper?.edge===pair.a && {zipper:{style:command.zipper.style,teethMm:command.zipper.teethMm,center:command.zipper.center}}),
     };
   });
   return {pieces:[...new Set([command.a,command.b])],edges:automaticJoints.flatMap(joint=>[joint.a,joint.b]),automaticJoints};
@@ -194,39 +270,141 @@ const skirtPanel = define('skirt-panel', () => [], command => [command.output], 
     instruction:'Close the marked waist dart with right sides together, checking both legs meet. Press the dart toward the center.' };
 });
 
-const patchPocket = define('patch-pocket', command => [command.source,command.host], () => [], (state, command) => {
-  const pocket = state.piece(command.source, command.pocketCopy), host = state.piece(command.host, command.hostCopy);
-  if (command.source === command.host || !!pocket.definition.foldEdge || !!host.definition.foldEdge
-      || (pocket.definition.mirror && command.pocketCopy%2) || (host.definition.mirror && command.hostCopy%2))
-    throw new CadConstraint('pocket-placement','Draft pocket placement on an explicit full-size, non-reflected template.');
-  const offset = state.point(command.location);
-  const move = (p:Point) => pt(p.x - pocket.origin.x + offset.x, p.y - pocket.origin.y + offset.y);
-  const border = pocket.points.map(move);
+function placeOverlay(
+  state: CadState, id: string, sourceId: string, hostId: string,
+  sourceCopy: number, hostCopy: number, offset: Point, openingEdge?: string,
+) {
+  const source = state.piece(sourceId, sourceCopy), host = state.piece(hostId, hostCopy);
+  if (sourceId === hostId || source.definition.foldEdge || host.definition.foldEdge ||
+      Boolean(source.definition.mirror && sourceCopy%2) !== Boolean(host.definition.mirror && hostCopy%2))
+    throw new CadConstraint('overlay-placement','Place the overlay on a different, full-size host with matching handedness.');
+  const move = (p:Point) => pt(p.x - source.origin.x + offset.x, p.y - source.origin.y + offset.y);
+  const border = source.points.map(move);
   if (!containsPlacement(host.points, [...border,border[0]], .05))
-    throw new CadConstraint('pocket-containment','The pocket stitch outline has to fit entirely inside the host fabric.',{piece:command.host});
+    throw new CadConstraint(openingEdge ? 'pocket-containment' : 'overlay-containment','The overlay stitch outline has to fit entirely inside the host fabric.',{piece:hostId});
+  const marks: string[] = [];
+  const automaticJoints:CadJoint[] = source.geometry.edges.filter(edge=>edge.id!==openingEdge).map((edge,i)=>{
+    const a = {piece:sourceId,copy:sourceCopy,edge:edge.id}, along = state.edge(a);
+    const range = source.ranges.get(edge.id)!;
+    const count = Math.max(2,Math.min(48,range.end-range.start+1));
+    const mark = id.slice(0,39) + 'Seat' + (i+1);
+    state.addMark(hostId,{id:mark,copy:hostCopy,type:'placement',
+      points:Array.from({length:count},(_,j)=>move(along.at(j/(count-1))))});
+    marks.push(mark);
+    return {
+      id:id.slice(0,40)+'-rail'+(i+1), kind:'overlay',a,
+      b:{piece:hostId,copy:hostCopy,edge:mark}, orientation:'same',
+      instruction:openingEdge
+        ? 'Align the turned pocket edge to the marked line and edgestitch. Keep the pocket mouth open.'
+        : 'Turn in and secure this overlay edge to the marked placement line.',
+    };
+  });
+  return {marks,automaticJoints};
+}
+
+const patchPocket = define('patch-pocket', command => [command.source,command.host], () => [], (state, command) => {
+  const pocket = state.piece(command.source, command.pocketCopy);
   const opening = {piece:command.source,copy:command.pocketCopy,edge:command.openingEdge};
   const lip = positive(state.mm(command.lipMm),'Pocket turn-under',6,36);
   const mouth = rail(state, opening);
   if (mouth.span || mouth.length < 30 || !containsPlacement(pocket.points, [mouth.position(4,lip),mouth.position(mouth.length-4,lip)],.1))
     throw new CadConstraint('pocket-access','Use a clear, straight mouth at least 30 mm long with room to turn the lip.',{piece:command.source});
-  const marks: string[] = [];
-  const automaticJoints = pocket.geometry.edges.filter(item=>item.id!==command.openingEdge).map(({id},i)=>{
-    const a = {piece:command.source,copy:command.pocketCopy,edge:id}, along = state.edge(a);
-    const range = pocket.ranges.get(id)!;
-    const count = Math.max(2,Math.min(48,range.end-range.start+1));
-    const mark = command.id + 'Seat' + (i+1);
-    state.addMark(command.host,{id:mark,copy:command.hostCopy,type:'placement',
-      points:Array.from({length:count},(_,j)=>move(along.at(j/(count-1))))});
-    marks.push(mark);
-    return {
-      id:command.id.slice(0,40)+'-rail'+(i+1), kind:'overlay' as const, a,
-      b:{piece:command.host,copy:command.hostCopy,edge:mark}, orientation:'same' as const, after:[command.id],
-      instruction:'Align the turned pocket edge to the marked line and edgestitch. Keep the pocket mouth open.',
-    };
-  });
-  return {pieces:[command.source,command.host],marks,edges:[opening],lengthMm:mouth.length,automaticJoints,opening,
+  const overlay=placeOverlay(state,command.id,command.source,command.host,command.pocketCopy,command.hostCopy,state.point(command.location),command.openingEdge);
+  for (const joint of overlay.automaticJoints) joint.after=[command.id];
+  return {pieces:[command.source,command.host],...overlay,edges:[opening],lengthMm:mouth.length,opening,
     allowance:{edge:opening,mm:lip,hem:true,turns:1},
     instruction:'Finish the raw pocket mouth, turn the allowance under and edgestitch it. Turn in the remaining allowances to the stitch lines, then align the pocket to the host placement marks.'};
+});
+
+const applyLayer = define('apply-layer',command=>[command.source,command.host],()=>[],(state,command)=>{
+  const source=state.piece(command.source), host=state.piece(command.host);
+  const offset=state.point(command.location);
+  if (command.copies==='all' && (source.definition.quantity!==host.definition.quantity || command.sourceCopy!==undefined || command.hostCopy!==undefined))
+    throw new CadConstraint('overlay-quantity','Choose matching cut quantities for a placement on every copy.');
+  if (command.copies==='pair' && (source.definition.quantity>1 || host.definition.quantity>1) &&
+      (command.sourceCopy===undefined || command.hostCopy===undefined))
+    throw new CadConstraint('overlay-copy','Name both physical copies for a single placement, or use copies:all for identical placement on each pair.');
+  const pairs=command.copies==='all' ?
+    Array.from({length:source.definition.quantity},(_,copy)=>({a:copy,b:copy,id:command.id.slice(0,34)+'-'+(copy+1)})) :
+    [{a:command.sourceCopy??0,b:command.hostCopy??0,id:command.id}];
+  const placements=pairs.map(({a,b,id})=>placeOverlay(state,id,command.source,command.host,a,b,offset));
+  const automaticJoints=placements.flatMap(result=>result.automaticJoints);
+  return {pieces:[command.source,command.host], marks:placements.flatMap(result=>result.marks),
+    edges:automaticJoints.flatMap(joint=>[joint.a,joint.b]), automaticJoints,
+    instruction:'Transfer the placement lines, turn in the overlay allowances and secure each cut to its matching host. Complete this before encasing the host seams.'};
+});
+
+const zipWindow = define('zip-window',command=>[command.host.piece],command=>
+  [command.facing,...(command.pocket?[command.pocket.back]:[])],(state,command)=>{
+  const host=state.piece(command.host.piece,command.host.copy);
+  const outputs=[command.facing,...(command.pocket?[command.pocket.back]:[])];
+  if (host.definition.foldEdge || host.definition.mirror && command.host.copy%2 ||
+    outputs.some(cut=>cut.foldEdge || cut.mirror || cut.quantity!==1))
+    throw new CadConstraint('window-instance','Register the window on one explicit full template and draft one copy of each attached part.');
+  const length=positive(state.mm(command.teethMm),'Usable zipper teeth',40,800);
+  const height=positive(state.mm(command.windowHeightMm),'Zipper window height',6,20);
+  const margin=positive(state.mm(command.marginMm),'Window facing margin',12,50);
+  const depth=command.pocket?positive(state.mm(command.pocket.depthMm),'Pocket depth below the zipper',margin+15,950):margin;
+  const center=state.point(command.center), angle=(command.angleDegrees??0)*Math.PI/180;
+  const facing={piece:command.facing.id,copy:0};
+  const width=length+margin*2, fullHeight=height+margin+depth;
+  const project=(point:Point)=>pt(center.x+(point.x-length/2)*Math.cos(angle)-(point.y-height/2)*Math.sin(angle),
+    center.y+(point.x-length/2)*Math.sin(angle)+(point.y-height/2)*Math.cos(angle));
+  const faceCorners=[pt(-margin,-margin),pt(length+margin,-margin),pt(length+margin,height+depth),pt(-margin,height+depth)];
+  if (!containsPlacement(host.points,[...faceCorners,faceCorners[0]].map(project),.05))
+    throw new CadConstraint('window-clearance','Move the opening or change its dimensions so the full facing fits inside the host stitch outline.',{piece:command.host.piece});
+  const contour=buildForm({kind:'panel',width,height:fullHeight,corner:0}).geometry;
+  state.addCut(command.facing,contour);
+  const windowRails=[
+    ['top',[pt(0,0),pt(length,0)]],
+    ['end',[pt(length,0),pt(length,height)]],
+    ['bottom',[pt(0,height),pt(length,height)]],
+    ['start',[pt(0,0),pt(0,height)]],
+  ] as const;
+  const inset=height/2+1, y=height/2;
+  const slash=[
+    [pt(inset,y),pt(length-inset,y)],
+    [pt(1,1),pt(inset,y),pt(1,height-1)],
+    [pt(length-1,1),pt(length-inset,y),pt(length-1,height-1)],
+  ];
+  const stem=command.id.slice(0,31);
+  const marks:string[]=[], automaticJoints:CadJoint[]=[], automaticFinishes:CadProgram['finishes']=[];
+  function mark(copy:{piece:string;copy:number},name:string,points:Point[],type:'placement'|'slit') {
+    state.addMark(copy.piece,{id:name,type,points,copy:copy.copy});
+    marks.push(name);
+    return {...copy,edge:name};
+  }
+  const move=(p:Point)=>pt(p.x+margin,p.y+margin);
+  const facingRails=new Map<string,EdgeHandle>();
+  for (const [name,points] of windowRails) {
+    const a=mark(command.host,stem+'-Host-'+name,points.map(project),'placement');
+    const b=mark(facing,stem+'-Face-'+name,points.map(move),'placement');
+    facingRails.set(name,b);
+    automaticJoints.push({id:stem+'-window-'+name,a,b,kind:'overlay',orientation:'same',
+      ...(name==='start'&&{after:windowRails.slice(0,3).map(([side])=>stem+'-window-'+side)}),
+      instruction:'With right sides together, stitch this side of the marked zipper window through the host and facing. Pivot where the lines meet.'});
+  }
+  for (const [i,points] of slash.entries()) {
+    mark(command.host,stem+'-Slash-'+(i+1),points.map(project),'slit');
+    mark(facing,stem+'-FaceCut-'+(i+1),points.map(move),'slit');
+  }
+  automaticJoints.at(-1)!.instruction+=' After all window sides are sewn, slash the marked opening, clip the corners, turn the facing through and press. Center the zipper and topstitch its tape.';
+  const boundary=['top','right','bottom','left'];
+  if (command.pocket) {
+    state.addCut(command.pocket.back,contour);
+    for (const edge of boundary)
+      automaticJoints.push({
+        id:stem+'-bag-'+edge,a:{...facing,edge},b:{piece:command.pocket.back.id,copy:0,edge},
+        kind:'seam',orientation:'same',after:[stem+'-window-start'],
+        instruction:'With the zipper partly open, place the uncut bag backing and the turned facing right sides together. Fold the host aside, stitch only the two pocket layers along this edge, and finish the allowances. The installed zipper provides access through the facing.',
+      });
+  } else {
+    for (const edge of boundary) automaticFinishes.push({id:stem+'-finish-'+edge,edge:{...facing,edge},kind:'finish'});
+  }
+  return { pieces:[command.host.piece,...outputs.map(cut=>cut.id)],marks,automaticJoints,automaticFinishes,opening:facingRails.get('top'),
+    stage:'flat-prep',lengthMm:length,edges:[facingRails.get('top')!,facingRails.get('bottom')!],
+    hardware:{item:'Closed-end zipper',spec:length+' mm usable teeth in a '+height+' mm faced opening',quantity:1},
+    instruction:'Transfer the window stitch lines and the separate slit guides. Stabilize both window margins. Complete the window stitching before making any interior cuts.' };
 });
 
 const bodiceBlock = define('bodice', () => [], command => [command.front, command.back], (state, command) => {
@@ -260,14 +438,13 @@ const sleeve = define('sleeve', command => [command.front.piece, command.back.pi
   return { pieces: [command.output.id], edges: ['capFront', 'capBack'].map(edge => ({ piece: command.output.id, copy: 0, edge })), lengthMm: front + back };
 });
 
-const loft = define('loft', () => [], command => command.outputs, (state, command) => {
-  const target = loftSchema.parse({
-    id: 'target', sides: command.outputs.length,
-    stations: command.stations.map(station => ({
-      height: state.mm(station.height), width: state.mm(station.width), depth: state.mm(station.depth),
-      across: state.mm(station.offsetX ?? 0), forward: state.mm(station.offsetZ ?? 0),
-    })),
-  });
+const loftEnds=['lower','upper'] as const;
+const loftCaps=(command:CadLoft):CadCut[]=>loftEnds.flatMap(end=>{
+  const value=command.sew?.[end];
+  return typeof value==='object'?[value]:[];
+});
+const loft = define('loft', () => [], command => [...command.outputs,...loftCaps(command)], (state, command) => {
+  const target=resolveCadLoft(command,state.mm);
   const loss = Math.max(...loftCircumferenceLoss(target).map(section => section.differencePercent));
   if (loss > 9) throw new CadConstraint('surface-error', 'The panels lose too much perimeter relative to the smooth target.', {
     actual: loss, expected: 9, repair: ['use a less elongated cross-section', 'increase the number of declared gore panels'],
@@ -279,7 +456,33 @@ const loft = define('loft', () => [], command => command.outputs, (state, comman
       return { id, first: result.geometry.edges[range.start].id, last: result.geometry.edges[range.end - 1].id };
     }));
   }
-  return { pieces: command.outputs.map(value => value.id), details: 'Maximum perimeter loss ' + loss.toFixed(2) + '%. Measured at cross-sections.' };
+  const caps=loftCaps(command), automaticJoints:CadJoint[]=[], automaticFinishes:CadProgram['finishes']=[];
+  const {sew}=command;
+  if (sew) {
+    if ([...command.outputs,...caps].some(cut=>cut.quantity!==1 || cut.foldEdge || cut.mirror))
+      throw new CadConstraint('loft-instance','Each sewn gore and cap needs one complete, independently named cut.');
+    if (sew.opening && sew.opening.sector>=target.sides)
+      throw new CadConstraint('loft-opening','Choose an existing gore index for the turning gap.');
+    const stem=command.id.slice(0,36);
+    const gore=(sector:number,edge:string)=>({piece:command.outputs[sector].id,copy:0,edge});
+    const lateral=command.outputs.map((_,sector)=>stem+'-long'+sector);
+    for (const [sector,id] of lateral.entries()) automaticJoints.push({
+      id,a:gore(sector,'right'),b:gore((sector+1)%target.sides,'left'),kind:'seam',orientation:'opposite',
+      openingMm:sew.opening?.sector===sector?sew.opening.lengthMm:undefined,
+    });
+    for (const end of loftEnds) {
+      const treatment=sew[end], rail=end==='lower'?'bottom':'top';
+      if (typeof treatment==='object') state.addCut(treatment,loftCap(target,rail).geometry);
+      for (const sector of command.outputs.keys()) {
+        const id=stem+'-'+end+sector;
+        if (typeof treatment==='object') automaticJoints.push({id,a:gore(sector,rail),
+          b:{piece:treatment.id,copy:0,edge:'sector'+sector},kind:'seam',orientation:'opposite',after:[lateral[sector]]});
+        else if (treatment!=='by-operation') automaticFinishes.push({id,edge:gore(sector,rail),kind:treatment});
+      }
+    }
+  }
+  return { pieces: [...command.outputs,...caps].map(value => value.id),
+    details: 'Maximum perimeter loss ' + loss.toFixed(2) + '%. Measured at cross-sections.',automaticJoints,automaticFinishes };
 });
 
 const dart = define('dart', command => [command.edge.piece], () => [], (state, command) => {
@@ -320,6 +523,81 @@ const fold = define('fold', command => [command.edge.piece], () => [], (state, c
   };
 });
 
+const channel=define('channel',command=>[command.edge.piece],()=>[],(state,command)=>{
+  const run=rail(state,command.edge);
+  const depth=positive(state.mm(command.depthMm),'Finished channel depth',10,60);
+  const insertWidth=positive(state.mm(command.insertWidthMm),'Insert width',.5,depth-4);
+  const length=positive(state.mm(command.insertLengthMm),'Insert stock length',25,9000);
+  if (run.length < Math.max(32,4*insertWidth) || command.insert==='drawcord' && length<run.length+40 ||
+    command.insert==='wire' && length<run.length)
+    throw new CadConstraint('channel-fit','The insert needs enough stock for the walked channel and the closing or threading allowance.',{actual:length,expected:run.length});
+  const {piece,copy}=command.edge;
+  const seam=command.id.slice(0,37)+'-channel';
+  const placement:[Point,Point]=[run.position(0,depth),run.position(run.length,depth)];
+  state.addMark(piece,{id:seam,type:'placement',copy,points:placement});
+  const marks=[seam];
+  if (command.insert==='drawcord') {
+    for (const [i,at] of [run.length/2-2*insertWidth,run.length/2+2*insertWidth].entries()) {
+      const name=command.id.slice(0,40)+'-slot'+(i+1);
+      const half=Math.min(depth/2-2,insertWidth/2+1);
+      state.addMark(piece,{id:name,type:'slit',copy,points:[run.position(at,depth/2-half),run.position(at,depth/2+half)]});
+      marks.push(name);
+    }
+  }
+  return {pieces:[piece],edges:[command.edge],marks,lengthMm:run.length,stage:'after-joins',
+    allowance:{edge:command.edge,mm:depth+5,hem:true,turns:1},
+    hardware:{item:command.insert,spec:insertWidth+' mm × '+length+' mm',quantity:1},
+    instruction:'Turn in the 5 mm raw edge and fold the casing on the registered rim. '+
+      (command.insert==='drawcord'
+        ? 'Before folding the casing, reinforce and sew around both marks, then slash the slots through the outer layer only. Stitch the inner channel line and feed the drawcord through the slots.'
+        : 'Stitch the marked inner channel line, leaving a short gap to protect and feed the insert. Secure its ends and close the gap.')};
+});
+
+const pleatedJoin=define('pleated-join',command=>[command.source.piece,command.target.piece],()=>[],(state,command)=>{
+  const raw=rail(state,command.source), target=state.edge(command.target);
+  if (target.mark || command.source.piece===command.target.piece && command.source.copy===command.target.copy)
+    throw new CadConstraint('pleat-target','Choose a boundary on a separate receiving cut.');
+  const depth=positive(state.mm(command.depthMm),'Knife pleat fold depth',3,80);
+  const basting=positive(state.mm(command.bastingDepthMm),'Fold marking depth',10,180);
+  const intake=2*depth*command.count, sewn=raw.length-intake;
+  if (Math.abs(sewn-target.length)>1 || sewn/(command.count+1)<5)
+    throw new CadConstraint('pleat-take-up','The raw rail minus two fold depths per pleat must walk the receiving rail.',{
+      operation:command.id,actual:sewn,expected:target.length,
+      repair:['adjust unlocked raw width, fold depth or count','walk the receiving rail from its physical boundary'],
+    });
+  const stem=command.id.slice(0,33);
+  const seams:CadJoint[]=[], folds:CadJoint[]=[], marks:string[]=[];
+  function portion(handle:EdgeHandle,rail:ReturnType<CadState['edge']>,id:string,from:number,to:number) {
+    const origin=rail.span?.from??0,span=(rail.span?.to??1)-origin;
+    state.addInterval(handle.piece,{id,first:rail.chain[0].edge.id,last:rail.chain.at(-1)!.edge.id,
+      from:Math.min(1,Math.max(0,origin+span*from)),to:Math.min(1,Math.max(0,origin+span*to))});
+    return {...handle,edge:id};
+  }
+  const track=sewn/(command.count+1);
+  for(let i=0;i<=command.count;i++) {
+    const from=i*(track+2*depth),end=from+track;
+    const a=portion(command.source,raw,stem+'-run'+i,from/raw.length,end/raw.length);
+    const low=i/(command.count+1),high=(i+1)/(command.count+1);
+    const b=portion(command.target,target,stem+'-mate'+i,command.orientation==='same'?low:1-high,command.orientation==='same'?high:1-low);
+    seams.push({id:stem+'-stitch'+i,a,b,kind:'seam',orientation:command.orientation,
+      instruction:'With each marked pleat basted, match the remaining rail to the receiving piece and stitch this interval.'});
+    if(i===command.count)continue;
+    for (const [label,at] of [['Fold',end+depth],['Placement',end+2*depth]] as const) {
+      const id=stem+'-'+label+i;
+      state.addMark(command.source.piece,{id,copy:command.source.copy,type:'fold',points:[raw.position(at,0),raw.position(at,basting)]});
+      marks.push(id);
+    }
+    folds.push({id:stem+'-intake'+i,
+      a:portion(command.source,raw,stem+'-foldA'+i,end/raw.length,(end+depth)/raw.length),
+      b:portion(command.source,raw,stem+'-foldB'+i,(end+depth)/raw.length,(end+2*depth)/raw.length),
+      kind:'fold',orientation:'opposite',instruction:'Bring the marked pleat to its placement line and baste the two halves of the intake.'});
+  }
+  return {pieces:[command.source.piece,command.target.piece],edges:[command.source],marks,takeUpMm:intake,lengthMm:sewn,
+    automaticJoints:[...folds,...seams.map(join=>({...join,after:folds.map(fold=>fold.id)}))],
+    instruction:'Form '+command.count+' knife pleats at the marked positions. Each fold takes '+(2*depth)+
+    ' mm out of the raw edge. Baste the folds, then walk the resulting '+sewn.toFixed(1)+' mm seam to the receiving rail.'};
+});
+
 const miterHem = define('miter-hem', command => [command.piece], () => [], (state, command) => {
   const cut = state.piece(command.piece);
   const depth = positive(state.mm(command.depthMm), 'Hem turn depth', 4, 37.5);
@@ -337,13 +615,25 @@ const miterHem = define('miter-hem', command => [command.piece], () => [], (stat
     state.addMark(command.piece,{id,points:[start,tip],type:'fold'});
     return id;
   });
+  if (command.printTurns) for (const [i,{edge}] of rails.entries()) {
+    const run=rail(state,{piece:command.piece,copy:0,edge:edge.id});
+    const prefix=command.id.slice(0,35);
+    const first=prefix+'-first'+(i+1), second=prefix+'-second'+(i+1);
+    state.addMark(command.piece,{id:first,type:'hem-fold',label:'First turn · '+depth+' mm',
+      points:[run.position(-depth,-depth),run.position(run.length+depth,-depth)]});
+    state.addMark(command.piece,{id:second,type:'hem-fold',label:'Second turn · '+depth+' mm',
+      points:[run.position(0,0),run.position(run.length,0)]});
+    marks.push(first,second);
+  }
   return {
     pieces:[command.piece], marks, lengthMm:2*depth,
+    details:'Two '+depth+' mm turns on each straight edge. Total cut extension: '+2*depth+' mm per edge.',
     autoHems:Array.from({length:cut.definition.quantity},(_,copy)=>rails.map(({edge})=>({
       edge:{piece:command.piece,copy,edge:edge.id},mm:2*depth,
     }))).flat(),
     instruction:'Press each raw edge to the wrong side by '+depth+' mm, then press a second '+depth+
-      ' mm turn. Open the second folds. Bring the adjacent fold lines right sides together at each corner. Sew across the corner along the marked miter direction. Check the turn, trim the excess corner leaving a small allowance, and turn it out. Topstitch the inner fold all the way around.',
+      ' mm turn. Open the second folds. Bring the adjacent fold lines right sides together at each corner. Sew across the corner along the marked miter direction. Check the turn, trim the excess corner leaving a small allowance, and turn it out. '+
+      (command.stitch==='blind'?'Secure the inner hem with small hand stitches or a machine blind hem.':'Topstitch the inner fold all the way around.'),
   };
 });
 
@@ -384,8 +674,9 @@ const fastener = define('fastener', command => [command.a.piece, command.b.piece
 });
 
 export const cadRegistry = {
-  transform, layer, span, strip, tube, 'perimeter-band':perimeterBand, 'join-edges':joinEdges, 'finish-edges':finishEdges, 'skirt-panel':skirtPanel, 'patch-pocket':patchPocket,
-  sleeve, bodice: bodiceBlock, loft, dart, fold, 'miter-hem':miterHem, placement, fastener,
+  profile, transform, layer, span, strip, tube, 'perimeter-band':perimeterBand, 'sew-rims':sewRims, 'join-edges':joinEdges,
+  'finish-edges':finishEdges, 'skirt-panel':skirtPanel, 'patch-pocket':patchPocket, 'apply-layer':applyLayer, 'zip-window':zipWindow,
+  sleeve, bodice: bodiceBlock, loft, dart, fold, channel, 'pleated-join':pleatedJoin, 'miter-hem':miterHem, placement, fastener,
 };
 
 type RegistryEntry = {

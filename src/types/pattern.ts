@@ -367,7 +367,7 @@ export interface ConstructionMeasure {
   cutSpan?: {piece:string; axis:'width'|'height'};
 }
 export interface ConstructionMark {
-  kind: 'notch' | 'opening' | 'nap' | 'stretch' | 'placement';
+  kind: 'notch' | 'opening' | 'nap' | 'stretch' | 'placement' | 'slit' | 'hem-fold';
   label: string;
   points: Point2D[];
   copy?: number;

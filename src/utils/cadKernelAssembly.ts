@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 import { locateRef, measureRef } from '../local/graphBuilder';
+import { sampleGeometry } from '../local/developable/geometry';
+import { loftCap, resolveCadLoft, unfoldLoft } from '../local/developable/loft';
+import { parameterResolver } from '../local/developable/cadState';
+import type { CadProgram } from '../local/developable/cadProgramSchema';
 import type { ConstructionJoin, ConstructionRef, PatternPiece, Point2D, UniversalPatternBundle } from '../types/pattern';
 
 type Triangle = [number, number, number];
@@ -8,6 +12,7 @@ type Mesh = {
   piece: PatternPiece; copy: number; flat: Point2D[]; position: THREE.Vector3[];
   border: number; triangles: Triangle[]; springs: [number, number, number][];
   placed: boolean; padded: boolean; layer: number;
+  sweep?: {x:number[]; near:number[]; far:number[]};
 };
 const key = (piece: string, copy: number) => piece + '@' + copy;
 const tuple = (a: number, b: number, c: number): Triangle => [a, b, c];
@@ -35,6 +40,10 @@ function initialize(piece: PatternPiece, copy: number, padded: boolean, layer: n
     flat.push({ x: (flat[a].x + flat[b].x + flat[c].x) / 3, y: (flat[a].y + flat[b].y + flat[c].y) / 3 });
     triangles.push(tuple(a, b, center), tuple(b, c, center), tuple(c, a, center));
   }
+  return { piece, copy, flat, border, triangles, springs: springsFor(flat,triangles), position: flat.map(p => new THREE.Vector3(p.x, -p.y, 0)), placed: false, padded, layer };
+}
+
+function springsFor(flat: Point2D[], triangles: Triangle[]) {
   const seen = new Set<string>(), springs: Mesh['springs'] = [];
   for (const [a, b, c] of triangles) for (const [i, j] of [[a, b], [a, c], [b, c]]) {
     const id = Math.min(i, j) + ':' + Math.max(i, j);
@@ -42,13 +51,117 @@ function initialize(piece: PatternPiece, copy: number, padded: boolean, layer: n
     seen.add(id);
     springs.push([i, j, Math.hypot(flat[i].x - flat[j].x, flat[i].y - flat[j].y)]);
   }
-  return { piece, copy, flat, border, triangles, springs, position: flat.map(p => new THREE.Vector3(p.x, -p.y, 0)), placed: false, padded, layer };
+  return springs;
+}
+
+/** Bend the developed strip around its measured profile. Subdivide the strip
+ * at actual sampled profile stations, so curved rails and their anchors retain
+ * the same correspondence as the cut perimeter. */
+function seedSweep(local:Mesh[], program:CadProgram) {
+  const byInstance=new Map(local.map(mesh=>[key(mesh.piece.pieceKey,mesh.copy),mesh]));
+  for (const feature of program.features) {
+    if (feature.op!=='perimeter-band' || !feature.sew) continue;
+    const {bandCopy,sourceCopy,far}=feature.sew;
+    const band=byInstance.get(key(feature.output.id,bandCopy)), face=byInstance.get(key(feature.source,sourceCopy));
+    const cap=far&&byInstance.get(key(far.piece,far.copy));
+    if (!band?.piece.geometry || !face?.piece.geometry || far && !cap) continue;
+    const bandRanges=sampleGeometry(band.piece.geometry).ranges;
+    const profileRanges=sampleGeometry(face.piece.geometry).ranges;
+    const depth=band.piece.heightMm;
+    const x:number[]=[], near:number[]=[], farRim:number[]=[];
+    band.flat.length=band.border;
+    band.position.length=band.border;
+    const flatKey=(x:number,y:number)=>x.toFixed(7)+':'+y.toFixed(7);
+    const vertices=new Map(band.flat.map((point,i)=>[flatKey(point.x,point.y),i]));
+    function vertex(station:number, z:number, point:Point2D) {
+      const id=flatKey(station,z);
+      const index=vertices.get(id)??band!.flat.length;
+      band!.flat[index]={x:station,y:z};
+      band!.position[index]=new THREE.Vector3(point.x,-point.y,z);
+      vertices.set(id,index);
+      return index;
+    }
+    function station(at:number, point:Point2D) {
+      if (x.length && Math.abs(at-x.at(-1)!)<1e-7) return;
+      x.push(at);
+      near.push(vertex(at,0,point));
+      farRim.push(vertex(at,depth,point));
+    }
+    for (let i=face.piece.geometry.edges.length-1;i>=0;i--) {
+      const profile=profileRanges.get(face.piece.geometry.edges[i].id)!;
+      const rail=bandRanges.get('near'+(i+1))!;
+      const start=band.flat[rail.start].x, end=band.flat[rail.end].x;
+      const samples=Array.from({length:profile.end-profile.start+1},(_,j)=>face.flat[(profile.end-j)%face.border]);
+      const lengths=[0];
+      for (let j=1;j<samples.length;j++) lengths.push(lengths[j-1]+Math.hypot(samples[j].x-samples[j-1].x,samples[j].y-samples[j-1].y));
+      for (const [j,point] of samples.entries()) station(j===samples.length-1?end:start+(end-start)*lengths[j]/lengths.at(-1)!,point);
+    }
+    if (x.length<3 || band.position.some(point=>!point || !Number.isFinite(point.x))) throw Error('The developed strip has unresolved boundary stations.');
+    band.sweep={x,near,far:farRim};
+    band.triangles=[];
+    for (let i=1;i<x.length;i++) band.triangles.push(tuple(near[i-1],farRim[i-1],near[i]),tuple(near[i],farRim[i-1],farRim[i]));
+    band.springs=springsFor(band.flat,band.triangles);
+    band.placed=face.placed=true;
+    if (cap) {
+      for (const p of cap.position) p.z=depth;
+      cap.placed=true;
+    }
+    return;
+  }
+}
+
+/** Restore the triangulation that made each gore developable. The positions
+ * correspond to the current cut vertices; the registered seams are still
+ * sampled and measured by the common solver. */
+function seedLofts(local:Mesh[], program:CadProgram) {
+  const localCuts=new Map(local.filter(mesh=>mesh.copy===0).map(mesh=>[mesh.piece.pieceKey,mesh]));
+  for (const feature of program.features) {
+    if (feature.op!=='loft' || !feature.sew || !feature.outputs.every(cut=>localCuts.has(cut.id))) continue;
+    const target=resolveCadLoft(feature,parameterResolver(program.parameters));
+    for (const [sector,cut] of feature.outputs.entries()) {
+      const mesh=localCuts.get(cut.id)!;
+      const section=unfoldLoft(target,sector);
+      const left=section.vertices.filter((_,i)=>i%2===0), right=section.vertices.filter((_,i)=>i%2===1);
+      const order=[0,...right.map((_,i)=>i*2+1),...left.slice(1).map((_,i)=>(i+1)*2).reverse()];
+      if (order.length!==mesh.border) throw Error('The gore outline does not match its developed mesh.');
+      const perimeter=new Map(order.map((source,index)=>[source,index]));
+      mesh.flat.length=mesh.border;
+      mesh.position=order.map(index=>new THREE.Vector3(...section.vertices[index]));
+      mesh.triangles=[];
+      for(let i=0;i<section.triangles.length;i+=3) mesh.triangles.push(tuple(...section.triangles.slice(i,i+3).map(index=>perimeter.get(index)!) as Triangle));
+      mesh.springs=springsFor(mesh.flat,mesh.triangles);
+      mesh.placed=true;
+    }
+    for (const [cap,end] of [[feature.sew.lower,'bottom'],[feature.sew.upper,'top']] as const) {
+      if (typeof cap!=='object') continue;
+      const mesh=localCuts.get(cap.id);
+      if (!mesh) throw Error('The developed loft does not own its registered cap.');
+      const {vertices}=loftCap(target,end);
+      if (vertices.length!==mesh.border) throw Error('The cap outline does not match the ending station.');
+      const [x,y,z]=vertices[0];
+      const origin=mesh.flat[0];
+      mesh.position=mesh.flat.map(p=>new THREE.Vector3(x+p.x-origin.x,y,z+p.y-origin.y));
+      mesh.placed=true;
+    }
+  }
 }
 
 function anchor(mesh: Mesh, ref: ConstructionRef, fraction: number): Anchor {
   const station = locateRef(ref, mesh.piece, fraction);
   if (ref.kind === 'rim') {
     const i = Math.floor(station.index), t = station.index - i;
+    const sweep=mesh.sweep;
+    if (sweep && t>=1e-8) {
+      const a=mesh.flat[i%mesh.border], b=mesh.flat[(i+1)%mesh.border];
+      if (Math.abs(a.y-b.y)<1e-7) {
+        const x=a.x+t*(b.x-a.x);
+        const index=sweep.x.findIndex(value=>value>=x-1e-7);
+        const end=index<0?sweep.x.length-1:Math.max(1,index);
+        const w=THREE.MathUtils.clamp((x-sweep.x[end-1])/(sweep.x[end]-sweep.x[end-1]),0,1);
+        const rail=a.y<1e-7?sweep.near:sweep.far;
+        return {vertices:[rail[end-1],rail[end]],weights:[1-w,w]};
+      }
+    }
     return t < 1e-8 ? { vertices: [i % mesh.border], weights: [1] } :
       { vertices: [i % mesh.border, (i + 1) % mesh.border], weights: [1 - t, t] };
   }
@@ -152,11 +265,22 @@ function solve(pattern: UniversalPatternBundle) {
   const graph = pattern.constructionGraph?.sizes.find(size => size.size === pattern.baseSize);
   if (!program || !graph?.finishedItems) return;
   const source = new Map(pattern.pieces.map(piece => [piece.pieceKey, piece]));
-  const layers = new Map(program.assemblies.flatMap(group => group.members.flatMap(member =>
-    member.kind === 'piece' ? [[key(member.piece, member.copy), member.layer ?? 0] as const] : [])));
+  const layers = new Map<string,number>();
+  for(const group of program.assemblies)for(const member of group.members)if(member.kind==='piece') {
+    const piece=source.get(member.piece);
+    if(!piece)continue;
+    const copies=member.copy==='all'?
+      Array.from({length:piece.cutQty*(piece.cutOnFold?2:1)},(_,copy)=>copy) :
+      [member.copy];
+    for(const copy of copies)layers.set(key(member.piece,copy),member.layer??0);
+  }
   const meshes = new Map<string, Mesh>();
   let offset = 0, pointCount = 0, maxGapMm = 0, strain95 = 0;
-  const padded = program.assemblies.filter(group => group.purpose === 'finished').map(group => group.construction === 'padded');
+  const padded = program.assemblies.filter(group => group.purpose === 'finished').flatMap(group => {
+    const anchor=group.members[0];
+    const count=group.separateCopies && anchor?.kind==='piece'?source.get(anchor.piece)!.cutQty:1;
+    return Array.from({length:count},()=>group.construction==='padded');
+  });
   for (const [item, group] of graph.finishedItems.entries()) {
     const local = group.map(member => {
       const piece = source.get(member.piece)!;
@@ -166,6 +290,8 @@ function solve(pattern: UniversalPatternBundle) {
       meshes.set(id, mesh);
       return mesh;
     });
+    seedSweep(local,program);
+    seedLofts(local,program);
     const set = new Set(local);
     const seams = graph.joins.flatMap(join => {
       const a = meshes.get(key(join.a.piece, join.a.copy)), b = meshes.get(key(join.b.piece, join.b.copy));
@@ -182,16 +308,13 @@ function solve(pattern: UniversalPatternBundle) {
       const join: ConstructionJoin = { id: 'fold', a: fa.ref, b: fb.ref, step: fa.step, orientation: 'same', easeRatio: 1 };
       seams.push({ join, a, b, pairs: samplePair(join, a, b) });
     }
-    for (const root of local) {
-      if (root.placed) continue;
-      root.placed = true;
-      const queue = [root];
-      for (const current of queue) for (const sew of seams) {
-        if (sew.a === current && !sew.b.placed && seedNeighbor(sew, false, padded[item])) queue.push(sew.b);
-        else if (sew.b === current && !sew.a.placed && seedNeighbor(sew, true, padded[item])) queue.push(sew.a);
-      }
-      if (root !== local[0]) throw Error('One layer has no usable preview constraint.');
+    if (!local.some(mesh=>mesh.placed)) local[0].placed=true;
+    const queue=local.filter(mesh=>mesh.placed);
+    for (const current of queue) for (const sew of seams) {
+      if (sew.a === current && !sew.b.placed && seedNeighbor(sew, false, padded[item])) queue.push(sew.b);
+      else if (sew.b === current && !sew.a.placed && seedNeighbor(sew, true, padded[item])) queue.push(sew.a);
     }
+    if (local.some(mesh=>!mesh.placed)) throw Error('One layer has no usable preview constraint.');
     const result = relax(local, seams);
     maxGapMm = Math.max(maxGapMm, result.maxGapMm);
     strain95 = Math.max(strain95, result.strain95);
@@ -234,9 +357,10 @@ export function cadKernelAssembly(pattern: UniversalPatternBundle, piece: Patter
     geometry.setAttribute('uv', new THREE.Float32BufferAttribute(mesh.flat.flatMap(point => [point.x / 100, point.y / 100]), 2));
     geometry.setIndex(mesh.triangles.flat());
     geometry.computeVertexNormals();
+    const rails=mesh.sweep?[...mesh.sweep.near,...[...mesh.sweep.far].reverse()].map(index=>mesh.position[index]):mesh.position.slice(0,mesh.border);
     return {
       geometry, seamLineGeometry: new THREE.BufferGeometry().setFromPoints(
-        [...mesh.position.slice(0, mesh.border), mesh.position[0]].map(point => point.clone().multiplyScalar(unit))),
+        [...rails,rails[0]].map(point => point.clone().multiplyScalar(unit))),
     };
   });
   const instances = copies.map((mesh, i) => ({

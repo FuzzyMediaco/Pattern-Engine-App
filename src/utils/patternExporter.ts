@@ -199,9 +199,8 @@ function constructionMarks(
     if (mark.kind === 'stretch') extra += ' ' + arrow(a, 1);
     if (mark.kind === 'opening')
       extra = `M ${a.x - dy * 2} ${a.y + dx * 2} L ${a.x + dy * 2} ${a.y - dx * 2}`;
-    strokes.push(
-      `<g><title>${xml(mark.label)}</title><path d="${line} ${extra}" fill="none" stroke="${xml(color)}" stroke-width="0.48"${mark.kind === 'placement' ? ' stroke-dasharray="2 1"' : ''}/></g>`,
-    );
+    const dash=mark.kind==='slit'?' stroke-dasharray="4 1 1 1"':mark.kind==='hem-fold'?' stroke-dasharray="5 2"':mark.kind==='placement'?' stroke-dasharray="2 1"':'';
+    strokes.push(`<g><title>${xml(mark.label)}</title><path d="${line} ${extra}" fill="none" stroke="${xml(color)}" stroke-width="0.48"${dash}/></g>`);
     if (!labels) continue;
     const label =
       mark.label + (piece.cutQty > 1 && mark.copy !== undefined ? ' #' + (mark.copy + 1) : '');
