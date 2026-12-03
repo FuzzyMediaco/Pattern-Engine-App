@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {DOMImplementation,DOMParser,XMLSerializer} from '@xmldom/xmldom';
-import {buildCloudSpec} from '../src/ai/compile';
-import type {SavedDesign} from '../src/ai/protocol';
+import {buildCloudSpec,resizeCadDesign} from '../src/ai/compile';
+import {planForMethod,type SavedDesign} from '../src/ai/protocol';
 import {draftLocalPattern} from '../src/local/construction';
 import {cadShapeSchema,type CadShape} from '../src/local/developable/cadSchema';
 import {compileCad} from '../src/local/developable/cadCompile';
@@ -10,6 +10,7 @@ import {cadAssembly} from '../src/utils/cadAssembly';
 import {exportBlockers} from '../src/utils/exportReadiness';
 import {buildStandaloneSvg} from '../src/utils/patternExporter';
 import {verifyPlanDraft} from '../worker/planDraft';
+import {providerSchema} from '../worker/providerSchema';
 
 Object.assign(globalThis,{DOMParser,XMLSerializer,document:{implementation:new DOMImplementation()}});
 const shell=():CadShape=>cadShapeSchema.parse({
@@ -133,4 +134,25 @@ test('matched lengths cannot attach spatially separated hand-drafted panels',()=
   assert.equal(verifyPlanDraft({...saved(program),locks:{}},'mm')?.validation.passed,true);
   program.parts[1].at=[100,0,70];
   assert.throws(()=>compileCad(program,'#267a52'),/70.0 mm apart/);
+});
+
+test('uniform CAD resizing preserves the adjoining stitch lengths and updates the verified envelope',()=>{
+  const original=buildCloudSpec(saved(shell()),'mm','prompt');
+  const larger=resizeCadDesign(original,1.25);
+  assert.deepEqual(larger.scaleMm,{width:400,height:262.5,depth:68.75});
+  assert.equal(larger.seamAllowanceMm,original.seamAllowanceMm);
+  assert.deepEqual(exportBlockers(draftLocalPattern(larger)),[]);
+});
+
+test('Claude CAD JSON wraps a typed program while rejecting unfamiliar operations',()=>{
+  const schema=planForMethod('cad');
+  const codec=providerSchema(schema,'anthropic');
+  const plan=saved(shell());
+  const wire={kind:'plan',proposal:{...plan.proposal,shape:{kind:'cad',program:JSON.stringify(plan.proposal.shape)}},
+    changes:['Drafted the case.'],grounding:plan.grounding};
+  assert.deepEqual(schema.parse(codec.decode(wire)).proposal.shape,plan.proposal.shape);
+  wire.proposal.shape.program='console.log("this cannot execute")';
+  assert.throws(()=>codec.decode(wire),SyntaxError);
+  wire.proposal.shape.program=JSON.stringify({...plan.proposal.shape,unrecognizedOperation:'replace'});
+  assert.equal(schema.safeParse(codec.decode(wire)).success,false);
 });

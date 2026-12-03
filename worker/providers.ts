@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ProviderUsage, VisionImage } from '../src/ai/protocol';
+import {planForMethod,type ProviderUsage,type VisionImage} from '../src/ai/protocol';
 import { ShapeError, validateModelOutput } from './models';
 import { providerSchema } from './providerSchema';
 
@@ -137,7 +137,14 @@ export async function callExternalModel<T>(calls: ExternalCalls, schema: z.ZodTy
   if (result.input !== undefined && result.output !== undefined) await settle(result.input,result.output);
   let decoded: unknown;
   if (result.done) {
-    try { decoded = decode(JSON.parse(result.text)); } catch { /* A refusal or truncation is not a plan. */ }
+    try { decoded = decode(JSON.parse(result.text)); }
+    catch {
+      if(provider==='anthropic'&&schema===planForMethod('cad')){
+        calls.observe({model,resolvedModel:result.model,inputTokens:result.input,outputTokens:result.output},false);
+        throw new ConstructionResponseError(['proposal.shape.program (invalid serialized CAD JSON)']);
+      }
+      // A refusal or truncation does not become an executable plan.
+    }
   }
   const checked = validateModelOutput(schema,decoded);
   calls.observe({model,resolvedModel:result.model,inputTokens:result.input,outputTokens:result.output},checked.success);

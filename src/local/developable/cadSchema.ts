@@ -30,6 +30,7 @@ const part=z.object({
   material, reverseMaterial:material.optional(),
   opening:z.enum(['turn','zip']).optional(),
   openingEdge:z.number().int().min(1).max(25).optional(),
+  turnGapMm:z.number().min(50).max(350).optional(),
   zipperMm:z.number().min(100).max(900).optional(),
 }).strict();
 

@@ -18,6 +18,7 @@ import { loftDesign } from '../local/developable/loftDesign';
 import { formatLength } from '../local/intakeDimensions';
 import { hasCrossingBoundary } from '../local/offsetBoundaries';
 import { compileCad } from '../local/developable/cadCompile';
+import { cadShapeSchema } from '../local/developable/cadSchema';
 import type { Axis, BriefChecks, Proposal, SavedDesign } from './protocol';
 
 const port = (panel: string, edge: string): Endpoint => ({ panel, edge, copy: 0 });
@@ -263,6 +264,41 @@ export function summarizeCloudDesign(plan: Proposal, units: UnitSystem) {
   const dims = plan.dimensions;
   return formatLength(dims.height, units) + ' high × ' + formatLength(dims.width, units) +
     ' wide × ' + formatLength(dims.depth, units) + ' deep' + (plan.shape.kind === 'surface' ? ' (body)' : '');
+}
+
+/** Resize the authored object in its own coordinate frame. All physical axes
+ * change together. The hardware still has to pass the same draft checks. */
+export function resizeCadDesign(spec:ConfirmedDraftSpec,multiplier:number) {
+  const previous=spec.cloudDesign;
+  if(!previous||!Number.isFinite(multiplier)||multiplier<.5||multiplier>2)
+    throw Error('Enter a size between 50 and 200 percent of the current design.');
+  const resize=(value:number)=>value*multiplier;
+  const proposal=structuredClone(previous.proposal);
+  const program=proposal.shape;
+  if(program.kind!=='cad')throw Error('This resize tool needs an authored CAD design.');
+  for(const part of program.parts){
+    part.size=[resize(part.size[0]),resize(part.size[1])];
+    part.at=[resize(part.at[0]),resize(part.at[1]),resize(part.at[2])];
+    if(part.depth!==undefined)part.depth=resize(part.depth);
+    if(part.turnGapMm!==undefined)part.turnGapMm=resize(part.turnGapMm);
+    if(part.zipperMm!==undefined)part.zipperMm=resize(part.zipperMm);
+  }
+  for(const seam of program.seams){
+    if(seam.turningGapMm!==undefined)seam.turningGapMm=resize(seam.turningGapMm);
+    if(seam.zipperMm!==undefined)seam.zipperMm=resize(seam.zipperMm);
+  }
+  for(const item of program.onlays)item.offset=[resize(item.offset[0]),resize(item.offset[1])];
+  for(const measure of program.measures??[])measure.targetMm=resize(measure.targetMm);
+  if(!cadShapeSchema.safeParse(program).success)
+    throw Error('This size exceeds the supported dimensions of a piece or closure. Try a size closer to the original.');
+  const locks:SavedDesign['locks']={};
+  for(const axis of ['width','height','depth'] as const){
+    proposal.dimensions[axis]=resize(previous.proposal.dimensions[axis]);
+    if(previous.locks[axis]!==undefined)locks[axis]=proposal.dimensions[axis];
+    if(proposal.dimensions[axis]<20||proposal.dimensions[axis]>1800)
+      throw Error('At this scale the finished design exceeds the supported range.');
+  }
+  return buildCloudSpec({...previous,proposal,locks,review:undefined},spec.unitSystem,spec.sourceType,spec);
 }
 
 /** Label, color and fabric edits do not count as new geometry. Canonical

@@ -42,8 +42,10 @@ export function cadAssembly(pattern:UniversalPatternBundle,piece:PatternPiece,un
   let rails:THREE.Vector3[]=[];
   const vector=(point:[number,number,number])=>new THREE.Vector3(...point).multiplyScalar(unit);
   const add=(point:[number,number,number],x:number,y:number)=>{
+    const index=vertices.length/3;
     vertices.push(...point.map(mm=>mm*unit));
     uv.push(x/100,y/100);
+    return index;
   };
 
   if(face){
@@ -59,21 +61,35 @@ export function cadAssembly(pattern:UniversalPatternBundle,piece:PatternPiece,un
     const border=piece.verticesMm;
     rails=[...border,border[0]].map(p=>vector(point(p)));
     const faces=THREE.ShapeUtils.triangulateShape(border.map(p=>new THREE.Vector2(p.x,p.y)),[]);
-    const division=(face.padding || onHost?.padding)?4:1;
+    // Refine the cloth surface at a bounded density. Reuse the vertices on
+    // each shared diagonal so the renderer averages the normals across it.
+    const desired=Math.min(12,Math.ceil(Math.max(piece.widthMm,piece.heightMm)/28));
+    const budget=Math.floor(Math.sqrt(12_000/Math.max(1,faces.length)));
+    const division=(face.padding || onHost?.padding)?Math.max(1,Math.min(budget,desired)):1;
+    const indexed=new Map<string,number>();
+    const vertex=(p:Point)=>{
+      const key=Math.round(p.x*1e6)+','+Math.round(p.y*1e6);
+      const existing=indexed.get(key);
+      if(existing!==undefined)return existing;
+      const index=add(point(p),p.x,p.y);
+      indexed.set(key,index);
+      return index;
+    };
     for(const [i,j,k] of faces) {
       const a=border[i],b=border[j],c=border[k];
-      const start=vertices.length/3;
-      let row=start;
+      const local:number[]=[];
       for(let v=0;v<=division;v++){
         for(let u=0;u<=division-v;u++){
           const weight=u/division,down=v/division;
-          const p=pt(a.x+(b.x-a.x)*weight+(c.x-a.x)*down,a.y+(b.y-a.y)*weight+(c.y-a.y)*down);
-          add(point(p),p.x,p.y);
-          if(v+u<division){
-            const current=row+u,next=current+division-v+1;
-            indices.push(current,current+1,next);
-            if(u+v<division-1)indices.push(current+1,next+1,next);
-          }
+          local.push(vertex(pt(a.x+(b.x-a.x)*weight+(c.x-a.x)*down,a.y+(b.y-a.y)*weight+(c.y-a.y)*down)));
+        }
+      }
+      let row=0;
+      for(let v=0;v<division;v++){
+        for(let u=0;u<division-v;u++){
+          const current=row+u,next=current+division-v+1;
+          indices.push(local[current],local[current+1],local[next]);
+          if(u+v<division-1)indices.push(local[current+1],local[next+1],local[next]);
         }
         row+=division-v+1;
       }

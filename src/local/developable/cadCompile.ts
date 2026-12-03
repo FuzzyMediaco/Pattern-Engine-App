@@ -107,6 +107,7 @@ export function compileCad(program:CadShape,mainColor:string) {
     if(single && (part.opening || part.openingEdge || part.reverseMaterial) || open && (part.opening||part.openingEdge))
       throw Error(part.id+' has an opening or second face incompatible with its construction.');
     if(part.zipperMm!==undefined&&part.opening!=='zip')throw Error(part.id+' specifies a zipper length but has no zipper opening.');
+    if(part.turnGapMm!==undefined&&part.opening!=='turn')throw Error(part.id+' specifies a turning gap without an opening of turn.');
     const face=single?part.id:part.id+'-face';
     const back=part.id+'-back';
     const wall=part.id+'-wall';
@@ -150,7 +151,9 @@ export function compileCad(program:CadShape,mainColor:string) {
       const joined=pillow?match(ref(face,id),ref(back,id)):match(ref(back,id),ref(wall,'far-'+id));
       if(id===bank.id && opening==='turn'){
         if(bank.length<62)throw Error(part.id+' needs a seam at least 62 mm long for a usable turning opening.');
-        joined.turningGapMm=Math.max(50,Math.min(150,bank.length-12,bank.length*.62));
+        const gap=part.turnGapMm??Math.max(50,Math.min(150,bank.length-12,bank.length*.62));
+        if(gap>bank.length-12)throw Error(part.id+' needs room to secure both ends of its '+gap+' mm turning opening.');
+        joined.turningGapMm=gap;
       }
       if(id===bank.id && opening==='zip'){
         if(geometry.edges.find(e=>e.id===id)?.kind!=='line')
