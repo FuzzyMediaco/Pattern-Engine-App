@@ -373,6 +373,30 @@ test('a faced zipper pocket supplies a measured slit, two pocket walls and an ac
   assert.throws(()=>lowerCadProgram(program),/full facing fits inside the host stitch outline/);
 });
 
+test('one overlay cut can repeat at independently measured positions and rotations', () => {
+  const program=base();
+  program.pieces.push({...rectangle('accent',30,16),quantity:3});
+  program.assemblies[0].includeAttached=true;
+  program.features=[{op:'place-layers',id:'details',source:'accent',host:'panel',placements:[
+    {sourceCopy:0,hostCopy:0,location:pt(10,12)},
+    {sourceCopy:1,hostCopy:0,location:pt(90,18),rotation:90},
+    {sourceCopy:2,hostCopy:0,location:pt(53,62),rotation:180},
+  ]}];
+  const {state}=lowerCadProgram(program);
+  const rotated=state.edge(edge('panel','details-pose2Seat1'));
+  assert.equal(rotated.length,30);
+  assert.deepEqual(rotated.at(0),pt(90,18));
+  assert.deepEqual(rotated.at(1),pt(90,48));
+  const pattern=draft(program);
+  assert.deepEqual(exportBlockers(pattern),[]);
+  assert.equal(pattern.constructionGraph!.sizes[0].joins.length,12);
+  assert.equal(kernelAssemblyEvidence(pattern).status,'seam-constrained');
+  const placements=program.features[0];
+  assert.equal(placements.op,'place-layers');
+  placements.placements[2].sourceCopy=1;
+  assert.throws(()=>lowerCadProgram(program),/attach each physical overlay copy/i);
+});
+
 test('a perimeter band can delegate its open rim to a measured drawcord casing', () => {
   const program=base();
   program.finishes=[];
@@ -393,7 +417,15 @@ test('a perimeter band can delegate its open rim to a measured drawcord casing',
   const channel=program.features[1];
   assert.equal(channel.op,'channel');
   channel.insertLengthMm=410;
-  assert.throws(()=>lowerCadProgram(program),/enough stock/);
+  assert.throws(()=>lowerCadProgram(program),/must fit the walked channel/);
+  channel.insert='elastic';
+  channel.insertLengthMm=310;
+  channel.elasticStretch=.2;
+  assert.throws(()=>lowerCadProgram(program),/elastic’s measured stretch/);
+  channel.elasticStretch=.45;
+  const elastic=draft(program);
+  assert.deepEqual(exportBlockers(elastic),[]);
+  assert.ok(elastic.techPack.assemblySteps.some(step=>step.instruction.includes('Overlap the elastic ends by 12 mm')));
   program.features.pop();
   assert.ok(exportBlockers(draft(program)).some(reason=>/unassigned rail/.test(reason)));
 });

@@ -28,6 +28,7 @@ const js = (await build({ entryPoints:['worker/index.ts'], write:false, bundle:t
 test('the gated Worker repairs one failed part, verifies evidence, and returns the same completed job without another charge', async () => {
   const calls = [];
   let transientFailure = false;
+  let askFitQuestion = false;
   const runtime = new Miniflare(convertV4MiniflareOptions({
     modules: true, script: js, compatibilityDate:'2026-11-27',
     bindings: { CAD_KERNEL_TRIAL_ENABLED:'true', EXTERNAL_AI_TRIAL_ENABLED:'true', EXTERNAL_AI_TRIAL_TOKEN:pass, OPENAI_API_KEY:key },
@@ -47,6 +48,8 @@ test('the gated Worker repairs one failed part, verifies evidence, and returns t
         assert.equal(review.compiled.features.registered.measurements[0].actual, 120);
         assert.equal(review.compiled.features.assembly.status,'seam-constrained');
         result = { missing: [], backing:[{id:'requestWidth',handles:['viewWidth']}] };
+      } else if (askFitQuestion) {
+        result={action:'question',strategy:'Check intended fit',calls:[],change:'Should the finished piece fit snugly or have room to slip on?'};
       } else {
         const before = JSON.parse(payload.input[0].content[0].text);
         if (before.diagnostic) {
@@ -94,6 +97,10 @@ test('the gated Worker repairs one failed part, verifies evidence, and returns t
     assert.equal((await send({...request,kernel:interrupted})).status,408);
     assert.equal((await send({...request,kernel:{...interrupted,action:'run'}})).status,408);
     assert.equal(calls.length,4);
+    askFitQuestion = true;
+    const question=await send({...request,kernel:{id:crypto.randomUUID(),action:'run'}});
+    assert.equal(question.status,200);
+    assert.equal((await question.json()).result.kind,'question');
     transientFailure = true;
     for (let i=0;i<4;i++) {
       const fresh = {...request,kernel:{id:crypto.randomUUID(),action:'run'}};

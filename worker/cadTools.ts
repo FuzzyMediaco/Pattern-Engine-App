@@ -34,7 +34,7 @@ export const cadToolCallSchema = z.strictObject({
   arguments: z.string().min(2).max(11_000).describe('One serialized JSON object validated by the selected deterministic CAD tool.'),
 });
 export const cadToolStepSchema = z.strictObject({
-  action: z.enum(['draft', 'inspect', 'verify', 'unsupported']),
+  action: z.enum(['draft', 'inspect', 'verify', 'question', 'unsupported']),
   strategy: z.string().trim().min(1).max(100),
   calls: cadToolCallSchema.array().max(40),
   change: z.string().trim().min(1).max(360),
@@ -90,7 +90,7 @@ export function cadToolInstructions(relevant: string[] = []) {
     planning: schemaDocs.plan,
     drafting: schemaDocs.draft,
     operations: Object.fromEntries(Object.entries(schemaDocs.features).filter(([name]) => relevant.includes(name) ||
-      ['profile','layer','span','perimeter-band','sew-rims','join-edges','finish-edges','apply-layer'].includes(name))),
+      ['profile','layer','span','perimeter-band','sew-rims','join-edges','finish-edges','apply-layer','place-layers'].includes(name))),
     availableOperationTools: operationNames,
   };
 }
@@ -181,7 +181,7 @@ export function inspectToolBatch(program: AuthoringProgram, requests: z.infer<ty
     const cut = state.piece(request.piece, request.copy ?? 0);
     const handles = [...cut.ranges.keys(), ...cut.intervals.keys(), ...cut.marks.keys()];
     const selected=Array.isArray(request.edges)&&request.edges.length?request.edges:handles.slice(0,24);
-    return { piece: request.piece, handles:selected,
+    return { piece: request.piece, originMm:cut.origin, handles:selected,
       lengthsMm:selected.map(edge => ({
         edge, length: state.edge({ piece: request.piece!, copy: request.copy ?? 0, edge }).length,
       })) };

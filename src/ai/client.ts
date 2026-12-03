@@ -105,7 +105,8 @@ export async function sendReview(data: Extract<DesignRequest, {stage: 'review'}>
 // Measurements for an attached part belong to its own construction. Clauses
 // retain that subject across a list ("pocket, 160 mm wide and 110 mm deep").
 function belongsToObject(text:string, start:number, end:number) {
-  const before=text.slice(0,start).split(/[!?;\n]|\.(?=\s|$)/).at(-1) ?? '';
+  const clauses=text.slice(0,start).split(/[!?;\n]|\.(?=\s|$)/);
+  const before=clauses.at(-1) ?? '';
   const after=text.slice(end).split(/[,.!?;\n]/)[0];
   if (/^\s*(?:overall|in total|for the whole (?:object|project))\b/i.test(after)) return true;
   if (/\b(?:overall|entire|whole|total)\s+(?:(?:finished\s+)?[\p{L}-]+\s+){0,3}$/iu.test(before)) return true;
@@ -113,6 +114,15 @@ function belongsToObject(text:string, start:number, end:number) {
   // Its measurement belongs to the part even if its noun is outside the catalog.
   if (/(?:^|[,–—])\s*(?:with|featuring|including|add|attach|insert|sew on|use)\s+(?:[\p{L}\d'-]+\s+){1,12}$/iu.test(before))
     return false;
+  // A new statement with a different named subject can specify an arbitrary
+  // part. Leave that dimension in the brief for the CAD author to scope.
+  const subject=/^\s*(?:the\s+|its\s+)?([\p{L}-]+(?:\s+[\p{L}-]+){0,7}?)\s+(?:is|are|measures?|should\s+(?:be|measure))\s*$/iu.exec(before);
+  const noun=subject?.[1].match(/[\p{L}-]+$/u)?.[0].toLowerCase();
+  if (clauses.length>1 && noun && !/^(?:it|this|that|they|these|height|width|depth|object|project)$/i.test(noun) &&
+    !clauses[0].toLowerCase().match(/[\p{L}-]+/gu)?.includes(noun)) return false;
+  // A measurement can modify the next named part in a list.
+  const following=after.match(/^\s+([\p{L}-]+)\b/iu)?.[1];
+  if (clauses.length>1 && /,\s*$/.test(before) && following && !/^(?:and|or|with|by|x|overall|in)$/i.test(following)) return false;
   const part='(?:patch pocket|pocket|sleeve|strap|handle|arm|leg|limb|fin|tail|wing|eye|collar|cuff|gusset|waistband|zipper|flap|hem|armhole)s?';
   if (new RegExp('^\\s*(?:[-–]\\s*)?(?:(?:of|on)\\s+(?:(?:the|its|each|a)\\s+)?)?(?:finished\\s+)?'+part+'\\b','i').test(after)) return false;
   const subjects=new RegExp('\\b('+part+'|overall|entire|whole|body|mantle|cover|organizer|bag|dress|jacket|toy|octopus|object|project)\\b','gi');

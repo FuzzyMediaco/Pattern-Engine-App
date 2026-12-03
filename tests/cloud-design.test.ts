@@ -43,6 +43,10 @@ test('explicit units establish exact locks and feedback retains them', () => {
   assert.deepEqual(readLocks('Make the arms 80 mm wide and keep it 12 inches tall overall.'),{height:304.8});
   assert.deepEqual(readLocks('Make a sprite 24 cm tall with a detachable cap. Body cream cotton, 12 cm tall. Use sew-on hook-and-loop tape 2 cm wide.'),{height:240});
   assert.deepEqual(readLocks('Make a 220 mm wide case. Add hook-and-loop tape 16 mm wide and 4 mm deep.'),{width:220});
+  assert.deepEqual(readLocks('Make adult-size costume wings. Elastic shoulder loops are 1 in wide and 16 in long.'),{});
+  assert.deepEqual(readLocks('Make a 240 mm wide abstract wall hanging. The suspension web is 25 mm wide.'),{width:240});
+  assert.deepEqual(readLocks('Make a 7 in high shaped cap. Underside shows a fluted insert, 1 in wide pleats, and an open rim.'),{height:177.8});
+  assert.deepEqual(readLocks('Make an abstract wall hanging. The hanging should measure 400 mm wide.'),{width:400});
   assert.deepEqual(readLocks('Make a cover about 14 inches wide and 9–12 inches tall.'),{});
   assert.deepEqual(readLocks('Make it 220 mm wide. Actually, use 250 mm wide overall.'),{width:250});
   assert.deepEqual(readLocks('Make the arms longer',make(surface,304.8)),{height:304.8});

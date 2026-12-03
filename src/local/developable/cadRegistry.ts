@@ -272,13 +272,17 @@ const skirtPanel = define('skirt-panel', () => [], command => [command.output], 
 
 function placeOverlay(
   state: CadState, id: string, sourceId: string, hostId: string,
-  sourceCopy: number, hostCopy: number, offset: Point, openingEdge?: string,
+  sourceCopy: number, hostCopy: number, offset: Point, openingEdge?: string, rotation=0,
 ) {
   const source = state.piece(sourceId, sourceCopy), host = state.piece(hostId, hostCopy);
   if (sourceId === hostId || source.definition.foldEdge || host.definition.foldEdge ||
       Boolean(source.definition.mirror && sourceCopy%2) !== Boolean(host.definition.mirror && hostCopy%2))
     throw new CadConstraint('overlay-placement','Place the overlay on a different, full-size host with matching handedness.');
-  const move = (p:Point) => pt(p.x - source.origin.x + offset.x, p.y - source.origin.y + offset.y);
+  const angle=rotation*Math.PI/180, c=Math.cos(angle), s=Math.sin(angle);
+  const move=(p:Point)=>{
+    const x=p.x-source.origin.x,y=p.y-source.origin.y;
+    return pt(offset.x+c*x-s*y,offset.y+s*x+c*y);
+  };
   const border = source.points.map(move);
   if (!containsPlacement(host.points, [...border,border[0]], .05))
     throw new CadConstraint(openingEdge ? 'pocket-containment' : 'overlay-containment','The overlay stitch outline has to fit entirely inside the host fabric.',{piece:hostId});
@@ -334,6 +338,21 @@ const applyLayer = define('apply-layer',command=>[command.source,command.host],(
     instruction:'Transfer the placement lines, turn in the overlay allowances and secure each cut to its matching host. Complete this before encasing the host seams.'};
 });
 
+const placeLayers = define('place-layers',command=>[command.source,command.host],()=>[],(state,command)=>{
+  if (new Set(command.placements.map(row=>row.sourceCopy)).size!==command.placements.length)
+    throw new CadConstraint('overlay-copy','Attach each physical overlay copy at exactly one location.');
+  const marks:string[]=[], automaticJoints:CadJoint[]=[];
+  for (const [i,row] of command.placements.entries()) {
+    const placement=placeOverlay(state,command.id.slice(0,33)+'-pose'+(i+1),command.source,command.host,
+      row.sourceCopy,row.hostCopy,state.point(row.location),undefined,row.rotation);
+    marks.push(...placement.marks);
+    automaticJoints.push(...placement.automaticJoints);
+  }
+  return {pieces:[command.source,command.host],marks,automaticJoints,stage:'flat-prep',
+    edges:automaticJoints.flatMap(joint=>[joint.a,joint.b]),
+    instruction:'Keep the host flat. Transfer each labelled placement outline and sew its matching overlay copy in the marked orientation.'};
+});
+
 const zipWindow = define('zip-window',command=>[command.host.piece],command=>
   [command.facing,...(command.pocket?[command.pocket.back]:[])],(state,command)=>{
   const host=state.piece(command.host.piece,command.host.copy);
@@ -351,8 +370,14 @@ const zipWindow = define('zip-window',command=>[command.host.piece],command=>
   const project=(point:Point)=>pt(center.x+(point.x-length/2)*Math.cos(angle)-(point.y-height/2)*Math.sin(angle),
     center.y+(point.x-length/2)*Math.sin(angle)+(point.y-height/2)*Math.cos(angle));
   const faceCorners=[pt(-margin,-margin),pt(length+margin,-margin),pt(length+margin,height+depth),pt(-margin,height+depth)];
-  if (!containsPlacement(host.points,[...faceCorners,faceCorners[0]].map(project),.05))
-    throw new CadConstraint('window-clearance','Move the opening or change its dimensions so the full facing fits inside the host stitch outline.',{piece:command.host.piece});
+  const footprint=[...faceCorners,faceCorners[0]].map(project);
+  if (!containsPlacement(host.points,footprint,.05)) {
+    const projected=footprint.map(point=>`${point.x.toFixed(1)}, ${point.y.toFixed(1)}`).slice(0,4);
+    throw new CadConstraint('window-clearance','Move the opening or change its dimensions so the full facing fits inside the host stitch outline.',{
+      piece:command.host.piece,repair:[`inspect the host boundary against the four facing corners in mm (${projected.join(' / ')})`,
+        'move the hardware inward or choose a measured seam zipper if the reference allows it'],
+    });
+  }
   const contour=buildForm({kind:'panel',width,height:fullHeight,corner:0}).geometry;
   state.addCut(command.facing,contour);
   const windowRails=[
@@ -529,8 +554,14 @@ const channel=define('channel',command=>[command.edge.piece],()=>[],(state,comma
   const insertWidth=positive(state.mm(command.insertWidthMm),'Insert width',.5,depth-4);
   const length=positive(state.mm(command.insertLengthMm),'Insert stock length',25,9000);
   if (run.length < Math.max(32,4*insertWidth) || command.insert==='drawcord' && length<run.length+40 ||
-    command.insert==='wire' && length<run.length)
-    throw new CadConstraint('channel-fit','The insert needs enough stock for the walked channel and the closing or threading allowance.',{actual:length,expected:run.length});
+    command.insert==='wire' && length>run.length-10)
+    throw new CadConstraint('channel-fit','The insert must fit the walked channel with room for threading or securing its ends.',{actual:length,expected:run.length});
+  const elasticLength=length-12;
+  if (command.insert==='elastic' && (command.elasticStretch===undefined || elasticLength>run.length ||
+    elasticLength*(1+command.elasticStretch)<run.length))
+    throw new CadConstraint('elastic-fit','Supply the elastic’s measured stretch and enough length to reach the full rim after a 12 mm splice.',{
+      actual:elasticLength*(1+(command.elasticStretch??0)),expected:run.length,
+    });
   const {piece,copy}=command.edge;
   const seam=command.id.slice(0,37)+'-channel';
   const placement:[Point,Point]=[run.position(0,depth),run.position(run.length,depth)];
@@ -550,7 +581,9 @@ const channel=define('channel',command=>[command.edge.piece],()=>[],(state,comma
     instruction:'Turn in the 5 mm raw edge and fold the casing on the registered rim. '+
       (command.insert==='drawcord'
         ? 'Before folding the casing, reinforce and sew around both marks, then slash the slots through the outer layer only. Stitch the inner channel line and feed the drawcord through the slots.'
-        : 'Stitch the marked inner channel line, leaving a short gap to protect and feed the insert. Secure its ends and close the gap.')};
+        : 'Stitch the marked inner channel line, leaving a short opening to feed the insert. '+
+          (command.insert==='elastic'?'Overlap the elastic ends by 12 mm and stitch the splice. ':'Secure the wire ends with clearance at both ends of the casing. ')+
+          'Close the threading gap.')};
 });
 
 const pleatedJoin=define('pleated-join',command=>[command.source.piece,command.target.piece],()=>[],(state,command)=>{
@@ -675,7 +708,8 @@ const fastener = define('fastener', command => [command.a.piece, command.b.piece
 
 export const cadRegistry = {
   profile, transform, layer, span, strip, tube, 'perimeter-band':perimeterBand, 'sew-rims':sewRims, 'join-edges':joinEdges,
-  'finish-edges':finishEdges, 'skirt-panel':skirtPanel, 'patch-pocket':patchPocket, 'apply-layer':applyLayer, 'zip-window':zipWindow,
+  'finish-edges':finishEdges, 'skirt-panel':skirtPanel, 'patch-pocket':patchPocket, 'apply-layer':applyLayer,
+  'place-layers':placeLayers, 'zip-window':zipWindow,
   sleeve, bodice: bodiceBlock, loft, dart, fold, channel, 'pleated-join':pleatedJoin, 'miter-hem':miterHem, placement, fastener,
 };
 

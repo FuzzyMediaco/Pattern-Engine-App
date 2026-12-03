@@ -138,6 +138,11 @@ export const cadOperations = {
     ...operation, op: z.literal('apply-layer'), source:cadId,host:cadId,location:pointExpressionSchema,
     copies:z.enum(['pair','all']),sourceCopy:physicalCopy.optional(),hostCopy:physicalCopy.optional(),
   }),
+  'place-layers': z.strictObject({
+    ...operation, op:z.literal('place-layers'), source:cadId,host:cadId,
+    placements:z.strictObject({sourceCopy:physicalCopy,hostCopy:physicalCopy,location:pointExpressionSchema,
+      rotation:z.number().min(-180).max(180).optional()}).array().min(1).max(16),
+  }),
   'zip-window': z.strictObject({
     ...operation, op:z.literal('zip-window'), host:instance, facing:cutSchema,
     center:pointExpressionSchema, angleDegrees:z.number().min(-180).max(180).optional(),
@@ -175,6 +180,7 @@ export const cadOperations = {
   'channel': z.strictObject({
     ...operation, op:z.literal('channel'), edge:edgeHandleSchema, depthMm:scalarSchema,
     insert:z.enum(['drawcord','elastic','wire']), insertWidthMm:scalarSchema, insertLengthMm:scalarSchema,
+    elasticStretch:z.number().min(.05).max(5).optional(),
   }),
   'pleated-join': z.strictObject({
     ...operation, op:z.literal('pleated-join'), source:edgeHandleSchema, target:edgeHandleSchema,
@@ -198,7 +204,7 @@ export const cadOperations = {
 export const cadOperationSchema = z.discriminatedUnion('op', [
   cadOperations.profile, cadOperations.transform, cadOperations.layer, cadOperations.span, cadOperations.strip,
   cadOperations.tube, cadOperations['perimeter-band'], cadOperations['sew-rims'], cadOperations['join-edges'], cadOperations['finish-edges'],
-  cadOperations['skirt-panel'], cadOperations['patch-pocket'], cadOperations['apply-layer'], cadOperations['zip-window'],
+  cadOperations['skirt-panel'], cadOperations['patch-pocket'], cadOperations['apply-layer'], cadOperations['place-layers'], cadOperations['zip-window'],
   cadOperations.sleeve, cadOperations.bodice, cadOperations.loft, cadOperations.dart,
   cadOperations['miter-hem'], cadOperations.fold, cadOperations.channel, cadOperations['pleated-join'], cadOperations.placement, cadOperations.fastener,
 ]);
