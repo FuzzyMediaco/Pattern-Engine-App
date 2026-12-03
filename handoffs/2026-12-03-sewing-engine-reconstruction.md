@@ -2,6 +2,8 @@
 
 December 3, 2026. Repository `FuzzyMediaco/Pattern-Engine-App`, base `7d87bed0e5a30fc9da2ad16bc00c7dfb088bf366`, candidate branch `codex/sewing-engine-reconstruction`. The implementation is `6efebb9f724ef4067b93b184b3f006ddd4111ebd`. This handoff and its evidence are tracked on the candidate branch. The previous full deployment is preserved while the candidate is reviewed.
 
+[Draft PR #10](https://github.com/FuzzyMediaco/Pattern-Engine-App/pull/10) · [GitHub quality run for the implementation](https://github.com/FuzzyMediaco/Pattern-Engine-App/actions/runs/47029887503)
+
 ## Owner direction
 
 Replace the construction that produced a strip-based brown bomber and over a hundred printed sheets. Prioritize conventional sewable parts, exact shared geometry, useful instructions, compact prints and a recognizable assembly. Trace and improve actual AI intake, revision and repair. Keep the mauve Pattern Engine studio welcoming on mobile. Preserve existing account and saved-project behavior and apply the previously chosen spending and photo-consent boundaries. Publish to the existing Cloudflare domain only after the quality gates pass.
@@ -25,6 +27,8 @@ The earlier 207-test suite was the baseline. The candidate passed 214 tests and 
 Live OpenAI sessions exercised 54 distinct synthetic briefs with a separately recorded QA budget. Thirty-seven produced direct SVGs. Seven additional CAD plans passed the browser print lab. The brown bomber, turtle and reference octopus were also exercised through the signed-in browser path with real OpenAI visual review and a local account fixture. Workers AI ran small real 8B and 70B intake probes. Both missed expected turtle appendages in these probes. The 70B model also returned a conventional bomber that passed the deterministic checks. With its intended workspace supplied, Anthropic produced an octopus with a measured revision, a photo-driven octopus and a baby turtle. Its first attempt failed to carry the offered fitting sample into the next turn. The context repair attached the choice to the original brief and a real Anthropic retest then produced the 11-template lined bomber. External provider receipts total approximately $2.83 for the OpenAI and Anthropic QA work, using the application’s token price estimates. The fee ledger for production was untouched.
 
 See the evidence directory for confidence limits, failed cases, PDFs, screenshots, exact outline measurements and model receipts. [Evidence and controls](../docs/qa/reconstruction/) · [Physical sewing protocol](../docs/qa/reconstruction/README.md#physical-sewing-protocol)
+
+The production dependency audit reported 29 high-severity package entries and one moderate entry. Those entries trace to inherited `lodash.set` and `lodash.unset` advisories in the pinned FreeSewing graph. Both package manifests match main. Review reachable inputs and choose a compatible patched dependency path before broadening release. The audit's suggested older FreeSewing major requires a CAD compatibility review.
 
 ## Release status
 
