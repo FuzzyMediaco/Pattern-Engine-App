@@ -18,7 +18,7 @@ export function verifyPlanDraft(design:SavedDesign,units:Context['units']) {
   const graph=new GraphBuilder(bundle.pieces,bundle.techPack.assemblySteps,spec,bundle.baseSize);
   declare(graph);
   if (graph.data.blockers.length) throw Error(graph.data.blockers[0]);
-  if(spec.componentDesign?.cad){
+  if(spec.componentDesign?.cad || spec.componentDesign?.kernel){
     registerConstruction(bundle,graph);
     if(graph.data.blockers.length)throw Error(graph.data.blockers[0]);
     const certified=finalizeCertification(bundle);

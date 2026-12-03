@@ -2,6 +2,8 @@ import {z} from 'zod';
 import type {Context,Proposal} from '../src/ai/protocol';
 import {sewingEvidence} from '../src/ai/sewingEvidence';
 import {measureRef} from '../src/local/graphBuilder';
+import {inspectCadProgram, lowerCadProgram} from '../src/local/developable/cadKernel';
+import {kernelAssemblyEvidence} from '../src/utils/cadKernelAssembly';
 import type {UniversalPatternBundle} from '../src/types/pattern';
 
 export const cadReviewSchema=z.object({
@@ -10,6 +12,12 @@ export const cadReviewSchema=z.object({
     evidence:z.string().trim().min(1).max(240),
   }).strict()).max(5),
 }).strict();
+export const kernelReviewSchema = cadReviewSchema.extend({
+  backing:z.array(z.strictObject({
+    id:z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,47}$/),
+    handles:z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,47}$/).array().min(1).max(10),
+  })).max(16),
+});
 
 /** Review the actual cut and stitch graph, separate from the design model's
  * prose. The model sees no tools, credentials, or machine paths. */
@@ -23,14 +31,24 @@ export function cadReviewPrompt(context:Context,proposal:Proposal,draft:Universa
     ...(draftSpec?.componentDesign?.cad?.faces??[]),
     ...(draftSpec?.componentDesign?.cad?.walls??[]),
   ].map(item=>[item.piece,item.color??proposal.color]));
+  const kernel = proposal.shape.kind === 'cad-kernel' ? lowerCadProgram(proposal.shape) : undefined;
+  const registered = kernel && inspectCadProgram(kernel, graph, pieces);
   const features={
     envelopeMm:draftSpec?.scaleMm,
+    assembly: kernel && kernelAssemblyEvidence(draft),
+    registered: registered && {
+      physicalFeatures: registered.features.map(({id,operation,pieces,edges,marks,details,lengthMm,takeUpMm,hardware}) =>
+        ({id,operation,pieces,edges,marks,details,lengthMm,takeUpMm,hardware})),
+      measurements: registered.measurements, missingEvidence: registered.gaps,
+      jointRelations: kernel?.joints.map(({id,a,b,kind,zipper,openingMm})=>({id,a,b,kind,zipper,openingMm})),
+      requests: kernel?.program.evidence, finishes:kernel?.finishes,
+    },
     parts:shape?.parts.map(({id,method,depth,opening})=>({id,method,depth,opening})),
     branches:shape?.branches,onlays:shape?.onlays,
     fabric:draftSpec?.fabricType,
     finishes:draftSpec?.componentDesign?.finishes,
-    measuredStitchLengths:graph?.measures.filter(measure=>!measure.span).map(measure=>({label:measure.label,
-      mm:measure.terms.reduce((sum,{ref,factor})=>sum+(factor??1)*measureRef(ref,byPiece.get(ref.piece)!),0)})),
+    measuredStitchLengths:graph?.measures.filter(measure=>!measure.span&&!measure.cutSpan).map(measure=>({label:measure.label,
+      mm:measure.terms.reduce((sum,{ref,factor})=>sum+(factor??1)*measureRef(ref,byPiece.get(ref.piece)!),0) - (measure.takeUpMm ?? 0)})),
     pieces:pieces.map(piece=>({id:piece.pieceKey,name:piece.name,widthMm:piece.widthMm,heightMm:piece.heightMm,
       cuts:piece.cutQty,material:piece.fabricZone,swatch:swatches.get(piece.pieceKey),fold:piece.cutOnFold,
       stitchOutlineMm:piece.pathD.length<=600?piece.pathD:undefined})),
@@ -49,6 +67,6 @@ export function cadReviewPrompt(context:Context,proposal:Proposal,draft:Universa
       'A seam with zipperMm installs the closure instead of sewing the opening shut. Onlay offsets locate the printed attachment marks on the named host; the associated cut and access opening are in the evidence.',
       'Do not invent unrequested criteria, reject equally sound construction alternatives, or penalize a detail the maker allowed you to choose. Treat flat widths as flat widths, never as garment circumference. Leave resemblance to the visual review. Return an empty missing list if the physical evidence supports every explicit essential requirement.',
     ].join(' '),
-    text:JSON.stringify({request:context.request,prior:context.prior?.proposal,history:context.history,locks:context.locks,features}),
+    text:JSON.stringify({request:context.request,prior:kernel ? context.prior?.proposal.name : context.prior?.proposal,history:context.history,locks:context.locks,features}),
   };
 }

@@ -13,6 +13,7 @@ export interface CloudStatus {
   trialAvailable: boolean;
   transcriptionAvailable?:boolean;
   legacyCloudflare?: boolean;
+  kernelTrial?: boolean;
 }
 export const unavailableCloudStatus: CloudStatus = {providers: [], pausedProviders: [], trialAvailable: false};
 
@@ -28,18 +29,19 @@ export async function cloudStatus(signal: AbortSignal, trialPass?: string): Prom
   const providers = data.providers === undefined ? (data.enabled === true ? ['cloudflare' as const] : []) :
     designProviderSchema.array().parse(data.providers);
   const pausedProviders = designProviderSchema.exclude(['cloudflare']).array().parse(data.pausedProviders ?? []);
-  return {providers, pausedProviders, transcriptionAvailable:data.transcriptionAvailable===true, trialAvailable: data.trialAvailable === true, legacyCloudflare: data.providers === undefined && data.enabled === true};
+  return {providers, pausedProviders, kernelTrial:data.kernelTrial===true, transcriptionAvailable:data.transcriptionAvailable===true, trialAvailable: data.trialAvailable === true, legacyCloudflare: data.providers === undefined && data.enabled === true};
 }
 
 export interface DesignConnection {
   trialPass?: string;
   legacyCloudflare?: boolean;
+  kernelTrial?: boolean;
 }
 
 async function send(data: DesignRequest, signal: AbortSignal, connection: DesignConnection) {
   if (!canUseCloud()) throw Error('Online design needs the hosted studio.');
   const headers: Record<string, string> = {'Content-Type': 'application/json'};
-  if (data.provider && data.provider !== 'cloudflare' && connection.trialPass) headers.Authorization = 'Bearer ' + connection.trialPass;
+  if (data.provider && (data.provider !== 'cloudflare' || data.stage === 'plan' && data.kernel) && connection.trialPass) headers.Authorization = 'Bearer ' + connection.trialPass;
   let body = data;
   if (data.provider === 'cloudflare' && connection.legacyCloudflare) {
     const prior = data.context.prior;
@@ -67,8 +69,29 @@ export async function transcribeVoiceClip(clip:ArrayBuffer,signal:AbortSignal,co
   return data.text as string;
 }
 
+let resumablePlan: { id: string; fingerprint: string } | undefined;
+
 export async function sendPlan(data: Extract<DesignRequest, {stage: 'plan'}>, signal: AbortSignal, connection: DesignConnection = {}) {
-  return planReplySchema.parse(await send(data, signal, connection));
+  const trial = connection.kernelTrial && !connection.legacyCloudflare &&
+    (new URLSearchParams(window.location.search).get('cad') === 'kernel' || data.context.prior?.proposal.shape.kind === 'cad-kernel');
+  if (!trial) return planReplySchema.parse(await send(data, signal, connection));
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(data)));
+  const fingerprint = Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
+  const id = resumablePlan?.fingerprint === fingerprint ? resumablePlan.id : crypto.randomUUID();
+  resumablePlan = { id, fingerprint };
+  const cancel = () => {
+    if (resumablePlan?.id === id) resumablePlan = undefined;
+    void send({ ...data, kernel: { id, action: 'cancel' } }, AbortSignal.timeout(6000), connection).catch(() => {});
+  };
+  signal.throwIfAborted();
+  signal.addEventListener('abort', cancel, { once: true });
+  try {
+    const reply = planReplySchema.parse(await send({ ...data, kernel: { id, action: 'run' } }, signal, connection));
+    if (resumablePlan?.id === id) resumablePlan = undefined;
+    return reply;
+  } finally {
+    signal.removeEventListener('abort', cancel);
+  }
 }
 
 export async function askSewingStep(data:Extract<DesignRequest,{stage:'guide'}>,signal:AbortSignal,connection:DesignConnection) {

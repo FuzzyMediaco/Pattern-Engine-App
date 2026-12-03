@@ -1,3 +1,4 @@
+import { cutForSurface } from '../constructionGraph';
 import type { AssemblyStep, ConfirmedDraftSpec, PatternPiece, UniversalPatternBundle } from '../../types/pattern';
 import {suggestUndersideColor} from '../contrastFabric';
 import { blocks } from '../../ai/garmentPlan';
@@ -13,6 +14,7 @@ import { embroideryOnLoft } from './embroidery';
 import { type Point, geometryPath, pt, sampleGeometry, translateGeometry } from './geometry';
 import { applyBomberMaterials, bomberNotions, bomberPreparation, declareBomber } from './bomberDetails';
 import { cadOnlayTitle, declareCadOnlays } from './cadOnlays';
+import { applyKernelCut, declareKernel, inspectCadProgram, kernelInstructions, kernelNotions, lowerCadProgram } from './cadKernel';
 
 function bounds(points: Point[]) {
   return {
@@ -256,7 +258,9 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
 }
 
 export function draftComponents(input: ConfirmedDraftSpec) {
-  const design = getDesign(input);
+  const saved = getDesign(input);
+  const kernel = saved.kernel && lowerCadProgram(saved.kernel);
+  const design = kernel ? kernel.design : saved;
   const spec = { ...input, baseSize: input.baseSize || 'Custom', componentDesign: design };
   if (!spec.objectName.trim()) throw new Error('Name this project before drafting.');
   if (!Number.isFinite(spec.seamAllowanceMm) || spec.seamAllowanceMm < 0 || spec.seamAllowanceMm > 35)
@@ -270,6 +274,7 @@ export function draftComponents(input: ConfirmedDraftSpec) {
   }));
   const fabric = spec.fabricType || 'Medium-weight woven fabric';
   const pieces = [...surfaces.values()].map((surface) => surface.piece);
+  if (kernel) for (const piece of pieces) applyKernelCut(kernel, piece);
   if (design.bomber) applyBomberMaterials(pieces,design.bomber);
   const undersideColor=design.undersideColor ?? (spec.intent?.kind==='plush-shell' && pieces.some(p=>p.fabricZone==='Contrast')
     ? suggestUndersideColor(spec.primaryColor) : undefined);
@@ -277,7 +282,7 @@ export function draftComponents(input: ConfirmedDraftSpec) {
     for(const piece of pieces) if(piece.fabricZone==='Contrast')
       piece.materialSpec=fabric+' · underside fabric '+undersideColor;
   }
-  const steps = instructions(design, surfaces, spec.seamAllowanceMm,spec);
+  const steps = kernel ? kernelInstructions(kernel, spec.seamAllowanceMm, pieces) : instructions(design, surfaces, spec.seamAllowanceMm,spec);
   const garment=spec.cloudDesign?.proposal.shape;
   const body=garment?.kind==='garment'?(spec.cloudDesign?.garmentMeasurements??blocks[garment.block]):undefined;
   const stuffed = design.fill === 'loose-fiber' || design.panels.some(p => p.form.kind === 'gore');
@@ -291,6 +296,7 @@ export function draftComponents(input: ConfirmedDraftSpec) {
     techPack: {
       fabricSummary: fabric, estimatedYardage: '', materials: [],
       notions: [
+        ...(kernel ? kernelNotions(kernel) : []),
         ...design.joins.filter(j=>j.zipperMm).map(j=>({item:design.cad?'Closed-end zipper':j.zipperStyle==='separating'?'Separating front zipper':'Invisible zipper',
           spec:'Usable teeth: '+(design.cad?Number(j.zipperMm!.toFixed(1)):j.zipperMm)+' mm',quantity:'1'})),
         ...(design.bomber ? bomberNotions(design.bomber) : garment?.kind==='garment' && garment.style==='bomber' && body ? [
@@ -308,11 +314,17 @@ export function draftComponents(input: ConfirmedDraftSpec) {
         ...(stuffed ? [{ item: 'Stuffing', spec: 'Washable fiber filling', quantity: 'Enough to fill without straining the seams' }] : []),
       ],
       cuttingInstructions: ['Print at actual size and measure both calibration marks.',
-        ...pieces.map((p) => `${p.name} (${p.pieceKey}): cut ${p.cutQty}${p.mirror ? ' in mirrored pairs' : ''} from ${p.materialGroup ?? p.fabricZone.toLowerCase()} fabric.`)],
+        ...pieces.map((p) => `${p.name} (${p.pieceKey}): cut ${p.cutQty}${p.cutOnFold ? ' on the fold' : p.mirror ? ' in mirrored pairs' : ''} from ${p.materialGroup ?? p.fabricZone.toLowerCase()} fabric.`)],
       cuttingLayoutSvg: '', assemblySteps: steps,
     },
   };
   const declare = (g: GraphBuilder) => {
+    if (kernel) {
+      declareKernel(kernel, g);
+      const evidence = inspectCadProgram(kernel, g.data, pieces, piece => cutForSurface(piece, g.data));
+      for (const gap of evidence.gaps) g.block(gap.label + ' is missing physical evidence for ' + gap.missing.join(', ') + '.');
+      return;
+    }
     for (const item of design.cad?.separate??[])g.separateItem(item);
     for (const measure of design.cad?.measures??[])g.dimension(measure.label,measure.targetMm,
       measure.edges.map(name=>{

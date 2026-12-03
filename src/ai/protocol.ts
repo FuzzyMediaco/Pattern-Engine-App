@@ -4,7 +4,7 @@ import {sewingEvidenceSchema} from './sewingEvidence';
 import { garmentMeasurementsSchema, garmentPlanSchema } from './garmentPlan';
 import { catalogPlanSchema } from './catalogPlan';
 import { bagPlanSchema } from './bagPlan';
-import { cadShapeSchema } from '../local/developable/cadSchema';
+import { cadShapeSchema, cadProgramSchema } from '../local/developable/cadSchema';
 
 const short = z.string().trim().min(1).max(80);
 const detail = z.string().trim().min(1).max(600);
@@ -45,7 +45,7 @@ export const designShapeSchema = z.discriminatedUnion('kind', [
       color:z.string().regex(/^#[0-9a-fA-F]{6}$/).optional()}).strict().optional(),
     base: z.enum(['open', 'filled']), reinforce: z.boolean(), gap: z.number().min(55).max(200),
   }).strict(),
-  garmentPlanSchema, catalogPlanSchema, bagPlanSchema, cadShapeSchema,
+  garmentPlanSchema, catalogPlanSchema, bagPlanSchema, cadShapeSchema, cadProgramSchema,
 ]);
 export const proposalSchema = z.object({
   version: z.literal(1), name: short, material, color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
@@ -97,6 +97,7 @@ export const designRequestSchema = z.discriminatedUnion('stage', [
   }).strict(),
   z.object({
     stage: z.literal('plan'), provider: designProviderSchema.optional(), context: designContext, photoConsent: z.boolean(), photos: z.array(image).max(3),
+    kernel: z.object({ id: z.uuid(), action: z.enum(['run', 'cancel']) }).strict().optional(),
   }).strict(),
   z.object({
     stage: z.literal('review'), provider: designProviderSchema.optional(), ticket: z.uuid(), context: designContext, proposal: proposalSchema,
@@ -112,6 +113,7 @@ export type ProviderUsage = { model: string; inputTokens?: number; outputTokens?
 export const planReplySchema = z.object({
   stage: z.literal('plan'), result: planResponseSchema, model: short,
   ticket: z.uuid().optional(),
+  checkpoint: z.uuid().optional(),
 }).strict();
 export const guideReplySchema=z.object({stage:z.literal('guide'),result:stepAnswerSchema,model:short}).strict();
 export const reviewReplySchema = z.object({
@@ -150,6 +152,7 @@ export const intakeDecisionSchema = z.object({
 
 const plan = planResponseSchema.options[0];
 const selectedPlan = {
+  'cad-kernel':plan.extend({proposal:proposalSchema.extend({shape:cadProgramSchema})}),
   cad:plan.extend({proposal:proposalSchema.extend({shape:cadShapeSchema})}),
   garment:plan.extend({proposal:proposalSchema.extend({shape:garmentPlanSchema})}),
   catalog:plan.extend({proposal:proposalSchema.extend({shape:catalogPlanSchema})}),

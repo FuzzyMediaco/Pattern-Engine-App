@@ -18,7 +18,7 @@ import {buildStandaloneSvg} from '../src/utils/patternExporter';
 
 const {values}=parseArgs({options:{
   provider:{type:'string'}, out:{type:'string'}, references:{type:'string'},
-  ids:{type:'string'},
+  ids:{type:'string'}, kernel:{type:'boolean'},
   from:{type:'string',default:'1'}, to:{type:'string',default:'60'},
   concurrency:{type:'string',default:'1'}, 'max-usd':{type:'string'},
 }});
@@ -58,6 +58,7 @@ const runtime=new Miniflare(convertV4MiniflareOptions({
     platform:'browser',external:['cloudflare:workers'],target:'es2022',logLevel:'silent'})).outputFiles[0].text,
   compatibilityDate:'2026-11-27',
   bindings:{EXTERNAL_AI_TRIAL_ENABLED:'true',EXTERNAL_AI_TRIAL_TOKEN:pass,
+    ...(values.kernel&&{CAD_KERNEL_TRIAL_ENABLED:'true'}),
     ...(openai?{OPENAI_API_KEY:key}:{ANTHROPIC_API_KEY:key,...(workspace&&{ANTHROPIC_WORKSPACE_ID:workspace})})},
   durableObjects:{AI_BUDGET:{className:'InferenceBudget',useSQLite:true}},
   outboundService:async request=>{
@@ -107,7 +108,8 @@ async function turn(context:Context,images:VisionImage[],file:string){
   const start=performance.now();
   const response=await runtime.dispatchFetch(endpoint,{method:'POST',
     headers:{origin:'http://localhost',authorization:'Bearer '+pass,'content-type':'application/json'},
-    body:JSON.stringify({stage:'plan',provider,context,photos:images,photoConsent:images.length>0})});
+    body:JSON.stringify({stage:'plan',provider,context,photos:images,photoConsent:images.length>0,
+      ...(values.kernel&&{kernel:{id:crypto.randomUUID(),action:'run'}})})});
   const raw=await response.json();
   const parsed=planReplySchema.safeParse(raw);
   const result=parsed.data?.result;

@@ -34,6 +34,7 @@ export interface SetInBlock {
   halfShoulder: number;
   neckWidth: number;
   neckDrop: number;
+  backNeckDrop?: number;
   shoulderDrop: number;
   underarm: number;
   quarterChest: number;
@@ -44,7 +45,7 @@ export interface SetInBlock {
 export function bodice(block: SetInBlock) {
   const {halfShoulder, neckWidth, neckDrop, shoulderDrop, underarm, quarterChest, quarterHem, shellLength} = block;
   const frontCenter = pt(0, neckDrop);
-  const backCenter = pt(0, Math.round(neckDrop * .24));
+  const backCenter = pt(0, block.backNeckDrop ?? Math.round(neckDrop * .24));
   const neckShoulder = pt(neckWidth, 0), shoulder = pt(halfShoulder, shoulderDrop);
   const armpit = pt(quarterChest, underarm), sideHem = pt(quarterHem, shellLength);
   const centerHem = pt(0, shellLength);

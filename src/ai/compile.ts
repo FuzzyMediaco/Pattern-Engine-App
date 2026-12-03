@@ -19,6 +19,7 @@ import { formatLength } from '../local/intakeDimensions';
 import { hasCrossingBoundary } from '../local/offsetBoundaries';
 import { compileCad } from '../local/developable/cadCompile';
 import { cadShapeSchema } from '../local/developable/cadSchema';
+import { lowerCadProgram } from '../local/developable/cadKernel';
 import type { Axis, BriefChecks, Proposal, SavedDesign } from './protocol';
 
 const port = (panel: string, edge: string): Endpoint => ({ panel, edge, copy: 0 });
@@ -202,6 +203,21 @@ export function buildCloudSpec(design: SavedDesign, units: UnitSystem, sourceTyp
   for (const [axis, mm] of Object.entries(design.locks))
     if (mm !== plan.dimensions[axis as Axis]) throw Error('The proposal changed the confirmed ' + axis + '.');
   if(plan.shape.kind==='bag')return bagCloudSpec(design,units,sourceType,prior);
+  if (plan.shape.kind === 'cad-kernel') {
+    const { design: componentDesign, program, state } = lowerCadProgram(plan.shape);
+    for (const [axis, mm] of Object.entries(design.locks)) {
+      const measure = program.measures.find(value => value.axis === axis);
+      if (!measure || Math.abs(state.mm(measure.targetMm) - mm) > 1e-6 || measure.toleranceMm > 1)
+        throw Error('The confirmed ' + axis + ' needs a finished landmark measurement at ' + mm + ' mm.');
+    }
+    return {constructionId:'components',componentDesign,cloudDesign:design,objectName:plan.name,
+      category:'Custom construction',subSilhouette:'Constructed CAD program',primaryColor:plan.color,
+      unitSystem:units,sourceType,baseSize:prior?.baseSize??'Custom',seamAllowanceMm:allowance,
+      scaleMm:plan.dimensions,targetDimensionsSummary:summarizeCloudDesign(plan,units),fabricType:plan.material,
+      options:prior?.options,gradingStyle:'single-size',
+      closures:program.joints.flatMap(joint=>joint.zipper ? [joint.zipper.style + ' zipper · ' + state.mm(joint.zipper.teethMm) + ' mm'] : []),
+      additionalNotes:'Check fit and material response in a sample before cutting final fabric.'};
+  }
   if(plan.shape.kind==='cad'){
     const {design:componentDesign,envelope}=compileCad(plan.shape,plan.color);
     for(const axis of ['width','height','depth'] as const){

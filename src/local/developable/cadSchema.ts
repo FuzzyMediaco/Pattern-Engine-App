@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import { cadProgramSchema } from './cadProgramSchema';
 
 const name=z.string().regex(/^[a-zA-Z][a-zA-Z0-9-]{0,23}$/);
 const label=z.string().trim().min(1).max(59);
@@ -77,3 +78,11 @@ export const cadRegistrationSchema=z.object({
 }).strict();
 export type CadRegistration=z.infer<typeof cadRegistrationSchema>;
 export type CadFrame=z.infer<typeof frame>;
+
+export { cadProgramSchema } from './cadProgramSchema';
+export type { CadProgram } from './cadProgramSchema';
+
+// V1 keeps its original construction and saved placement. Reading it must
+// not invent engineering intent that was never part of the saved project.
+export const cadDocumentSchema = z.union([cadShapeSchema, cadProgramSchema]);
+export type CadDocument = z.infer<typeof cadDocumentSchema>;

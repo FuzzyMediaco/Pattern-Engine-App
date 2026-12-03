@@ -20,6 +20,7 @@ const planningBasics = [
 ].join('\n');
 
 const constructionRules: Record<Proposal['shape']['kind'], string> = {
+  'cad-kernel': 'Use only the bounded CAD tool session for this construction program.',
   cad: [
     'You are writing a constructive CAD program, version 1. Start from the requested use, silhouette, materials, and real assembly. Combine original parts; names are labels only. The draft compiles each part into physical pieces, walked seams, marks and material groups.',
     'A part has id, label, method, size [width,height in its cutting plane], material, plane and at [x,y,z] in mm. Use plane front for +X right and -Y down with +Z depth; floor for +X right and +Z into the plane with +Y depth; side for -Z across and -Y down with +X depth. Angle rotates the profile in its plane. Optional flipDepth reverses the extrusion normal, for example a floor wrap whose cap is the bottom of an open-top container. Choose positions so joined parts actually meet. Overall dimensions are world X width, Y height and Z depth.',

@@ -21,6 +21,7 @@ import { isBoundedJpeg } from './images';
 import { explicitBriefChecks, preservePreviousChecks } from '../src/ai/briefConstraints';
 import { fitEstimatedBend,verifyPlanDraft } from './planDraft';
 import {cadReviewPrompt,cadReviewSchema} from './cadReview';
+import { advanceCadSession, blankCheckpoint, type CadCheckpoint } from './cadSession';
 import { checkBrief, checkRevisionPlausibility, normalizeSectionHeights, reconcileAppendageDirections, reconcileAttachmentBanks, reconcileEstimatedAttachmentSize, reconcileEyePair, restoreConfirmedDimensions, restoreUnrequestedBodyDimensions, reconcileExplicitChoices, reconcilePolygonCorners } from '../src/ai/compile';
 
 export { InferenceBudget };
@@ -36,6 +37,7 @@ interface Env extends ExternalTrialEnv, CommercialEnv {
   AI_BUDGET: DurableObjectNamespace<InferenceBudget>;
   // Set only when the owner has authorized the model spending limit.
   AI_SPEND_CAP_ENABLED?: string;
+  CAD_KERNEL_TRIAL_ENABLED?: string;
 }
 const maxBytes = 950_000;
 const json = (value: unknown, status = 200) => Response.json(value, {
@@ -159,7 +161,8 @@ export default {
       const pausedProviders = unlocked.filter(id => billingPaused(env,id));
       const providers = [...(cloudflare ? ['cloudflare'] : []),...unlocked.filter(id => !pausedProviders.includes(id))];
       if (!providers.length && !trialAvailable) return json({enabled:false});
-      return json({enabled:providers.length>0,providers,trialAvailable,...(unlocked.includes('openai') && !billingPaused(env,'openai') ? {transcriptionAvailable:true} : {}),...(pausedProviders.length ? {pausedProviders} : {})});
+      const kernelTrial = env.CAD_KERNEL_TRIAL_ENABLED === 'true' && (trialAccess || account?.identity.role === 'owner');
+      return json({enabled:providers.length>0,providers,trialAvailable,...(kernelTrial && {kernelTrial}),...(unlocked.includes('openai') && !billingPaused(env,'openai') ? {transcriptionAvailable:true} : {}),...(pausedProviders.length ? {pausedProviders} : {})});
     }
     if(url.pathname==='/api/design/transcribe' && request.method==='POST'){
       if(!trialAvailable || !(trialAccess || canUseProvider('openai')))return json({error:'OpenAI access is required to transcribe a recording.'},403);
@@ -232,6 +235,38 @@ export default {
       }
       if (data.stage === 'plan') {
         if (!data.context.request && !data.photos.length) throw new RequestError(400, 'Describe the design or add a reference.');
+        if (data.kernel) {
+          if (env.CAD_KERNEL_TRIAL_ENABLED !== 'true' || !(trialAccess || account?.identity.role === 'owner'))
+            throw new RequestError(403, 'This construction trial is available to authorized testers.');
+          const { id, action } = data.kernel;
+          const fingerprint = await digest(JSON.stringify({ provider, context:data.context, photos:data.photos, photoConsent:data.photoConsent }));
+          const job = await budget.acquireCad(id, ticketOwner, fingerprint, action === 'cancel');
+          if (job.status === 'complete') return json(JSON.parse(job.reply));
+          if (job.status === 'canceled') return json({error:'The design session was canceled.'},408);
+          if (job.status === 'busy') throw new RequestError(409, 'This design session is already running. Retry with the same session ID.');
+          if (job.status === 'full') throw new RequestError(429, 'The construction trial is busy.');
+          if (job.status !== 'leased') throw new RequestError(404, 'The design session does not match this request.');
+          const checkpoint: CadCheckpoint = job.checkpoint ? JSON.parse(job.checkpoint) : blankCheckpoint;
+          try {
+            const prepare = (next: CadCheckpoint) => {
+              if (request.signal.aborted) throw new RequestError(408, 'The design request was canceled.');
+              return budget.saveCad(id, ticketOwner, job.lease, JSON.stringify(next)).then(saved => {
+                if (!saved) throw new RequestError(409, 'The design session was canceled or superseded.');
+              });
+            };
+            const result = await advanceCadSession(data, checkpoint, run, prepare, modelName);
+            const ticket = result.result.kind === 'plan'
+              ? await budget.issue(ticketOwner, await reviewHash(result.result.proposal, data.context.locks), 1) : undefined;
+            const reply = { ...result, ...(ticket && {ticket}) };
+            if (!(await budget.saveCad(id, ticketOwner, job.lease, JSON.stringify(reply), true)))
+              throw new RequestError(409, 'The design session ended before it could be saved.');
+            return json(reply);
+          } finally {
+            await budget.releaseCad(id, ticketOwner, job.lease);
+          }
+        }
+        if (data.context.prior?.proposal.shape.kind === 'cad-kernel')
+          throw new RequestError(409, 'Reopen the CAD trial to revise this project.');
         if (provider !== 'cloudflare' && data.context.prior && data.context.prior.proposal.shape.kind!=='cad' && !data.photos.length) {
           const revision = await planRevision(data.context,prompt=>run(models.complex,revisionPatchSchema,prompt,[],3000));
           if (revision && !(revision.result.kind==='question' && revision.result.diagnostics?.length)) {
@@ -377,7 +412,7 @@ export default {
         if (field==='height' || field==='width' || field==='depth') return data.context.locks[field]===undefined;
         return field!=='lengthMm' || data.context.locks.height===undefined;
       });
-      if (round || result.verdict !== 'revise' || !targets.length) return json({ stage:'review',result,model:modelName(model),
+      if (round || data.proposal.shape.kind === 'cad-kernel' || result.verdict !== 'revise' || !targets.length) return json({ stage:'review',result,model:modelName(model),
         ...(baseline && comparison==='closer' && {closerThanInitial:true}) });
 
       // The review step names a discrepancy. Ask once for a correction, which

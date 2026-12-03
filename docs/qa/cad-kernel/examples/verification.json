@@ -1,0 +1,496 @@
+{
+  "source": "Deterministic CAD v2 fixtures",
+  "browsers": [
+    {
+      "case": "KERNEL-A",
+      "viewport": 1440,
+      "theme": "light",
+      "browser": "chromium",
+      "signInFixture": true,
+      "a4Pages": 6,
+      "reopenedSameSvg": true
+    },
+    {
+      "case": "KERNEL-B",
+      "viewport": 390,
+      "theme": "dark",
+      "browser": "chromium",
+      "signInFixture": true,
+      "a4Pages": 6,
+      "reopenedSameSvg": false
+    },
+    {
+      "case": "KERNEL-A",
+      "viewport": 390,
+      "theme": "light",
+      "browser": "firefox",
+      "signInFixture": true,
+      "a4Pages": 6,
+      "reopenedSameSvg": false
+    }
+  ],
+  "geometryComparison": {
+    "stitchTopRunMm": [
+      240,
+      240
+    ],
+    "mainCutOutlineChanged": true,
+    "mainCutSpansMm": [
+      [
+        256.376,
+        174.781
+      ],
+      [
+        256.376,
+        197.264
+      ]
+    ],
+    "pocketCutUnchanged": true,
+    "registeredPocketJoinCount": [
+      3,
+      3
+    ],
+    "openingMm": [
+      104,
+      104
+    ]
+  },
+  "printMeasurements": [
+    {
+      "case": "KERNEL-A",
+      "paper": "letter",
+      "pdfSha256": "9cd301382bed3c052b4f152e0971242bc0510198ae3dcd0392a4f196bcb1728a",
+      "passed": true,
+      "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+      "pageCount": 6,
+      "calibration": [
+        {
+          "targetMm": 100,
+          "widthMm": 100,
+          "heightMm": 99.995,
+          "passed": true
+        },
+        {
+          "targetMm": 101.6,
+          "widthMm": 101.592,
+          "heightMm": 101.594,
+          "passed": true
+        }
+      ],
+      "pieces": [
+        {
+          "pieceKey": "panel",
+          "name": "Curved main panel",
+          "passed": true,
+          "widthMm": 256.376,
+          "heightMm": 174.781,
+          "maxErrorMm": 0,
+          "expectedWidthMm": 256.376,
+          "expectedHeightMm": 174.781,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A1",
+            "A2",
+            "B1",
+            "B2"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 256.9,
+          "rasterInkHeightMm": 175.275,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 256.4,
+          "rasterCenterlineHeightMm": 174.775,
+          "rasterMaxErrorMm": 0.024
+        },
+        {
+          "pieceKey": "insert",
+          "name": "Open patch pocket",
+          "passed": true,
+          "widthMm": 120,
+          "heightMm": 76.001,
+          "maxErrorMm": 0,
+          "expectedWidthMm": 120,
+          "expectedHeightMm": 76,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A2",
+            "A3"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 120.525,
+          "rasterInkHeightMm": 76.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 120.025,
+          "rasterCenterlineHeightMm": 76,
+          "rasterMaxErrorMm": 0.025
+        }
+      ],
+      "issues": [],
+      "evidenceHash": "bdbcb5cbed54300888c38f37ca3b76db0a5b9b4a88bcc6744221df6b33076235"
+    },
+    {
+      "case": "KERNEL-A",
+      "paper": "a4",
+      "pdfSha256": "2bcec15b64df52333c062b6ae1c1234a5ff37c0dec150196abd2249b164922a1",
+      "passed": true,
+      "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+      "pageCount": 6,
+      "calibration": [
+        {
+          "targetMm": 100,
+          "widthMm": 100,
+          "heightMm": 100,
+          "passed": true
+        },
+        {
+          "targetMm": 101.6,
+          "widthMm": 101.592,
+          "heightMm": 101.598,
+          "passed": true
+        }
+      ],
+      "pieces": [
+        {
+          "pieceKey": "panel",
+          "name": "Curved main panel",
+          "passed": true,
+          "widthMm": 256.376,
+          "heightMm": 174.781,
+          "maxErrorMm": 0,
+          "expectedWidthMm": 256.376,
+          "expectedHeightMm": 174.781,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A1",
+            "A2",
+            "B1",
+            "B2"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 256.875,
+          "rasterInkHeightMm": 175.25,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 256.375,
+          "rasterCenterlineHeightMm": 174.75,
+          "rasterMaxErrorMm": 0.031
+        },
+        {
+          "pieceKey": "insert",
+          "name": "Open patch pocket",
+          "passed": true,
+          "widthMm": 120,
+          "heightMm": 76.001,
+          "maxErrorMm": 0,
+          "expectedWidthMm": 120,
+          "expectedHeightMm": 76,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A2",
+            "A3"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 120.5,
+          "rasterInkHeightMm": 76.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 120,
+          "rasterCenterlineHeightMm": 76,
+          "rasterMaxErrorMm": 0.001
+        }
+      ],
+      "issues": [],
+      "evidenceHash": "5cbf662b7053c0005718e978b84339774608572665b62e86a6e20ca02c159043"
+    },
+    {
+      "case": "KERNEL-A",
+      "paper": "a0",
+      "pdfSha256": "176b376c33facdaf9e7aa4530b273319fa899db656c031072ab407be4a51b88a",
+      "passed": true,
+      "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+      "pageCount": 1,
+      "calibration": [
+        {
+          "targetMm": 100,
+          "widthMm": 100,
+          "heightMm": 100,
+          "passed": true
+        },
+        {
+          "targetMm": 101.6,
+          "widthMm": 101.592,
+          "heightMm": 101.593,
+          "passed": true
+        }
+      ],
+      "pieces": [
+        {
+          "pieceKey": "panel",
+          "name": "Curved main panel",
+          "passed": true,
+          "widthMm": 256.377,
+          "heightMm": 174.781,
+          "maxErrorMm": 0,
+          "expectedWidthMm": 256.376,
+          "expectedHeightMm": 174.781,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A1"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 256.875,
+          "rasterInkHeightMm": 175.25,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 256.375,
+          "rasterCenterlineHeightMm": 174.75,
+          "rasterMaxErrorMm": 0.031
+        },
+        {
+          "pieceKey": "insert",
+          "name": "Open patch pocket",
+          "passed": true,
+          "widthMm": 120,
+          "heightMm": 76.001,
+          "maxErrorMm": 0,
+          "expectedWidthMm": 120,
+          "expectedHeightMm": 76,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A1"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 120.5,
+          "rasterInkHeightMm": 76.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 120,
+          "rasterCenterlineHeightMm": 76,
+          "rasterMaxErrorMm": 0.001
+        }
+      ],
+      "issues": [],
+      "evidenceHash": "2eaf35fe48cf1c951125b5f287808f09b38724cfc94d9480d02823eb8be6bed2"
+    },
+    {
+      "case": "KERNEL-B",
+      "paper": "letter",
+      "pdfSha256": "dfdb7e05791428e51e70b1920000d5d5d12d0995d7ad47769ff86eeb7904ebe9",
+      "passed": true,
+      "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+      "pageCount": 6,
+      "calibration": [
+        {
+          "targetMm": 100,
+          "widthMm": 100,
+          "heightMm": 99.995,
+          "passed": true
+        },
+        {
+          "targetMm": 101.6,
+          "widthMm": 101.592,
+          "heightMm": 101.594,
+          "passed": true
+        }
+      ],
+      "pieces": [
+        {
+          "pieceKey": "panel",
+          "name": "Curved main panel",
+          "passed": true,
+          "widthMm": 256.376,
+          "heightMm": 197.264,
+          "maxErrorMm": 0,
+          "expectedWidthMm": 256.376,
+          "expectedHeightMm": 197.264,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A1",
+            "A2",
+            "B1",
+            "B2"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 256.9,
+          "rasterInkHeightMm": 197.775,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 256.4,
+          "rasterCenterlineHeightMm": 197.275,
+          "rasterMaxErrorMm": 0.024
+        },
+        {
+          "pieceKey": "insert",
+          "name": "Open patch pocket",
+          "passed": true,
+          "widthMm": 120,
+          "heightMm": 76.001,
+          "maxErrorMm": 0,
+          "expectedWidthMm": 120,
+          "expectedHeightMm": 76,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A2",
+            "A3"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 120.525,
+          "rasterInkHeightMm": 76.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 120.025,
+          "rasterCenterlineHeightMm": 76,
+          "rasterMaxErrorMm": 0.025
+        }
+      ],
+      "issues": [],
+      "evidenceHash": "e9deb48ec35089fe26e6bd085d7c74893907504452152a140e0cbcf47b7e2cc9"
+    },
+    {
+      "case": "KERNEL-B",
+      "paper": "a4",
+      "pdfSha256": "26d165a3f78df92331b5d402fe0a6f1bfb13a49655cd020b34212743b03c31ef",
+      "passed": true,
+      "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+      "pageCount": 6,
+      "calibration": [
+        {
+          "targetMm": 100,
+          "widthMm": 100,
+          "heightMm": 100,
+          "passed": true
+        },
+        {
+          "targetMm": 101.6,
+          "widthMm": 101.592,
+          "heightMm": 101.598,
+          "passed": true
+        }
+      ],
+      "pieces": [
+        {
+          "pieceKey": "panel",
+          "name": "Curved main panel",
+          "passed": true,
+          "widthMm": 256.376,
+          "heightMm": 197.264,
+          "maxErrorMm": 0,
+          "expectedWidthMm": 256.376,
+          "expectedHeightMm": 197.264,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A1",
+            "A2",
+            "B1",
+            "B2"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 256.875,
+          "rasterInkHeightMm": 197.75,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 256.375,
+          "rasterCenterlineHeightMm": 197.25,
+          "rasterMaxErrorMm": 0.014
+        },
+        {
+          "pieceKey": "insert",
+          "name": "Open patch pocket",
+          "passed": true,
+          "widthMm": 120,
+          "heightMm": 76.001,
+          "maxErrorMm": 0,
+          "expectedWidthMm": 120,
+          "expectedHeightMm": 76,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A2",
+            "A3"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 120.5,
+          "rasterInkHeightMm": 76.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 120,
+          "rasterCenterlineHeightMm": 76,
+          "rasterMaxErrorMm": 0.001
+        }
+      ],
+      "issues": [],
+      "evidenceHash": "b0187b95dac32d549dca6d1c59167a0e29cfb030d120e564f024a4c108ceb169"
+    },
+    {
+      "case": "KERNEL-B",
+      "paper": "a0",
+      "pdfSha256": "8a5bf6cbddaf99b4960da375c09ab49aa4f76fbed6c5e0358cebaf25399f10c6",
+      "passed": true,
+      "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+      "pageCount": 1,
+      "calibration": [
+        {
+          "targetMm": 100,
+          "widthMm": 100,
+          "heightMm": 100,
+          "passed": true
+        },
+        {
+          "targetMm": 101.6,
+          "widthMm": 101.592,
+          "heightMm": 101.593,
+          "passed": true
+        }
+      ],
+      "pieces": [
+        {
+          "pieceKey": "panel",
+          "name": "Curved main panel",
+          "passed": true,
+          "widthMm": 256.377,
+          "heightMm": 197.264,
+          "maxErrorMm": 0,
+          "expectedWidthMm": 256.376,
+          "expectedHeightMm": 197.264,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A1"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 256.875,
+          "rasterInkHeightMm": 197.75,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 256.375,
+          "rasterCenterlineHeightMm": 197.25,
+          "rasterMaxErrorMm": 0.014
+        },
+        {
+          "pieceKey": "insert",
+          "name": "Open patch pocket",
+          "passed": true,
+          "widthMm": 120,
+          "heightMm": 76.001,
+          "maxErrorMm": 0,
+          "expectedWidthMm": 120,
+          "expectedHeightMm": 76,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A1"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 120.5,
+          "rasterInkHeightMm": 76.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 120,
+          "rasterCenterlineHeightMm": 76,
+          "rasterMaxErrorMm": 0.001
+        }
+      ],
+      "issues": [],
+      "evidenceHash": "b85efe1fa28a9c377b2c5e2ffca546347eee857cb65376d53e42a555663f68e9"
+    }
+  ]
+}

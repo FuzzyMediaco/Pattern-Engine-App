@@ -186,6 +186,9 @@ export interface PatternPiece {
   geometry?: Geometry;
   materialGroup?: string;
   materialSpec?: string;
+  stockWidthMm?: number;
+  directionalNap?: boolean;
+  materialColor?: string;
   constructionMarks?: ConstructionMark[];
   catalogDrawing?: { svg: string; cutInstructions: string };
   pieceKey: string;
@@ -337,6 +340,8 @@ export interface ConstructionJoin {
   easeRatio: number;
   toleranceMm?: number;
   registerEnds?: boolean;
+  correspondence?: { a: number; b: number }[];
+  connection?: 'hardware' | 'removable' | 'overlay';
   mechanics?: 'match' | 'gather' | 'ease' | 'stretch';
   insertion?: string;
   overlay?: 'b' | 'both';
@@ -353,10 +358,13 @@ export interface ConstructionMeasure {
   label: string;
   /** Optional transfer line from the exact measurement references. */
   markLabel?: string;
+  toleranceMm?: number;
+  takeUpMm?: number;
   targetMm: number;
   comparison: 'exact' | 'minimum';
   terms: {ref: ConstructionRef; factor?:number}[];
   span?: {piece:string; axis:'width'|'height'};
+  cutSpan?: {piece:string; axis:'width'|'height'};
 }
 export interface ConstructionMark {
   kind: 'notch' | 'opening' | 'nap' | 'stretch' | 'placement';
@@ -370,6 +378,9 @@ export interface ConstructionSize {
   joins: ConstructionJoin[];
   finishes: ConstructionFinish[];
   measures: ConstructionMeasure[];
+  allowances?: { ref: ConstructionRef; mm: number }[];
+  guideMarks?: { ref: Extract<ConstructionRef, {kind:'line'}>; kind: ConstructionMark['kind']; label: string }[];
+  finishedItems?: { piece: string; copy: number }[][];
   separateItems?: {piece:string;copy:number}[];
   openings: {label:string; refs:ConstructionRef[]; minimumMm:number; step:string}[];
   blockers: string[];

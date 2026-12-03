@@ -26,6 +26,11 @@ export class InferenceBudget extends DurableObject {
       singleton INTEGER PRIMARY KEY CHECK(singleton=1), receipt TEXT NOT NULL, exposure INTEGER NOT NULL
     )`);
     this.sql.exec('CREATE INDEX IF NOT EXISTS external_trial_opened ON external_trial_calls(opened)');
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS cad_sessions (
+      id TEXT PRIMARY KEY, owner TEXT NOT NULL, fingerprint TEXT NOT NULL, expires INTEGER NOT NULL,
+      lease TEXT, lease_until INTEGER NOT NULL DEFAULT 0, checkpoint TEXT, reply TEXT, canceled INTEGER NOT NULL DEFAULT 0
+    )`);
+    this.sql.exec('CREATE INDEX IF NOT EXISTS cad_sessions_expire ON cad_sessions(expires)');
     initializeAccounts(this.sql);
   }
 
@@ -145,6 +150,46 @@ export class InferenceBudget extends DurableObject {
       this.sql.exec('UPDATE quotas SET used=MAX(0,used+?) WHERE id=?',actual-reserved,'day:'+date);
       this.sql.exec('UPDATE quotas SET used=MAX(0,used+?) WHERE id=?',actual-reserved,'month:'+month);
     });
+  }
+
+  acquireCad(id: string, owner: string, fingerprint: string, cancel: boolean) {
+    const now = Date.now();
+    return this.ctx.storage.transactionSync(() => {
+      this.sql.exec('DELETE FROM cad_sessions WHERE expires <= ?', now);
+      const row = this.sql.exec('SELECT * FROM cad_sessions WHERE id = ?', id).toArray()[0];
+      if (row && (row.owner !== owner || row.fingerprint !== fingerprint)) return { status:'unknown' } as const;
+      if (cancel && row) {
+        if (row.reply === null) this.sql.exec('UPDATE cad_sessions SET canceled=1, lease=NULL, checkpoint=NULL WHERE id=?', id);
+        return { status:'canceled' } as const;
+      }
+      if (row?.canceled) return { status:'canceled' } as const;
+      if (row?.reply) return { status:'complete', reply:String(row.reply) } as const;
+      if (row && Number(row.lease_until) > now && row.lease) return { status:'busy' } as const;
+      if (!row) {
+        const count = Number(this.sql.exec('SELECT COUNT(*) AS count FROM cad_sessions WHERE owner=? AND lease IS NOT NULL AND lease_until>? AND canceled=0', owner, now).one().count);
+        const global = Number(this.sql.exec('SELECT COUNT(*) AS count FROM cad_sessions').one().count);
+        if (count >= 4 || global >= 300) return { status:'full' } as const;
+        this.sql.exec('INSERT INTO cad_sessions(id,owner,fingerprint,expires,canceled) VALUES (?,?,?,?,?)',
+          id, owner, fingerprint, now + (cancel ? 5 : 60)*60_000, cancel ? 1 : 0);
+        if (cancel) return { status:'canceled' } as const;
+      }
+      const lease = crypto.randomUUID();
+      this.sql.exec('UPDATE cad_sessions SET lease=?,lease_until=? WHERE id=?', lease, now + 3*60_000, id);
+      return { status:'leased', lease, checkpoint:row?.checkpoint ? String(row.checkpoint) : null } as const;
+    });
+  }
+
+  saveCad(id: string, owner: string, lease: string, payload: string, completed = false): boolean {
+    if (payload.length > 150_000) return false;
+    const now = Date.now();
+    const query = completed
+      ? 'UPDATE cad_sessions SET reply=?,checkpoint=NULL,lease=NULL,lease_until=? WHERE id=? AND owner=? AND lease=? AND canceled=0 AND expires>? RETURNING id'
+      : 'UPDATE cad_sessions SET checkpoint=?,lease_until=? WHERE id=? AND owner=? AND lease=? AND canceled=0 AND expires>? RETURNING id';
+    return Boolean(this.sql.exec(query, payload, now + 3*60_000, id, owner, lease, now).toArray().length);
+  }
+
+  releaseCad(id: string, owner: string, lease: string) {
+    this.sql.exec('UPDATE cad_sessions SET lease=NULL,lease_until=0 WHERE id=? AND owner=? AND lease=?', id, owner, lease);
   }
 
   issue(owner: string, hash: string, round: 0 | 1 = 0, checks = '{}') {

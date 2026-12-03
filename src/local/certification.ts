@@ -37,7 +37,7 @@ export function finalizeCertification(bundle: UniversalPatternBundle) {
     return {
       item: title,
       spec,
-      quantity: `${(Math.ceil(row.lengthMm / 50) * 0.05).toFixed(2)} m × ${mm(fabricWidth)} wide`,
+      quantity: `${(Math.ceil(row.lengthMm / 50) * 0.05).toFixed(2)} m × ${mm(row.widthMm)} wide`,
     };
   });
   bundle.techPack.estimatedYardage = bundle.techPack.materials

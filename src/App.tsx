@@ -50,7 +50,7 @@ function PatternEngineStudio() {
   const workspace = libraryWorkspace(useStudioAccount());
   const service = useDesignService();
   const provider = service.provider;
-  const connection = {trialPass: service.trialPass.current, legacyCloudflare: service.status.legacyCloudflare};
+  const connection = {trialPass: service.trialPass.current, legacyCloudflare: service.status.legacyCloudflare, kernelTrial:service.status.kernelTrial};
   const cloudTurn = useRef<AbortController | null>(null);
   const cloudContext = useRef<Context | undefined>(undefined);
   const review = useRef<{ provider: DesignProvider; ticket: string; spec: ConfirmedDraftSpec; context: Context; photos: VisionImage[] } | undefined>(undefined);

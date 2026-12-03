@@ -1,5 +1,7 @@
+import { applyKernelCut, declareKernel, lowerCadProgram } from './developable/cadKernel';
+import { offsetCadCut } from './developable/cadOffset';
 import { componentContour } from './developable/draft';
-import { geometryMatches, geometryPath, polygonPath } from './developable/geometry';
+import { geometryMatches, geometryPath, polygonPath, sampleGeometry } from './developable/geometry';
 import { materialGroup } from './materialLayout';
 import { containsPlacement } from './surfaceContainment';
 import type {
@@ -54,7 +56,7 @@ const finite = (p: Point2D) => Number.isFinite(p.x) && Number.isFinite(p.y);
 const normalized = (points: Point2D[], dx: number, dy: number) =>
   points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
 const physicalCopies = (p: PatternPiece) => p.cutQty * (p.cutOnFold ? 2 : 1);
-const keyOf = (r: ConstructionRef) => r.piece + '@' + r.copy;
+const keyOf = (r: Pick<ConstructionRef, 'piece' | 'copy'>) => r.piece + '@' + r.copy;
 const directionKey = (kind: string) => (kind === 'nap' ? 'Pile runs this way' : 'Greatest stretch');
 const nap = /minky|velour|velvet|corduroy|fleece|flannel|pile|suede|fur/i;
 const stretch = /stretch|jersey|knit|ribbing|spandex|elastane|sweatshirt/i;
@@ -112,6 +114,9 @@ export function drawingMarks(graph: ConstructionSize, pieces: PatternPiece[]) {
         points: [q, { x: q.x + 3.5 * dir.x, y: q.y + 3.5 * dir.y }],
       });
   }
+  for (const guide of graph.guideMarks ?? []) {
+    result.get(guide.ref.piece)?.push({ kind: guide.kind, label: guide.label, copy: guide.ref.copy, points: guide.ref.points });
+  }
   for (const measurement of graph.measures) {
     if (!measurement.markLabel) continue;
     for (const {ref} of measurement.terms) {
@@ -127,8 +132,15 @@ export function drawingMarks(graph: ConstructionSize, pieces: PatternPiece[]) {
         measureRef(join.b, byKey.get(join.b.piece)!),
       ) > 100 || join.mechanics
     ) {
-      mark(join.a, 'notch', join.id, 0.5);
-      mark(join.b, 'notch', join.id, 0.5);
+      if (join.correspondence?.length) {
+        join.correspondence.forEach((station, i) => {
+          mark(join.a, 'notch', join.id + ' ' + (i + 1), station.a);
+          mark(join.b, 'notch', join.id + ' ' + (i + 1), station.b);
+        });
+      } else {
+        mark(join.a, 'notch', join.id, 0.5);
+        mark(join.b, 'notch', join.id, 0.5);
+      }
     }
     for (const ref of [join.a, join.b]) {
       if (ref.kind === 'line')
@@ -163,7 +175,7 @@ export function drawingMarks(graph: ConstructionSize, pieces: PatternPiece[]) {
       dy = (b.y - a.y) / length;
     const span = Math.max(1, Math.min(p.widthMm * 0.15, p.heightMm * 0.15, 24));
     for (const kind of ['nap', 'stretch'] as const)
-      if ((kind === 'nap' ? nap : stretch).test(material)) {
+      if ((kind === 'nap' ? p.directionalNap ?? nap.test(material) : stretch.test(material))) {
         const along = kind === 'nap' ? { x: dx, y: dy } : { x: dy, y: -dx };
         result.get(p.pieceKey)!.push({
           kind,
@@ -181,11 +193,27 @@ export function cutForSurface(p: PatternPiece, graph: ConstructionSize) {
   const n = p.verticesMm.length,
     allowances = Array<number>(n).fill(graph.brief.seamAllowanceMm),
     mirrored = new Set<number>();
+  const custom = new Map<number, number>();
+  for (const allowance of graph.allowances ?? []) {
+    const r = allowance.ref;
+    if (r.piece !== p.pieceKey || r.kind !== 'rim') continue;
+    const end = rangeEnd(r.start, r.end, n);
+    if (!Number.isInteger(r.start) || !Number.isInteger(end))
+      throw Error('Split the contour at the named allowance transition on ' + p.name + '.');
+    for (let i = r.start; i < end; i++) {
+      const segment = i % n;
+      const prior = custom.get(segment);
+      if (prior !== undefined && prior !== allowance.mm) throw Error('Conflicting allowances on ' + p.name + '.');
+      custom.set(segment, allowance.mm);
+      allowances[segment] = allowance.mm;
+    }
+  }
   for (const finish of graph.finishes) {
     const r = finish.ref;
     if (r.piece !== p.pieceKey || r.kind !== 'rim') continue;
     const end = rangeEnd(r.start, r.end, n),
-      allowance = finish.allowanceMm ?? (finish.kind === 'fold' ? 0 : graph.brief.seamAllowanceMm);
+      allowance = finish.allowanceMm ?? (finish.kind === 'fold' ? 0 : graph.brief.componentDesign?.kernel ? undefined : graph.brief.seamAllowanceMm);
+    if (allowance === undefined) continue;
     for (let i = Math.floor(r.start); i < end; i++) {
       if (allowance !== allowances[i % n] && (r.start > i + 1e-6 || end < i + 1 - 1e-6))
         throw Error('Split the contour where its allowance changes on ' + p.name + '.');
@@ -199,7 +227,8 @@ export function cutForSurface(p: PatternPiece, graph: ConstructionSize) {
         mirrored.add(i % n);
     }
   }
-  return offsetBoundaries(p.verticesMm, allowances, mirrored);
+  const offset = graph.brief.componentDesign?.kernel ? offsetCadCut : offsetBoundaries;
+  return offset(p.verticesMm, allowances, mirrored);
 }
 export function applyGraphDrawings(bundle: UniversalPatternBundle, graph: ConstructionSize) {
   const pieces = gradePieces(bundle, graph.size);
@@ -367,6 +396,28 @@ export function checkConstruction(bundle: UniversalPatternBundle): ConstructionR
       for (const reason of sg.blockers) check('topology', reason, false);
       check('geometry', 'Distinct nonempty surfaces', local.length > 0 && byKey.size === local.length);
       const design = sg.brief.componentDesign;
+      if (design?.kernel && saved) {
+        const kernel = lowerCadProgram(design.kernel);
+        const rebuilt = new GraphBuilder(local, bundle.techPack.assemblySteps, { ...saved, componentDesign:kernel.design }, size);
+        declareKernel(kernel, rebuilt);
+        const tables = ['allowances','guideMarks','finishedItems','joins','finishes','measures','openings'] as const;
+        const canonical = (value: unknown) => JSON.stringify(value, (_key, item: unknown) =>
+          item && typeof item==='object' && !Array.isArray(item)
+            ? Object.fromEntries(Object.entries(item).sort(([a],[b])=>a.localeCompare(b))) : item);
+        for (const table of tables)
+          check('topology', 'Registered ' + table + ' match the saved CAD program', canonical(sg[table]) === canonical(rebuilt.data[table]));
+        for (const reason of rebuilt.data.blockers) check('topology', reason, false);
+        for (const piece of local) {
+          const expected = { ...piece, gradedContours: [], stockWidthMm:undefined };
+          applyKernelCut(kernel, expected);
+          check('geometry','Material and fold register: ' + piece.name,
+            piece.materialSpec===expected.materialSpec && piece.materialGroup===expected.materialGroup &&
+            piece.stockWidthMm===expected.stockWidthMm && piece.directionalNap===expected.directionalNap && piece.materialColor===expected.materialColor &&
+            (!kernel.state.piece(piece.pieceKey).definition.foldEdge ? !piece.cutOnFold :
+              piece.cutOnFold && !!piece.foldEdgeStart && !!piece.foldEdgeEnd && distance(piece.foldEdgeStart,expected.foldEdgeStart!)<.05 &&
+              distance(piece.foldEdgeEnd,expected.foldEdgeEnd!)<.05));
+        }
+      }
       if (design) {
         check('topology', 'All components have a matching template', design.panels.length === local.length);
         for (const panel of design.panels) {
@@ -429,9 +480,19 @@ export function checkConstruction(bundle: UniversalPatternBundle): ConstructionR
           r = measure(b),
           delta = Math.abs(l - r * join.easeRatio);
         const tolerance = join.toleranceMm ?? 1.5;
+        const stations = join.correspondence ?? [];
+        let prevA = 0, prevB = 0;
+        const hasCorrespondence = stations.every(({ a, b }) => {
+          const orientedB = join.orientation === 'opposite' ? 1 - b : b;
+          const valid = a > prevA && a < 1 && orientedB > prevB && orientedB < 1 &&
+            Math.abs(l * (a - prevA) - r * join.easeRatio * (orientedB - prevB)) <= tolerance + 1e-7;
+          prevA = a;
+          prevB = orientedB;
+          return valid;
+        }) && Math.abs(l * (1 - prevA) - r * join.easeRatio * (1 - prevB)) <= tolerance + 1e-7;
         const easeKnown = (join.easeRatio === 1 || Boolean(join.insertion?.trim())) &&
           (!join.mechanics || (join.mechanics === 'match') === (join.easeRatio === 1));
-        const passes = tolerance > 0 && tolerance <= 1.5 && delta <= tolerance + 1e-7 && easeKnown;
+        const passes = tolerance > 0 && tolerance <= 1.5 && delta <= tolerance + 1e-7 && easeKnown && hasCorrespondence;
         check('seams', id, passes, delta, tolerance, 'mm maximum discrepancy');
         if (size === bundle.baseSize)
           seamParityChecks.push({
@@ -485,14 +546,30 @@ export function checkConstruction(bundle: UniversalPatternBundle): ConstructionR
         ...(sg.separateItems || []).map((r) => r.piece + '@' + r.copy),
       ];
       const finished = new Set(representatives.map((k) => components.get(k)));
-      check(
+      const groups = sg.finishedItems;
+      if (groups) {
+        const owners = new Set<string>();
+        const roots = new Set<number>();
+        const matching = groups.every(group => {
+          const members = group.map(keyOf);
+          const component = components.get(members[0] ?? '');
+          if (component === undefined || roots.has(component)) return false;
+          roots.add(component);
+          return members.every(key => {
+            if (owners.has(key) || components.get(key) !== component) return false;
+            owners.add(key);
+            return true;
+          });
+        });
+        check('topology', 'Physical cut instances match each finished configuration', matching && owners.size === components.size && roots.size === count,
+          count, groups.length, 'assemblies');
+      } else check(
         'topology',
         'Physical cut instances form the declared finished item(s)',
         !finished.has(undefined) && finished.size === representatives.length && count === finished.size,
-        count,
-        representatives.length,
-        'assemblies',
+        count, representatives.length, 'assemblies',
       );
+      for (const guide of sg.guideMarks ?? []) check('markings', guide.label, validRef(guide.ref));
       for (const [key, segments] of inserted) {
         segments.sort((a, b) => a[0] - b[0]);
         check(
@@ -558,16 +635,25 @@ export function checkConstruction(bundle: UniversalPatternBundle): ConstructionR
         for (let c = 0; c < physicalCopies(p); c++) {
           const intervals = (coverage.get(p.pieceKey + '@' + c) || []).sort((a, b) => a[0] - b[0]);
           let end = 0;
-          const ok = intervals.every(([start, stop]) => {
-            const matches = Math.abs(start - end) < 0.00005;
-            end = stop;
-            return matches;
-          });
-          check(
-            'topology',
-            `All boundaries assigned once: ${p.name} #${c + 1}`,
-            ok && Math.abs(end - n) < 0.00005,
-          );
+          let conflict: { start:number; stop:number; overlap:boolean } | undefined;
+          for (const [start, stop] of intervals) {
+            if (Math.abs(start - end) >= .00005) {
+              conflict = { start:Math.min(start,end), stop:Math.max(start,end), overlap:start<end };
+              break;
+            }
+            end=stop;
+          }
+          if (!conflict && Math.abs(end-n) >= .00005) conflict = { start:end, stop:n, overlap:false };
+          let title = `All boundaries assigned once: ${p.name} #${c + 1}`;
+          if (conflict && design?.kernel && p.geometry) {
+            const {start,stop,overlap}=conflict;
+            const names=[...sampleGeometry(p.geometry).ranges].filter(([,range])=>range.end>start && range.start<stop)
+              .slice(0,5).map(([id])=>id);
+            const walked=measureRef({kind:'rim',piece:p.pieceKey,copy:c,start,end:stop},p);
+            title=p.name+' copy '+(c+1)+' '+(overlap?'assigns the same rail twice':'has an unassigned rail')+
+              ' on '+names.join(', ')+' for '+round(walked)+' mm.';
+          }
+          check('topology',title,!conflict);
         }
         if (allMarks) {
           const wanted = allMarks.get(p.pieceKey) || [],
@@ -590,14 +676,16 @@ export function checkConstruction(bundle: UniversalPatternBundle): ConstructionR
       }
       check('dimensions', 'Finished measurements declared', sg.measures.length > 0);
       for (const d of sg.measures) {
-        const p = d.span && byKey.get(d.span.piece),
-          box = p && bounds(p.verticesMm);
+        const span=d.span ?? d.cutSpan;
+        const p = span && byKey.get(span.piece),
+          points = d.cutSpan ? p?.seamAllowanceVerticesMm : p?.verticesMm,
+          box = points?.length ? bounds(points) : undefined;
         const actual =
-          d.span && box
-            ? d.span.axis === 'width'
+          span && box
+            ? span.axis === 'width'
               ? box.r - box.l
               : box.b - box.t
-            : d.terms.reduce((s, t) => s + measure(t.ref) * (t.factor ?? 1), 0);
+            : d.terms.reduce((s, t) => s + measure(t.ref) * (t.factor ?? 1), 0) - (d.takeUpMm ?? 0);
         check(
           'dimensions',
           d.label,
@@ -606,14 +694,14 @@ export function checkConstruction(bundle: UniversalPatternBundle): ConstructionR
             Number.isFinite(actual) &&
             (d.comparison === 'minimum'
               ? actual >= d.targetMm - 0.01
-              : Math.abs(actual - d.targetMm) <= 1),
+              : Math.abs(actual - d.targetMm) <= (d.toleranceMm ?? 1)),
           actual,
           d.targetMm,
           'mm',
         );
       }
       if (
-        /plush|octopus|stuffed|cushion|bolster|snake|ball|bear|penguin|shark/i.test(
+        !design?.kernel && /plush|octopus|stuffed|cushion|bolster|snake|ball|bear|penguin|shark/i.test(
           (bundle.draftSpec?.constructionId || '') + ' ' + bundle.category,
         )
       )
@@ -638,7 +726,7 @@ export function checkConstruction(bundle: UniversalPatternBundle): ConstructionR
         const enough = row.placements.every(
           ({ bounds: b }) =>
             b.left >= -0.01 &&
-            b.right <= sg.brief.fabricWidthMm + 0.01 &&
+            b.right <= row.widthMm + 0.01 &&
             b.top >= -0.01 &&
             b.bottom <= row.lengthMm + 0.01,
         );
@@ -678,7 +766,7 @@ export function checkConstruction(bundle: UniversalPatternBundle): ConstructionR
             'Purchase length covers the base-size layout: ' + row.zone,
             !!length &&
               Math.abs(Number(length[1]) * 1000 - expected) < 0.01 &&
-              Number(length[2]) === sg.brief.fabricWidthMm,
+              Number(length[2]) === row.widthMm,
             Number(length?.[1] || 0) * 1000,
             expected,
             'mm',

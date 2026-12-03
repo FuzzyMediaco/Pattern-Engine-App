@@ -92,6 +92,8 @@ const constructionGraph = z.object({
               easeRatio: z.number().positive().max(100),
               toleranceMm: z.number().positive().max(1.5).optional(),
               registerEnds: z.boolean().optional(),
+              correspondence: z.array(z.object({ a:z.number().min(0).max(1), b:z.number().min(0).max(1) })).max(12).optional(),
+              connection: z.enum(['hardware', 'removable', 'overlay']).optional(),
               mechanics: z.enum(['match', 'ease', 'gather', 'stretch']).optional(),
               insertion: text.optional(),
               overlay: z.enum(['b', 'both']).optional(),
@@ -116,6 +118,8 @@ const constructionGraph = z.object({
               label,
               targetMm: length,
               markLabel: label.optional(),
+              toleranceMm: z.number().min(.05).max(15).optional(),
+              takeUpMm: length.optional(),
               comparison: z.enum(['exact', 'minimum']),
               terms: z
                 .array(
@@ -123,6 +127,7 @@ const constructionGraph = z.object({
                 )
                 .max(2048),
               span: z.object({ piece: pieceKey, axis: z.enum(['width', 'height']) }).optional(),
+              cutSpan: z.object({ piece: pieceKey, axis: z.enum(['width', 'height']) }).optional(),
             }),
           )
           .max(4096),
@@ -136,6 +141,12 @@ const constructionGraph = z.object({
             }),
           )
           .max(4096),
+        allowances: z.array(z.object({ ref: edgeRef, mm: z.number().min(0).max(75) })).max(7680).optional(),
+        guideMarks: z.array(z.object({
+          ref: z.object({ kind:z.literal('line'), piece:pieceKey, copy:edgeCopy, points:z.array(point).min(2).max(48) }),
+          kind: z.enum(['notch', 'opening', 'nap', 'stretch', 'placement']), label,
+        })).max(8192).optional(),
+        finishedItems: z.array(z.array(z.object({ piece:pieceKey, copy:edgeCopy })).min(1).max(96)).max(32).optional(),
         separateItems: z
           .array(z.object({ piece: pieceKey, copy: edgeCopy }))
           .max(256)
@@ -195,6 +206,9 @@ const piece = z.object({
   fabricZone: z.enum(['Main', 'Lining', 'Interfacing', 'Contrast']),
   materialGroup: label.optional(),
   materialSpec: text.optional(),
+  stockWidthMm: z.number().min(250).max(3500).optional(),
+  directionalNap: z.boolean().optional(),
+  materialColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   widthMm: length.positive(),
   heightMm: length.positive(),
   verticesMm: points,
