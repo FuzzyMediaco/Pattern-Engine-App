@@ -8,7 +8,7 @@ A complete pass requires the requested functional features, validated physical p
 
 The real runs span several candidate commits as provider and geometry errors were fixed. Input descriptions are retained in every case. The supplied image set covers a subset, so a text-only run of a case marked photo, sketch or multi-view does not verify that modality. The evaluator that picked the cases did not grade them.
 
-See the per-case outcomes, failures and provider estimates in [results.json](./results.json). Cases without results are recorded as unattempted. The standard file assessment and the independent sample verdict cannot substitute for a corpus pass.
+All 60 projects were attempted. The final recorded outcomes were 55 unsupported designs and five clarifications. None met the complete acceptance gate or yielded a cut export. Nine briefs used a reference image through the Worker. Median recorded attempt time was about 72 seconds. The external QA receipts estimate $7.97 in token charges and track a further $6.17 in reservations for requests without usable receipts. The two Cloudflare probes used approximately 278 neurons. [Per-case outcomes and cost estimates](./results.json)
 
 ## Demonstrated design and revision
 
@@ -22,7 +22,7 @@ OpenAI generated an original two-skin padded body with two hollow tapered attach
 
 Claude reviewed the actual assembly captures independently and gave a partial verdict. It identified distinct leaves, the purple reverse and the measured shortening. The body still looked flat, and the preview views did not establish that the roots sew and turn cleanly. The construction graph checks the matched root banks and the measured opening, while physical assembly and the exterior loft remain unverified. [Full review](./examples/independent-visual-review.json)
 
-Desktop Chromium and phone-sized Chromium and Firefox exercised imported patterns, assembly and A4 download through the signed-in test fixture. The manually authored asymmetric shell also passed the physical-scale vector checks in Letter, A4 and A0 before and after a contour change. The measured PDF check reads cut/stitch paths and both physical calibration squares from the actual document. [Phone dark](./examples/twinleaf-phone-dark.webp) · [Browser results](./examples/browser-results.json) · [Export measurements](./examples/measured-exports.json)
+Desktop Chromium and phone-sized Chromium and Firefox exercised imported patterns, assembly and A4 download through the signed-in test fixture. A saved and reopened project exported the same SVG. The manually authored asymmetric shell also passed the physical-scale vector checks in Letter, A4 and A0 before and after a contour change. The measured PDF check reads cut/stitch paths and both physical calibration squares from the actual document. [Phone dark](./examples/twinleaf-phone-dark.webp) · [Browser results](./examples/browser-results.json) · [Save and reopen](./examples/save-reopen.json) · [Export measurements](./examples/measured-exports.json)
 
 ## Reference provenance
 

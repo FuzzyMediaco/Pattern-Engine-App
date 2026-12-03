@@ -1,20 +1,18 @@
 {
   "selectedCases": 60,
-  "attemptedCases": 57,
+  "attemptedCases": 60,
   "completeIndependentlyReviewed": 0,
   "targetCompleteIndependentlyReviewed": 54,
   "casesWithAnImageThroughWorker": 9,
   "lastRecordedOutcomes": {
-    "unsupported": 46,
-    "question": 5,
-    "error": 6,
-    "unattempted": 3
+    "unsupported": 55,
+    "question": 5
   },
-  "medianAttemptMs": 68320,
+  "medianAttemptMs": 71767,
   "casesWithCutFiles": 0,
   "providerEstimates": {
-    "estimatedMicroUsd": 7002118,
-    "retainedWithoutUsableReceiptMicroUsd": 19020000,
+    "estimatedMicroUsd": 7969542,
+    "retainedWithoutUsableReceiptMicroUsd": 6168000,
     "runs": [
       {
         "run": "anthropic-latest",
@@ -59,10 +57,16 @@
         "recordedCalls": 120
       },
       {
+        "run": "last-provider-retest",
+        "estimatedMicroUsd": 385318,
+        "retainedMicroUsd": 0,
+        "recordedCalls": 14
+      },
+      {
         "run": "odd-provider-retest",
-        "estimatedMicroUsd": 269970,
-        "retainedMicroUsd": 4284000,
-        "recordedCalls": 16
+        "estimatedMicroUsd": 493228,
+        "retainedMicroUsd": 0,
+        "recordedCalls": 25
       },
       {
         "run": "openai-latest",
@@ -90,15 +94,21 @@
       },
       {
         "run": "remaining-openai-b",
-        "estimatedMicroUsd": 933874,
-        "retainedMicroUsd": 8568000,
-        "recordedCalls": 49
+        "estimatedMicroUsd": 1110094,
+        "retainedMicroUsd": 0,
+        "recordedCalls": 57
       },
       {
         "run": "reproducer",
         "estimatedMicroUsd": 7924,
         "retainedMicroUsd": 0,
         "recordedCalls": 1
+      },
+      {
+        "run": "independent corpus selection",
+        "estimatedMicroUsd": 182628,
+        "retainedMicroUsd": 0,
+        "recordedCalls": 2
       },
       {
         "run": "independent visual critique",
@@ -244,10 +254,23 @@
           "latencyMs": 35056,
           "referenceCount": 1,
           "cutFiles": false
+        },
+        {
+          "run": "last-provider-retest",
+          "provider": "openai",
+          "snapshot": "Serial retry of normalized references and provider errors after intake fix",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Custom · Physical cut instances form the declared finished item(s) (2 vs 1 assemblies)"
+          ],
+          "latencyMs": 107614,
+          "referenceCount": 1,
+          "cutFiles": false
         }
       ],
       "completeIndependentlyReviewed": false,
-      "lastOutcome": "error",
+      "lastOutcome": "unsupported",
       "identifiedModes": [
         "reference plus text"
       ]
@@ -305,10 +328,23 @@
           "latencyMs": 50412,
           "referenceCount": 0,
           "cutFiles": false
+        },
+        {
+          "run": "last-provider-retest",
+          "provider": "openai",
+          "snapshot": "Serial retry of normalized references and provider errors after intake fix",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Drafted 4 cm open-front facing — The front outlines include 40 mm steps, but no facing fold lines or separate facing pieces define how to turn and secure a 40 mm facing. Topstitching 6 mm from edges — The finish records specify binding, edge finishing, and hems, but no topstitching paths or 6 mm offsets. Midweight fabric — Linen is an allowed fabric, but the material record does not specify midweight linen."
+          ],
+          "latencyMs": 117897,
+          "referenceCount": 0,
+          "cutFiles": false
         }
       ],
       "completeIndependentlyReviewed": false,
-      "lastOutcome": "error",
+      "lastOutcome": "unsupported",
       "identifiedModes": [
         "text"
       ]
@@ -364,10 +400,23 @@
           "latencyMs": 21482,
           "referenceCount": 0,
           "cutFiles": false
+        },
+        {
+          "run": "last-provider-retest",
+          "provider": "openai",
+          "snapshot": "Serial retry of normalized references and provider errors after intake fix",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "earL needs a seam at least 62 mm long for a usable turning opening."
+          ],
+          "latencyMs": 99930,
+          "referenceCount": 0,
+          "cutFiles": false
         }
       ],
       "completeIndependentlyReviewed": false,
-      "lastOutcome": "error",
+      "lastOutcome": "unsupported",
       "identifiedModes": [
         "text"
       ]
@@ -1604,10 +1653,23 @@
           "latencyMs": 4,
           "referenceCount": 0,
           "cutFiles": false
+        },
+        {
+          "run": "odd-provider-retest",
+          "provider": "openai",
+          "snapshot": "Retry of the earlier provider and rate errors using corrected intake",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "The stitch rails front.e2 and right.e4 are 188.8 mm apart in the assembled pose. Align their planes, rotation and seam direction."
+          ],
+          "latencyMs": 81064,
+          "referenceCount": 0,
+          "cutFiles": false
         }
       ],
       "completeIndependentlyReviewed": false,
-      "lastOutcome": "error",
+      "lastOutcome": "unsupported",
       "identifiedModes": [
         "text"
       ]
@@ -1617,10 +1679,26 @@
       "title": "Pet bed that folds into a carrier bag",
       "family": "hybrid",
       "requestedModality": "text",
-      "attempts": [],
+      "attempts": [
+        {
+          "run": "remaining-openai-b",
+          "provider": "openai",
+          "snapshot": "Spatially checked compiler with packed-provider updates",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Custom · Physical cut instances form the declared finished item(s) (5 vs 4 assemblies)"
+          ],
+          "latencyMs": 80323,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
       "completeIndependentlyReviewed": false,
-      "lastOutcome": "unattempted",
-      "identifiedModes": []
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
     },
     {
       "id": "57",
@@ -1638,10 +1716,23 @@
           "latencyMs": 3,
           "referenceCount": 0,
           "cutFiles": false
+        },
+        {
+          "run": "odd-provider-retest",
+          "provider": "openai",
+          "snapshot": "Retry of the earlier provider and rate errors using corrected intake",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "fill has an incompatible depth for its construction."
+          ],
+          "latencyMs": 77088,
+          "referenceCount": 0,
+          "cutFiles": false
         }
       ],
       "completeIndependentlyReviewed": false,
-      "lastOutcome": "error",
+      "lastOutcome": "unsupported",
       "identifiedModes": [
         "text"
       ]
@@ -1651,10 +1742,26 @@
       "title": "Apron with removable tool pouch",
       "family": "hybrid",
       "requestedModality": "sketch",
-      "attempts": [],
+      "attempts": [
+        {
+          "run": "remaining-openai-b",
+          "provider": "openai",
+          "snapshot": "Spatially checked compiler with packed-provider updates",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Custom · Physical cut instances form the declared finished item(s) (6 vs 2 assemblies)"
+          ],
+          "latencyMs": 91295,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
       "completeIndependentlyReviewed": false,
-      "lastOutcome": "unattempted",
-      "identifiedModes": []
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
     },
     {
       "id": "59",
@@ -1672,10 +1779,23 @@
           "latencyMs": 7,
           "referenceCount": 1,
           "cutFiles": false
+        },
+        {
+          "run": "odd-provider-retest",
+          "provider": "openai",
+          "snapshot": "Retry of the earlier provider and rate errors using corrected intake",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "Draw one non-crossing outline with measurable width and height."
+          ],
+          "latencyMs": 98032,
+          "referenceCount": 1,
+          "cutFiles": false
         }
       ],
       "completeIndependentlyReviewed": false,
-      "lastOutcome": "error",
+      "lastOutcome": "unsupported",
       "identifiedModes": [
         "reference plus text"
       ]
@@ -1685,10 +1805,26 @@
       "title": "Lamp shade with storage pouch",
       "family": "hybrid",
       "requestedModality": "text",
-      "attempts": [],
+      "attempts": [
+        {
+          "run": "remaining-openai-b",
+          "provider": "openai",
+          "snapshot": "Spatially checked compiler with packed-provider updates",
+          "result": "unsupported",
+          "http": 200,
+          "reason": [
+            "The stitch rails cover.e2 and cover.e4 are 798.0 mm apart in the assembled pose. Align their planes, rotation and seam direction."
+          ],
+          "latencyMs": 58159,
+          "referenceCount": 0,
+          "cutFiles": false
+        }
+      ],
       "completeIndependentlyReviewed": false,
-      "lastOutcome": "unattempted",
-      "identifiedModes": []
+      "lastOutcome": "unsupported",
+      "identifiedModes": [
+        "text"
+      ]
     }
   ]
 }
