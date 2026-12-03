@@ -41,6 +41,10 @@ test('explicit units establish exact locks and feedback retains them', () => {
   assert.deepEqual(readLocks('Make a 380 mm wide, 270 mm deep, 240 mm high cover, with a patch pocket 160 mm wide and 110 mm deep.'),{width:380,depth:270,height:240});
   assert.deepEqual(readLocks('Give the plush a 40 mm wide tail. Make the whole body 16 inches tall.'),{height:406.4});
   assert.deepEqual(readLocks('Make the arms 80 mm wide and keep it 12 inches tall overall.'),{height:304.8});
+  assert.deepEqual(readLocks('Make a sprite 24 cm tall with a detachable cap. Body cream cotton, 12 cm tall. Use sew-on hook-and-loop tape 2 cm wide.'),{height:240});
+  assert.deepEqual(readLocks('Make a 220 mm wide case. Add hook-and-loop tape 16 mm wide and 4 mm deep.'),{width:220});
+  assert.deepEqual(readLocks('Make a cover about 14 inches wide and 9–12 inches tall.'),{});
+  assert.deepEqual(readLocks('Make it 220 mm wide. Actually, use 250 mm wide overall.'),{width:250});
   assert.deepEqual(readLocks('Make the arms longer',make(surface,304.8)),{height:304.8});
   assert.deepEqual(readLocks('Height to 10"',make(surface,304.8)),{height:254});
   assert.throws(()=>make(surface,300),/changed the confirmed height/);
