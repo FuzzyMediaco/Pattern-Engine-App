@@ -31,6 +31,7 @@ import { DesignParameters } from './DesignParameters';
 import { ReferenceCrop } from './ReferenceCrop';
 import { SkillControl } from './SkillControl';
 import { IconButton, StudioSheet } from './StudioControls';
+import {PatternMark} from './PatternLoading';
 import sampleAssembly from '../assets/studio-octopus.webp';
 import ConstructionMeasurements from './ConstructionMeasurements';
 import { useLiveTranscription } from '../hooks/useLiveTranscription';
@@ -143,7 +144,7 @@ export const IntakeRail: React.FC<Props> = ({
 
   useEffect(() => {
     if (!planKey) setMeasurementsOpen(false);
-    else if (!pendingSpec?.intent || (pendingSpec.intent.kind === 'plush-shell' && !pendingSpec.intent.heightConfirmed)) {
+    else if (!pendingSpec?.cloudDesign && (!pendingSpec?.intent || (pendingSpec.intent.kind === 'plush-shell' && !pendingSpec.intent.heightConfirmed))) {
       setMeasurementsOpen(true);
     }
   }, [planKey]);
@@ -299,7 +300,7 @@ export const IntakeRail: React.FC<Props> = ({
   return (
     <div className="intake-rail">
       <div className="intake-heading">
-        <h2>{activePattern ? 'Design revisions' : 'Design brief'}</h2>
+        <h2>{activePattern ? 'Design' : 'Create'}</h2>
         <IconButton label="Project tools" aria-haspopup="dialog" onClick={() => setToolsOpen(true)}>
           <SlidersHorizontal aria-hidden />
         </IconButton>
@@ -325,6 +326,18 @@ export const IntakeRail: React.FC<Props> = ({
             {isStudioOpen ? <PanelRightClose aria-hidden /> : <PanelRightOpen aria-hidden />}
           </IconButton>
         </div>}
+          {providers.length || pausedProviders.length ? <label className="studio-setting-row">
+            <span>Design service</span>
+            <select className="rounded border border-line bg-paper px-2 py-1 text-ink" value={provider ?? 'on-device'}
+              aria-label="Design service" disabled={isSending || isDrafting || checkingTrial}
+              onChange={event => onProviderChange(event.target.value as DesignProvider | 'on-device')}>
+              <option value="on-device">On-device</option>
+              {providers.map(name => <option key={name} value={name}>{providerNames[name]}</option>)}
+              {pausedProviders.map(name => <option key={name} value={name} disabled>{providerNames[name]} · paused for billing</option>)}
+            </select>
+            {provider && <span>Sends project text and assembly views.</span>}
+          </label> : <p className="text-xs text-muted">On-device drafting{statusError && ' · Online service unavailable'}{trialAvailable && ' · Unlock online providers in Project tools'}</p>}
+          {pausedProviders.length > 0 && <p className="text-xs text-muted">{pausedProviders.map(name => providerNames[name]).join(' and ')} paused for billing.</p>}
         <div className="studio-setting-row"><span>New project</span>
           <IconButton label="New project" onClick={resetProject}><FilePlus2 aria-hidden /></IconButton>
         </div>
@@ -424,7 +437,7 @@ export const IntakeRail: React.FC<Props> = ({
               What would you like to sew?
             </h3>
             <p className="text-xs text-muted leading-relaxed">
-              Describe your idea or choose a project. You can add a photo and check each measurement before cutting.
+              Start with an idea or a reference photo.
             </p>
             <div className="intake-start-action"><IconButton label="Choose a project" tone="primary" onClick={onOpenQuiz}>
               <ClipboardList aria-hidden />
@@ -433,7 +446,7 @@ export const IntakeRail: React.FC<Props> = ({
               <div className="intake-examples">
                 <button type="button" className="intake-example" onClick={() => void handleSubmit(undefined, 'Stuffed octopus plushie (14 in)')}>
                   <img src={sampleAssembly} alt="" width="116" height="92" />
-                  <span><strong>Octopus plush</strong><small>14 in · example brief</small></span>
+                  <span><strong>Octopus plush</strong><small>14-inch example</small></span>
                   <ArrowRight size={16} aria-hidden />
                 </button>
                 <div className="flex flex-wrap gap-1.5">
@@ -496,6 +509,11 @@ export const IntakeRail: React.FC<Props> = ({
               ) : (
                 <div className="whitespace-pre-wrap">{msg.text}</div>
               )}
+
+              {msg.designDetails?.length ? <details className="intake-design-details">
+                <summary>Design notes</summary>
+                <ul>{msg.designDetails.map((detail,i)=><li key={i}>{detail}</li>)}</ul>
+              </details> : null}
 
               {msg.identifiedObject && (
                 <div className="mt-2.5 pt-2.5 border-t border-line space-y-1 text-xs">
@@ -572,8 +590,8 @@ export const IntakeRail: React.FC<Props> = ({
 
         {isSending && (
           <div className="intake-pending">
-            <p role="status"><Loader2 className="studio-spinner" size={16} aria-hidden />
-              {cloudMode ? 'Planning and checking the design…' : 'Analyzing input…'}</p>
+            <p role="status">{cloudMode ? <PatternMark animated /> : <Loader2 className="studio-spinner" size={16} aria-hidden />}
+              {cloudMode ? 'Planning your design…' : 'Reading your brief…'}</p>
             {cloudMode && <IconButton label="Cancel request" onClick={onCancelSend}><X aria-hidden /></IconButton>}
           </div>
         )}
@@ -656,18 +674,7 @@ export const IntakeRail: React.FC<Props> = ({
           </label>}
           {photoError && <p role="alert" className="text-xs">{photoError}</p>}
 
-          {providers.length || pausedProviders.length ? <label className="flex flex-wrap items-center gap-2 text-xs text-muted">
-            <span>Design service</span>
-            <select className="rounded border border-line bg-paper px-2 py-1 text-ink" value={provider ?? 'on-device'}
-              aria-label="Design service" disabled={isSending || isDrafting || checkingTrial}
-              onChange={event => onProviderChange(event.target.value as DesignProvider | 'on-device')}>
-              <option value="on-device">On-device</option>
-              {providers.map(name => <option key={name} value={name}>{providerNames[name]}</option>)}
-              {pausedProviders.map(name => <option key={name} value={name} disabled>{providerNames[name]} · paused for billing</option>)}
-            </select>
-            {provider && <span>Sends project text and assembly views.</span>}
-          </label> : <p className="text-xs text-muted">On-device drafting{statusError && ' · Online service unavailable'}{trialAvailable && ' · Unlock online providers in Project tools'}</p>}
-          {pausedProviders.length > 0 && <p className="text-xs text-muted">{pausedProviders.map(name => providerNames[name]).join(' and ')} paused for billing.</p>}
+
         </div>
         <div className="intake-entry">
           <IconButton label="Upload Reference Image" tip="above" onClick={() => fileInputRef.current?.click()}><ImagePlus aria-hidden /></IconButton>
@@ -679,7 +686,7 @@ export const IntakeRail: React.FC<Props> = ({
             type="text"
             value={inputText}
             onChange={event => setInputText(event.target.value)}
-            aria-label="Project description" placeholder={activePattern ? 'Ask for a change…' : 'Describe what to sew…'}
+            aria-label="Project description" placeholder={activePattern ? 'What would you change?' : 'Describe what you want to sew…'}
           />
           <IconButton type="submit" tone="primary" label="Send" tip="above"
             disabled={isSending || isDrafting || (!inputText.trim() && !attachedImages.length)}><Send aria-hidden /></IconButton>

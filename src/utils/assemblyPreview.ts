@@ -230,6 +230,10 @@ export function buildAssemblyPiece(pattern: UniversalPatternBundle, piece: Patte
 }
 
 export function pieceColor(piece: PatternPiece, pattern: UniversalPatternBundle): string {
+  if (pattern.draftSpec?.componentDesign?.bomber) {
+    if (piece.fabricZone==='Contrast') return '#'+new THREE.Color(pattern.primaryColor).lerp(new THREE.Color('#302420'),.34).getHexString();
+    if (piece.fabricZone==='Lining') return '#'+new THREE.Color(pattern.primaryColor).lerp(new THREE.Color('#ddd2c5'),.34).getHexString();
+  }
   if (pattern.draftSpec?.constructionId === 'hi') {
     const swatches: Record<string,string> = {'Belly contrast':'#e2dbcf','Mouth contrast':'#c68182','Tooth felt':'#eee5cc'};
     if (piece.materialGroup && swatches[piece.materialGroup]) return swatches[piece.materialGroup];
@@ -364,7 +368,7 @@ function drawVisibleStitch(
 }
 
 /** Render the same fabric meshes and assembly transforms as the 3D studio on a plain 2D canvas. */
-export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex = 0, pose:GarmentPoseInput = 'relaxed'): string | undefined {
+export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex = 0, pose:GarmentPoseInput = 'relaxed', drawing?: 'front'|'back'): string | undefined {
   if (typeof document === 'undefined' || !pattern.pieces.length) return;
   const canvas = document.createElement('canvas');
   canvas.width = 640;
@@ -373,13 +377,13 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
   if (!ctx) return;
 
   const design = pattern.draftSpec?.componentDesign;
-  const smoothSurface = Boolean(pattern.draftSpec?.constructionId === 'hi' || design?.fill ||
+  const smoothSurface = Boolean(pattern.draftSpec?.constructionId === 'hi' || design?.fill || design?.bomber ||
     (pattern.draftSpec?.constructionId === 'jaeger' && isRelaxedPose(pose)) ||
     design?.panels.some(panel => panel.form.kind === 'developed-strip'));
   const pieceScale = scaleForPattern(pattern.pieces);
   const shark=pattern.draftSpec?.constructionId==='hi';
   const plush=design?.fill==='loose-fiber';
-  const garment=pattern.draftSpec?.constructionId==='jaeger' ||
+  const garment=pattern.draftSpec?.constructionId==='jaeger' || design?.bomber ||
     design?.panels.some(panel=>panel.form.kind==='developed-strip');
   const overview=plushCamera(design);
   let elevation=plush ? overview.elevation : .24;
@@ -393,6 +397,7 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
   } else if(viewIndex===1 && garment) {
     elevation=.14; azimuth=-2.78;
   }
+  if(drawing){elevation=0;azimuth=drawing==='front'?0:Math.PI;}
   const view = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(elevation,azimuth,0,'XYZ'));
   if(shark && viewIndex===1){
     const axis=new THREE.Vector3(1,0,0).applyMatrix4(view);
@@ -415,7 +420,7 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
     const { geometry, seamLineGeometry, instances, scale } = buildAssemblyPiece(pattern, piece, pieceScale, pose);
     const triangles = geometry.index ? geometry.toNonIndexed() : geometry;
     const points = triangles.getAttribute('position');
-    const color = new THREE.Color(pieceColor(piece, pattern));
+    const color = new THREE.Color(drawing ? '#e1dfe2' : pieceColor(piece, pattern));
     const finish=pieceFinish(pattern,piece);
     const grain=textileSwatch(finish);
     const contrast=textileAppearance[finish].contrast;
@@ -428,7 +433,7 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
       }
       meshes.push({ points, transform, color, grain, contrast, uv:triangles.getAttribute('uv'), normals: smoothSurface ? triangles.getAttribute('normal') : undefined });
       stitches.push({ geometry: seamLineGeometry, transform, detail: false });
-      if (index === 0 || instance.mirrorZ) {
+      if (index === 0 || instance.mirrorZ || Boolean(design?.bomber)) {
         for (const line of details) stitches.push({ geometry: line, transform, detail: true });
       }
     }
@@ -440,8 +445,8 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
 
   const { width, height } = canvas;
   const backdrop = ctx.createLinearGradient(0, 0, width, height);
-  backdrop.addColorStop(0, '#FCFAF7');
-  backdrop.addColorStop(1, '#EDE3E8');
+  backdrop.addColorStop(0, drawing?'#ffffff':'#FCFAF7');
+  backdrop.addColorStop(1, drawing?'#ffffff':'#EDE3E8');
   ctx.fillStyle = backdrop;
   ctx.fillRect(0, 0, width, height);
 
@@ -450,7 +455,7 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
   const fit = Math.min((width * 0.77) / Math.max(size.x, 0.001), (height * 0.77) / Math.max(size.y, 0.001));
   const floor = height * 0.49 + (size.y * fit) / 2;
   ctx.save();
-  if(smoothSurface || elevation<0)ctx.globalAlpha=0;
+  if(drawing || smoothSurface || elevation<0)ctx.globalAlpha=0;
   ctx.translate(width / 2, floor + 3);
   ctx.scale(Math.max(32, size.x * fit * 0.53), 12);
   const shadow = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
@@ -463,7 +468,7 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
   const screenX = width / 2 - center.x * fit, screenY = height * .49 + center.y * fit;
   // Project the same sewn triangles onto the support plane. Different arm
   // curls, fin placements and garment hems cast different contact shadows.
-  if (smoothSurface && elevation>=0) {
+  if (!drawing && smoothSurface && elevation>=0) {
     const mask=document.createElement('canvas');
     mask.width=width; mask.height=height;
     const shadowCtx=mask.getContext('2d');
@@ -522,7 +527,9 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
         .copy(color)
         .multiplyScalar(0.59 + Math.max(0, normal.dot(light)) * 0.62)
         .convertLinearToSRGB();
-      if (normals) {
+      if (drawing) {
+        shadeTriangle(pixels,depths,toScreen(a),toScreen(b),toScreen(c),tint.setRGB(.88,.87,.88));
+      } else if (normals) {
         const vertexTint = (i:number, out:THREE.Color) => {
           vertexNormal.fromBufferAttribute(normals,i).applyNormalMatrix(normalMatrix);
           if (vertexNormal.dot(normal)<0) vertexNormal.negate();
@@ -538,5 +545,6 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
   ctx.putImageData(pixels, 0, 0);
   for (const stitch of stitches)
     drawVisibleStitch(ctx, stitch.geometry, stitch.transform, depths, fit, screenX, screenY, stitch.detail);
+  for (const geometry of new Set(stitches.map(stitch=>stitch.geometry))) geometry.dispose();
   return canvas.toDataURL('image/png');
 }

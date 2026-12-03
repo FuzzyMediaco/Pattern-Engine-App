@@ -44,7 +44,9 @@ with sync_playwright() as playwright:
     page.get_by_role('button',name='Close project tools',exact=True).click()
     for provider in ['anthropic','openai']:
         selector=page.get_by_role('combobox',name='Design service')
+        page.get_by_role('button',name='Project tools',exact=True).click()
         selector.select_option(provider)
+        page.get_by_role('button',name='Close project tools',exact=True).click()
         page.get_by_role('button',name='Voice input').click()
         page.get_by_label('Choose voice recording').set_input_files(str(args.audio))
         action=page.get_by_role('button',name='Send clip to OpenAI')

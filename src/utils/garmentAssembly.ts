@@ -6,6 +6,7 @@ import {blousonBody,relaxedCasing} from './elasticAssembly';
 import {relaxedBridal} from './bridalAssembly';
 import {relaxedSleeve} from './sleeveDrape';
 import {isRelaxedPose,type GarmentPoseInput} from './garmentPose';
+import { bomberAssembly, bomberTopstitch } from './bomberAssembly';
 
 /** The two columns in each row are stitch-line landmarks in the assembled pose.
  * The cutting sheet unfolds exactly these triangles, including their diagonals. */
@@ -112,6 +113,7 @@ function clothPose(pattern:UniversalPatternBundle,key:string,mode:GarmentPoseInp
 }
 
 export function garmentAssembly(pattern: UniversalPatternBundle, piece: PatternPiece, unit: number,mode:GarmentPoseInput='relaxed') {
+  if (pattern.draftSpec?.componentDesign?.bomber) return bomberAssembly(pattern,piece,unit,mode);
   const design = pattern.draftSpec?.componentDesign;
   const panel = design?.panels.find(item => item.id === piece.pieceKey);
   if (panel?.form.kind !== 'developed-strip' || panel.quantity !== 1) return;
@@ -143,6 +145,7 @@ export function garmentAssembly(pattern: UniversalPatternBundle, piece: PatternP
 
 /** Placement of visible hardware and topstitching on the assembled sewing edges. */
 export function garmentStitches(pattern: UniversalPatternBundle, piece: PatternPiece, unit: number,mode:GarmentPoseInput='relaxed') {
+  if (pattern.draftSpec?.componentDesign?.bomber) return bomberTopstitch(pattern,piece,unit,mode);
   const design = pattern.draftSpec?.componentDesign;
   const form = design?.panels.find(panel=>panel.id===piece.pieceKey)?.form;
   if (!design || form?.kind !== 'developed-strip') return;

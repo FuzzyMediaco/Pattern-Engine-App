@@ -45,7 +45,7 @@ def capture(page, nav, folder, name, capture_output=True):
         with fitz.open(folder / (name+'.pdf')) as document:
             text = ''.join(sheet.get_text() for sheet in document)
             assert '100 mm' in text and '4 in' in text
-    nav.get_by_role('button', name='Library & QA').click()
+    page.get_by_role('button', name='Library & QA').click()
     file = folder / (name+'.json')
     download(page, page.get_by_role('button', name='Export JSON', exact=True), file)
     project = json.loads(file.read_text())

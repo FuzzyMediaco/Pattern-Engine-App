@@ -14,7 +14,7 @@ const form = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('frustum'), largeDiameter: length, smallDiameter: z.number().min(0).max(3500), axialLength: length }).strict(),
   z.object({ kind: z.literal('gore'), diameter: length, height: length, panels: z.number().int().min(4).max(16) }).strict(),
   z.object({ kind: z.literal('outline'), geometry: geometrySchema }).strict(),
-  z.object({ kind:z.literal('swept-appendage'), reach:z.number().min(40).max(1300), mouth:z.number().min(16).max(160),
+  z.object({ kind:z.literal('swept-appendage'), reach:z.number().min(24).max(1300), mouth:z.number().min(16).max(160),
     tipWidth:z.number().min(8).max(120), curlDegrees:z.number().min(-165).max(165),
     shoulderMm:z.number().min(16).max(200).optional(), curlAtTip:z.boolean().optional(),
     quarter:z.enum(['dorsal-left','dorsal-right','ventral-left','ventral-right']).optional() }).strict(),
@@ -55,6 +55,9 @@ const join = z.object({
   overlay: z.boolean().optional(),
   zipperStyle: z.enum(['invisible','separating']).optional(),
   zipperMm: z.number().min(100).max(900).optional(),
+  instruction: z.string().trim().min(1).max(360).optional(),
+  operation: z.string().min(1).max(80).optional(),
+  registerEnds: z.boolean().optional(),
 }).strict();
 export const componentDesignSchema = z.object({
   version: z.literal(1),
@@ -76,6 +79,19 @@ export const componentDesignSchema = z.object({
   }).strict().optional(),
   patchPocket:z.object({panel:id,wall:id,profileEdge:id,centerFraction:z.number().min(0).max(1),topInsetMm:length}).strict().optional(),
   measuredStretchPercent: z.number().min(0).max(200).optional(),
+  bomber: z.object({
+    version: z.literal(1),
+    chestMm: length,
+    shoulderToHemMm: length,
+    zipperMm: z.number().min(100).max(900),
+    zipperStopInsetMm: z.number().min(0).max(30),
+    ribStretchPercent: z.number().min(15).max(100),
+    measuredRibStretch: z.boolean(),
+    handMm:length.optional(),
+    measuredHand:z.boolean().optional(),
+    sleeveOpeningMm:length.optional(),
+    pocket: z.object({left: length, top: length, width: length, height: length}).strict().optional(),
+  }).strict().optional(),
 }).strict();
 
 export type Design = z.infer<typeof componentDesignSchema>;

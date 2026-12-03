@@ -226,8 +226,8 @@ def run_case(browser, origin, provider, case, out, passphrase, synthetic_multimo
             page.get_by_role('button',name='Unlock providers').click()
             selector=page.get_by_role('combobox',name='Design service')
             expect(selector.locator('option[value="'+provider+'"]')).to_be_attached(timeout=20000)
-            page.get_by_role('button',name='Close project tools',exact=True).click()
             selector.select_option(provider)
+            page.get_by_role('button',name='Close project tools',exact=True).click()
             prompt=BRIEFS[case]
             if synthetic_multimodal:
                 step='transcribing the synthetic clip and selecting consent for the test photo'

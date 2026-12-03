@@ -10,6 +10,7 @@ import { safePreviewUrl } from '../local/librarySvg';
 import { PatternExportSheet } from './PatternExportSheet';
 import { PatternLoading } from './PatternLoading';
 import { PieceInspector } from './PieceInspector';
+import { PrintStatus } from './PrintStatus';
 import { IconButton, StudioSheet } from './StudioControls';
 
 export type StudioViewMode = 'split' | '2d' | '3d';
@@ -45,18 +46,25 @@ interface Props {
   onSelectSavedPattern: (pattern: UniversalPatternBundle) => void;
   onChooseProject: () => void;
   onEditDesign?: () => void;
+  exportRequest: number;
   blockers: string[];
 }
 
 export function DraftingCanvas({ pattern, isDrafting, draftStageText, onCancelDraft, viewMode, onViewChange, paperFormat,
   selectedPieceKey, onSelectPieceKey, onPaperFormatChange, onSavePattern, savedPatterns, onSelectSavedPattern,
-  onChooseProject, onEditDesign, blockers }: Props) {
+  onChooseProject, onEditDesign, exportRequest, blockers }: Props) {
   const [preferMultiSize, setMultiSize] = useState(true);
   const [showSeamAllowance, setShowSeamAllowance] = useState(true);
   const [showTileGrid, setShowTileGrid] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const lastExportRequest = useRef(exportRequest);
+  useEffect(() => {
+    if (lastExportRequest.current === exportRequest) return;
+    lastExportRequest.current = exportRequest;
+    setExportOpen(true);
+  }, [exportRequest]);
   const [garmentPose, setGarmentPose] = useState<{ id: string; value: GarmentPose }>();
   const [focusNonce, setFocusNonce] = useState(0);
   const svgContainer = useRef<HTMLDivElement | null>(null);
@@ -153,6 +161,8 @@ export function DraftingCanvas({ pattern, isDrafting, draftStageText, onCancelDr
           <IconButton label="Review print requirements" aria-haspopup="dialog" onClick={() => setExportOpen(true)}><ClipboardList aria-hidden /></IconButton>
         </div>
       )}
+      {blockers.length===0 && pattern.draftSpec?.cloudDesign?.review?.status==='needs-work' &&
+        <PrintStatus pattern={pattern} blockers={blockers} />}
       <div className="workbench-layout" data-inspector={wide && inspectorOpen && inspector ? '' : undefined}>
         <div className="pattern-views" data-view={view} key={pattern.id}>
           {view !== '3d' && <section className="pattern-view pattern-view-2d" aria-label="Cutting pattern">

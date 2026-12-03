@@ -21,7 +21,8 @@ export const sewingEvidenceSchema=z.object({
   materialGroups:z.array(z.object({group:label,cuts:z.number().int().positive().max(4096)}).strict()).max(64).optional(),
   closures:z.array(z.union([
     z.object({kind:z.enum(['invisible zipper','separating zipper','zipper']),
-      panelA:label,panelB:label,usableTeethMm:measurement,edgeLengthsMm:z.tuple([measurement,measurement])}).strict(),
+      panelA:label,panelB:label,usableTeethMm:measurement,edgeLengthsMm:z.tuple([measurement,measurement]),
+      segments:z.array(z.object({label,lengthMm:measurement}).strict()).max(4).optional()}).strict(),
     z.object({kind:z.literal('buttons'),piece:label,count:z.number().int().min(1).max(12),
       printedCentersMm:z.array(z.tuple([measurement,measurement])).max(12),displayDiameterMm:measurement}).strict(),
   ])).max(12).optional(),
@@ -78,6 +79,22 @@ export function sewingEvidence(draft:UniversalPatternBundle):SewingEvidence|unde
       ['Inside welt 1 lip','wearer’s left facing','double welt'],['Patch 1 attachment 0','left hip','lined patch'],
       ['Patch 2 attachment 0','right hip','lined patch']]) {
       if (graph.joins.some(join=>join.id===id)) pockets.push({location,construction,registeredSeam:id});
+    }
+  }
+  if(design?.bomber){
+    const tape=graph.measures.find(measure=>measure.label==='Separating zipper usable tape length');
+    if (tape && tape.terms.length===2){
+      const [front,band]=tape.terms.map(term=>term.ref);
+      const segments=[{label:'Shell front below zipper stop',lengthMm:round(measureRef(front,pieces.get(front.piece)!))},
+        {label:'Waistband from seam to fold',lengthMm:round(measureRef(band,pieces.get(band.piece)!))}];
+      const walked=round(segments[0].lengthMm+segments[1].lengthMm);
+      closures.push({kind:'separating zipper',panelA:front.piece,panelB:band.piece,
+        usableTeethMm:design.bomber.zipperMm,edgeLengthsMm:[walked,walked],segments});
+    }
+    for(const copy of [1,2]) {
+      const registeredSeam='Pocket '+copy+' inside';
+      if (graph.joins.some(join=>join.id===registeredSeam))
+        pockets.push({location:copy===1?'one front':'opposite front',construction:'open patch pocket',registeredSeam});
     }
   }
   for (const [index,join] of (design?.joins??[]).entries()) {

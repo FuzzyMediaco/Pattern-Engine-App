@@ -9,7 +9,7 @@ import type {ConfirmedDraftSpec} from '../types/pattern';
 const fields:Record<keyof GarmentMeasurements,string>={
   bust:'Bust / chest circumference',waist:'Waist circumference',hip:'Full hip circumference',
   shoulder:'Shoulder breadth',arm:'Shoulder tip to wrist',wrist:'Wrist circumference',
-  upperArm:'Upper arm circumference',waistToHip:'Waist to hip level',bustToWaist:'Bust level to waist',
+  upperArm:'Upper arm circumference',handCircumference:'Hand around the knuckles with the thumb tucked',waistToHip:'Waist to hip level',bustToWaist:'Bust level to waist',
   shoulderToWaist:'Shoulder to waist',
   frontBustArc:'Front bust arc, side seam to side seam across the fullest bust',
 };
@@ -29,12 +29,12 @@ function BodyFields({spec,reference,onChange}:{spec:ConfirmedDraftSpec;reference
   if(shape.kind!=='garment')return null;
   const factor=mmPerUnit(spec.unitSystem);
   const used: (keyof GarmentMeasurements)[]=shape.style==='bomber'
-    ? ['bust','waist','hip','shoulder','arm','upperArm','wrist']
+    ? ['bust','waist','hip','shoulder','arm','upperArm','wrist','handCircumference']
     : ['bust','frontBustArc','waist','hip','waistToHip','bustToWaist','shoulderToWaist'];
   function apply(){
     try{
       const converted=Object.fromEntries(Object.entries(changes).map(([key,display])=>[key,
-        display.trim()?Number(display)*factor:key==='frontBustArc'?undefined:NaN]));
+        display.trim()?Number(display)*factor:(key==='frontBustArc'||key==='handCircumference')?undefined:NaN]));
       const checked=garmentMeasurementsSchema.safeParse({...reference,...converted});
       if(!checked.success){
         const key=checked.error.issues[0].path[0] as keyof GarmentMeasurements;

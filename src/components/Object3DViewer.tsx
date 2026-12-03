@@ -4,11 +4,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { Box, ChevronDown, ChevronUp, Layers, RotateCcw, RotateCw, Scissors, Shirt, Wind } from 'lucide-react';
-import { IconButton } from './StudioControls';
+import { Box, ChevronDown, ChevronUp, Layers, RotateCcw, RotateCw, Scissors, ScanLine, Shirt, Wind } from 'lucide-react';
+import { IconButton, StudioSheet } from './StudioControls';
 import { safePreviewUrl } from '../local/librarySvg';
 import { buildAssemblyPiece, scaleForPattern, pieceColor, renderAssemblyPreview } from '../utils/assemblyPreview';
-import {supportsGarmentPose, type GarmentPose} from '../utils/garmentPose';
+import {supportsGarmentPose, usesCatalogCutView, type GarmentPose} from '../utils/garmentPose';
 import { sewnDetails, fabricInstanceScale } from '../utils/sewnForms';
 import {pieceFinish, swatchSize, textileAppearance, textileSwatch} from '../utils/textileSwatch';
 import {plushCamera} from '../utils/plushCamera';
@@ -112,8 +112,17 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
   const [controlsCollapsed, setControlsCollapsed] = useState(true);
   const [hoveredPieceName, setHoveredPieceName] = useState<string | null>(null);
   const [showStudy,setShowStudy]=useState(false);
+  const [showDrawings,setShowDrawings]=useState(false);
+  const [drawings,setDrawings]=useState<(string|undefined)[]>([]);
+  useEffect(()=>{
+    if (!showDrawings) return;
+    const frame=window.requestAnimationFrame(()=>{
+      setDrawings(['front','back'].map(side=>renderAssemblyPreview(pattern,0,'construction',side as 'front'|'back')));
+    });
+    return ()=>window.cancelAnimationFrame(frame);
+  },[showDrawings,pattern]);
   const studyAvailable=!!supportedLoft(pattern);
-  const assemblyLabel=garment
+  const assemblyLabel=usesCatalogCutView(pattern) ? 'Individual cuts · assembly unavailable' : garment
     ? (pose === 'relaxed' ? 'Approximate worn drape' : 'Construction assembly')
     : 'Approximate assembly';
   const [webglError, setWebglError] = useState<string | null>(null);
@@ -334,7 +343,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
           const seamLine = new THREE.Line(seamLineGeometry, seamMat);
           seamLine.visible = showSeamRef.current;
           mesh.add(seamLine);
-          if ((index === 0 || mirrorZ) && details.length) {
+          if ((index === 0 || mirrorZ || Boolean(pattern.draftSpec?.componentDesign?.bomber)) && details.length) {
             const threads=new Map<string,THREE.LineBasicMaterial>();
             for (const line of details) {
               const color:string=line.userData.threadColor ?? '#442E3A';
@@ -805,6 +814,8 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
       </div>
       <div className="assembly-dock" aria-label="Assembly tools" role="group">
         {posePicker}
+        {pattern.draftSpec?.componentDesign?.bomber && <IconButton label="Front and back drawings" tip="above"
+          aria-haspopup="dialog" onClick={()=>setShowDrawings(true)}><ScanLine aria-hidden /></IconButton>}
         {studyAvailable && <IconButton label="Study fabric" tip="above" aria-pressed={showStudy} onClick={() => setShowStudy(open => !open)}><Wind aria-hidden /></IconButton>}
         {webglError ? (
           <IconButton label="Turn" tip="above" onClick={() => setFallbackAngle(angle => (angle + 1) % 4)}><RotateCw aria-hidden /></IconButton>
@@ -830,6 +841,13 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
           </IconButton>
         </>}
       </div>
+      {showDrawings && <StudioSheet title="Front and back drawings" onClose={()=>setShowDrawings(false)}>
+        {!drawings.length ? <p role="status">Preparing views from the draft…</p> :
+          <div className="technical-drawings">{drawings.map((src,i)=><figure key={i}>
+            {src && <img src={src} alt={i===0?'Front projection of the sewn pieces':'Back projection of the sewn pieces'} width="640" height="420" />}
+            <figcaption>{i===0?'Front':'Back'}</figcaption>
+          </figure>)}</div>}
+      </StudioSheet>}
     </div>
   );
 };
