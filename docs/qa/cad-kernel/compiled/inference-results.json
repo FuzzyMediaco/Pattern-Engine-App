@@ -10,8 +10,8 @@
     "run": false,
     "score": null
   },
-  "estimatedBilledMicroUsdThisTurn": 5658662,
-  "unreconciledReservationMicroUsdThisTurn": 6300500,
+  "estimatedBilledMicroUsdThisTurn": 7096032,
+  "unreconciledReservationMicroUsdThisTurn": 2015000,
   "method": "Real provider sessions ran through an isolated Worker, using available curated QA reference images. The release score also requires a blinded corpus, independently reviewed reference resemblance and valid revised physical construction. Raw tool traces and provider headers are excluded.",
   "runs": [
     {
@@ -261,22 +261,23 @@
       "id": "kernel-compiled-corpus",
       "purpose": "All original briefs through a fixed in-turn Worker snapshot. The later congruent-layer preview, intake scoping and rotated placement fixes were developed while this run was in flight.",
       "provider": "openai",
-      "runConcluded": false,
+      "runConcluded": true,
       "selected": 60,
-      "attempted": 45,
-      "charged": 4770180,
-      "held": 4285500,
-      "providerReceipts": 322,
+      "attempted": 60,
+      "charged": 6002874,
+      "held": 0,
+      "limitMicroUsd": 17000000,
+      "providerReceipts": 418,
       "firstDraftsClearingExportSafety": 0,
       "firstAndRevisionClearingDraftChecks": 0,
-      "attachedReferenceSessions": 5,
-      "initialMedianMs": 86299,
+      "attachedReferenceSessions": 9,
+      "initialMedianMs": 87034,
       "primaryOutcomes": {
         "assembly solver": 2,
-        "measurement scope or geometric dimension": 7,
-        "provider or tool contract": 4,
-        "other construction or intake issue": 4,
-        "seams, placement or physical ownership": 22,
+        "measurement scope or geometric dimension": 8,
+        "provider or tool contract": 5,
+        "other construction or intake issue": 12,
+        "seams, placement or physical ownership": 27,
         "missing or invalid hardware evidence": 3,
         "user clarification": 2,
         "bounded session unresolved": 1
@@ -1001,6 +1002,246 @@
             ]
           },
           "evaluation": "seams, placement or physical ownership"
+        },
+        {
+          "id": "46",
+          "provider": "openai",
+          "title": "Cylinder pouf cover with handle",
+          "family": "home goods",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 65752,
+            "outcome": "unsupported",
+            "reason": [
+              "stock-width: Usable stock width must be between 250 and 3500 mm."
+            ]
+          },
+          "evaluation": "other construction or intake issue"
+        },
+        {
+          "id": "47",
+          "provider": "openai",
+          "title": "Mitered linen napkin set",
+          "family": "home goods",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 63128,
+            "outcome": "unsupported",
+            "reason": [
+              "missing-feature: Hand-stitched or machine-blind-hemmed edges: The miter-hem operation defines the folds and corners, but no registered finish or operation specifies hand stitching or a machine blind hem."
+            ]
+          },
+          "evaluation": "seams, placement or physical ownership"
+        },
+        {
+          "id": "48",
+          "provider": "openai",
+          "title": "Twin duvet cover with button closure",
+          "family": "home goods",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 79116,
+            "outcome": "unsupported",
+            "reason": [
+              "The 762 mm lock matches the 30 in placket, so it most likely applies only to the placket. Please confirm that the finished cover should remain 68 × 88 in. No geometry changed. The 88 in length exceeds the engine’s 1800 mm limit, so the placeholder dimensions must not be used for cutting."
+            ]
+          },
+          "evaluation": "other construction or intake issue"
+        },
+        {
+          "id": "49",
+          "provider": "openai",
+          "title": "Roll-top stuff sack with cord lock",
+          "family": "outdoor equipment",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 73752,
+            "outcome": "unsupported",
+            "reason": [
+              "stock-width: Usable stock width must be between 250 and 3500 mm."
+            ]
+          },
+          "evaluation": "other construction or intake issue"
+        },
+        {
+          "id": "50",
+          "provider": "openai",
+          "title": "Mummy-shaped sleeping bag liner",
+          "family": "outdoor equipment",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 88540,
+            "outcome": "unsupported",
+            "reason": [
+              "turning-opening: A turning gap needs a match seam with at least 5 mm of sewn seam on each side."
+            ]
+          },
+          "evaluation": "other construction or intake issue"
+        },
+        {
+          "id": "51",
+          "provider": "openai",
+          "title": "Triangular bike frame bag with zipper",
+          "family": "outdoor equipment",
+          "referenceCount": 1,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 129625,
+            "outcome": "unsupported",
+            "reason": [
+              "construction-check: The confirmed height needs a finished landmark measurement at 228.6 mm."
+            ]
+          },
+          "evaluation": "measurement scope or geometric dimension"
+        },
+        {
+          "id": "52",
+          "provider": "openai",
+          "title": "Insulated pot cozy with lid",
+          "family": "outdoor equipment",
+          "referenceCount": 1,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 97745,
+            "outcome": "unsupported",
+            "reason": [
+              "straight-boundary-required: Use a straight exposed edge for this operation."
+            ]
+          },
+          "evaluation": "seams, placement or physical ownership"
+        },
+        {
+          "id": "53",
+          "provider": "openai",
+          "title": "Tent hanging gear organizer",
+          "family": "outdoor equipment",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 149607,
+            "outcome": "unsupported",
+            "reason": [
+              "construction-check: [\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"proposal\",\n      \"shape\",\n      \"assemblies\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+            ]
+          },
+          "evaluation": "provider or tool contract"
+        },
+        {
+          "id": "54",
+          "provider": "openai",
+          "title": "Roll-top map case with clear window",
+          "family": "outdoor equipment",
+          "referenceCount": 1,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 88479,
+            "outcome": "unsupported",
+            "reason": [
+              "unknown-feature: No operation has ID loopCapture."
+            ]
+          },
+          "evaluation": "other construction or intake issue"
+        },
+        {
+          "id": "55",
+          "provider": "openai",
+          "title": "Convertible backpack-tote",
+          "family": "hybrid",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 116458,
+            "outcome": "unsupported",
+            "reason": [
+              "assembly-repeat: Repeat a finished item from one anchor template with copy:all. Use real joints to attach each anchor’s component copies."
+            ]
+          },
+          "evaluation": "other construction or intake issue"
+        },
+        {
+          "id": "56",
+          "provider": "openai",
+          "title": "Pet bed that folds into a carrier bag",
+          "family": "hybrid",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 94277,
+            "outcome": "unsupported",
+            "reason": [
+              "seam-correspondence: Match stations in sewn order and verify the length between marks."
+            ]
+          },
+          "evaluation": "other construction or intake issue"
+        },
+        {
+          "id": "57",
+          "provider": "openai",
+          "title": "Travel pillow tote",
+          "family": "hybrid",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 78536,
+            "outcome": "unsupported",
+            "reason": [
+              "unknown-edge: No outlined edge long-a on piping."
+            ]
+          },
+          "evaluation": "seams, placement or physical ownership"
+        },
+        {
+          "id": "58",
+          "provider": "openai",
+          "title": "Apron with removable tool pouch",
+          "family": "hybrid",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 70781,
+            "outcome": "unsupported",
+            "reason": [
+              "repeated-candidate: Inspect the failed rail and change a physical row before verifying the same candidate again."
+            ]
+          },
+          "evaluation": "seams, placement or physical ownership"
+        },
+        {
+          "id": "59",
+          "provider": "openai",
+          "title": "Hooded cape that becomes a picnic blanket",
+          "family": "hybrid",
+          "referenceCount": 1,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 114769,
+            "outcome": "unsupported",
+            "reason": [
+              "No geometry changed. I recommend using the 52 in semicircle as the cape base and adding two detachable corner panels to complete the 52 × 26 in blanket. Center-front snaps can open the cape but cannot fill the corners. May I add those panels, and should the hood detach or fold flat in blanket mode?"
+            ]
+          },
+          "evaluation": "other construction or intake issue"
+        },
+        {
+          "id": "60",
+          "provider": "openai",
+          "title": "Lamp shade with storage pouch",
+          "family": "hybrid",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 60298,
+            "outcome": "unsupported",
+            "reason": [
+              "instance-ownership: Place every physical copy in a finished item. Unassigned: shell@0, liner@0, pouch@0."
+            ]
+          },
+          "evaluation": "seams, placement or physical ownership"
         }
       ]
     },
@@ -1036,6 +1277,69 @@
             "reason": "The Anthropic key needs a workspace. The owner can configure ANTHROPIC_WORKSPACE_ID in the Worker."
           },
           "evaluation": "provider workspace"
+        }
+      ]
+    },
+    {
+      "id": "kernel-compiled-exact-provider",
+      "purpose": "Focused retest with the final code and confirmed scope changes",
+      "provider": "openai",
+      "runConcluded": true,
+      "selected": 2,
+      "attempted": 2,
+      "charged": 204676,
+      "held": 0,
+      "limitMicroUsd": 9500000,
+      "providerReceipts": 17,
+      "firstDraftsClearingExportSafety": 1,
+      "firstAndRevisionClearingDraftChecks": 1,
+      "attachedReferenceSessions": 0,
+      "initialMedianMs": 48136,
+      "primaryOutcomes": {
+        "seams, placement or physical ownership": 1,
+        "digitally drafted and revised, independent review pending": 1
+      },
+      "cases": [
+        {
+          "id": "36",
+          "provider": "openai",
+          "title": "Domed mushroom cap hat",
+          "family": "costume",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 69603,
+            "outcome": "unsupported",
+            "reason": [
+              "seam-length: The walked lengths of elastic-left disagree."
+            ]
+          },
+          "evaluation": "seams, placement or physical ownership"
+        },
+        {
+          "id": "47",
+          "provider": "openai",
+          "title": "Mitered linen napkin set",
+          "family": "home goods",
+          "referenceCount": 0,
+          "initial": {
+            "status": 200,
+            "elapsedMs": 26669,
+            "outcome": "plan",
+            "method": "cad-kernel",
+            "pieces": 2,
+            "blockers": []
+          },
+          "revision": {
+            "status": 200,
+            "elapsedMs": 24251,
+            "outcome": "plan",
+            "method": "cad-kernel",
+            "pieces": 2,
+            "blockers": [],
+            "geometryChanged": true
+          },
+          "evaluation": "digitally drafted and revised, independent review pending"
         }
       ]
     }

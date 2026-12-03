@@ -8,7 +8,7 @@
       "passed": 50
     },
     "sourceTreeSha256s": [
-      "64c7ff216128402bc2a31102588d3cb99b3d275bf25fb2893ba6899d16902730"
+      "87774c1dca69b52e7d3eac66d406a1cdd649cad6c622edab29b54360769fab21"
     ]
   },
   "sweep": {
@@ -1669,6 +1669,175 @@
     "curved-shell-a0.pdf": "a0c0318b8d28a5dd97a819127d7688c03f781b14d11e5d3d41582d6740e469a5",
     "curved-shell-assembly.png": "68cada5e3d46123a06426f3e8163ed8304a6427bdf31d6f5332b30873713d721",
     "curved-shell-export.png": "1ccae96cfa4cdd24290fb593fc06c8df884d8aa4a55883f812b9479cf485c39e",
-    "curved-shell.svg": "d814ef8e9a525246ae93b0e8543abb43f6b87ee406b49059828f2b8962475ea2"
+    "curved-shell.svg": "d814ef8e9a525246ae93b0e8543abb43f6b87ee406b49059828f2b8962475ea2",
+    "curved-shell-sewing-guide.pdf": "2b29d2ccfb7f44e5992b0c1faf40a5460a29c93557ae5c434417d31dd27d8cf1",
+    "asymmetric-loft-sewing-guide.pdf": "9e0c11f3f445935b4278be434f3701c255d050c3311baaa6f4669a91f687850a",
+    "live-miter-original-a0.pdf": "f105f1c2b829297c2feb99e3ef00a434256bf4ee529538b295c2fa1228ac4d7f",
+    "live-miter-original.svg": "4ab07270bf01fdd9abf8f15645e811cbbc6f018ff8853f1cbdf25da08fa67db9",
+    "live-miter-revision-a0.pdf": "58f690107849aab964b1752fa41d2bfabbe10f80b214655518ee572496541a4f",
+    "live-miter-revision.svg": "4914bb7d15add4b8d62b87cf1f023cc405db627c56560a02d57060fcb48192c1"
+  },
+  "savedProjectCompatibility": [
+    {
+      "version": 1,
+      "example": "Box Crossbody in Waxed Canvas",
+      "pieces": 15,
+      "exportBlockers": 0,
+      "identicalSvgAfterImport": true
+    },
+    {
+      "version": 2,
+      "example": "Curved organizer panel",
+      "pieces": 2,
+      "exportBlockers": 0,
+      "identicalSvgAfterImport": true
+    },
+    {
+      "version": 2,
+      "example": "Curved organizer panel revision",
+      "pieces": 2,
+      "exportBlockers": 0,
+      "identicalSvgAfterImport": true
+    }
+  ],
+  "paidModelFixtures": {
+    "LIVE-47": {
+      "source": "OpenAI known-brief retest on 37e9ca8",
+      "a0": {
+        "passed": true,
+        "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+        "pageCount": 1,
+        "calibration": [
+          {
+            "targetMm": 100.0,
+            "widthMm": 100.0,
+            "heightMm": 100.0,
+            "passed": true
+          },
+          {
+            "targetMm": 101.6,
+            "widthMm": 101.592,
+            "heightMm": 101.593,
+            "passed": true
+          }
+        ],
+        "pieces": [
+          {
+            "pieceKey": "napkin",
+            "name": "Linen napkin",
+            "passed": true,
+            "widthMm": 558.801,
+            "heightMm": 558.801,
+            "maxErrorMm": 0.001,
+            "expectedWidthMm": 558.8,
+            "expectedHeightMm": 558.8,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 559.25,
+            "rasterInkHeightMm": 559.25,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 558.75,
+            "rasterCenterlineHeightMm": 558.75,
+            "rasterMaxErrorMm": 0.05
+          },
+          {
+            "pieceKey": "tag",
+            "name": "Square fabric label",
+            "passed": true,
+            "widthMm": 45.4,
+            "heightMm": 45.4,
+            "maxErrorMm": 0.0,
+            "expectedWidthMm": 45.4,
+            "expectedHeightMm": 45.4,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 46.0,
+            "rasterInkHeightMm": 45.875,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 45.5,
+            "rasterCenterlineHeightMm": 45.375,
+            "rasterMaxErrorMm": 0.1
+          }
+        ],
+        "issues": []
+      }
+    },
+    "LIVE-47-REV": {
+      "source": "OpenAI known-brief retest on 37e9ca8",
+      "a0": {
+        "passed": true,
+        "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+        "pageCount": 1,
+        "calibration": [
+          {
+            "targetMm": 100.0,
+            "widthMm": 100.0,
+            "heightMm": 100.0,
+            "passed": true
+          },
+          {
+            "targetMm": 101.6,
+            "widthMm": 101.592,
+            "heightMm": 101.593,
+            "passed": true
+          }
+        ],
+        "pieces": [
+          {
+            "pieceKey": "napkin",
+            "name": "Linen napkin",
+            "passed": true,
+            "widthMm": 508.001,
+            "heightMm": 508.001,
+            "maxErrorMm": 0.001,
+            "expectedWidthMm": 508.0,
+            "expectedHeightMm": 508.0,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 508.5,
+            "rasterInkHeightMm": 508.5,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 508.0,
+            "rasterCenterlineHeightMm": 508.0,
+            "rasterMaxErrorMm": 0.0
+          },
+          {
+            "pieceKey": "tag",
+            "name": "Square fabric label",
+            "passed": true,
+            "widthMm": 45.4,
+            "heightMm": 45.4,
+            "maxErrorMm": 0.0,
+            "expectedWidthMm": 45.4,
+            "expectedHeightMm": 45.4,
+            "maxOutlineDistanceMm": 0.125,
+            "tiles": [
+              "A1"
+            ],
+            "vectorPassed": true,
+            "rasterPassed": true,
+            "rasterInkWidthMm": 45.875,
+            "rasterInkHeightMm": 45.875,
+            "rasterPenWidthMm": 0.5,
+            "rasterCenterlineWidthMm": 45.375,
+            "rasterCenterlineHeightMm": 45.375,
+            "rasterMaxErrorMm": 0.025
+          }
+        ],
+        "issues": []
+      }
+    }
   }
 }

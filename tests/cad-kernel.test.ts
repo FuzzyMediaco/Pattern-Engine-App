@@ -213,7 +213,7 @@ test('mitered hems assign corner marks, two turns and verified material width to
   program.pieces[0].quantity=2;
   program.assemblies.push({id:'another', label:'Second sample', purpose:'finished', members:[instance('panel',1)]});
   program.finishes=[];
-  program.features=[{op:'miter-hem',id:'miter',piece:'panel',depthMm:9}];
+  program.features=[{op:'miter-hem',id:'miter',piece:'panel',depthMm:9,printTurns:true}];
   program.materials[0].widthMm=720;
   const result=draft(program);
   assert.deepEqual(exportBlockers(result),[]);
@@ -221,6 +221,9 @@ test('mitered hems assign corner marks, two turns and verified material width to
   assert.equal(result.pieces[0].constructionMarks!.filter(mark=>mark.label.startsWith('miterCorner')).length,8);
   assert.equal(Math.max(...result.pieces[0].seamAllowanceVerticesMm!.map(p=>p.y)),98);
   assert.match(result.techPack.materials[0].quantity,/720 mm wide/);
+  const svg=buildStandaloneSvg(result,{multiSize:false,showSeamAllowance:true});
+  assert.equal((svg.match(/<title>First turn · 9 mm<\/title>/g)??[]).length,4);
+  assert.equal(result.pieces[0].constructionMarks!.filter(mark=>mark.label==='First turn · 9 mm').length,8);
 });
 
 test('a saved CAD graph cannot replace the authored cut, seam or material data', () => {
