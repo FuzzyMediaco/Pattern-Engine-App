@@ -1,0 +1,70 @@
+[
+  {
+    "revision": "original",
+    "parts": [
+      {
+        "id": "body",
+        "sizeMm": [
+          270,
+          180
+        ]
+      },
+      {
+        "id": "rightLeaf",
+        "sizeMm": [
+          155,
+          62
+        ]
+      },
+      {
+        "id": "leftLeaf",
+        "sizeMm": [
+          155,
+          62
+        ]
+      }
+    ],
+    "stitchChecks": 20,
+    "maxSeamDeltaMm": 0,
+    "openings": [
+      {
+        "label": "Turning opening S1",
+        "minimumMm": 75
+      }
+    ]
+  },
+  {
+    "revision": "revision",
+    "parts": [
+      {
+        "id": "body",
+        "sizeMm": [
+          270,
+          180
+        ]
+      },
+      {
+        "id": "rightLeaf",
+        "sizeMm": [
+          120,
+          62
+        ]
+      },
+      {
+        "id": "leftLeaf",
+        "sizeMm": [
+          120,
+          62
+        ]
+      }
+    ],
+    "stitchChecks": 20,
+    "maxSeamDeltaMm": 0,
+    "openings": [
+      {
+        "label": "Turning opening S1",
+        "minimumMm": 75
+      }
+    ]
+  }
+]

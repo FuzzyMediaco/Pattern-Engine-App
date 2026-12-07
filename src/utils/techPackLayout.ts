@@ -10,12 +10,11 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 
 /** These diagrams use the same copy, mirror, fold, grain and material placement as the cutting calculation. */
 export function techPackLayoutPanels(pattern: UniversalPatternBundle, pageWidthMm: number) {
-  const fabricWidth = pattern.constructionGraph!.sizes.find((s) => s.size === pattern.baseSize)!
+  const nominalWidth = pattern.constructionGraph!.sizes.find((s) => s.size === pattern.baseSize)!
     .brief.fabricWidthMm;
-  const scale = pageWidthMm / fabricWidth;
-  const maxLength = 125 / scale;
   const result: Array<{ material: string; span: string; diagram: string; key: string[] }> = [];
-  for (const row of planCuttingLayout(pattern.pieces, fabricWidth)) {
+  for (const row of planCuttingLayout(pattern.pieces, nominalWidth)) {
+    const fabricWidth = row.widthMm, scale = pageWidthMm / fabricWidth, maxLength = 125 / scale;
     const tagged = row.placements.map((placement, i) => ({ ...placement, tag: String(i + 1) }));
     for (let start = 0; start < row.lengthMm; start += maxLength) {
       const end = Math.min(row.lengthMm, start + maxLength),

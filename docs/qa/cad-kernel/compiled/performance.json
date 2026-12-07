@@ -1,0 +1,42 @@
+{
+  "environment": "v24.22.3",
+  "method": "Ten repeat local drafts per sample after warm-up, as the CAD corpus ran. No inference or GPU work in these timings.",
+  "results": [
+    {
+      "id": "KERNEL-C",
+      "pieces": 5,
+      "joins": 27,
+      "drafting": {
+        "medianMs": 17,
+        "slowestMs": 32
+      },
+      "assembly": {
+        "medianMs": 40,
+        "slowestMs": 51
+      },
+      "evidence": {
+        "status": "seam-constrained",
+        "maxGapMm": 0.00011929375486175211,
+        "strain95": 0.00015702014644791706
+      }
+    },
+    {
+      "id": "KERNEL-D",
+      "pieces": 10,
+      "joins": 26,
+      "drafting": {
+        "medianMs": 11,
+        "slowestMs": 18
+      },
+      "assembly": {
+        "medianMs": 15,
+        "slowestMs": 22
+      },
+      "evidence": {
+        "status": "seam-constrained",
+        "maxGapMm": 5.883469768860719e-14,
+        "strain95": 4.440892098500626e-16
+      }
+    }
+  ]
+}

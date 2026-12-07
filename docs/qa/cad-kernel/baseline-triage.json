@@ -1,0 +1,434 @@
+{
+  "source": "../open-cad/results.json",
+  "method": "Primary blocker from the last recorded attempt. Earlier provider or structured wire failures are counted separately. A case can still have additional blockers.",
+  "accepted": 0,
+  "total": 60,
+  "counts": {
+    "missing-operation-or-evidence": 11,
+    "graph-or-edge-registration": 22,
+    "numerical-or-geometric-constraint": 22,
+    "clarification-or-conflicting-requirements": 5
+  },
+  "cases": [
+    {
+      "id": "01",
+      "title": "Wrap Skirt with Curved Hem",
+      "primary": "missing-operation-or-evidence",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "02",
+      "title": "Fully Lined Waistcoat",
+      "primary": "clarification-or-conflicting-requirements",
+      "outcome": "question",
+      "providerOrWireFailuresAcrossEarlierAttempts": 2
+    },
+    {
+      "id": "03",
+      "title": "Pleated Pinafore Dress",
+      "primary": "graph-or-edge-registration",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "04",
+      "title": "Raglan Quilted Vest",
+      "primary": "graph-or-edge-registration",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 2
+    },
+    {
+      "id": "05",
+      "title": "Bias-Cut Slip Skirt",
+      "primary": "missing-operation-or-evidence",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "06",
+      "title": "Kimono-Sleeve Jacket with Patch Pockets",
+      "primary": "missing-operation-or-evidence",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 2
+    },
+    {
+      "id": "07",
+      "title": "Sitting Fox with Posable Tail",
+      "primary": "clarification-or-conflicting-requirements",
+      "outcome": "question",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "08",
+      "title": "Long Dachshund with Segmented Body",
+      "primary": "numerical-or-geometric-constraint",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 2
+    },
+    {
+      "id": "09",
+      "title": "Hedgehog with Quilted Spines",
+      "primary": "numerical-or-geometric-constraint",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "10",
+      "title": "Elephant with Lined Ears and Curved Trunk",
+      "primary": "numerical-or-geometric-constraint",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "11",
+      "title": "Rabbit with Zip Pocket Belly",
+      "primary": "graph-or-edge-registration",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "12",
+      "title": "Jointed Teddy Bear",
+      "primary": "missing-operation-or-evidence",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "13",
+      "title": "Four-Winged Dragonfly Dragon",
+      "primary": "numerical-or-geometric-constraint",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "14",
+      "title": "Cloud Spirit with Dangling Rain Tails",
+      "primary": "numerical-or-geometric-constraint",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "15",
+      "title": "Moss Troll with Removable Cape",
+      "primary": "graph-or-edge-registration",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "16",
+      "title": "Sea Serpent with Spine Fins",
+      "primary": "numerical-or-geometric-constraint",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "17",
+      "title": "Winged Cat Griffin",
+      "primary": "numerical-or-geometric-constraint",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "18",
+      "title": "Mushroom Sprite with Detachable Cap",
+      "primary": "numerical-or-geometric-constraint",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "19",
+      "title": "Zippered Crossbody Pouch with Gusset",
+      "primary": "graph-or-edge-registration",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "20",
+      "title": "Drawstring Backpack with Zip Pocket",
+      "primary": "graph-or-edge-registration",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "21",
+      "title": "Boxy Tote with Flap",
+      "primary": "graph-or-edge-registration",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "22",
+      "title": "Roll-Top Dry Bag with Folding Closure",
+      "primary": "numerical-or-geometric-constraint",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "23",
+      "title": "Convertible Waist Bag with Divided Compartments",
+      "primary": "missing-operation-or-evidence",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "24",
+      "title": "Pleated Bucket Bag with Base Insert",
+      "primary": "numerical-or-geometric-constraint",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "25",
+      "title": "Floor Cushion with Piped Edge and Handle",
+      "primary": "graph-or-edge-registration",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "26",
+      "title": "Slipcover for Stool with Skirted Hem",
+      "primary": "numerical-or-geometric-constraint",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "27",
+      "title": "Tufted Bench Cushion",
+      "primary": "graph-or-edge-registration",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "28",
+      "title": "Folding Camp Footstool Cover with Pockets",
+      "primary": "missing-operation-or-evidence",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "29",
+      "title": "Roman Shade with Cord Rings",
+      "primary": "clarification-or-conflicting-requirements",
+      "outcome": "question",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "30",
+      "title": "Bean Bag Chair Outer Cover",
+      "primary": "clarification-or-conflicting-requirements",
+      "outcome": "question",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "31",
+      "title": "Wire-edged fairy wings with harness straps",
+      "primary": "graph-or-edge-registration",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "32",
+      "title": "Pirate captain waistcoat, lined",
+      "primary": "graph-or-edge-registration",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "33",
+      "title": "Segmented dragon tail with belt",
+      "primary": "numerical-or-geometric-constraint",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "34",
+      "title": "Jester collar with eight points",
+      "primary": "missing-operation-or-evidence",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "35",
+      "title": "Knight surcoat with side lacing",
+      "primary": "numerical-or-geometric-constraint",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "36",
+      "title": "Domed mushroom cap hat",
+      "primary": "numerical-or-geometric-constraint",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "37",
+      "title": "Lined zip crossbody bag with gusset",
+      "primary": "numerical-or-geometric-constraint",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "38",
+      "title": "Reversible bucket hat",
+      "primary": "graph-or-edge-registration",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "39",
+      "title": "Magnetic envelope clutch",
+      "primary": "numerical-or-geometric-constraint",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "40",
+      "title": "Fold-over key wallet with card slots",
+      "primary": "missing-operation-or-evidence",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "41",
+      "title": "Structured zip glasses case",
+      "primary": "graph-or-edge-registration",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "42",
+      "title": "Curved-zip belt bag",
+      "primary": "graph-or-edge-registration",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "43",
+      "title": "Lined Roman shade",
+      "primary": "graph-or-edge-registration",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "44",
+      "title": "Piped bolster cushion cover",
+      "primary": "numerical-or-geometric-constraint",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "45",
+      "title": "Quilted table runner with mitered ends",
+      "primary": "graph-or-edge-registration",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "46",
+      "title": "Cylinder pouf cover with handle",
+      "primary": "graph-or-edge-registration",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "47",
+      "title": "Mitered linen napkin set",
+      "primary": "graph-or-edge-registration",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "48",
+      "title": "Twin duvet cover with button closure",
+      "primary": "clarification-or-conflicting-requirements",
+      "outcome": "question",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "49",
+      "title": "Roll-top stuff sack with cord lock",
+      "primary": "missing-operation-or-evidence",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "50",
+      "title": "Mummy-shaped sleeping bag liner",
+      "primary": "numerical-or-geometric-constraint",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "51",
+      "title": "Triangular bike frame bag with zipper",
+      "primary": "numerical-or-geometric-constraint",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 1
+    },
+    {
+      "id": "52",
+      "title": "Insulated pot cozy with lid",
+      "primary": "missing-operation-or-evidence",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "53",
+      "title": "Tent hanging gear organizer",
+      "primary": "missing-operation-or-evidence",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 1
+    },
+    {
+      "id": "54",
+      "title": "Roll-top map case with clear window",
+      "primary": "graph-or-edge-registration",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "55",
+      "title": "Convertible backpack-tote",
+      "primary": "numerical-or-geometric-constraint",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 1
+    },
+    {
+      "id": "56",
+      "title": "Pet bed that folds into a carrier bag",
+      "primary": "graph-or-edge-registration",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "57",
+      "title": "Travel pillow tote",
+      "primary": "numerical-or-geometric-constraint",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 1
+    },
+    {
+      "id": "58",
+      "title": "Apron with removable tool pouch",
+      "primary": "graph-or-edge-registration",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    },
+    {
+      "id": "59",
+      "title": "Hooded cape that becomes a picnic blanket",
+      "primary": "graph-or-edge-registration",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 1
+    },
+    {
+      "id": "60",
+      "title": "Lamp shade with storage pouch",
+      "primary": "numerical-or-geometric-constraint",
+      "outcome": "unsupported",
+      "providerOrWireFailuresAcrossEarlierAttempts": 0
+    }
+  ]
+}

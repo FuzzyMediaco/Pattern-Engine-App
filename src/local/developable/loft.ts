@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { type Edge, type Geometry, type Point, distance, pt } from './geometry';
+import type { CadTool, Scalar } from './cadProgramSchema';
 
 const mm = z.number().min(20).max(1800);
 export const loftSchema = z.object({
@@ -14,6 +15,13 @@ export const loftSchema = z.object({
   }).strict()).min(2).max(9),
 }).strict();
 export type Loft = z.infer<typeof loftSchema>;
+export type CadLoft = Extract<CadTool,{op:'loft'}>;
+export function resolveCadLoft(command:CadLoft, mm:(scalar:Scalar)=>number) {
+  return loftSchema.parse({id:'target',sides:command.outputs.length,stations:command.stations.map(station=>({
+    height:mm(station.height),width:mm(station.width),depth:mm(station.depth),
+    across:mm(station.offsetX??0),forward:mm(station.offsetZ??0),
+  }))});
+}
 export type Point3 = [x: number, y: number, z: number];
 const length3 = (a: Point3, b: Point3) => Math.hypot(a[0]-b[0], a[1]-b[1], a[2]-b[2]);
 const line = (id: string, to: Point): Edge => ({ kind: 'line', id, to });

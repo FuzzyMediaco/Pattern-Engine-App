@@ -1,0 +1,288 @@
+[
+  {
+    "case": "split-live",
+    "finishedMm": {
+      "width": 280,
+      "height": 180,
+      "depth": 70
+    },
+    "closure": {
+      "item": "Closed-end zipper",
+      "spec": "Usable teeth: 180 mm",
+      "quantity": "1"
+    },
+    "pieces": 4,
+    "maxSeamDiscrepancyMm": 0,
+    "print": {
+      "passed": true,
+      "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+      "pageCount": 11,
+      "calibration": [
+        {
+          "targetMm": 100.0,
+          "widthMm": 100.0,
+          "heightMm": 100.0,
+          "passed": true
+        },
+        {
+          "targetMm": 101.6,
+          "widthMm": 101.592,
+          "heightMm": 101.598,
+          "passed": true
+        }
+      ],
+      "pieces": [
+        {
+          "pieceKey": "sand-face",
+          "name": "Sand face and shallow tray wall",
+          "passed": true,
+          "widthMm": 300.0,
+          "heightMm": 200.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 300.0,
+          "expectedHeightMm": 200.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A1",
+            "A2",
+            "B1",
+            "B2"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 300.5,
+          "rasterInkHeightMm": 200.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 300.0,
+          "rasterCenterlineHeightMm": 200.0,
+          "rasterMaxErrorMm": 0.0
+        },
+        {
+          "pieceKey": "sand-wall",
+          "name": "Sand face and shallow tray wall sidewall",
+          "passed": true,
+          "widthMm": 922.426,
+          "heightMm": 45.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 922.426,
+          "expectedHeightMm": 45.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "B1",
+            "B2",
+            "B3",
+            "B4",
+            "B5",
+            "B6"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 922.875,
+          "rasterInkHeightMm": 45.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 922.375,
+          "rasterCenterlineHeightMm": 45.0,
+          "rasterMaxErrorMm": 0.051
+        },
+        {
+          "pieceKey": "olive-face",
+          "name": "Olive face and deep tray wall",
+          "passed": true,
+          "widthMm": 300.0,
+          "heightMm": 200.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 300.0,
+          "expectedHeightMm": 200.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A2",
+            "A3",
+            "A4",
+            "B2",
+            "B3",
+            "B4"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 300.5,
+          "rasterInkHeightMm": 200.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 300.0,
+          "rasterCenterlineHeightMm": 200.0,
+          "rasterMaxErrorMm": 0.0
+        },
+        {
+          "pieceKey": "olive-wall",
+          "name": "Olive face and deep tray wall sidewall",
+          "passed": true,
+          "widthMm": 922.426,
+          "heightMm": 65.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 922.426,
+          "expectedHeightMm": 65.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "B1",
+            "B2",
+            "B3",
+            "B4",
+            "B5",
+            "B6"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 922.875,
+          "rasterInkHeightMm": 65.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 922.375,
+          "rasterCenterlineHeightMm": 65.0,
+          "rasterMaxErrorMm": 0.051
+        }
+      ],
+      "issues": []
+    }
+  },
+  {
+    "case": "split-after",
+    "finishedMm": {
+      "width": 280,
+      "height": 180,
+      "depth": 70
+    },
+    "closure": {
+      "item": "Closed-end zipper",
+      "spec": "Usable teeth: 180 mm",
+      "quantity": "1"
+    },
+    "pieces": 4,
+    "maxSeamDiscrepancyMm": 0,
+    "print": {
+      "passed": true,
+      "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+      "pageCount": 11,
+      "calibration": [
+        {
+          "targetMm": 100.0,
+          "widthMm": 100.0,
+          "heightMm": 100.0,
+          "passed": true
+        },
+        {
+          "targetMm": 101.6,
+          "widthMm": 101.592,
+          "heightMm": 101.598,
+          "passed": true
+        }
+      ],
+      "pieces": [
+        {
+          "pieceKey": "sand-face",
+          "name": "Sand face and shallow tray wall",
+          "passed": true,
+          "widthMm": 300.0,
+          "heightMm": 200.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 300.0,
+          "expectedHeightMm": 200.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A1",
+            "A2",
+            "B1",
+            "B2"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 300.5,
+          "rasterInkHeightMm": 200.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 300.0,
+          "rasterCenterlineHeightMm": 200.0,
+          "rasterMaxErrorMm": 0.0
+        },
+        {
+          "pieceKey": "sand-wall",
+          "name": "Sand face and shallow tray wall sidewall",
+          "passed": true,
+          "widthMm": 927.126,
+          "heightMm": 45.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 927.126,
+          "expectedHeightMm": 45.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "B1",
+            "B2",
+            "B3",
+            "B4",
+            "B5",
+            "B6"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 927.625,
+          "rasterInkHeightMm": 45.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 927.125,
+          "rasterCenterlineHeightMm": 45.0,
+          "rasterMaxErrorMm": 0.001
+        },
+        {
+          "pieceKey": "olive-face",
+          "name": "Olive face and deep tray wall",
+          "passed": true,
+          "widthMm": 300.0,
+          "heightMm": 200.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 300.0,
+          "expectedHeightMm": 200.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A2",
+            "A3",
+            "A4",
+            "B2",
+            "B3",
+            "B4"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 300.5,
+          "rasterInkHeightMm": 200.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 300.0,
+          "rasterCenterlineHeightMm": 200.0,
+          "rasterMaxErrorMm": 0.0
+        },
+        {
+          "pieceKey": "olive-wall",
+          "name": "Olive face and deep tray wall sidewall",
+          "passed": true,
+          "widthMm": 927.126,
+          "heightMm": 65.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 927.126,
+          "expectedHeightMm": 65.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "B1",
+            "B2",
+            "B3",
+            "B4",
+            "B5",
+            "B6"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 927.625,
+          "rasterInkHeightMm": 65.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 927.125,
+          "rasterCenterlineHeightMm": 65.0,
+          "rasterMaxErrorMm": 0.001
+        }
+      ],
+      "issues": []
+    }
+  }
+]

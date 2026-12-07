@@ -1,3 +1,4 @@
+import { kernelAssemblyEvidence } from '../utils/cadKernelAssembly';
 import { LoftSimulation } from './LoftSimulation';
 import { supportedLoft } from '../local/developable/loftAssembly';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -122,7 +123,9 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
     return ()=>window.cancelAnimationFrame(frame);
   },[showDrawings,pattern]);
   const studyAvailable=!!supportedLoft(pattern);
-  const assemblyLabel=usesCatalogCutView(pattern) ? 'Individual cuts · assembly unavailable' : garment
+  const kernelView = pattern.draftSpec?.componentDesign?.kernel && kernelAssemblyEvidence(pattern);
+  const assemblyLabel=kernelView ? (kernelView.status === 'seam-constrained'
+    ? 'Seam-constrained preview' : 'Assembly unresolved · inspect cutting pieces') : usesCatalogCutView(pattern) ? 'Individual cuts · assembly unavailable' : garment
     ? (pose === 'relaxed' ? 'Approximate worn drape' : 'Construction assembly')
     : 'Approximate assembly';
   const [webglError, setWebglError] = useState<string | null>(null);
@@ -290,8 +293,9 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
       const swatches=new Map<Piece3DMaterialFinish,ReturnType<typeof createTextileTextures>>();
 
       pattern.pieces.forEach((piece) => {
-        const { geometry, seamLineGeometry, instances, scale } = buildAssemblyPiece(pattern, piece, globalScaleFactor, pose);
-        disposableGeos.push(geometry, seamLineGeometry);
+        const assembled = buildAssemblyPiece(pattern, piece, globalScaleFactor, pose);
+        const { instances, scale } = assembled;
+        for (const { geometry, seamLineGeometry } of assembled.render ?? [assembled]) disposableGeos.push(geometry, seamLineGeometry);
 
         const finish=pieceFinish(pattern,piece);
         let maps=swatches.get(finish);
@@ -328,6 +332,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         const details = sewnDetails(pattern, piece, globalScaleFactor, pose);
         disposableGeos.push(...details);
         for (const [index, { position: posOffset, rotation: rotEuler, explode: explodeVec, mirrorZ }] of instances.entries()) {
+          const { geometry, seamLineGeometry } = assembled.render?.[index] ?? assembled;
           const mesh = new THREE.Mesh(geometry, mat);
           mesh.castShadow = true;
           mesh.receiveShadow = true;

@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { buildCloudSpec } from '../ai/compile';
-import { mmPerUnit } from '../local/intakeDimensions';
+import { buildCloudSpec,resizeCadDesign } from '../ai/compile';
+import { formatLength,mmPerUnit } from '../local/intakeDimensions';
 import type { ConfirmedDraftSpec } from '../types/pattern';
 
 export function CloudDesignParameters({spec,onChange}: {
@@ -8,6 +8,7 @@ export function CloudDesignParameters({spec,onChange}: {
 }) {
   const [editing,setEditing] = useState<{axis:'height'|'width'|'depth';value:string} | null>(null);
   const [error,setError] = useState('');
+  const [scale,setScale] = useState('');
   const design = spec.cloudDesign!;
   const factor = mmPerUnit(spec.unitSystem);
   const shape = design.proposal.shape.kind === 'surface' ? 'Body ' : '';
@@ -33,6 +34,25 @@ export function CloudDesignParameters({spec,onChange}: {
       setError(issue instanceof Error ? issue.message : 'This measurement needs a different construction.');
     }
   }
+  if(design.proposal.shape.kind==='cad')return <div className="space-y-3">
+    <p>{fields.filter(axis=>Boolean(spec.scaleMm[axis])).map(axis=>axis+' '+formatLength(spec.scaleMm[axis]!,spec.unitSystem)).join(' · ')}</p>
+    <label className="studio-field-label">
+      Resize whole design (%)
+      <input className="studio-input" type="number" min="50" max="200" step="any" placeholder="100" value={scale}
+        onChange={event=>setScale(event.currentTarget.value)}
+        onBlur={()=>{
+          if(!scale.trim()||Number(scale)===100){setScale('');setError('');return;}
+          try{
+            onChange(resizeCadDesign(spec,Number(scale)/100));
+            setScale('');setError('');
+          }catch(issue){
+            setError(issue instanceof Error?issue.message:'Choose a size closer to the original.');
+          }
+        }} />
+    </label>
+    <p className="text-xs">Resizing also changes the recorded closure lengths. To reshape individual pieces, describe the change in chat.</p>
+    {error && <p role="alert" className="text-sm text-urgent">{error}</p>}
+  </div>;
   return <div className="space-y-3">
     {fields.map(axis=><label className="studio-field-label" key={axis}>
       {shape+axis} ({spec.unitSystem})

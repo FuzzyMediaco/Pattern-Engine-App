@@ -1,0 +1,1356 @@
+[
+  {
+    "export": "branch-390-light-firefox-a4",
+    "report": {
+      "passed": true,
+      "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+      "pageCount": 7,
+      "calibration": [
+        {
+          "targetMm": 100.0,
+          "widthMm": 100.0,
+          "heightMm": 100.0,
+          "passed": true
+        },
+        {
+          "targetMm": 101.6,
+          "widthMm": 101.592,
+          "heightMm": 101.598,
+          "passed": true
+        }
+      ],
+      "pieces": [
+        {
+          "pieceKey": "core-face",
+          "name": "Broad soft body",
+          "passed": true,
+          "widthMm": 260.0,
+          "heightMm": 175.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 260.0,
+          "expectedHeightMm": 175.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A1",
+            "A2",
+            "B1",
+            "B2"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 260.5,
+          "rasterInkHeightMm": 175.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 260.0,
+          "rasterCenterlineHeightMm": 175.0,
+          "rasterMaxErrorMm": 0.0
+        },
+        {
+          "pieceKey": "core-back",
+          "name": "Broad soft body reverse",
+          "passed": true,
+          "widthMm": 260.0,
+          "heightMm": 175.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 260.0,
+          "expectedHeightMm": 175.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "B1",
+            "B2"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 260.5,
+          "rasterInkHeightMm": 175.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 260.0,
+          "rasterCenterlineHeightMm": 175.0,
+          "rasterMaxErrorMm": 0.0
+        },
+        {
+          "pieceKey": "fin-face",
+          "name": "Tapered fin",
+          "passed": true,
+          "widthMm": 146.182,
+          "heightMm": 83.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 146.182,
+          "expectedHeightMm": 83.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "B1",
+            "C1"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 146.625,
+          "rasterInkHeightMm": 83.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 146.125,
+          "rasterCenterlineHeightMm": 83.0,
+          "rasterMaxErrorMm": 0.057
+        },
+        {
+          "pieceKey": "fin-back",
+          "name": "Tapered fin reverse",
+          "passed": true,
+          "widthMm": 146.182,
+          "heightMm": 83.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 146.182,
+          "expectedHeightMm": 83.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "B1",
+            "B2",
+            "C1",
+            "C2"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 146.75,
+          "rasterInkHeightMm": 83.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 146.25,
+          "rasterCenterlineHeightMm": 83.0,
+          "rasterMaxErrorMm": 0.068
+        }
+      ],
+      "issues": []
+    }
+  },
+  {
+    "export": "model-original-1440-light-chromium-a4",
+    "report": {
+      "passed": true,
+      "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+      "pageCount": 9,
+      "calibration": [
+        {
+          "targetMm": 100.0,
+          "widthMm": 100.0,
+          "heightMm": 100.0,
+          "passed": true
+        },
+        {
+          "targetMm": 101.6,
+          "widthMm": 101.592,
+          "heightMm": 101.598,
+          "passed": true
+        }
+      ],
+      "pieces": [
+        {
+          "pieceKey": "body-face",
+          "name": "Broad body with purple belly",
+          "passed": true,
+          "widthMm": 290.0,
+          "heightMm": 200.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 290.0,
+          "expectedHeightMm": 200.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A1",
+            "A2",
+            "B1",
+            "B2"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 290.5,
+          "rasterInkHeightMm": 200.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 290.0,
+          "rasterCenterlineHeightMm": 200.0,
+          "rasterMaxErrorMm": 0.0
+        },
+        {
+          "pieceKey": "body-back",
+          "name": "Broad body with purple belly reverse",
+          "passed": true,
+          "widthMm": 290.0,
+          "heightMm": 200.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 290.0,
+          "expectedHeightMm": 200.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "B1",
+            "B2",
+            "C1",
+            "C2"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 290.5,
+          "rasterInkHeightMm": 200.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 290.0,
+          "rasterCenterlineHeightMm": 200.0,
+          "rasterMaxErrorMm": 0.0
+        },
+        {
+          "pieceKey": "rightLeaf-face",
+          "name": "Right orange leaf",
+          "passed": true,
+          "widthMm": 180.865,
+          "heightMm": 82.07,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 180.865,
+          "expectedHeightMm": 82.069,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "C1",
+            "C2"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 181.25,
+          "rasterInkHeightMm": 82.625,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 180.75,
+          "rasterCenterlineHeightMm": 82.125,
+          "rasterMaxErrorMm": 0.115
+        },
+        {
+          "pieceKey": "rightLeaf-back",
+          "name": "Right orange leaf reverse",
+          "passed": true,
+          "widthMm": 180.865,
+          "heightMm": 82.07,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 180.865,
+          "expectedHeightMm": 82.069,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "C1",
+            "C2"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 181.25,
+          "rasterInkHeightMm": 82.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 180.75,
+          "rasterCenterlineHeightMm": 82.0,
+          "rasterMaxErrorMm": 0.115
+        },
+        {
+          "pieceKey": "leftLeaf-face",
+          "name": "Left orange leaf",
+          "passed": true,
+          "widthMm": 180.865,
+          "heightMm": 82.069,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 180.865,
+          "expectedHeightMm": 82.069,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "C1",
+            "D1",
+            "D2"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 181.25,
+          "rasterInkHeightMm": 82.625,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 180.75,
+          "rasterCenterlineHeightMm": 82.125,
+          "rasterMaxErrorMm": 0.115
+        },
+        {
+          "pieceKey": "leftLeaf-back",
+          "name": "Left orange leaf reverse",
+          "passed": true,
+          "widthMm": 180.865,
+          "heightMm": 82.07,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 180.865,
+          "expectedHeightMm": 82.069,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "D1",
+            "D2"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 181.25,
+          "rasterInkHeightMm": 82.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 180.75,
+          "rasterCenterlineHeightMm": 82.0,
+          "rasterMaxErrorMm": 0.115
+        }
+      ],
+      "issues": []
+    }
+  },
+  {
+    "export": "model-original-390-dark-chromium-a4",
+    "report": {
+      "passed": true,
+      "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+      "pageCount": 9,
+      "calibration": [
+        {
+          "targetMm": 100.0,
+          "widthMm": 100.0,
+          "heightMm": 100.0,
+          "passed": true
+        },
+        {
+          "targetMm": 101.6,
+          "widthMm": 101.592,
+          "heightMm": 101.598,
+          "passed": true
+        }
+      ],
+      "pieces": [
+        {
+          "pieceKey": "body-face",
+          "name": "Broad body with purple belly",
+          "passed": true,
+          "widthMm": 290.0,
+          "heightMm": 200.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 290.0,
+          "expectedHeightMm": 200.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A1",
+            "A2",
+            "B1",
+            "B2"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 290.5,
+          "rasterInkHeightMm": 200.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 290.0,
+          "rasterCenterlineHeightMm": 200.0,
+          "rasterMaxErrorMm": 0.0
+        },
+        {
+          "pieceKey": "body-back",
+          "name": "Broad body with purple belly reverse",
+          "passed": true,
+          "widthMm": 290.0,
+          "heightMm": 200.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 290.0,
+          "expectedHeightMm": 200.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "B1",
+            "B2",
+            "C1",
+            "C2"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 290.5,
+          "rasterInkHeightMm": 200.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 290.0,
+          "rasterCenterlineHeightMm": 200.0,
+          "rasterMaxErrorMm": 0.0
+        },
+        {
+          "pieceKey": "rightLeaf-face",
+          "name": "Right orange leaf",
+          "passed": true,
+          "widthMm": 180.865,
+          "heightMm": 82.07,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 180.865,
+          "expectedHeightMm": 82.069,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "C1",
+            "C2"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 181.25,
+          "rasterInkHeightMm": 82.625,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 180.75,
+          "rasterCenterlineHeightMm": 82.125,
+          "rasterMaxErrorMm": 0.115
+        },
+        {
+          "pieceKey": "rightLeaf-back",
+          "name": "Right orange leaf reverse",
+          "passed": true,
+          "widthMm": 180.865,
+          "heightMm": 82.07,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 180.865,
+          "expectedHeightMm": 82.069,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "C1",
+            "C2"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 181.25,
+          "rasterInkHeightMm": 82.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 180.75,
+          "rasterCenterlineHeightMm": 82.0,
+          "rasterMaxErrorMm": 0.115
+        },
+        {
+          "pieceKey": "leftLeaf-face",
+          "name": "Left orange leaf",
+          "passed": true,
+          "widthMm": 180.865,
+          "heightMm": 82.069,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 180.865,
+          "expectedHeightMm": 82.069,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "C1",
+            "D1",
+            "D2"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 181.25,
+          "rasterInkHeightMm": 82.625,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 180.75,
+          "rasterCenterlineHeightMm": 82.125,
+          "rasterMaxErrorMm": 0.115
+        },
+        {
+          "pieceKey": "leftLeaf-back",
+          "name": "Left orange leaf reverse",
+          "passed": true,
+          "widthMm": 180.865,
+          "heightMm": 82.07,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 180.865,
+          "expectedHeightMm": 82.069,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "D1",
+            "D2"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 181.25,
+          "rasterInkHeightMm": 82.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 180.75,
+          "rasterCenterlineHeightMm": 82.0,
+          "rasterMaxErrorMm": 0.115
+        }
+      ],
+      "issues": []
+    }
+  },
+  {
+    "export": "model-revision-1440-light-chromium-a4",
+    "report": {
+      "passed": true,
+      "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+      "pageCount": 7,
+      "calibration": [
+        {
+          "targetMm": 100.0,
+          "widthMm": 100.0,
+          "heightMm": 100.0,
+          "passed": true
+        },
+        {
+          "targetMm": 101.6,
+          "widthMm": 101.592,
+          "heightMm": 101.598,
+          "passed": true
+        }
+      ],
+      "pieces": [
+        {
+          "pieceKey": "body-face",
+          "name": "Broad body with purple belly",
+          "passed": true,
+          "widthMm": 290.0,
+          "heightMm": 200.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 290.0,
+          "expectedHeightMm": 200.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A1",
+            "A2",
+            "B1",
+            "B2"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 290.5,
+          "rasterInkHeightMm": 200.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 290.0,
+          "rasterCenterlineHeightMm": 200.0,
+          "rasterMaxErrorMm": 0.0
+        },
+        {
+          "pieceKey": "body-back",
+          "name": "Broad body with purple belly reverse",
+          "passed": true,
+          "widthMm": 290.0,
+          "heightMm": 200.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 290.0,
+          "expectedHeightMm": 200.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "B1",
+            "B2",
+            "C1",
+            "C2"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 290.5,
+          "rasterInkHeightMm": 200.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 290.0,
+          "rasterCenterlineHeightMm": 200.0,
+          "rasterMaxErrorMm": 0.0
+        },
+        {
+          "pieceKey": "rightLeaf-face",
+          "name": "Right orange leaf",
+          "passed": true,
+          "widthMm": 143.818,
+          "heightMm": 82.09,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 143.818,
+          "expectedHeightMm": 82.09,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "C1"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 144.25,
+          "rasterInkHeightMm": 82.625,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 143.75,
+          "rasterCenterlineHeightMm": 82.125,
+          "rasterMaxErrorMm": 0.068
+        },
+        {
+          "pieceKey": "rightLeaf-back",
+          "name": "Right orange leaf reverse",
+          "passed": true,
+          "widthMm": 143.818,
+          "heightMm": 82.09,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 143.818,
+          "expectedHeightMm": 82.09,
+          "maxOutlineDistanceMm": 0.124,
+          "tiles": [
+            "C1",
+            "C2"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 144.25,
+          "rasterInkHeightMm": 82.625,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 143.75,
+          "rasterCenterlineHeightMm": 82.125,
+          "rasterMaxErrorMm": 0.068
+        },
+        {
+          "pieceKey": "leftLeaf-face",
+          "name": "Left orange leaf",
+          "passed": true,
+          "widthMm": 143.818,
+          "heightMm": 82.09,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 143.818,
+          "expectedHeightMm": 82.09,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "C1"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 144.25,
+          "rasterInkHeightMm": 82.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 143.75,
+          "rasterCenterlineHeightMm": 82.0,
+          "rasterMaxErrorMm": 0.09
+        },
+        {
+          "pieceKey": "leftLeaf-back",
+          "name": "Left orange leaf reverse",
+          "passed": true,
+          "widthMm": 143.818,
+          "heightMm": 82.09,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 143.818,
+          "expectedHeightMm": 82.09,
+          "maxOutlineDistanceMm": 0.124,
+          "tiles": [
+            "C1",
+            "C2"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 144.25,
+          "rasterInkHeightMm": 82.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 143.75,
+          "rasterCenterlineHeightMm": 82.0,
+          "rasterMaxErrorMm": 0.09
+        }
+      ],
+      "issues": []
+    }
+  },
+  {
+    "export": "original-1440-light-chromium-a0",
+    "report": {
+      "passed": true,
+      "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+      "pageCount": 2,
+      "calibration": [
+        {
+          "targetMm": 100.0,
+          "widthMm": 100.0,
+          "heightMm": 100.0,
+          "passed": true
+        },
+        {
+          "targetMm": 101.6,
+          "widthMm": 101.592,
+          "heightMm": 101.593,
+          "passed": true
+        }
+      ],
+      "pieces": [
+        {
+          "pieceKey": "shell-face",
+          "name": "Offset scallop case",
+          "passed": true,
+          "widthMm": 340.001,
+          "heightMm": 230.0,
+          "maxErrorMm": 0.001,
+          "expectedWidthMm": 340.0,
+          "expectedHeightMm": 230.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A1"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 340.5,
+          "rasterInkHeightMm": 230.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 340.0,
+          "rasterCenterlineHeightMm": 230.0,
+          "rasterMaxErrorMm": 0.0
+        },
+        {
+          "pieceKey": "shell-back",
+          "name": "Offset scallop case reverse",
+          "passed": true,
+          "widthMm": 340.001,
+          "heightMm": 230.0,
+          "maxErrorMm": 0.001,
+          "expectedWidthMm": 340.0,
+          "expectedHeightMm": 230.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A1"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 340.5,
+          "rasterInkHeightMm": 230.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 340.0,
+          "rasterCenterlineHeightMm": 230.0,
+          "rasterMaxErrorMm": 0.0
+        },
+        {
+          "pieceKey": "shell-wall",
+          "name": "Offset scallop case sidewall",
+          "passed": true,
+          "widthMm": 1036.698,
+          "heightMm": 75.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 1036.698,
+          "expectedHeightMm": 75.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A1",
+            "A2"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 1037.25,
+          "rasterInkHeightMm": 75.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 1036.75,
+          "rasterCenterlineHeightMm": 75.0,
+          "rasterMaxErrorMm": 0.052
+        },
+        {
+          "pieceKey": "pocket",
+          "name": "Printed card pocket",
+          "passed": true,
+          "widthMm": 118.0,
+          "heightMm": 91.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 118.0,
+          "expectedHeightMm": 91.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A1"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 118.5,
+          "rasterInkHeightMm": 91.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 118.0,
+          "rasterCenterlineHeightMm": 91.0,
+          "rasterMaxErrorMm": 0.0
+        }
+      ],
+      "issues": []
+    }
+  },
+  {
+    "export": "original-1440-light-chromium-a4",
+    "report": {
+      "passed": true,
+      "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+      "pageCount": 12,
+      "calibration": [
+        {
+          "targetMm": 100.0,
+          "widthMm": 100.0,
+          "heightMm": 100.0,
+          "passed": true
+        },
+        {
+          "targetMm": 101.6,
+          "widthMm": 101.592,
+          "heightMm": 101.598,
+          "passed": true
+        }
+      ],
+      "pieces": [
+        {
+          "pieceKey": "shell-face",
+          "name": "Offset scallop case",
+          "passed": true,
+          "widthMm": 340.0,
+          "heightMm": 230.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 340.0,
+          "expectedHeightMm": 230.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A1",
+            "A2",
+            "B1",
+            "B2"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 340.5,
+          "rasterInkHeightMm": 230.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 340.0,
+          "rasterCenterlineHeightMm": 230.0,
+          "rasterMaxErrorMm": 0.0
+        },
+        {
+          "pieceKey": "shell-back",
+          "name": "Offset scallop case reverse",
+          "passed": true,
+          "widthMm": 340.0,
+          "heightMm": 230.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 340.0,
+          "expectedHeightMm": 230.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A3",
+            "A4",
+            "B3",
+            "B4"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 340.5,
+          "rasterInkHeightMm": 230.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 340.0,
+          "rasterCenterlineHeightMm": 230.0,
+          "rasterMaxErrorMm": 0.0
+        },
+        {
+          "pieceKey": "shell-wall",
+          "name": "Offset scallop case sidewall",
+          "passed": true,
+          "widthMm": 1036.698,
+          "heightMm": 75.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 1036.698,
+          "expectedHeightMm": 75.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "B1",
+            "B2",
+            "B3",
+            "B4",
+            "B5",
+            "B6"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 1037.25,
+          "rasterInkHeightMm": 75.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 1036.75,
+          "rasterCenterlineHeightMm": 75.0,
+          "rasterMaxErrorMm": 0.052
+        },
+        {
+          "pieceKey": "pocket",
+          "name": "Printed card pocket",
+          "passed": true,
+          "widthMm": 118.0,
+          "heightMm": 91.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 118.0,
+          "expectedHeightMm": 91.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "B1",
+            "C1"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 118.5,
+          "rasterInkHeightMm": 91.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 118.0,
+          "rasterCenterlineHeightMm": 91.0,
+          "rasterMaxErrorMm": 0.0
+        }
+      ],
+      "issues": []
+    }
+  },
+  {
+    "export": "original-1440-light-chromium-letter",
+    "report": {
+      "passed": true,
+      "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+      "pageCount": 12,
+      "calibration": [
+        {
+          "targetMm": 100.0,
+          "widthMm": 100.0,
+          "heightMm": 99.995,
+          "passed": true
+        },
+        {
+          "targetMm": 101.6,
+          "widthMm": 101.592,
+          "heightMm": 101.594,
+          "passed": true
+        }
+      ],
+      "pieces": [
+        {
+          "pieceKey": "shell-face",
+          "name": "Offset scallop case",
+          "passed": true,
+          "widthMm": 340.0,
+          "heightMm": 230.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 340.0,
+          "expectedHeightMm": 230.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A1",
+            "A2",
+            "B1",
+            "B2"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 340.525,
+          "rasterInkHeightMm": 230.525,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 340.025,
+          "rasterCenterlineHeightMm": 230.025,
+          "rasterMaxErrorMm": 0.025
+        },
+        {
+          "pieceKey": "shell-back",
+          "name": "Offset scallop case reverse",
+          "passed": true,
+          "widthMm": 340.0,
+          "heightMm": 230.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 340.0,
+          "expectedHeightMm": 230.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A2",
+            "A3",
+            "A4",
+            "B2",
+            "B3",
+            "B4"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 340.425,
+          "rasterInkHeightMm": 230.525,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 339.925,
+          "rasterCenterlineHeightMm": 230.025,
+          "rasterMaxErrorMm": 0.075
+        },
+        {
+          "pieceKey": "shell-wall",
+          "name": "Offset scallop case sidewall",
+          "passed": true,
+          "widthMm": 1036.698,
+          "heightMm": 75.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 1036.698,
+          "expectedHeightMm": 75.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "B1",
+            "B2",
+            "B3",
+            "B4",
+            "B5",
+            "B6"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 1037.25,
+          "rasterInkHeightMm": 75.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 1036.75,
+          "rasterCenterlineHeightMm": 75.0,
+          "rasterMaxErrorMm": 0.052
+        },
+        {
+          "pieceKey": "pocket",
+          "name": "Printed card pocket",
+          "passed": true,
+          "widthMm": 118.0,
+          "heightMm": 91.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 118.0,
+          "expectedHeightMm": 91.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "B1",
+            "C1"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 118.5,
+          "rasterInkHeightMm": 91.525,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 118.0,
+          "rasterCenterlineHeightMm": 91.025,
+          "rasterMaxErrorMm": 0.025
+        }
+      ],
+      "issues": []
+    }
+  },
+  {
+    "export": "revision-1440-dark-chromium-a0",
+    "report": {
+      "passed": true,
+      "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+      "pageCount": 2,
+      "calibration": [
+        {
+          "targetMm": 100.0,
+          "widthMm": 100.0,
+          "heightMm": 100.0,
+          "passed": true
+        },
+        {
+          "targetMm": 101.6,
+          "widthMm": 101.592,
+          "heightMm": 101.593,
+          "passed": true
+        }
+      ],
+      "pieces": [
+        {
+          "pieceKey": "shell-face",
+          "name": "Offset scallop case",
+          "passed": true,
+          "widthMm": 340.001,
+          "heightMm": 230.0,
+          "maxErrorMm": 0.001,
+          "expectedWidthMm": 340.0,
+          "expectedHeightMm": 230.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A1"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 340.5,
+          "rasterInkHeightMm": 230.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 340.0,
+          "rasterCenterlineHeightMm": 230.0,
+          "rasterMaxErrorMm": 0.0
+        },
+        {
+          "pieceKey": "shell-back",
+          "name": "Offset scallop case reverse",
+          "passed": true,
+          "widthMm": 340.001,
+          "heightMm": 230.0,
+          "maxErrorMm": 0.001,
+          "expectedWidthMm": 340.0,
+          "expectedHeightMm": 230.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A1"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 340.5,
+          "rasterInkHeightMm": 230.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 340.0,
+          "rasterCenterlineHeightMm": 230.0,
+          "rasterMaxErrorMm": 0.0
+        },
+        {
+          "pieceKey": "shell-wall",
+          "name": "Offset scallop case sidewall",
+          "passed": true,
+          "widthMm": 1033.173,
+          "heightMm": 75.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 1033.173,
+          "expectedHeightMm": 75.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A1",
+            "A2"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 1033.625,
+          "rasterInkHeightMm": 75.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 1033.125,
+          "rasterCenterlineHeightMm": 75.0,
+          "rasterMaxErrorMm": 0.048
+        },
+        {
+          "pieceKey": "pocket",
+          "name": "Printed card pocket",
+          "passed": true,
+          "widthMm": 118.0,
+          "heightMm": 91.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 118.0,
+          "expectedHeightMm": 91.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A1"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 118.5,
+          "rasterInkHeightMm": 91.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 118.0,
+          "rasterCenterlineHeightMm": 91.0,
+          "rasterMaxErrorMm": 0.0
+        }
+      ],
+      "issues": []
+    }
+  },
+  {
+    "export": "revision-1440-dark-chromium-a4",
+    "report": {
+      "passed": true,
+      "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+      "pageCount": 12,
+      "calibration": [
+        {
+          "targetMm": 100.0,
+          "widthMm": 100.0,
+          "heightMm": 100.0,
+          "passed": true
+        },
+        {
+          "targetMm": 101.6,
+          "widthMm": 101.592,
+          "heightMm": 101.598,
+          "passed": true
+        }
+      ],
+      "pieces": [
+        {
+          "pieceKey": "shell-face",
+          "name": "Offset scallop case",
+          "passed": true,
+          "widthMm": 340.0,
+          "heightMm": 230.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 340.0,
+          "expectedHeightMm": 230.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A1",
+            "A2",
+            "B1",
+            "B2"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 340.5,
+          "rasterInkHeightMm": 230.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 340.0,
+          "rasterCenterlineHeightMm": 230.0,
+          "rasterMaxErrorMm": 0.0
+        },
+        {
+          "pieceKey": "shell-back",
+          "name": "Offset scallop case reverse",
+          "passed": true,
+          "widthMm": 340.0,
+          "heightMm": 230.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 340.0,
+          "expectedHeightMm": 230.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A3",
+            "A4",
+            "B3",
+            "B4"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 340.5,
+          "rasterInkHeightMm": 230.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 340.0,
+          "rasterCenterlineHeightMm": 230.0,
+          "rasterMaxErrorMm": 0.0
+        },
+        {
+          "pieceKey": "shell-wall",
+          "name": "Offset scallop case sidewall",
+          "passed": true,
+          "widthMm": 1033.173,
+          "heightMm": 75.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 1033.173,
+          "expectedHeightMm": 75.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "B1",
+            "B2",
+            "B3",
+            "B4",
+            "B5",
+            "B6"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 1033.625,
+          "rasterInkHeightMm": 75.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 1033.125,
+          "rasterCenterlineHeightMm": 75.0,
+          "rasterMaxErrorMm": 0.048
+        },
+        {
+          "pieceKey": "pocket",
+          "name": "Printed card pocket",
+          "passed": true,
+          "widthMm": 118.0,
+          "heightMm": 91.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 118.0,
+          "expectedHeightMm": 91.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "B1",
+            "C1"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 118.5,
+          "rasterInkHeightMm": 91.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 118.0,
+          "rasterCenterlineHeightMm": 91.0,
+          "rasterMaxErrorMm": 0.0
+        }
+      ],
+      "issues": []
+    }
+  },
+  {
+    "export": "revision-1440-dark-chromium-letter",
+    "report": {
+      "passed": true,
+      "method": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline.",
+      "pageCount": 12,
+      "calibration": [
+        {
+          "targetMm": 100.0,
+          "widthMm": 100.0,
+          "heightMm": 99.995,
+          "passed": true
+        },
+        {
+          "targetMm": 101.6,
+          "widthMm": 101.592,
+          "heightMm": 101.594,
+          "passed": true
+        }
+      ],
+      "pieces": [
+        {
+          "pieceKey": "shell-face",
+          "name": "Offset scallop case",
+          "passed": true,
+          "widthMm": 340.0,
+          "heightMm": 230.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 340.0,
+          "expectedHeightMm": 230.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A1",
+            "A2",
+            "B1",
+            "B2"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 340.525,
+          "rasterInkHeightMm": 230.525,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 340.025,
+          "rasterCenterlineHeightMm": 230.025,
+          "rasterMaxErrorMm": 0.025
+        },
+        {
+          "pieceKey": "shell-back",
+          "name": "Offset scallop case reverse",
+          "passed": true,
+          "widthMm": 340.0,
+          "heightMm": 230.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 340.0,
+          "expectedHeightMm": 230.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "A2",
+            "A3",
+            "A4",
+            "B2",
+            "B3",
+            "B4"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 340.425,
+          "rasterInkHeightMm": 230.525,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 339.925,
+          "rasterCenterlineHeightMm": 230.025,
+          "rasterMaxErrorMm": 0.075
+        },
+        {
+          "pieceKey": "shell-wall",
+          "name": "Offset scallop case sidewall",
+          "passed": true,
+          "widthMm": 1033.173,
+          "heightMm": 75.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 1033.173,
+          "expectedHeightMm": 75.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "B1",
+            "B2",
+            "B3",
+            "B4",
+            "B5",
+            "B6"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 1033.625,
+          "rasterInkHeightMm": 75.5,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 1033.125,
+          "rasterCenterlineHeightMm": 75.0,
+          "rasterMaxErrorMm": 0.048
+        },
+        {
+          "pieceKey": "pocket",
+          "name": "Printed card pocket",
+          "passed": true,
+          "widthMm": 118.0,
+          "heightMm": 91.0,
+          "maxErrorMm": 0.0,
+          "expectedWidthMm": 118.0,
+          "expectedHeightMm": 91.0,
+          "maxOutlineDistanceMm": 0.125,
+          "tiles": [
+            "B1",
+            "C1"
+          ],
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "rasterInkWidthMm": 118.5,
+          "rasterInkHeightMm": 91.525,
+          "rasterPenWidthMm": 0.5,
+          "rasterCenterlineWidthMm": 118.0,
+          "rasterCenterlineHeightMm": 91.025,
+          "rasterMaxErrorMm": 0.025
+        }
+      ],
+      "issues": []
+    }
+  }
+]

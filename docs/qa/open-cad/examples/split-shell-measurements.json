@@ -1,0 +1,41 @@
+{
+  "input": "Second live OpenAI plan for S04, replayed unchanged against the fixed zipper compiler",
+  "finishedMm": {
+    "width": 280,
+    "height": 180,
+    "depth": 70
+  },
+  "pieces": [
+    {
+      "id": "sand-face",
+      "cutQty": 1,
+      "widthMm": 280,
+      "heightMm": 180
+    },
+    {
+      "id": "sand-wall",
+      "cutQty": 1,
+      "widthMm": 902.4264068711929,
+      "heightMm": 25
+    },
+    {
+      "id": "olive-face",
+      "cutQty": 1,
+      "widthMm": 280,
+      "heightMm": 180
+    },
+    {
+      "id": "olive-wall",
+      "cutQty": 1,
+      "widthMm": 902.4264068711929,
+      "heightMm": 45
+    }
+  ],
+  "zipper": {
+    "item": "Closed-end zipper",
+    "spec": "Usable teeth: 180 mm",
+    "quantity": "1"
+  },
+  "seams": 19,
+  "maxDeltaMm": 0
+}

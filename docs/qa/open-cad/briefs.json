@@ -1,0 +1,767 @@
+{
+  "examples": [
+    {
+      "family": "clothing",
+      "title": "Wrap Skirt with Curved Hem",
+      "mode": "text",
+      "brief": "Make an adult size-M wrap skirt in medium-weight cotton twill. Finished waist 76 cm adjustable by overlap, length 62 cm at center back, hem sweeping to 52 cm at front corners. Two-piece A-line body with 3 cm self-fabric waistband, 2 cm band extending as 70 cm ties on the right side. Narrow 1 cm double-turn hem. French or flat-felled side seam. No lining.",
+      "critical": [
+        "Center back length 62 cm ±1 cm and front corner length 52 cm ±1 cm",
+        "Waistband 3 cm wide ±3 mm with ties each at least 70 cm long",
+        "Hem double-turned at 1 cm with even stitching and no raw edges visible"
+      ],
+      "revision": "Change the finished center back length from 62 cm to 56 cm, keeping the front corner drop of 10 cm shorter than back."
+    },
+    {
+      "family": "clothing",
+      "title": "Fully Lined Waistcoat",
+      "mode": "sketch",
+      "brief": "Please sew this lined waistcoat from the sketch. Reference specification: front and back flat sketch of a V-neck waistcoat, chest 100 cm finished, length 58 cm, 5 buttons spaced 8 cm starting 2 cm below V point, two welt-style pockets 11 cm wide, back piece in lining fabric with 6 cm adjustable strap and buckle at the waist, shoulders 12 cm wide, 1 cm seam allowances noted. Use a wool-blend or cotton suiting outer with smooth lining.",
+      "critical": [
+        "Finished chest circumference 100 cm ±2 cm and length 58 cm ±1.5 cm",
+        "Five buttonholes spaced 8 cm ±3 mm and matching buttons",
+        "Fully enclosed lining with no raw edges at armholes, hem or front opening"
+      ],
+      "revision": "Change from five buttons to six buttons spaced 6.5 cm apart, keeping the garment length 58 cm."
+    },
+    {
+      "family": "clothing",
+      "title": "Pleated Pinafore Dress",
+      "mode": "multi-view",
+      "brief": "Sew a child size 6 pinafore dress in cotton corduroy. Reference specification: front, back and side views showing square neckline 12 cm wide, straps 3 cm wide crossing at back, bodice length 20 cm, gathered skirt replaced by 12 knife pleats of 2 cm depth, total dress length 58 cm, side zipper 30 cm on the left, bodice fully faced. Hem allowance 3 cm.",
+      "critical": [
+        "Total length 58 cm ±1 cm with hem 3 cm deep",
+        "Twelve knife pleats each 2 cm deep, all turned in the same direction",
+        "30 cm invisible or lapped zipper operating smoothly at left side"
+      ],
+      "revision": "Change the number of pleats from 12 to 10 and increase each pleat depth to 2.5 cm without altering the dress length."
+    },
+    {
+      "family": "clothing",
+      "title": "Raglan Quilted Vest",
+      "mode": "photo",
+      "brief": "Recreate the quilted vest in the photo. Reference specification: photo of a hip-length vest worn on a mannequin, front zipper, high stand collar 5 cm, raglan-like diagonal armhole seams, channels of horizontal quilting every 6 cm, two zippered hand pockets, bound armholes. Adult size M chest 104 cm, length 66 cm, batting 100 g polyester between outer and lining, household use only.",
+      "critical": [
+        "Horizontal quilting channels spaced 6 cm ±3 mm across body",
+        "Stand collar height 5 cm ±3 mm with front zipper reaching top",
+        "Two zippered pockets each with opening 14 cm ±5 mm"
+      ],
+      "revision": "Change quilting channel spacing from 6 cm to 4 cm while keeping the vest length 66 cm."
+    },
+    {
+      "family": "clothing",
+      "title": "Bias-Cut Slip Skirt",
+      "mode": "text",
+      "brief": "Construct a bias-cut midi slip skirt in rayon or satin. Hip finished 100 cm, waist 72 cm with 2 cm elastic casing, length 75 cm. Two-panel cut with center back seam, French seams, hem rolled to 6 mm. Hang for 24 hours before hemming. No zipper; pull-on only.",
+      "critical": [
+        "Length 75 cm ±1.5 cm after hang",
+        "Elastic casing 2 cm wide enclosing elastic and waist stretching to at least 98 cm",
+        "French seams enclosing raw edges with rolled hem at 6 mm ±2 mm"
+      ],
+      "revision": "Change the finished length from 75 cm to 68 cm."
+    },
+    {
+      "family": "clothing",
+      "title": "Kimono-Sleeve Jacket with Patch Pockets",
+      "mode": "sketch",
+      "brief": "Please make this unlined cropped jacket. Reference specification: flat sketch with front and back, one-piece kimono sleeve, open front with 4 cm facing, length 50 cm, chest 110 cm, sleeve length 42 cm from neck point, cuffs 14 cm deep wide, two 14 x 16 cm patch pockets at hip, topstitching 6 mm from edges. Use midweight linen or cotton.",
+      "critical": [
+        "Length 50 cm ±1 cm and chest 110 cm ±2 cm",
+        "Two patch pockets 14 x 16 cm ±3 mm placed symmetrically",
+        "Front facing 4 cm wide with 6 mm topstitching"
+      ],
+      "revision": "Change the patch pocket size from 14 x 16 cm to 12 x 18 cm."
+    },
+    {
+      "family": "animal plush",
+      "title": "Sitting Fox with Posable Tail",
+      "mode": "multi-view",
+      "brief": "Make a sitting fox plush in minky and felt, 28 cm tall seated. Reference specification: front, side and back views, head 11 cm wide with gusseted snout, triangular ears 6 cm tall, body 14 cm wide, jointed arms attached by buttons and thread, tail 24 cm long with white tip stuffed over 18 cm and internal 3 mm craft wire inside a covered casing. Embroidered eyes and nose only, no hard parts for safety.",
+      "critical": [
+        "Seated height 28 cm ±1.5 cm and tail length 24 cm ±1 cm",
+        "Arms rotate at the shoulder joints and hold position",
+        "Eyes and nose embroidered with no loose beads or buttons on face"
+      ],
+      "revision": "Change the tail length from 24 cm to 30 cm."
+    },
+    {
+      "family": "animal plush",
+      "title": "Long Dachshund with Segmented Body",
+      "mode": "text",
+      "brief": "Make a dachshund plush 50 cm long and 9 cm diameter in fleece. Body formed from three tubular segments joined with sewn seam lines creating a slight flex, floppy ears 12 x 7 cm, four 8 cm legs with felt paw pads, tail 10 cm. Stuff firmly with polyester fiberfill. Embroider eyes and nose. Leave 6 cm ladder-stitched opening.",
+      "critical": [
+        "Body length 50 cm ±2 cm and diameter 9 cm ±1 cm",
+        "Three distinct segments with seam lines at 16 cm ±1 cm intervals",
+        "Four legs equal in length 8 cm ±5 mm with felt pads"
+      ],
+      "revision": "Change the body length from 50 cm to 40 cm while keeping the diameter."
+    },
+    {
+      "family": "animal plush",
+      "title": "Hedgehog with Quilted Spines",
+      "mode": "photo",
+      "brief": "Make a hedgehog plush matching the photo. Reference specification: photo of oval hedgehog 22 cm long, 15 cm tall, smooth fleece face with pointed snout, back cover of 12 rows of overlapping fabric scallops in brown, each row 1.5 cm exposed, four tiny feet 3 cm, felt belly, embroidered eyes. Stuffed with polyester and filled with 40 g of weighted bean-free poly pellets in sealed inner pouch at base.",
+      "critical": [
+        "Length 22 cm ±1 cm and height 15 cm ±1 cm",
+        "Twelve scallop rows each approximately 1.5 cm exposed",
+        "Pellets in a separately sewn inner pouch closed with double stitching"
+      ],
+      "revision": "Change the scallop rows from 12 to 9 with 2 cm exposed each."
+    },
+    {
+      "family": "animal plush",
+      "title": "Elephant with Lined Ears and Curved Trunk",
+      "mode": "sketch",
+      "brief": "Sew an elephant plush from my sketch. Reference specification: side and front sketch, standing elephant 30 cm tall, 32 cm long, trunk a curved gusseted tube 18 cm long curving upward, ears round 14 cm diameter lined with contrasting pink cotton, four stocky legs 7 cm diameter, tail 8 cm braided yarn. Body in grey cotton velveteen.",
+      "critical": [
+        "Height 30 cm ±1.5 cm and trunk length 18 cm ±1 cm",
+        "Ears 14 cm ±5 mm diameter and fully lined in a contrasting fabric",
+        "Stands unsupported on four legs"
+      ],
+      "revision": "Change the ear diameter from 14 cm to 18 cm."
+    },
+    {
+      "family": "animal plush",
+      "title": "Rabbit with Zip Pocket Belly",
+      "mode": "multi-view",
+      "brief": "Make a rabbit plush 36 cm tall sitting. Reference specification: front, side and back views, head 12 cm wide, ears 16 cm long with pink lining and 3 cm folded tip, body in cotton plush, belly pocket zipper 10 cm long hiding a 10 x 9 cm interior pouch, round tail pom 6 cm, arms 11 cm. Embroidered face only.",
+      "critical": [
+        "Seated height 36 cm ±1.5 cm and ears 16 cm ±1 cm",
+        "Belly zipper 10 cm long opening into a lined 10 x 9 cm pouch",
+        "Tail 6 cm diameter securely sewn"
+      ],
+      "revision": "Change the ear length from 16 cm to 22 cm."
+    },
+    {
+      "family": "animal plush",
+      "title": "Jointed Teddy Bear",
+      "mode": "text",
+      "brief": "Make a 32 cm jointed teddy bear in short-pile mohair-look fabric. Head, arms and legs attach to the torso with cotter-style thread joints using strong buttons concealed inside body, or sewn disc joints in thick felt. Muzzle 6 cm with satin-stitch nose, ears 5 cm round, foot pads in felt. Fill with polyester fiber firmly. Limbs must rotate.",
+      "critical": [
+        "Total height 32 cm ±1.5 cm",
+        "Head, both arms and both legs rotate independently",
+        "Embroidered facial features and no detachable parts"
+      ],
+      "revision": "Change total height from 32 cm to 40 cm with proportional limbs."
+    },
+    {
+      "family": "imaginary creature",
+      "title": "Four-Winged Dragonfly Dragon",
+      "mode": "multi-view",
+      "brief": "Make a plush dragon-dragonfly hybrid, 35 cm long body. Reference specification: top, side and front views, segmented body of five rings tapering from 10 cm to 5 cm diameter, head with 4 cm round eyes, two pairs of wings each 22 x 8 cm with stiffening of heavy interfacing and satin edging, four 6 cm legs, tail curved 12 cm. Wings attach with stitched seam and hold shape.",
+      "critical": [
+        "Body length 35 cm ±1.5 cm with five distinct segments",
+        "Four wings 22 x 8 cm ±5 mm, all edged",
+        "Segments taper from 10 cm to 5 cm diameter"
+      ],
+      "revision": "Change wing size from 22 x 8 cm to 28 x 8 cm."
+    },
+    {
+      "family": "imaginary creature",
+      "title": "Cloud Spirit with Dangling Rain Tails",
+      "mode": "sketch",
+      "brief": "Please sew this cloud creature. Reference specification: front sketch of a lumpy cloud body 30 cm wide, 20 cm tall, made of five overlapping puffed lobes, face with embroidered eyes, five hanging tails of 25 cm length ending in blue felt drops 4 cm, hanging loop at top. Fabric white cotton and tulle overlay.",
+      "critical": [
+        "Width 30 cm ±1.5 cm and height 20 cm ±1 cm",
+        "Five hanging tails 25 cm ±1 cm with 4 cm drops",
+        "Hanging loop sewn securely at top"
+      ],
+      "revision": "Change the number of tails from five to seven, keeping 25 cm length."
+    },
+    {
+      "family": "imaginary creature",
+      "title": "Moss Troll with Removable Cape",
+      "mode": "text",
+      "brief": "Make a squat troll 26 cm tall, 20 cm wide, in green fleece with moss texture patches in appliqué. Wide mouth with felt teeth 1.5 cm sewn flat, large hands 8 cm, hornlike lumps 3 cm. Removable cape 24 cm long in cotton with hook-and-loop closure at neck 3 cm. Stuff firmly so it sits upright.",
+      "critical": [
+        "Height 26 cm ±1.5 cm and width 20 cm ±1 cm",
+        "Cape 24 cm long ±1 cm with 3 cm hook-and-loop closure",
+        "Teeth and horns permanently stitched"
+      ],
+      "revision": "Change the cape length from 24 cm to 18 cm."
+    },
+    {
+      "family": "imaginary creature",
+      "title": "Sea Serpent with Spine Fins",
+      "mode": "photo",
+      "brief": "Recreate this sea serpent plush from the photo. Reference specification: photo of a curving serpent laid in S shape, 70 cm long, tube body 8 cm diameter, gradient from teal to blue in two fabrics, 14 triangular fins 5 cm tall along spine sewn into the seam, head 12 cm with embroidered eyes, tail flipper 14 cm wide.",
+      "critical": [
+        "Length 70 cm ±3 cm and tube diameter 8 cm ±1 cm",
+        "Fourteen fins each 5 cm tall ±3 mm caught in the seam",
+        "Tail flipper 14 cm ±5 mm wide"
+      ],
+      "revision": "Change the fin count from 14 to 10 at 6 cm tall."
+    },
+    {
+      "family": "imaginary creature",
+      "title": "Winged Cat Griffin",
+      "mode": "multi-view",
+      "brief": "Make a griffin plush 34 cm tall standing. Reference specification: front, side and back views, eagle-like head with felt beak 5 cm, lion-style body in tan velvet, wings 26 cm span each with feather layers in three rows, hind legs with 6 cm paws, tail 20 cm with tuft. Wing layers stitched to body with reinforced seam.",
+      "critical": [
+        "Height 34 cm ±1.5 cm and each wing 26 cm ±1.5 cm",
+        "Three overlapping feather rows on each wing",
+        "Tail 20 cm ±1 cm with attached tuft"
+      ],
+      "revision": "Change each wing length from 26 cm to 20 cm."
+    },
+    {
+      "family": "imaginary creature",
+      "title": "Mushroom Sprite with Detachable Cap",
+      "mode": "text",
+      "brief": "Make a sprite 24 cm tall with a removable mushroom cap. Body cream cotton, 12 cm tall, with arms 8 cm, legs 7 cm. Cap red cotton domed hemisphere 18 cm diameter with white felt spots (7 spots, 2.5 cm), lined, attached by 6 snap fasteners... use sew-on hook-and-loop tape 2 cm wide instead around the rim for safety. Face embroidered.",
+      "critical": [
+        "Total height 24 cm ±1.5 cm and cap diameter 18 cm ±1 cm",
+        "Seven spots 2.5 cm ±3 mm stitched down",
+        "Cap fastens with 2 cm hook-and-loop and removes cleanly"
+      ],
+      "revision": "Change the cap diameter from 18 cm to 14 cm and the spots from seven to five."
+    },
+    {
+      "family": "bag",
+      "title": "Zippered Crossbody Pouch with Gusset",
+      "mode": "text",
+      "brief": "Make a crossbody bag 24 W x 17 H x 6 D cm in waxed cotton or canvas, fully lined. Top zipper 22 cm, adjustable strap 3 cm wide with slider, 110 cm maximum length, 60 cm minimum. One slip pocket inside 14 x 12 cm. Bound seams not required; lining stitched in.",
+      "critical": [
+        "Dimensions 24 x 17 x 6 cm ±1 cm",
+        "Zipper 22 cm opens the full top",
+        "Strap 3 cm wide and adjusts between 60 and 110 cm"
+      ],
+      "revision": "Change the depth from 6 cm to 9 cm while keeping width and height."
+    },
+    {
+      "family": "bag",
+      "title": "Drawstring Backpack with Zip Pocket",
+      "mode": "sketch",
+      "brief": "Sew this small backpack. Reference specification: front and side sketch, 30 W x 38 H cm, cylindrical-bottom base 14 cm diameter, drawstring top with casing 3 cm, cord 140 cm, exterior front zip pocket 16 cm zipper, 4 cm wide shoulder straps sewn at the base and through grommet-free casing slot. Light load only, under 3 kg.",
+      "critical": [
+        "Dimensions 30 W x 38 H cm ±1.5 cm with 14 cm round base",
+        "Casing 3 cm wide with 140 cm cord",
+        "Front zip pocket with 16 cm zipper"
+      ],
+      "revision": "Change the zip pocket from 16 cm to 20 cm wide."
+    },
+    {
+      "family": "bag",
+      "title": "Boxy Tote with Flap",
+      "mode": "photo",
+      "brief": "Make the flap bag in the photo, light use. Reference specification: photo shows rectangular satchel 28 W x 20 H x 10 D cm, front flap 28 x 12 cm with rounded corners, magnetic or hook closure, fully lined, interior zip pocket 18 cm, short top handle 4 cm wide with 12 cm drop, topstitching 4 mm from edges, interfaced with fusible fleece.",
+      "critical": [
+        "Dimensions 28 x 20 x 10 cm ±1 cm",
+        "Flap 28 x 12 cm with rounded corners and secure closure",
+        "Interior zip pocket 18 cm"
+      ],
+      "revision": "Change the handle drop from 12 cm to 16 cm."
+    },
+    {
+      "family": "bag",
+      "title": "Roll-Top Dry Bag with Folding Closure",
+      "mode": "multi-view",
+      "brief": "Make a roll-top bag 22 cm diameter, 40 cm tall in coated ripstop or vinyl-coated fabric for household use only. Reference specification: front, side and top views, cylindrical body with round base, top roll panel 8 cm stiffened with 6 mm plastic strip, two 2.5 cm buckle straps 20 cm, seams taped or double-stitched, grab handle 3 cm webbing.",
+      "critical": [
+        "Diameter 22 cm ±1 cm and height 40 cm ±1.5 cm",
+        "Roll panel 8 cm with insert strip",
+        "Two buckle straps 2.5 cm wide with secure ends"
+      ],
+      "revision": "Change the height from 40 cm to 32 cm."
+    },
+    {
+      "family": "bag",
+      "title": "Convertible Waist Bag with Divided Compartments",
+      "mode": "text",
+      "brief": "Make a waist bag 26 W x 13 H x 7 D cm in canvas, lined. Two compartments: main with 24 cm zipper, front with 18 cm zipper, divider wall inside. Adjustable 3.8 cm webbing belt from 70 to 120 cm using a side-release buckle. Add one key clip tab 6 cm.",
+      "critical": [
+        "Dimensions 26 x 13 x 7 cm ±1 cm",
+        "Two separate zippers 24 and 18 cm",
+        "Belt adjusts from 70 to 120 cm"
+      ],
+      "revision": "Change the main zipper from 24 cm to 20 cm and the width from 26 to 22 cm."
+    },
+    {
+      "family": "bag",
+      "title": "Pleated Bucket Bag with Base Insert",
+      "mode": "sketch",
+      "brief": "Please sew this bucket bag. Reference specification: side sketch, round base 18 cm diameter with 3 mm firm insert, height 22 cm, top 24 cm diameter with six 2 cm tucks, flat inside drawcord casing 2 cm, outer shell in cotton canvas, lining in cotton, shoulder strap 2.5 cm wide at 55 cm drop, D-ring attachments.",
+      "critical": [
+        "Base 18 cm ±5 mm with rigid insert",
+        "Height 22 cm ±1 cm with six tucks 2 cm",
+        "Strap 2.5 cm wide with 55 cm drop via D-rings"
+      ],
+      "revision": "Change the height from 22 cm to 28 cm."
+    },
+    {
+      "family": "furniture",
+      "title": "Floor Cushion with Piped Edge and Handle",
+      "mode": "text",
+      "brief": "Make a floor cushion 60 x 60 x 14 cm in upholstery cotton with 5 mm self piping on both seams, boxed edge with side gusset 14 cm, hidden zipper 50 cm on back edge, leather or webbing carrying handle 3 cm wide. Foam or polyfill insert in muslin inner cover.",
+      "critical": [
+        "Size 60 x 60 x 14 cm ±1.5 cm",
+        "Piping 5 mm ±2 mm on both perimeters",
+        "Hidden zipper 50 cm with inner muslin cover"
+      ],
+      "revision": "Change the size from 60 x 60 cm to 50 x 50 cm."
+    },
+    {
+      "family": "furniture",
+      "title": "Slipcover for Stool with Skirted Hem",
+      "mode": "sketch",
+      "brief": "Make a fitted slipcover for a round stool 32 cm diameter and 45 cm tall. Reference specification: side sketch showing round top panel, 20 cm tall boxed band, then gathered skirt 25 cm tall to floor length, with elastic casing 1 cm at band, back seam zipper 25 cm. Use cotton duck.",
+      "critical": [
+        "Top panel 32 cm ±5 mm diameter",
+        "Skirt 25 cm ±1 cm gathered at band",
+        "25 cm zipper at back seam"
+      ],
+      "revision": "Change the skirt length from 25 cm to 15 cm."
+    },
+    {
+      "family": "furniture",
+      "title": "Tufted Bench Cushion",
+      "mode": "photo",
+      "brief": "Make the tufted bench cushion from the photo. Reference specification: rectangular cushion 90 x 35 x 6 cm, 12 buttons in a 3 x 4 grid with 20 cm spacing across, covered buttons, 2 cm foam sheet or batting, diamond pleats at tufts, covered with velvet or heavy cotton, three ties 30 cm long at back. Cushion rests on a household bench.",
+      "critical": [
+        "Size 90 x 35 x 6 cm ±1.5 cm",
+        "Twelve covered buttons in a regular grid",
+        "Three back ties 30 cm long"
+      ],
+      "revision": "Change the length from 90 to 120 cm and increase the button grid to 3 x 5."
+    },
+    {
+      "family": "furniture",
+      "title": "Folding Camp Footstool Cover with Pockets",
+      "mode": "multi-view",
+      "brief": "Make a sling seat cover for a folding footstool, 40 x 28 cm in heavy canvas. Reference specification: top, side and underside views, canvas sling with 3 cm folded sleeves at both short ends for 2 cm dowels, two side pockets 10 x 12 cm, bound edges, 4 cm webbing reinforcement band along centerline. Decorative household use for light footrest under 5 kg.",
+      "critical": [
+        "Sling 40 x 28 cm ±1 cm",
+        "Two sleeves 3 cm for dowels",
+        "Two pockets 10 x 12 cm ±3 mm"
+      ],
+      "revision": "Change the sling width from 28 cm to 34 cm."
+    },
+    {
+      "family": "furniture",
+      "title": "Roman Shade with Cord Rings",
+      "mode": "text",
+      "brief": "Make a lined Roman shade for a window 80 cm wide, 120 cm drop. Pleats 15 cm apart with four dowel pockets or rings sewn every 20 cm, vertical rows of rings 3 per row on three rows, cord lock, headrail board 80 cm of 2 x 1 inch wood, hook-and-loop attachment at top. Face fabric cotton, lined with blackout fabric.",
+      "critical": [
+        "Finished width 80 cm ±5 mm and length 120 cm ±1 cm",
+        "Three vertical rows of rings every 20 cm",
+        "Hook-and-loop top attachment 80 cm"
+      ],
+      "revision": "Change the window drop from 120 cm to 150 cm and ring spacing to 25 cm."
+    },
+    {
+      "family": "furniture",
+      "title": "Bean Bag Chair Outer Cover",
+      "mode": "sketch",
+      "brief": "Sew this teardrop bean bag chair cover. Reference specification: front sketch showing six tapered panels each 65 cm wide at the base, 100 cm tall, top handle 4 cm wide, base round 70 cm, 60 cm heavy zipper at the base, inner liner sized equally for filling, double-stitched seams. Fill with shredded foam for household seating of adults.",
+      "critical": [
+        "Height 100 cm ±3 cm and base diameter 70 cm ±2 cm",
+        "Six panels with double-stitched seams",
+        "60 cm zipper at base and inner liner"
+      ],
+      "revision": "Change the height from 100 cm to 85 cm."
+    },
+    {
+      "family": "costume",
+      "title": "Wire-edged fairy wings with harness straps",
+      "mode": "sketch",
+      "brief": "Make adult-size fairy wings. Reference specification: flat sketch, back view, two upper wings 24 in tall x 14 in wide and two lower wings 15 x 9 in, teardrop shapes, with 2 in overlap at the center spine. Wings are two layers of organza with 14-gauge covered wire in the edge channel. Elastic shoulder loops are 1 in wide and 16 in long, with a 4 in crossing at the back panel. Spine panel is 5 x 10 in felt.",
+      "critical": [
+        "Upper wings measure 24 in +/-1 in tall",
+        "Wire is fully enclosed in a stitched channel with no exposed ends",
+        "Shoulder loops are 1 in elastic and attach with box-X stitching on the spine panel"
+      ],
+      "revision": "Lengthen both shoulder loops from 16 in to 18 in without changing wing size."
+    },
+    {
+      "family": "costume",
+      "title": "Pirate captain waistcoat, lined",
+      "mode": "text",
+      "brief": "Make a fitted adult waistcoat for 38 in chest, 31 in waist, 24 in center-back length. Fronts have princess seams, a V-neck, a pointed hem, and 6 buttons with bound or sewn buttonholes spaced 3 in apart. Fashion fabric is twill with a satin lining, bagged out at the armholes and hem. Back has a 2 in adjustable cinch strap with a buckle.",
+      "critical": [
+        "Six buttonholes are spaced 3 in +/-0.25 in and align with the buttons",
+        "Lining is turned fully, with no raw seams visible on the outside",
+        "Finished chest circumference is 38-40 in"
+      ],
+      "revision": "Change the center-back length from 24 in to 22 in and keep the pointed front hem."
+    },
+    {
+      "family": "costume",
+      "title": "Segmented dragon tail with belt",
+      "mode": "multi-view",
+      "brief": "Make a plush dragon tail. Reference specification: side and top views show a 44 in long tail with 9 stuffed segments tapering from 9 in to 3 in wide, 5 in spine fins at each seam, and a 2 in webbing belt loop sleeve at the base. Segment gaps are stitched 1 in deep. Tail has a spade tip. The belt sleeve fits up to 40 in waist webbing.",
+      "critical": [
+        "Tail length is 44 in +/-2 in with 9 visible segments",
+        "Fins are caught in seams and stay upright",
+        "Base sleeve opening is at least 2.25 in wide for 2 in webbing"
+      ],
+      "revision": "Increase the fins from 5 in to 6 in tall without changing the segment count."
+    },
+    {
+      "family": "costume",
+      "title": "Jester collar with eight points",
+      "mode": "text",
+      "brief": "Make a double-layer jester shoulder collar with 8 pointed lobes, each 6 in long and 4.5 in wide at the base. Neck opening is 24 in circumference with a 1.5 in stand-free band and a hook-and-bar closure at the back. Each point has a 20 mm bell on a 2 in cord secured with a bar tack. Interface the outer layer and turn all points crisply.",
+      "critical": [
+        "There are exactly 8 points of 6 in +/-0.5 in",
+        "Neck circumference is 24 in +/-0.5 in with a closure at center back",
+        "Each bell is attached by cord anchored with a bar tack"
+      ],
+      "revision": "Change point length from 6 in to 7 in while keeping 8 points."
+    },
+    {
+      "family": "costume",
+      "title": "Knight surcoat with side lacing",
+      "mode": "photo",
+      "brief": "Make an adult surcoat as shown in the photo. Reference specification: a photo of a flat-laid knee-length tunic on a mannequin, showing a front and back panel, 30 in length, 26 in wide per panel, 12 in armhole openings, and eyelets spaced 1.5 in along both side seams from underarm to hip. Include a 2 in contrast hem and a 7 in felt cross emblem centered on the chest.",
+      "critical": [
+        "Panel length is 30 in +/-1 in and the hem band is 2 in",
+        "Each side has at least 8 metal eyelets spaced 1.5 in +/-0.25 in",
+        "Cross emblem is 7 in tall and centered within 0.5 in"
+      ],
+      "revision": "Raise the lacing zone by 2 in by moving the first eyelet up while keeping the spacing."
+    },
+    {
+      "family": "costume",
+      "title": "Domed mushroom cap hat",
+      "mode": "sketch",
+      "brief": "Make a wearable mushroom hat. Reference specification: a side-view sketch of a dome cap 16 in in diameter and 7 in high over a 22 in headband with a 1 in elastic back section. Underside shows a pleated gill skirt, 1 in wide pleats, and a wire hoop at the cap rim. Top has 6 appliqué circles, 2 in to 3 in across. The cap is stuffed lightly with batting.",
+      "critical": [
+        "Cap diameter is 16 in +/-1 in and height 7 in +/-0.75 in",
+        "Rim wire is enclosed and joined with overlap or sleeve",
+        "Head band is 22 in with elastic stretching to fit 21-24 in"
+      ],
+      "revision": "Add 2 more appliqué circles for a total of 8 and keep the circle sizes."
+    },
+    {
+      "family": "accessory",
+      "title": "Lined zip crossbody bag with gusset",
+      "mode": "text",
+      "brief": "Make a crossbody bag 9 in wide x 7 in high x 2.5 in deep. Use a 9 in zipper along the top with fabric tabs, a lined interior, and an 8 x 6 in slip pocket inside. Adjustable strap is 1.25 in wide, 42-52 in long, with D-rings attached via 2 in tabs. Include a 5 in zipped pocket on the front.",
+      "critical": [
+        "Finished body is 9 x 7 x 2.5 in +/-0.5 in",
+        "Zipper ends are covered by tabs and the lining has no raw edges visible",
+        "Strap adjusts across 42-52 in and attaches through D-rings"
+      ],
+      "revision": "Change depth from 2.5 in to 3 in with the same width and height."
+    },
+    {
+      "family": "accessory",
+      "title": "Reversible bucket hat",
+      "mode": "sketch",
+      "brief": "Make a reversible bucket hat for a 22.5 in head. Reference specification: front and side sketch with a 2.5 in flat crown top 7 in across, side crown 3.5 in high, a 2 in downward brim, and six rows of topstitching at 0.25 in spacing on the brim. Show a four-panel side crown and a 1/2 in turned seam allowance at the brim edge.",
+      "critical": [
+        "Head circumference measures 22.5 in +/-0.5 in",
+        "Brim is 2 in wide with six evenly spaced stitch rows",
+        "Both sides are finished with no raw interior seams visible"
+      ],
+      "revision": "Widen the brim from 2 in to 2.5 in and keep six stitch rows spaced closer to fit."
+    },
+    {
+      "family": "accessory",
+      "title": "Magnetic envelope clutch",
+      "mode": "multi-view",
+      "brief": "Make an envelope clutch. Reference specification: front, open, and side views show a body 11 in wide x 7 in high, a pointed flap 4 in deep, a gusset of 1 in, an interior 6 in slip pocket, and a magnetic snap centered on the flap point. The body has interfaced outer fabric and a lining. The edges are topstitched 1/8 in from the folds.",
+      "critical": [
+        "Body is 11 x 7 in +/-0.5 in with a 1 in gusset",
+        "Magnetic snap halves align within 3 mm",
+        "Interior slip pocket is 6 in +/-0.5 in wide and secured on three sides"
+      ],
+      "revision": "Make the flap 4.5 in deep instead of 4 in and re-position the snap to keep it centered."
+    },
+    {
+      "family": "accessory",
+      "title": "Fold-over key wallet with card slots",
+      "mode": "photo",
+      "brief": "Make a small wallet from the photo. Reference specification: a top-down photo of an open wallet, 7.5 x 3.5 in open, with two 3 in card slots on one half, a snap closure, a key hook plate on the other half, and 1/4 in edge stitching around the perimeter. Fold the lining to create the slots. Use cotton canvas with fusible fleece.",
+      "critical": [
+        "Open size is 7.5 x 3.5 in +/-0.25 in",
+        "Two card slots each fit a 3.4 x 2.1 in card",
+        "Snap and key hook are attached through reinforced layers"
+      ],
+      "revision": "Add a third card slot of equal size and shrink the spacing; leave the wallet length unchanged."
+    },
+    {
+      "family": "accessory",
+      "title": "Structured zip glasses case",
+      "mode": "text",
+      "brief": "Make a zip glasses case 7.5 in long x 3.25 in wide x 2 in deep with a rigid foam interlining, a zipper that runs around the top and 1 in down each short end, a fabric lining, and a 3 in wrist loop at one corner. All seams are enclosed or bound. The opening must fit a 6 in wide frame.",
+      "critical": [
+        "Finished case is 7.5 x 3.25 x 2 in +/-0.25 in",
+        "Zipper opening runs the full length plus 1 in down each end",
+        "Wrist loop is 3 in long and anchored by a bar tack"
+      ],
+      "revision": "Lengthen the case from 7.5 in to 8 in and keep the depth."
+    },
+    {
+      "family": "accessory",
+      "title": "Curved-zip belt bag",
+      "mode": "sketch",
+      "brief": "Make a belt bag. Reference specification: front sketch shows a half-moon bag 10 in wide x 5.5 in high x 2.5 in deep, a curved zipper along the top edge, and a 1.5 in adjustable strap of 28-44 in with a side-release buckle. Include a 6 in hidden back zip pocket. Panels are lined and the strap ends are tucked into the side seams.",
+      "critical": [
+        "Bag size is 10 x 5.5 x 2.5 in +/-0.5 in",
+        "Strap adjusts through 28-44 in and is 1.5 in wide",
+        "Back hidden pocket zipper is 6 in and sewn flat"
+      ],
+      "revision": "Increase the strap's maximum length from 44 in to 48 in."
+    },
+    {
+      "family": "home goods",
+      "title": "Lined Roman shade",
+      "mode": "text",
+      "brief": "Make a Roman shade for a 36 in wide x 48 in tall window. Finished width is 35.5 in. Use a decorative fabric with a cotton lining, 4 horizontal dowel pockets spaced 9 in apart starting 6 in from the bottom, and plastic rings 1 in from each side and in the center on each pocket. Attach to a 1x2 mounting board with hook tape.",
+      "critical": [
+        "Finished width is 35.5 in +/-0.5 in and drop 48 in +/-1 in",
+        "Four dowel pockets spaced 9 in +/-0.5 in",
+        "Rings are aligned in three vertical columns"
+      ],
+      "revision": "Change the pocket spacing from 9 in to 8 in, adding one more pocket to preserve the drop."
+    },
+    {
+      "family": "home goods",
+      "title": "Piped bolster cushion cover",
+      "mode": "multi-view",
+      "brief": "Make a bolster cover. Reference specification: side and end views show a cylinder 7 in diameter x 20 in long, self-fabric piping at both ends, a 16 in invisible zipper along the seam, and flat circular end panels. Body is a 23 x 21 in rectangle. Piping uses a 3/16 in cord.",
+      "critical": [
+        "Cover is 20 in +/-0.5 in long and 7 in +/-0.25 in in diameter",
+        "Piping is continuous at both ends with joins hidden",
+        "Zipper is 16 in and hidden in a seam"
+      ],
+      "revision": "Increase the length from 20 in to 22 in and the zipper to 18 in."
+    },
+    {
+      "family": "home goods",
+      "title": "Quilted table runner with mitered ends",
+      "mode": "sketch",
+      "brief": "Make a table runner. Reference specification: top-down sketch showing a 14 x 60 in runner with a pointed mitered end of 7 in depth at both ends, diagonal quilting lines at 1.5 in spacing, and 3/8 in binding in a contrast fabric. Layers are top, batting, and backing.",
+      "critical": [
+        "Runner is 14 x 60 in +/-1 in including the 7 in points",
+        "Quilting lines are diagonal at 1.5 in +/-0.25 in spacing",
+        "Binding is 3/8 in wide with mitered corners at both points"
+      ],
+      "revision": "Shorten the runner to 54 in and keep both points the same size."
+    },
+    {
+      "family": "home goods",
+      "title": "Cylinder pouf cover with handle",
+      "mode": "photo",
+      "brief": "Make a pouf cover. Reference specification: a photo showing a 16 in diameter x 14 in tall cylinder cover, a 12 in zipper at the side seam, a 5 in-long loop handle of 1.5 in webbing at the top, and flat welt piping at the top edge. The cover fits a pre-made foam insert.",
+      "critical": [
+        "Cover is 16 in +/-0.5 in diameter and 14 in +/-0.5 in tall",
+        "Handle is secured with a box-X stitch through the top panel",
+        "Zipper is 12 in and installed in the side seam"
+      ],
+      "revision": "Reduce the height from 14 in to 12 in and shorten the zipper to 10 in."
+    },
+    {
+      "family": "home goods",
+      "title": "Mitered linen napkin set",
+      "mode": "text",
+      "brief": "Make 4 napkins, each 18 x 18 in finished. Use linen with a 1 in double-fold hem, mitered corners, and hand-stitched or machine-blind-hemmed edges. Cut squares 22 x 22 in. Each napkin has a 1 in square tag label stitched in one corner.",
+      "critical": [
+        "Finished napkins are 18 in +/-0.25 in square",
+        "Hem is 1 in with all four corners mitered",
+        "There are 4 napkins, each with a corner label"
+      ],
+      "revision": "Change the napkin finish from 18 in to 16 in square and cut at 20 in."
+    },
+    {
+      "family": "home goods",
+      "title": "Twin duvet cover with button closure",
+      "mode": "sketch",
+      "brief": "Make a duvet cover. Reference specification: flat sketch of a 68 x 88 in twin cover with a 30 in wide button placket on the bottom end, 6 buttons, interior corner ties 6 in long at each corner, and a 3 in rolled hem. Back is made of two overlapping panels.",
+      "critical": [
+        "Cover is 68 x 88 in +/-1 in",
+        "Placket has 6 evenly spaced buttons and buttonholes",
+        "Four corner ties are 6 in long and sewn into the seams"
+      ],
+      "revision": "Add 2 more buttons for a total of 8 and respace them evenly."
+    },
+    {
+      "family": "outdoor equipment",
+      "title": "Roll-top stuff sack with cord lock",
+      "mode": "text",
+      "brief": "Make a stuff sack that is 8 in diameter x 16 in tall, in ripstop nylon, with a flat bottom, a 4 in roll-top, a webbing loop on the lower side, and a drawcord with a cord lock. Seams are flat-felled. The bottom disc is 8 in diameter and the body is 26 x 17 in.",
+      "critical": [
+        "Sack is 8 in +/-0.5 in in diameter and 16 in +/-0.75 in tall",
+        "Seams are flat-felled and enclosed",
+        "Roll-top section is 4 in and the cord lock operates smoothly"
+      ],
+      "revision": "Increase the sack height from 16 in to 18 in and keep the 8 in diameter."
+    },
+    {
+      "family": "outdoor equipment",
+      "title": "Mummy-shaped sleeping bag liner",
+      "mode": "multi-view",
+      "brief": "Make a liner. Reference specification: top and side views show a mummy shape 82 in long, 32 in wide at the shoulder, 20 in at the foot, a 28 in zipless opening with a 3 in overlap, and a drawcord channel at the neck. Use lightweight cotton or polyester, with 1/2 in seam finishes.",
+      "critical": [
+        "Liner is 82 in +/-2 in long and 32 in +/-1 in at the shoulder",
+        "Foot width is 20 in +/-1 in with a tapered seam",
+        "Neck channel is 1 in and has a drawcord that works"
+      ],
+      "revision": "Lengthen to 86 in and keep the widths."
+    },
+    {
+      "family": "outdoor equipment",
+      "title": "Triangular bike frame bag with zipper",
+      "mode": "sketch",
+      "brief": "Make a bike frame bag. Reference specification: side-view sketch of a triangle 20 in long, 9 in tall at the front, 3 in tapering to 1 in at the back, with a 16 in zipper, three 1 in hook-and-loop straps spaced 5 in apart, and a 2 in webbing reinforcement at strap points. Use 500D nylon and foam stiffener.",
+      "critical": [
+        "Bag length is 20 in +/-1 in with a 16 in zipper",
+        "Three straps spaced 5 in +/-0.5 in apart",
+        "Strap anchors are reinforced with box-X stitching"
+      ],
+      "revision": "Change the zipper from 16 in to 14 in and keep the bag size."
+    },
+    {
+      "family": "outdoor equipment",
+      "title": "Insulated pot cozy with lid",
+      "mode": "photo",
+      "brief": "Make a pot cozy. Reference specification: photo showing a cylindrical cover 7 in diameter x 6.5 in tall with a separate 8 in diameter lid, a 1/2 in reflective batting layer, a hook-and-loop closing flap, and a 3 in pull tab. The outer fabric is ripstop with a washable inner lining.",
+      "critical": [
+        "Cozy is 7 in +/-0.5 in in diameter and 6.5 in tall",
+        "Lid is 8 in +/-0.25 in and fits over the top",
+        "Closing flap has a 2 in overlap with hook-and-loop"
+      ],
+      "revision": "Increase the cozy height to 7.5 in and keep the lid diameter."
+    },
+    {
+      "family": "outdoor equipment",
+      "title": "Tent hanging gear organizer",
+      "mode": "text",
+      "brief": "Make a hanging organizer 14 in wide x 24 in tall with 5 mesh pockets (3 at 7 x 8 in, 2 at 14 x 6 in), a top 1 in webbing hang-loop pair 8 in apart, and bound edges. Pockets are bar-tacked at the top corners. Use nylon with a ripstop backing and mesh pockets.",
+      "critical": [
+        "Organizer is 14 x 24 in +/-0.5 in",
+        "There are 5 pockets with the stated dimensions",
+        "Hang loops are 8 in apart and reinforced with box-X stitching"
+      ],
+      "revision": "Change the tall small pockets from 8 in to 9 in high and keep the size."
+    },
+    {
+      "family": "outdoor equipment",
+      "title": "Roll-top map case with clear window",
+      "mode": "sketch",
+      "brief": "Make a map case. Reference specification: front sketch showing a 9 x 12 in rectangular body with a 7 x 10 in clear vinyl window, a 3 in roll-top with a hook-and-loop strip, a webbing carry loop on one side, and 1/2 in bound seams. The window edges are taped and topstitched.",
+      "critical": [
+        "Case is 9 x 12 in +/-0.5 in with a 7 x 10 in window",
+        "Roll-top is 3 in and fits the hook-and-loop closure",
+        "Window edges are topstitched at 1/4 in from the opening"
+      ],
+      "revision": "Enlarge the window from 7 x 10 in to 7.5 x 10.5 in."
+    },
+    {
+      "family": "hybrid",
+      "title": "Convertible backpack-tote",
+      "mode": "multi-view",
+      "brief": "Make a convertible bag. Reference specification: front and side views show a 14 x 16 x 5 in body, a zipper of 12 in, two 1.5 in webbing handles (24 in), and straps that unclip to either make a backpack or a tote. D-rings and a 3 in tab sit at the upper corners, and a bottom panel with a stiffener.",
+      "critical": [
+        "Body is 14 x 16 x 5 in +/-0.5 in",
+        "Straps are 1.5 in and convert using clips",
+        "Bottom has a firm 5 x 14 in stiffener enclosed in the lining"
+      ],
+      "revision": "Increase the handle length to 26 in and keep the body size."
+    },
+    {
+      "family": "hybrid",
+      "title": "Pet bed that folds into a carrier bag",
+      "mode": "text",
+      "brief": "Make a cat bed measuring 20 x 16 x 6 in that folds into a carrier-bag form 10 x 16 in with two 1 in webbing handles. Include a zip around three sides for conversion, a 1 in padded base, and a removable cover. Fabric is canvas with batting.",
+      "critical": [
+        "Bed is 20 x 16 x 6 in +/-1 in",
+        "Folded bag measures 10 x 16 in +/-1 in",
+        "Handles are 1 in webbing and are bar-tacked to reinforced panels"
+      ],
+      "revision": "Change the bed length from 20 in to 22 in and keep the folded width."
+    },
+    {
+      "family": "hybrid",
+      "title": "Travel pillow tote",
+      "mode": "photo",
+      "brief": "Make a piece as in the photo. Reference specification: a top-down photo of a tote 12 x 14 in that inverts into a 12 x 14 in cushion with 1 in piping, a 10 in zipper in the lining, a snap closure, and two 1 in handles with a 20 in drop. The cushion fills with poly-fill.",
+      "critical": [
+        "The tote is 12 x 14 in +/-0.5 in",
+        "Piping is 1 in and joined smoothly",
+        "Handles are 20 in +/-1 in long and sewn on with box-X stitching"
+      ],
+      "revision": "Change the pillow zipper from 10 in to 12 in."
+    },
+    {
+      "family": "hybrid",
+      "title": "Apron with removable tool pouch",
+      "mode": "sketch",
+      "brief": "Make a work apron. Reference specification: front sketch of a 28 x 32 in apron with a 4 in bib, a 1 in neck strap adjustable from 18 to 26 in, 2 patch pockets at 6 x 7 in, and a detachable 10 x 8 in pouch with hook-and-loop. Waist ties are 40 in.",
+      "critical": [
+        "Apron is 28 x 32 in +/-1 in",
+        "Neck strap adjusts from 18 to 26 in",
+        "Detachable pouch is 10 x 8 in and attaches by hook-and-loop"
+      ],
+      "revision": "Increase the pouch size from 10 x 8 in to 11 x 9 in."
+    },
+    {
+      "family": "hybrid",
+      "title": "Hooded cape that becomes a picnic blanket",
+      "mode": "multi-view",
+      "brief": "Make a convertible cape. Reference specification: front, back, and flat views show a 52 in diameter half-circle cape with a 12 in hood, front toggle closure, and four 1 in loops along the hem. It opens to a 52 x 26 in blanket using snaps along the center front. The fabric is a fleece with a cotton lining.",
+      "critical": [
+        "The cape is 52 in +/-2 in in diameter and the hood is 12 in tall",
+        "Center front has 4 snaps spaced evenly",
+        "The loops are 1 in and bar-tacked"
+      ],
+      "revision": "Change the hood height from 12 in to 14 in."
+    },
+    {
+      "family": "hybrid",
+      "title": "Lamp shade with storage pouch",
+      "mode": "text",
+      "brief": "Make a drum lamp shade cover 10 in diameter x 8 in tall with a stitched pouch of 4 x 6 in at the side for cord storage and a 1 in elastic casing at the top and bottom. Use a lightweight cotton over a sewing-compatible shade-liner, with no heat contact. Seam allowance is 5/8 in.",
+      "critical": [
+        "Shade is 10 in +/-0.5 in in diameter and 8 in tall",
+        "Pouch is 4 x 6 in with a secured opening",
+        "Elastic casings are 1 in and run the full circumference"
+      ],
+      "revision": "Raise the shade height from 8 in to 9 in and keep the pouch size."
+    }
+  ],
+  "selection": {
+    "provider": "Anthropic",
+    "batches": [
+      {
+        "model": "claude-sonnet-5-5",
+        "usage": {
+          "input_tokens": 956,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 8582,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "service_tier": "standard",
+          "inference_geo": "global",
+          "speed": "standard"
+        }
+      },
+      {
+        "model": "claude-sonnet-5-5",
+        "usage": {
+          "input_tokens": 958,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 9298,
+          "output_tokens_details": {
+            "thinking_tokens": 1254
+          },
+          "service_tier": "standard",
+          "inference_geo": "global",
+          "speed": "standard"
+        }
+      }
+    ]
+  }
+}

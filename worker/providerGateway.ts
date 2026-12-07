@@ -66,12 +66,13 @@ export async function productionProviderStatus(request: Request, service: Fetche
   // is unavailable. Private flags are filtered by its authenticated handler.
   if (!response.ok) return secureResponse(cloudflare ? { enabled: true, providers: ['cloudflare'] } : { enabled: false });
   try {
-    const value: {providers?: unknown;trialAvailable?: boolean;pausedProviders?: unknown;transcriptionAvailable?: boolean} = await response.json();
+    const value: {providers?: unknown;trialAvailable?: boolean;pausedProviders?: unknown;transcriptionAvailable?: boolean;kernelTrial?: boolean} = await response.json();
     const external = (list: unknown) => Array.isArray(list) ? list.filter(id => id === 'openai' || id === 'anthropic') : [];
     const providers = [...(cloudflare ? ['cloudflare'] : []), ...external(value.providers)];
     const paused = external(value.pausedProviders);
     return secureResponse({ enabled: providers.length > 0, providers, trialAvailable: !accountRequired && value.trialAvailable === true,
       ...(paused.length ? { pausedProviders: paused } : {}),
+      ...(value.kernelTrial === true && { kernelTrial: true }),
       ...(value.transcriptionAvailable === true ? { transcriptionAvailable: true } : {}) });
   } catch {
     return secureResponse(cloudflare ? { enabled: true, providers: ['cloudflare'] } : { enabled: false });

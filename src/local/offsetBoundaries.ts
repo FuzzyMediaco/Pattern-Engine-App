@@ -154,3 +154,22 @@ export function offsetBoundaries(
     );
   return cut.map((p) => ({ x: Number(p.x.toFixed(4)), y: Number(p.y.toFixed(4)) }));
 }
+
+/** Validate a unioned outside offset against the entire stitch boundary. A
+ * bridged inward channel fails even when the offset polygon itself is simple. */
+export function preservesOffsetChannels(stitch: Point2D[], cut: Point2D[], allowance: number) {
+  if (stitch.length * cut.length > 4_000_000 || hasCrossingBoundary(cut)) return false;
+  const sign = Math.sign(signedArea(stitch));
+  if (!sign || Math.abs(signedArea(cut)) <= Math.abs(signedArea(stitch))) return false;
+  return stitch.every((a, i) => {
+    const b = stitch[(i + 1) % stitch.length];
+    const d = minus(b, a), length = Math.hypot(d.x, d.y);
+    const q = { x:(a.x + b.x) / 2 + sign * allowance * d.y / length, y:(a.y + b.y) / 2 - sign * allowance * d.x / length };
+    return cut.some((u, j) => {
+      const v = cut[(j+1)%cut.length], delta = minus(v, u);
+      const t = Math.max(0, Math.min(1, dot(minus(q, u), delta) / (dot(delta, delta) || 1)));
+      const p = along(u, delta, t);
+      return Math.hypot(p.x - q.x, p.y - q.y) <= Math.max(.25, allowance * .18);
+    });
+  });
+}

@@ -50,6 +50,7 @@ export function planCuttingLayout(pieces: PatternPiece[], fabricWidthMm = 1400) 
   const gap = 8;
   return [...new Set(pieces.map(materialGroup))].map((zone) => {
     const stock = pieces.filter(piece => materialGroup(piece) === zone);
+    const widthMm = Math.min(...stock.map(piece => piece.stockWidthMm ?? fabricWidthMm));
     const copies = stock.flatMap(piece => {
       const points = piece.seamAllowanceVerticesMm?.length ? piece.seamAllowanceVerticesMm : piece.verticesMm;
       const dx = piece.grainlineEnd.x - piece.grainlineStart.x, dy = piece.grainlineEnd.y - piece.grainlineStart.y;
@@ -69,7 +70,7 @@ export function planCuttingLayout(pieces: PatternPiece[], fabricWidthMm = 1400) 
       const placements:LayoutPlacement[]=[];
       for(const item of list){
         const {piece,copy,orientation,fold,box,width,height}=item;
-        const fits=(row:typeof rows[number])=>row.used+width<=fabricWidthMm+1e-6;
+        const fits=(row:typeof rows[number])=>row.used+width<=widthMm+1e-6;
         let row=reuse?rows.find(r=>fits(r)&&height<=r.height+1e-7):rows.at(-1);
         if(!row || !fits(row)){
           const last=rows.at(-1);
@@ -85,7 +86,7 @@ export function planCuttingLayout(pieces: PatternPiece[], fabricWidthMm = 1400) 
         row.height=Math.max(row.height,height);
       }
       const last=rows.at(-1);
-      return {zone,placements,lengthMm:last?Math.ceil(last.y+last.height):0};
+      return {zone,placements,widthMm,lengthMm:last?Math.ceil(last.y+last.height):0};
     }
     const current=place(copies,false);
     if(!stock.every(p=>p.geometry))return current;
