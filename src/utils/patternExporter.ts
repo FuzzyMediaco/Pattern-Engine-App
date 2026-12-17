@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf';
 import { requireExportable } from './exportReadiness';
+import { paperPair, paperLabel, labelRuns, reusablePaperTemplates } from './printTemplates';
 import { techPackLayoutPanels } from './techPackLayout';
 import { copyLabel, guideOperation, seamWalk } from '../local/sewingGuide';
 import { stitchMarksPath } from './stitchMarks';
@@ -7,7 +8,7 @@ import { loftCircumferenceLoss } from '../local/developable/loft';
 import { safePreviewUrl, sanitizeDiagramSvg } from '../local/librarySvg';
 import type { ConstructionMark, PaperFormat, PatternPiece, Point2D, UniversalPatternBundle } from '../types/pattern';
 
-type PrintOptions = { multiSize: boolean; showSeamAllowance: boolean };
+type PrintOptions = { multiSize: boolean; showSeamAllowance: boolean; reuseTemplates?: boolean };
 type Bounds = { left: number; top: number; right: number; bottom: number };
 interface LayoutSlot {
   piece: PatternPiece;
@@ -73,6 +74,7 @@ export function packPatternPieces(pieces: PatternPiece[], maxSheetWidthMm = 806)
   const gap=10, clearHeader=133;
   const rectangles = pieces.map((piece,index)=>{
     const box=pieceBounds(piece);
+    if (paperPair(piece)) box.bottom += 18; // reserve the transfer key below the actual cut contour
     return {piece,index,box,width:box.right-box.left,height:box.bottom-box.top};
   });
   type Rectangle = typeof rectangles[number];
@@ -175,7 +177,10 @@ function constructionMarks(
   const placed: Bounds[] = [];
   const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
   // Keep the centre piece name and cutting quantity readable on studio-drafted pieces.
-  if (!piece.catalogDrawing)
+  const box = paperLabel(piece);
+  const fitCaptions = piece.geometry && piece.verticesMm.length <= 160 && marks.length <= 32;
+  if (box) placed.push({left:box.x-box.width/2,right:box.x+box.width/2,top:box.y-5,bottom:box.y+13});
+  else if (!piece.catalogDrawing)
     placed.push({
       left: piece.widthMm * 0.2,
       right: piece.widthMm * 0.8,
@@ -209,7 +214,7 @@ function constructionMarks(
     // without loaded fonts. Leaders preserve the exact dart/notch position as keys move.
     const font = Math.max(
       1.65,
-      Math.min(3, (piece.widthMm - 3) / Math.max(1, label.length * 0.68)),
+      Math.min(fitCaptions&&mark.kind==='nap'?2.5:3, (piece.widthMm - 3) / Math.max(1, label.length * 0.68)),
     );
     const width = Math.min(piece.widthMm - 1, Math.max(font, label.length * font * 0.68)),
       gap = 1.5;
@@ -223,13 +228,20 @@ function constructionMarks(
       for (const move of displacements) {
         const cy = y + move;
         if (cy < font || cy > piece.heightMm) continue;
-        for (const cx of [
+        // Prefer a label on the physical piece, including concave edges.
+        // Keep the former leader placement when a crowded strip has no room.
+        const inside = fitCaptions && row <= 8
+          ? labelRuns(piece, cy-font/2, font/2+1, 1).filter(([l,r])=>r-l>=width)
+            .map(([l,r])=>clamp(x,l,r-width)) : [];
+        const candidates = [
+          ...inside,
           x,
           clamp(a.x - width / 2, 0, piece.widthMm - width),
           clamp(right ? a.x + 2 : a.x - width - 2, 0, piece.widthMm - width),
           0,
           piece.widthMm - width,
-        ]) {
+        ];
+        for (const cx of candidates) {
           const box = {
             left: cx - 0.5,
             top: cy - font - 0.7,
@@ -243,7 +255,7 @@ function constructionMarks(
                 Math.max(0, Math.min(box.bottom, r.bottom) - Math.max(box.top, r.top)),
             0,
           );
-          const cost = Math.abs(cx - x) + Math.abs(cy - y);
+          const cost = Math.abs(cx - x) + Math.abs(cy - y) + (fitCaptions&&!inside.includes(cx)?42:0);
           if (overlap < best.overlap || (overlap === best.overlap && cost < best.cost))
             best = { x: cx, y: cy, overlap, cost };
         }
@@ -338,10 +350,21 @@ export function pieceDrawing(piece: PatternPiece, options: PrintOptions): string
     }
   }
   const label = `Cut ${piece.cutQty}${piece.mirror ? ' mirrored' : ''}${piece.cutOnFold ? ' on fold' : ''} · ${piece.materialGroup ?? piece.fabricZone}`;
-  const size = Math.max(1.5, Math.min(4, piece.widthMm * 1.6 / Math.max(piece.name.length, label.length)));
+  const pair = paperPair(piece);
+  const box = paperLabel(piece);
+  const tx = box?.x ?? piece.widthMm / 2, ty = box?.y ?? piece.heightMm / 2;
+  const detail = piece.geometry ? `${pair ? '' : piece.pieceKey + ' · '}${piece.widthMm.toFixed(1)} × ${piece.heightMm.toFixed(1)} mm stitch` : '';
+  const size = Math.max(1.5, Math.min(4, (box?.width ?? piece.widthMm) * 1.5 / Math.max(piece.name.length, label.length, detail.length)));
   result.push(`<g text-anchor="middle" fill="${ink}" font-family="sans-serif" font-size="${size}">
-    <text x="${piece.widthMm / 2}" y="${piece.heightMm / 2}" font-weight="bold">${xml(piece.name)}</text>
-    <text x="${piece.widthMm / 2}" y="${piece.heightMm / 2 + size * 1.4}">${xml(label)}</text>${piece.geometry ? `<text x="${piece.widthMm/2}" y="${piece.heightMm/2 + size * 2.8}">${xml(piece.pieceKey)} · ${piece.widthMm.toFixed(1)} × ${piece.heightMm.toFixed(1)} mm stitch</text>` : ''}</g>`);
+    <text x="${tx}" y="${ty}" font-weight="bold">${xml(piece.name)}</text>
+    <text x="${tx}" y="${ty + size * 1.4}">${xml(label)}</text>${detail ? `<text x="${tx}" y="${ty + size * 2.8}">${xml(detail)}</text>` : ''}</g>`);
+  if (pair) {
+    const bottom = pieceBounds(piece).bottom;
+    result.push(`<g transform="translate(0 ${bottom})" fill="${ink}" font-family="sans-serif" font-size="3">
+      <text y="0" font-weight="bold">${xml(piece.name)} · Cut 2 · Use marks before / after slash</text>
+      ${pair.map((p,i)=>`<text y="${5+i*5}">${i+1}. ${xml(p.name)} · ${xml(p.pieceKey)}</text>`).join('')}
+    </g>`);
+  }
   return result.join('');
 }
 
@@ -382,7 +405,7 @@ export function sheetHeader(pattern: UniversalPatternBundle, options: PrintOptio
 }
 
 function prepareSheet(pattern: UniversalPatternBundle, options: PrintOptions) {
-  const layout = packPatternPieces(pattern.pieces);
+  const layout = packPatternPieces(options.reuseTemplates ? reusablePaperTemplates(pattern.pieces) : pattern.pieces);
   const { totalWidthMm, totalHeightMm } = layout;
   const slots = layout.slots.map(slot => ({
     ...slot,
@@ -398,7 +421,7 @@ function svg(view: number[], width: string | number, height: string | number, co
 
 export function buildStandaloneSvg(pattern: UniversalPatternBundle, options: PrintOptions): string {
   requireExportable(pattern);
-  const { slots, totalWidthMm: w, totalHeightMm: h, header } = prepareSheet(pattern, options);
+  const { slots, totalWidthMm: w, totalHeightMm: h, header } = prepareSheet(pattern, { ...options, reuseTemplates: false });
   const drawings = slots.map(({ piece, drawing }) => {
     const metadata = `data-pattern-piece="true" data-piece-key="${xml(piece.pieceKey)}" data-piece-name="${xml(piece.name)}" data-seam-path="${xml(piece.pathD)}" data-cut-qty="${xml(piece.cutQty)}" data-on-fold="${piece.cutOnFold ? 'true' : 'false'}"`;
     return drawing.replace('<g ', () => `<g ${metadata} `);

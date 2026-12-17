@@ -16,6 +16,14 @@ export function componentStepDiagram(step: AssemblyStep, pieces: PatternPiece[],
       item.refs.push(edge);
       items.set(id, item);
     }
+  // Freeform embroidery is a measured placement on one piece. Do not add
+  // a duplicate seam just to show its stroke in the construction diagram.
+  const embroidery = /^Embroider detail (\d+)$/.exec(step.title);
+  if(embroidery && !items.size) {
+    const front=pieces.find(p=>p.pieceKey==='face');
+    const mark=front?.constructionMarks?.find(m=>m.kind==='placement' && m.label==='Detail '+embroidery[1]);
+    if(front && mark) items.set('face:0',{piece:front,copy:0,refs:[{kind:'line',piece:'face',copy:0,points:mark.points}]});
+  }
   if (!items.size || items.size > 2) return;
   const content = [...items.values()].map(({ piece, copy, refs }, i) => {
     const slot = items.size === 1 ? 180 : i * 173 + 94;

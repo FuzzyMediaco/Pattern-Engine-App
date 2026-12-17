@@ -1,3 +1,4 @@
+import {contourThreads} from './contourAssembly';
 import {catalogStitches} from './catalogAssembly';
 import {blazerStitches} from './blazerAssembly';
 import {enclosureStitches} from './composedAssembly';
@@ -245,6 +246,7 @@ export function sewnDetails(
   unit: number,
   pose:GarmentPoseInput = 'relaxed',
 ): THREE.BufferGeometry[] {
+  if(pattern.draftSpec?.componentDesign?.freeform)return contourThreads(pattern,piece,unit);
   const stitches = catalogStitches(pattern,piece,unit);
   if (stitches) return stitches;
   const enclosure=enclosureStitches(pattern,piece,unit);

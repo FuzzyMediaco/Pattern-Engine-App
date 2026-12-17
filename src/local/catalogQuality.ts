@@ -258,7 +258,9 @@ function tee(g: GraphBuilder, s: ConfirmedDraftSpec) {
   }
   const wb = surface(g, 'Waistband'),
     cuff = surface(g, 'Cuff');
-  walkBand(g, hems, wb.edge(0, 0), 'Bottom ribbing', op.band, 0.85);
+  // From centre front the quarter hems walk through the left side, centre
+  // back and right side in order. Adjacent front copies meet at the fold.
+  walkBand(g, [hems[0], hems[1], hems[3], hems[2]], wb.edge(0, 0), 'Bottom ribbing', op.band, 0.85);
   g.join('Waistband short ends', wb.edge(0, 1), wb.edge(0, 3), op.band);
   g.finish(wb.edge(0, 2), 'finish', 'Folded waistband return', op.band);
   for (const i of [0, 1]) {

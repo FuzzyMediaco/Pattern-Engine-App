@@ -63,10 +63,13 @@ function stitchedPanels(pattern: UniversalPatternBundle, mode: GarmentPoseInput)
     const side=outlineWidth(point.y),angle=point.x/side*Math.PI/2;
     const shoulderLine=shoulder.y*unitClamp((Math.abs(point.x)-neck.x)/(shoulder.x-neck.x));
     const chestLevel=unitClamp((point.y-shoulderLine)/(underarm.y-shoulderLine));
-    const depth=side*(rear?.48:.59)*Math.sin(chestLevel*Math.PI/2);
+    const depth=side*(rear?.48:.59);
     const fullness=isRelaxedPose(mode)?2.4*Math.sin(7*angle)*Math.sin(Math.PI*unitClamp(point.y/bodyLength)):0;
-    return vec(Math.sin(angle)*(side*.72-(inside?1.4:0)),fullLength-point.y,
-      (rear?-1:1)*Math.cos(angle)*(depth+fullness-(inside?1.5:0)));
+    // Inset an interior face in the depth direction too. A radial
+    // offset alone brings the lining through the shell at the armhole.
+    const z=Math.cos(angle)*(depth+fullness)*Math.sin(chestLevel*Math.PI/2);
+    return vec(Math.sin(angle)*(side*.72-(inside?1:0)),fullLength-point.y-(inside?1:0),
+      (rear?-1:1)*(inside?Math.max(0,z-3.2):z));
   }
 
   const capFront=arm.edge('capFront'),capBack=arm.edge('capBack');
@@ -171,15 +174,49 @@ export function bomberAssembly(pattern: UniversalPatternBundle, piece: PatternPi
   if(!assembled || !panel)return;
   const {points,minY,minX}=panel, height=Math.max(...points.map(p=>p.y))-minY;
   const surface=assembled.surface(piece.pieceKey);
-  const rows=46,columns=18,positions:number[]=[],uv:number[]=[],triangles:number[]=[];
+  // Walk the same count of stations on a cap and its matching armhole,
+  // so the sleeve and shell share vertices along each curved seam.
+  // A horizontal scan alone would also bridge the two back shoulders.
+  const key=piece.pieceKey;
+  const rear=key===ids.back || key===ids.liningBack;
+  const body=rear || key===ids.front || key===ids.liningFront;
+  const sleeve=key===ids.sleeve || key===ids.liningSleeve;
+  const stations=32;
+  const rows=body?2*stations:46,columns=sleeve?2*stations:rear?64:32;
+  const positions:number[]=[],uv:number[]=[],triangles:number[]=[];
+  const neck=panel.edge(rear?'neckRight':key===ids.liningFront?'neckLining':'neck');
+  const shoulder=panel.edge(rear?'shoulderRight':'shoulder');
+  const hole=panel.edge(rear?'armholeRight':'armhole');
+  const side=panel.edge(rear?'sideRight':'side');
+  const fore=panel.edge('capFront'),back=panel.edge('capBack'),wrist=panel.edge('wrist');
+  function cloth(u:number,v:number,lo:number,hi:number,y:number) {
+    if(body){
+      const half=rear?Math.abs(2*u-1):u,sign=rear && u<.5?-1:1;
+      const top=half<=.5?sampleChain(neck,2*half):sampleChain(shoulder,2*half-1);
+      const cx=neck[0].x,shoulderEnd=shoulder.at(-1)!,under=hole.at(-1)!;
+      const f=(top.x-cx)/(shoulderEnd.x-cx);
+      const t=Math.min(1,v*2);
+      const edge=v<=.5?sampleChain(hole,t):sampleChain(side,2*v-1);
+      const ordinate=v<=.5?mix(top.y,under.y,t)+f*(edge.y-mix(shoulderEnd.y,under.y,t)):edge.y;
+      return pt(sign*mix(cx,edge.x,f),ordinate);
+    }
+    if(sleeve){
+      const cap=u<=.5?sampleChain(fore,u*2):sampleChain(back,2*u-1);
+      const row=mix(cap.y,wrist[0].y,v);
+      const taper=unitClamp((row-fore[0].y)/(wrist[0].y-fore[0].y));
+      const x=mix(wrist.at(-1)!.x,wrist[0].x,cap.x/back.at(-1)!.x);
+      return pt(mix(cap.x,x,taper),row);
+    }
+    return pt(mix(lo,hi,u),y);
+  }
   for(let j=0;j<=rows;j++){
     const y=minY+mix(.00001,height-.00001,j/rows);
     const [lo,hi]=section(points,y);
     if(!Number.isFinite(lo)||!Number.isFinite(hi))return;
     for(let i=0;i<=columns;i++){
-      const x=mix(lo,hi,i/columns);
-      positions.push(...surface(pt(x,y)).multiplyScalar(unit).toArray());
-      uv.push((x-minX)/100,(y-minY)/100);
+      const p=cloth(i/columns,j/rows,lo,hi,y);
+      positions.push(...surface(p).multiplyScalar(unit).toArray());
+      uv.push((p.x-minX)/100,(p.y-minY)/100);
       if(i<columns&&j<rows){
         const a=j*(columns+1)+i,b=a+columns+1;
         triangles.push(a,a+1,b,a+1,b+1,b);
@@ -189,6 +226,7 @@ export function bomberAssembly(pattern: UniversalPatternBundle, piece: PatternPi
   const geometry=new THREE.BufferGeometry();
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
   geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  geometry.setAttribute('stitchMm',new THREE.Float32BufferAttribute(uv.map(v=>v*100),2));
   geometry.setIndex(triangles);geometry.computeVertexNormals();
   const seamLineGeometry=new THREE.BufferGeometry().setFromPoints([...points,points[0]].map(p=>surface(p).multiplyScalar(unit)));
   return {geometry,seamLineGeometry,scale:vec(1,1,1),instances:Array.from({length:piece.cutQty},(_,i)=>({

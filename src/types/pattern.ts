@@ -263,6 +263,7 @@ export interface ValidationReport {
 }
 
 export interface UniversalPatternBundle {
+  atelier?: import('../atelier/contract').Revision;
   constructionGraph?: ConstructionGraph;
   draftSpec?: ConfirmedDraftSpec;
   id: string;

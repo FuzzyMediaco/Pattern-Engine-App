@@ -1,3 +1,4 @@
+import {turnSchema, conceptSchema} from '../src/atelier/contract';
 import { z } from 'zod';
 import {intakeDecisionSchema} from '../src/ai/protocol';
 import {packedIntakeSchema,unpackIntake} from './intakeWire';
@@ -14,7 +15,13 @@ type JsonSchema = {
  * Exact tuple lengths and measurement bounds are enforced again by the original Zod schema. */
 export function providerSchema<T>(schema: z.ZodType<T>, provider: 'openai' | 'anthropic') {
   const packed=provider==='anthropic' && schema===(intakeDecisionSchema as z.ZodType);
-  const source: JsonSchema = z.toJSONSchema(packed?packedIntakeSchema:schema) as JsonSchema;
+  // Claude expands each object permutation in a large union. Keep its wire
+  // grammar small. The same bounded, typed tool schema still validates the result.
+  const atelier=provider==='anthropic' && schema===(turnSchema as z.ZodType);
+  const compact=atelier ? turnSchema.extend({concept:conceptSchema.extend({
+    tool:z.string().max(6500).describe('One compact JSON-encoded object, including the method field, as specified in the tool guide.')
+  }).nullable()}) : schema;
+  const source: JsonSchema = z.toJSONSchema(packed?packedIntakeSchema:compact) as JsonSchema;
   function convert(node: JsonSchema): JsonSchema {
     const result: JsonSchema = {};
     const hints = [node.description];
@@ -47,6 +54,10 @@ export function providerSchema<T>(schema: z.ZodType<T>, provider: 'openai' | 'an
   }
   return {wire:convert(source), decode:(value:unknown)=>{
     const normalized=decodeResponse(value,source,provider==='anthropic');
+    if (atelier) {
+      const proposal=(normalized as {concept?:{tool?:unknown}})?.concept;
+      if (proposal && typeof proposal.tool==='string' && proposal.tool.length<=6500) proposal.tool=JSON.parse(proposal.tool);
+    }
     return packed?unpackIntake(normalized):normalized;
   }};
 }

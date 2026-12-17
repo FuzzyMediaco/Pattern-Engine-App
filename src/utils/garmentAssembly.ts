@@ -6,6 +6,7 @@ import {blousonBody,relaxedCasing} from './elasticAssembly';
 import {relaxedBridal} from './bridalAssembly';
 import {relaxedSleeve} from './sleeveDrape';
 import {isRelaxedPose,type GarmentPoseInput} from './garmentPose';
+import { knitAssembly } from './knitAssembly';
 import { bomberAssembly, bomberTopstitch } from './bomberAssembly';
 
 /** The two columns in each row are stitch-line landmarks in the assembled pose.
@@ -113,6 +114,7 @@ function clothPose(pattern:UniversalPatternBundle,key:string,mode:GarmentPoseInp
 }
 
 export function garmentAssembly(pattern: UniversalPatternBundle, piece: PatternPiece, unit: number,mode:GarmentPoseInput='relaxed') {
+  if (['teagan','sven'].includes(pattern.draftSpec?.constructionId ?? '')) return knitAssembly(pattern,piece,unit,mode);
   if (pattern.draftSpec?.componentDesign?.bomber) return bomberAssembly(pattern,piece,unit,mode);
   const design = pattern.draftSpec?.componentDesign;
   const panel = design?.panels.find(item => item.id === piece.pieceKey);
@@ -135,6 +137,15 @@ export function garmentAssembly(pattern: UniversalPatternBundle, piece: PatternP
     mesh.geometry.dispose();mesh.seamLineGeometry.dispose();
     mesh=posedPanelMesh(panel.form.rows,unit,pose,12,restNormals);
   }
+  const uv=mesh.geometry.getAttribute('uv');
+  const {flat}=developStrip(panel.form.rows);
+  const x0=Math.min(...flat.map(p=>p.x)),y0=Math.min(...flat.map(p=>p.y));
+  const stitch=new Float32Array(uv.count*2);
+  for(let i=0;i<uv.count;i++){
+    stitch[i*2]=uv.getX(i)*100-x0;
+    stitch[i*2+1]=uv.getY(i)*100-y0;
+  }
+  mesh.geometry.setAttribute('stitchMm',new THREE.BufferAttribute(stitch,2));
   mesh.geometry.computeBoundingBox();
   const center = mesh.geometry.boundingBox!.getCenter(new THREE.Vector3());
   const explode = new THREE.Vector3(center.x,0,center.z).normalize().multiplyScalar(.35);

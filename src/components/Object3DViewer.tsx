@@ -1,10 +1,15 @@
+import './assemblyAtelier.css';
+import {createUnfolder, joinsFor, spreadLayers, inspectJoin, selectionRole} from '../utils/unfoldAssembly';
+import {formatLength} from '../local/intakeDimensions';
+import {PatternMark} from './PatternLoading';
+import { FlatAssembly, SeamDiagram } from './FlatAssembly';
 import { LoftSimulation } from './LoftSimulation';
 import { supportedLoft } from '../local/developable/loftAssembly';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { Box, ChevronDown, ChevronUp, Layers, RotateCcw, RotateCw, Scissors, ScanLine, Shirt, Wind } from 'lucide-react';
+import { Box, X, PanelsTopLeft, ChevronDown, ChevronUp, BookOpen, ZoomIn, ZoomOut, Layers, RotateCcw, RotateCw, Scissors, ScanLine, Shirt, Wind } from 'lucide-react';
 import { IconButton, StudioSheet } from './StudioControls';
 import { safePreviewUrl } from '../local/librarySvg';
 import { buildAssemblyPiece, scaleForPattern, pieceColor, renderAssemblyPreview } from '../utils/assemblyPreview';
@@ -19,6 +24,7 @@ interface Object3DViewerProps {
   selectedPieceKey: string | null;
   onSelectPiece: (pieceKey: string | null) => void;
   focusTriggerNonce?: number;
+  atelier?: boolean;
   pose: GarmentPose;
   onPoseChange: (pose:GarmentPose) => void;
 }
@@ -98,16 +104,62 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
   selectedPieceKey,
   onSelectPiece,
   focusTriggerNonce = 0,
+  atelier = false,
   pose,
   onPoseChange,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [explodeFactor, setExplodeFactor] = useState(0);
+  const [joinId,setJoinId]=useState('');
+  const joins = useMemo(()=>atelier?joinsFor(pattern,selectedPieceKey):[],[atelier,pattern,selectedPieceKey]);
+  const join=joins.find(j=>j.id===joinId)??joins[0];
+  const joinRef=useRef(join);
+  function pickCopy(key:string|null,copy=0){
+    if(atelier){
+      const seam=joinsFor(pattern,key).find(j=>[j.a,j.b].some(ref=>ref.piece===key&&ref.copy===copy));
+      setJoinId(seam?.id??'');
+    }
+    onSelectPiece(key);
+  }
+  const [explain,setExplain]=useState(false);
+  const guide=useMemo(()=>join&&inspectJoin(pattern,join),[join,pattern]);
+  const playFrame=useRef(0);
+  const mateName=(candidate:typeof join)=>{
+    if(!candidate)return '';
+    const other=candidate.a.piece===selectedPieceKey?candidate.b:candidate.a;
+    return pattern.pieces.find(p=>p.pieceKey===other.piece)?.name??other.piece;
+  };
+  useEffect(()=>{joinRef.current=join;requestRenderRef.current();},[join]);
+  useEffect(()=>{
+    setJoinId('');
+    setAutoRotate(false);
+    setShowStudy(false);
+    setExplain(false);
+    setDrawings([]);
+    setWebglError(null);
+    setExplodeFactor(0);
+    return ()=>cancelAnimationFrame(playFrame.current);
+  },[pattern]);
+  function moveTo(end:number){
+    cancelAnimationFrame(playFrame.current);
+    setAutoRotate(false);
+    const duration=Math.abs(end-explodeFactor)*1020;
+    if(window.matchMedia('(prefers-reduced-motion: reduce)').matches || duration<20){
+      setExplodeFactor(end);return;
+    }
+    const start=performance.now();
+    function travel(time:number){
+      const t=THREE.MathUtils.smoothstep(time-start,0,duration);
+      setExplodeFactor(explodeFactor+(end-explodeFactor)*t);
+      if(t<1)playFrame.current=requestAnimationFrame(travel);
+    }
+    playFrame.current=requestAnimationFrame(travel);
+  }
   const [autoRotate, setAutoRotate] = useState(false);
   const stuffed = pattern.draftSpec?.componentDesign?.fill === 'loose-fiber';
   const construction = pattern.draftSpec?.constructionId;
-  const garment = supportsGarmentPose(pattern);
-  const fittedView = stuffed || garment || construction==='hi';
+  const garment = supportsGarmentPose(pattern) || !!pattern.draftSpec?.componentDesign?.fit;
+  const fittedView = atelier || stuffed || garment || construction==='hi';
   const [showSeamLines, setShowSeamLines] = useState(!fittedView);
   const [controlsCollapsed, setControlsCollapsed] = useState(true);
   const [hoveredPieceName, setHoveredPieceName] = useState<string | null>(null);
@@ -122,12 +174,16 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
     return ()=>window.cancelAnimationFrame(frame);
   },[showDrawings,pattern]);
   const studyAvailable=!!supportedLoft(pattern);
-  const assemblyLabel=usesCatalogCutView(pattern) ? 'Individual cuts · assembly unavailable' : garment
+  const assemblyLabel=atelier&&explodeFactor>=.985 ? 'Flat cuts' : atelier&&explodeFactor>=.16 ? 'Exploded assembly' : usesCatalogCutView(pattern) ? 'Individual cuts · assembly unavailable' : garment
     ? (pose === 'relaxed' ? 'Approximate worn drape' : 'Construction assembly')
     : 'Approximate assembly';
   const [webglError, setWebglError] = useState<string | null>(null);
+  const flatFallback=webglError && atelier && explodeFactor>=.985;
   const [fallbackAngle, setFallbackAngle] = useState(0);
-  const [sceneReady, setSceneReady] = useState(false);
+  // Never carry the previous scene's ready flag into a new project or pose.
+  const sceneId=useMemo(()=>Symbol(),[pattern,pose,atelier,Boolean(webglError)]);
+  const [renderedScene,markRendered]=useState<symbol>();
+  const sceneReady=renderedScene===sceneId;
   const staticPreview = useMemo(() => {
     if (webglError) return renderAssemblyPreview(pattern, fallbackAngle, pose);
     return safePreviewUrl(pattern.finishedPreviewImageUrl);
@@ -138,7 +194,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
   const autoRotateRef = useRef(false);
   const showSeamRef = useRef(!fittedView);
   const selectedKeyRef = useRef<string | null>(selectedPieceKey);
-  const onSelectRef = useRef(onSelectPiece);
+  const onSelectRef = useRef(pickCopy);
   const requestRenderRef = useRef<() => void>(() => {});
   const focusTriggerRef = useRef<() => void>(() => {});
   const resetViewRef = useRef<() => void>(() => {});
@@ -160,19 +216,22 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
   }, [showSeamLines]);
 
   useEffect(() => {
-    onSelectRef.current = onSelectPiece;
-  }, [onSelectPiece]);
+    onSelectRef.current = pickCopy;
+  }, [onSelectPiece,pattern,atelier]);
 
   useEffect(() => {
     selectedKeyRef.current = selectedPieceKey;
-    focusTriggerRef.current();
+    if(!atelier)focusTriggerRef.current();
+    setExplain(false);
     requestRenderRef.current();
   }, [selectedPieceKey, focusTriggerNonce]);
 
   useEffect(() => {
     const container = mountRef.current;
+    if(webglError)return;
     if (!container) return;
-    setSceneReady(false);
+
+    setHoveredPieceName(null);
 
     let renderer: THREE.WebGLRenderer;
     try {
@@ -188,10 +247,13 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
 
       renderer = new THREE.WebGLRenderer({
         antialias: true,
-        alpha: false,
+        alpha: atelier,
         powerPreference: 'high-performance',
       });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, software ? 1 : 2));
+      // Cap pixels first on smaller GPUs. Software WebGL gets a lower-cost
+      // textile shader and never renders a room-reflection cube map.
+      const ratio=Math.min(window.devicePixelRatio || 1, software ? 1 : 1.65);
+      renderer.setPixelRatio(ratio);
       renderer.setSize(container.clientWidth || 640, container.clientHeight || 480);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -199,26 +261,29 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.autoUpdate = false;
       renderer.shadowMap.needsUpdate = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.type = THREE.PCFShadowMap;
 
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color('#F6F2F3');
+      scene.background = atelier ? null : new THREE.Color('#F6F2F3');
       scene.fog = new THREE.Fog('#FAF6F8', 6, 16);
 
       // Procedural PMREM studio environment so silk, plush, twill, and mauve trim catch soft reflections
-      const pmrem = new THREE.PMREMGenerator(renderer);
-      const roomEnv = new RoomEnvironment();
-      const envRT = pmrem.fromScene(roomEnv, 0.04);
-      scene.environment = envRT.texture;
-      scene.environmentIntensity = fittedView ? .29 : .65;
-      roomEnv.dispose();
-      pmrem.dispose();
+      let envRT:THREE.WebGLRenderTarget|undefined;
+      if(!software){
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        const roomEnv = new RoomEnvironment();
+        envRT = pmrem.fromScene(roomEnv, 0.04);
+        scene.environment = envRT.texture;
+        scene.environmentIntensity = fittedView ? .29 : .65;
+        roomEnv.dispose();
+        pmrem.dispose();
+      }
 
       // 3-point warm key + cool fill + mauve rim light rig
-      const hemi = new THREE.HemisphereLight('#FFF9F1', '#8E777D', 0.60);
+      const hemi = new THREE.HemisphereLight('#FFF9F1', '#9d838f', software?1.25:.56);
       scene.add(hemi);
 
-      const keyLight = new THREE.DirectionalLight('#FFF5F0', 1.45);
+      const keyLight = new THREE.DirectionalLight('#FFF1E5', software?1.95:1.67);
       keyLight.position.set(-2.0, 3.9, 1.9);
       keyLight.castShadow = true;
       keyLight.shadow.mapSize.setScalar(software ? 512 : 1024);
@@ -229,7 +294,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
       keyLight.shadow.intensity = .50;
       scene.add(keyLight);
 
-      const rimLight = new THREE.DirectionalLight('#F1E3EB', 0.85);
+      const rimLight = new THREE.DirectionalLight('#F6DBEC', 1.02);
       rimLight.position.set(2.6, 2.2, -2.8);
       scene.add(rimLight);
 
@@ -302,20 +367,26 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         }
         const stock=textileAppearance[finish];
         const dye=new THREE.Color(pieceColor(piece,pattern));
-        const mat = new THREE.MeshPhysicalMaterial({
+        const sheer=piece.materialGroup==='Organza';
+        const baseMaterial={
+          transparent:sheer,opacity:sheer ? .57 : 1,depthWrite:!sheer,
           color:dye,
           map:maps.diffuse,
           bumpMap:maps.bump,
           bumpScale:globalScaleFactor*stock.relief,
           roughness:stock.roughness,
           metalness:0,
-          sheen:stock.sheen,
-          sheenRoughness:finish==='satin-silk' ? .35 : .85,
-          sheenColor:dye.clone().lerp(new THREE.Color('#f4e9e4'),.15),
+
           emissive: new THREE.Color('#000000'),
           emissiveIntensity: 0,
           side: THREE.DoubleSide,
+        };
+        const mat = software?new THREE.MeshStandardMaterial(baseMaterial):new THREE.MeshPhysicalMaterial({
+          ...baseMaterial, sheen:stock.sheen,
+          sheenRoughness:finish==='satin-silk' ? .35 : .85,
+          sheenColor:dye.clone().lerp(new THREE.Color('#f4e9e4'),.15),
         });
+        mat.userData.sheer=sheer;
         disposableMats.push(mat);
 
         const seamMat = new THREE.LineBasicMaterial({
@@ -328,7 +399,11 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         const details = sewnDetails(pattern, piece, globalScaleFactor, pose);
         disposableGeos.push(...details);
         for (const [index, { position: posOffset, rotation: rotEuler, explode: explodeVec, mirrorZ }] of instances.entries()) {
-          const mesh = new THREE.Mesh(geometry, mat);
+          const copy=index%piece.cutQty;
+          // Paired cuts can belong to different seams. Keep dye and weave
+          // shared but allow either copy to be illuminated independently.
+          const individual=atelier && copy!==0;
+          const mesh = new THREE.Mesh(geometry,individual?mat.clone():mat);
           mesh.castShadow = true;
           mesh.receiveShadow = true;
           mesh.position.copy(posOffset);
@@ -336,11 +411,12 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
           mesh.scale.copy(fabricInstanceScale(scale,instances[index]));
           mesh.userData = {
             pieceKey: piece.pieceKey,
-            pieceName: piece.name,
+            pieceName: piece.name,copy,
             baseColorHex: pieceColor(piece, pattern),
           };
 
-          const seamLine = new THREE.Line(seamLineGeometry, seamMat);
+          const seamLine = new THREE.Line(seamLineGeometry,individual?seamMat.clone():seamMat);
+          if(individual)disposableMats.push(mesh.material,seamLine.material);
           seamLine.visible = showSeamRef.current;
           mesh.add(seamLine);
           if ((index === 0 || mirrorZ || Boolean(pattern.draftSpec?.componentDesign?.bomber)) && details.length) {
@@ -352,7 +428,9 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
                 thread=new THREE.LineBasicMaterial({color});
                 threads.set(color,thread); disposableMats.push(thread);
               }
-              mesh.add(new THREE.Line(line,thread));
+              const detail=new THREE.Line(line,thread);
+              detail.userData.detail=true;
+              mesh.add(detail);
             }
           }
 
@@ -403,29 +481,37 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         const horizontal = Math.atan(Math.tan(vertical) * camera.aspect);
         return Math.max(0.6, radius * 1.1 / Math.sin(Math.min(vertical, horizontal)));
       };
-      const {azimuth,elevation}=plushCamera(pattern.draftSpec?.componentDesign);
+      const {azimuth,elevation}=pattern.draftSpec?.componentDesign?.freeform?{azimuth:.28,elevation:.11}:plushCamera(pattern.draftSpec?.componentDesign);
       const homeDirection = stuffed ? new THREE.Vector3(Math.sin(azimuth),Math.tan(elevation),Math.cos(azimuth)).normalize()
         : new THREE.Vector3(garment ? .24 : .55,garment ? .14 : .36,.91).normalize();
       // A flat arrangement of stuffed arms takes only a fraction of its
       // bounding sphere. Fit the sewn vertices in the home camera frame.
       const right = new THREE.Vector3().crossVectors(camera.up,homeDirection).normalize();
       const up = new THREE.Vector3().crossVectors(homeDirection,right);
-      const fitHome = () => {
+      // The rest pose remains the source for framing after any resize, even
+      // when the pattern is currently exploded, spinning or laid flat.
+      const restMatrices=interactiveMeshes.map(m=>m.matrixWorld.clone());
+      if(atelier)spreadLayers(pattern,pieceInstances);
+      const fitHome = (fan=false) => {
         if (!fittedView) return fitDistance(modelSphere.radius);
         const vertical = Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
         const horizontal = vertical*camera.aspect;
         let distance = .65;
-        for (const mesh of interactiveMeshes) {
+        for (const [index,mesh] of interactiveMeshes.entries()) {
           const positions = mesh.geometry.getAttribute('position');
           for (let i=0; i<positions.count; i++) {
-            _vecA.fromBufferAttribute(positions,i).applyMatrix4(mesh.matrixWorld).sub(modelCenter);
+            _vecA.fromBufferAttribute(positions,i).applyMatrix4(restMatrices[index]).sub(modelCenter);
+            if(fan)_vecA.addScaledVector(pieceInstances[index].explodeVec,.86*modelGroup.scale.x);
             const projected = Math.max(Math.abs(_vecA.dot(right))/horizontal,Math.abs(_vecA.dot(up))/vertical);
             distance = Math.max(distance,_vecA.dot(homeDirection)+projected*1.22);
           }
         }
         return distance;
       };
-      const defaultCamPos = modelCenter.clone().addScaledVector(homeDirection, fitHome());
+      let restingDistance=fitHome();
+      let explodedDistance=atelier ? fitHome(true) : restingDistance;
+      const unfold=atelier?createUnfolder(pattern,modelGroup,pieceInstances,globalScaleFactor,camera.aspect):undefined;
+      const defaultCamPos = modelCenter.clone().addScaledVector(homeDirection, restingDistance);
       camera.position.copy(defaultCamPos);
 
       const controls = new OrbitControls(camera, renderer.domElement);
@@ -435,7 +521,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
       controls.dampingFactor = 0.08;
       controls.minDistance = 0.65;
       controls.maxDistance = Math.max(5.5, fitDistance(modelSphere.radius) * 3);
-      controls.maxPolarAngle = Math.PI * 0.52;
+      controls.maxPolarAngle = Math.PI * .92;
       controls.update();
 
       // Smooth camera glide goals (cancelled immediately on user drag)
@@ -452,7 +538,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
 
       const computeSelectionFocus = () => {
         const key = selectedKeyRef.current;
-        if (!key) {
+        if (!key || atelier) {
           return;
         }
         const matches = pieceInstances.filter((entry) => entry.pieceKey === key);
@@ -490,6 +576,11 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
 
       nudgeViewRef.current = (key) => {
         isFocusing = false;
+        if(atelier&&explodeRef.current>=.985&&key.startsWith('Arrow')){
+          controls.pan(key==='ArrowLeft'?36:key==='ArrowRight'?-36:0,key==='ArrowUp'?36:key==='ArrowDown'?-36:0);
+          scheduleRender();
+          return;
+        }
         switch (key) {
           case 'ArrowLeft': controls.rotateLeft(Math.PI / 12); break;
           case 'ArrowRight': controls.rotateLeft(-Math.PI / 12); break;
@@ -503,10 +594,38 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
 
       // Update piece highlight visuals & exploded offset
       let lastShadowPose='', lastShadowExplode=-1;
+      const forward=new THREE.Vector3(0,0,1);
+      const cameraHeading=new THREE.Vector3();
+      const updateFrame=(factor:number, fan:number, flatten:number)=>{
+        const flatDistance=(unfold?.height()??1)*.56/Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
+        const distance=THREE.MathUtils.lerp(restingDistance,flatDistance,flatten)
+          +fan*Math.max(0,explodedDistance-restingDistance);
+        // Ease into a frontal inspection view and follow the whole spread.
+        controls.maxDistance=Math.max(6,distance*3);
+        if(controls.maxDistance+4>camera.far){
+          camera.far=controls.maxDistance+8;
+          camera.updateProjectionMatrix();
+        }
+        cameraHeading.copy(homeDirection).lerp(forward,flatten).normalize();
+        controls.target.copy(modelCenter);
+        camera.position.copy(modelCenter).addScaledVector(cameraHeading,distance);
+        const flat=factor>=.985;
+        controls.enableRotate=!flat;
+        controls.mouseButtons.LEFT=flat?THREE.MOUSE.PAN:THREE.MOUSE.ROTATE;
+        controls.touches.ONE=flat?THREE.TOUCH.PAN:THREE.TOUCH.ROTATE;
+        pedestalGroup.visible=factor<.1;
+        isFocusing=false;
+      };
       const syncPieceStates = () => {
         const activeKey = selectedKeyRef.current;
         const expVal = explodeRef.current;
         const showSeams = showSeamRef.current;
+        const join=joinRef.current;
+        const partial=unfold?.update(expVal,activeKey,join);
+        if(partial&&lastShadowExplode!==expVal){
+          updateFrame(expVal,partial.fan,partial.unfold);
+          if(expVal>.33)modelGroup.rotation.y=0;
+        }
         if((activeKey ?? '')!==lastShadowPose || expVal!==lastShadowExplode) {
           renderer.shadowMap.needsUpdate=true;
           lastShadowPose=activeKey ?? '';
@@ -516,46 +635,31 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         const updatedMats = new Set<THREE.Material>();
 
         for (const inst of pieceInstances) {
-          const isSelected = activeKey !== null && inst.pieceKey === activeKey;
-          const isDimmed = activeKey !== null && !isSelected;
-
-          // Position with smooth explosion offset
-          _vecC.copy(inst.basePos).addScaledVector(inst.explodeVec, expVal);
-          if (isSelected) {
-            _vecC.addScaledVector(inst.explodeVec, 0.14);
+          const role=selectionRole(inst.pieceKey,inst.mesh.userData.copy,activeKey,join);
+          const isSelected=role==='primary',isMate=role==='mate';
+          const isDimmed = activeKey !== null && !isSelected && !isMate;
+          if(!unfold){
+            _vecC.copy(inst.basePos).addScaledVector(inst.explodeVec,expVal+(isSelected ? .14 : 0));
+            inst.mesh.position.copy(_vecC);
+            inst.mesh.scale.copy(inst.baseScale).multiplyScalar(isSelected?1.045:1);
           }
-          inst.mesh.position.copy(_vecC);
-
-          const scaleMult = isSelected ? 1.045 : 1.0;
-          inst.mesh.scale.set(
-            inst.baseScale.x * scaleMult,
-            inst.baseScale.y * scaleMult,
-            inst.baseScale.z * scaleMult
-          );
-
           if (inst.seamLine) {
-            inst.seamLine.visible = showSeams;
+            inst.seamLine.visible = (showSeams || (atelier&&(isMate||isSelected))) && (!atelier||expVal<.33);
+            if(atelier){
+              const stroke=inst.seamLine.material as THREE.LineBasicMaterial;
+              stroke.color.set(isSelected?'#ffb679':isMate?'#66e5cf':'#532941');
+              stroke.opacity=isSelected||isMate?1:.55;
+            }
           }
 
-          const mat = inst.mesh.material as THREE.MeshPhysicalMaterial;
+          const mat = inst.mesh.material as THREE.MeshStandardMaterial;
           if (!updatedMats.has(mat)) {
             updatedMats.add(mat);
-            if (isSelected) {
-              mat.emissive.set('#9D5C7A');
-              mat.emissiveIntensity = 0.42;
-              mat.opacity = 1;
-              mat.transparent = false;
-            } else if (isDimmed) {
-              mat.emissive.set('#000000');
-              mat.emissiveIntensity = 0;
-              mat.opacity = 0.56;
-              mat.transparent = true;
-            } else {
-              mat.emissive.set('#000000');
-              mat.emissiveIntensity = 0;
-              mat.opacity = 1;
-              mat.transparent = false;
-            }
+            mat.emissive.set(isSelected?'#e7803d':isMate?'#257e70':'#000000');
+            mat.emissiveIntensity=isSelected ? .45 : isMate ? .37 : 0;
+            mat.opacity=isDimmed ? .20 : mat.userData.sheer ? .57 : 1;
+            mat.transparent=mat.opacity<1;
+            mat.depthWrite=!mat.transparent;
           }
         }
       };
@@ -584,7 +688,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         lastHoverCheckTs = now;
         updatePointerNdc(e);
         raycaster.setFromCamera(ndc, camera);
-        const hits = raycaster.intersectObjects(interactiveMeshes, false);
+        const hits = raycaster.intersectObjects(unfold&&explodeRef.current>=.985?unfold.pickables:interactiveMeshes,false);
         if (hits.length > 0) {
           renderer.domElement.style.cursor = 'pointer';
           setHoveredPieceName(String(hits[0].object.userData.pieceName || ''));
@@ -594,22 +698,31 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         }
       };
 
+      const onPointerLeave = ()=>setHoveredPieceName(null);
+      const onContextLost=()=>{
+        cancelAnimationFrame(playFrame.current);
+        setAutoRotate(false);
+        setExplodeFactor(0);
+        setWebglError('The graphics context was interrupted.');
+      };
+      renderer.domElement.addEventListener('webglcontextlost',onContextLost);
       const onPointerUp = (e: PointerEvent) => {
         const dist = Math.hypot(e.clientX - downX, e.clientY - downY);
         if (dist > 6) return;
         updatePointerNdc(e);
         raycaster.setFromCamera(ndc, camera);
-        const hits = raycaster.intersectObjects(interactiveMeshes, false);
+        const hits = raycaster.intersectObjects(unfold&&explodeRef.current>=.985?unfold.pickables:interactiveMeshes,false);
         if (hits.length > 0) {
           const hitKey = String(hits[0].object.userData.pieceKey || '');
           if (hitKey) {
-            onSelectRef.current(hitKey);
+            onSelectRef.current(hitKey,hits[0].object.userData.copy);
           }
         } else {
           onSelectRef.current(null);
         }
       };
 
+      renderer.domElement.addEventListener('pointerleave', onPointerLeave);
       renderer.domElement.addEventListener('pointerdown', onPointerDown);
       renderer.domElement.addEventListener('pointermove', onPointerMove);
       renderer.domElement.addEventListener('pointerup', onPointerUp);
@@ -629,6 +742,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
       // Coalesced on-demand animation loop + software-WebGL afterDraw gating
       let rafId = 0;
       let pollTimeoutId = 0;
+      let paintFrame = 0;
       let disposed = false;
       let renderBusy = false;
       let renderDirty = false;
@@ -652,7 +766,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
             pollTimeoutId = window.setTimeout(poll, 5);
           } else {
             if (sync) gl.deleteSync(sync);
-            pollTimeoutId = window.setTimeout(done, 80);
+            pollTimeoutId = window.setTimeout(done, 4);
           }
         };
         pollTimeoutId = window.setTimeout(poll, 5);
@@ -670,10 +784,13 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         const w = container.clientWidth;
         const h = container.clientHeight;
         if (w !== drawSize.x || h !== drawSize.y) {
-          const oldDistance = fitHome();
+          const oldDistance = restingDistance;
           camera.aspect = w / h;
           camera.updateProjectionMatrix();
-          const homeDistance = fitHome();
+          const homeDistance = restingDistance=fitHome();
+          if(unfold)explodedDistance=fitHome(true);
+          unfold?.resize(camera.aspect);
+          lastShadowExplode=-1;
           controls.maxDistance = Math.max(5.5, homeDistance * 3);
           defaultCamPos.copy(modelCenter).addScaledVector(homeDirection, homeDistance);
           camera.position.sub(controls.target).multiplyScalar(homeDistance / oldDistance).add(controls.target);
@@ -708,7 +825,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
             keepAnimating = true;
           }
         } else if (autoRotateRef.current) {
-          modelGroup.rotation.y += dt * 0.55;
+          controls.rotateLeft(dt*.45);
           keepAnimating = true;
         }
 
@@ -722,7 +839,11 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         const finishDraw = () => {
           renderBusy = false;
           if (firstFrame && !disposed) {
-            setSceneReady(true);
+            // The first draw's GPU fence must signal before scheduling the
+            // paint. Do not mark a newly mounted, still empty canvas ready.
+            paintFrame=requestAnimationFrame(()=>{
+              if(!disposed)markRendered(sceneId);
+            });
             firstFrame = false;
           }
           if (!disposed && (renderDirty || keepAnimating)) {
@@ -731,7 +852,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
           }
         };
 
-        if (software) {
+        if (software || firstFrame) {
           afterDraw(finishDraw);
         } else {
           finishDraw();
@@ -752,7 +873,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
       document.addEventListener('visibilitychange', scheduleRender);
       requestRenderRef.current = scheduleRender;
 
-      if (selectedKeyRef.current) {
+      if (!atelier && selectedKeyRef.current) {
         computeSelectionFocus();
       }
       scheduleRender();
@@ -761,18 +882,26 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         disposed = true;
         cancelAnimationFrame(rafId);
         clearTimeout(pollTimeoutId);
+        cancelAnimationFrame(paintFrame);
         ro.disconnect();
         document.removeEventListener('visibilitychange', scheduleRender);
+        renderer.domElement.removeEventListener('webglcontextlost',onContextLost);
+        renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
         renderer.domElement.removeEventListener('pointerdown', onPointerDown);
         renderer.domElement.removeEventListener('pointermove', onPointerMove);
         renderer.domElement.removeEventListener('pointerup', onPointerUp);
         controls.dispose();
+        unfold?.dispose();
         disposableGeos.forEach((g) => g.dispose());
         disposableMats.forEach((m) => m.dispose());
         disposableTextures.forEach((t) => t.dispose());
-        envRT.dispose();
+        envRT?.dispose();
         keyLight.shadow.dispose();
         renderer.dispose();
+        requestRenderRef.current=()=>{};
+        resetViewRef.current=()=>{};
+        focusTriggerRef.current=()=>{};
+        nudgeViewRef.current=()=>{};
         if (renderer.domElement.parentNode === container) {
           container.removeChild(renderer.domElement);
         }
@@ -783,7 +912,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
       );
       return;
     }
-  }, [pattern,pose,garment]);
+  }, [pattern,pose,garment,atelier,Boolean(webglError)]);
 
   const posePicker = garment && <div className="assembly-pose" role="group" aria-label="Garment pose">
     <IconButton label="Worn drape" tip="above" aria-pressed={pose === 'relaxed'} onClick={() => onPoseChange('relaxed')}>
@@ -795,14 +924,27 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
   </div>;
 
   return (
-    <div className="assembly-viewer">
+    <div className="assembly-viewer" data-atelier={atelier || undefined}>
       <div className="assembly-caption">
         <span>{assemblyLabel}{webglError ? ' · Static view' : ''}</span>
-        {selectedPieceKey && <strong>{pattern.pieces.find(piece => piece.pieceKey === selectedPieceKey)?.name}</strong>}
-        {!selectedPieceKey && hoveredPieceName && <strong>{hoveredPieceName}</strong>}
+        {atelier && (!webglError || flatFallback) && <div className="assembly-choices">
+          <select aria-label="Select a piece in the assembly" value={selectedPieceKey??''} onChange={event=>pickCopy(event.target.value||null)}>
+            <option value="">All pieces</option>
+            {pattern.pieces.map(piece=><option key={piece.pieceKey} value={piece.pieceKey}>{piece.name}</option>)}
+          </select>
+          {join && <select aria-label="Show joined pieces" value={join.id} onChange={event=>setJoinId(event.target.value)}>
+            {joins.map((candidate,index)=><option key={candidate.id} value={candidate.id}>↔ {mateName(candidate)} · {index+1} · {candidate.id}</option>)}
+          </select>}
+          {guide&&<IconButton label="How to sew this seam" aria-haspopup="dialog" onClick={()=>setExplain(true)}><BookOpen aria-hidden/></IconButton>}
+          {selectedPieceKey&&<IconButton label="Clear piece selection" onClick={()=>onSelectPiece(null)}><X aria-hidden/></IconButton>}
+        </div>}
+        {!atelier && selectedPieceKey && <strong>{pattern.pieces.find(piece => piece.pieceKey === selectedPieceKey)?.name}</strong>}
+        {!atelier && !selectedPieceKey && hoveredPieceName && <strong>{hoveredPieceName}</strong>}
       </div>
       <div className="assembly-scene">
-        {staticPreview && <img src={staticPreview} className="assembly-placeholder" alt={webglError ? `Assembly of ${pattern.title}` : ''} />}
+        {atelier&&hoveredPieceName&&!selectedPieceKey&&<span className="assembly-hit">{hoveredPieceName}</span>}
+        {flatFallback ? <FlatAssembly pattern={pattern} selected={selectedPieceKey} join={join} onPick={pickCopy}/> : staticPreview && <img src={staticPreview} className="assembly-placeholder" alt={webglError ? `Assembly of ${pattern.title}` : ''} />}
+        {!webglError && !sceneReady && !staticPreview && <span className="assembly-building" role="status" aria-label="Preparing assembly"><PatternMark animated/></span>}
         {!webglError && <div ref={mountRef} className="assembly-webgl" data-ready={sceneReady || undefined}
           role="group" tabIndex={0} aria-label="Interactive assembly. Use arrow keys to rotate and plus or minus to zoom."
           onKeyDown={(event) => {
@@ -812,35 +954,68 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
           }} />}
         {showStudy && studyAvailable && <LoftSimulation key={pattern.id} pattern={pattern} onClose={() => setShowStudy(false)} />}
       </div>
+      {atelier&&!webglError&&<div className="assembly-scrub">
+        <button type="button" aria-pressed={explodeFactor>=.985} onClick={()=>moveTo(1)}><PanelsTopLeft aria-hidden/>Flat</button>
+        <div className="assembly-track">
+          <input type="range" aria-label="Assembly progress" aria-valuetext={assemblyLabel} min={0} max={1000} step={1}
+            value={Math.round(1000*(1-explodeFactor))} onChange={e=>{
+              cancelAnimationFrame(playFrame.current);setAutoRotate(false);setExplodeFactor(1-Number(e.target.value)/1000);
+            }}/>
+        </div>
+        <button type="button" aria-pressed={explodeFactor===0} onClick={()=>moveTo(0)}><Box aria-hidden/>Sewn</button>
+      </div>}
       <div className="assembly-dock" aria-label="Assembly tools" role="group">
-        {posePicker}
+        {atelier&&!webglError&&<IconButton label="Show exploded assembly" tip="above" aria-pressed={Math.abs(explodeFactor-.34)<.01} onClick={()=>moveTo(.34)}><Layers aria-hidden/></IconButton>}
+        {(!atelier || explodeFactor<.985) && posePicker}
         {pattern.draftSpec?.componentDesign?.bomber && <IconButton label="Front and back drawings" tip="above"
           aria-haspopup="dialog" onClick={()=>setShowDrawings(true)}><ScanLine aria-hidden /></IconButton>}
         {studyAvailable && <IconButton label="Study fabric" tip="above" aria-pressed={showStudy} onClick={() => setShowStudy(open => !open)}><Wind aria-hidden /></IconButton>}
         {webglError ? (
-          <IconButton label="Turn" tip="above" onClick={() => setFallbackAngle(angle => (angle + 1) % 4)}><RotateCw aria-hidden /></IconButton>
+          <>
+            {atelier && <IconButton label={flatFallback?'Show static assembly':'Inspect flat cuts'} tip="above" onClick={()=>setExplodeFactor(flatFallback?0:1)}>
+              {flatFallback?<Box aria-hidden/>:<PanelsTopLeft aria-hidden/>}
+            </IconButton>}
+            {!flatFallback && <IconButton label="Turn" tip="above" onClick={() => setFallbackAngle(angle => (angle + 1) % 4)}><RotateCw aria-hidden /></IconButton>}
+            <IconButton label="Retry 3D" tip="above" onClick={()=>setWebglError(null)}><RotateCcw aria-hidden/></IconButton>
+          </>
         ) : <>
-          {!controlsCollapsed && <>
-            <label className="assembly-explode" title="Explode assembled pieces">
+          {(atelier||!controlsCollapsed) && <>
+            {!atelier&&<label className="assembly-explode" title="Explode assembled pieces">
               <Layers size={17} aria-hidden />
               <input type="range" min={0} max={1} step={0.05} value={explodeFactor} className="mauve-slider"
                 aria-label="Explode assembled pieces" onChange={event => setExplodeFactor(Number(event.target.value))} />
-            </label>
-            <IconButton label="Spin" tip="above" aria-pressed={autoRotate} onClick={() => setAutoRotate(spinning => !spinning)}><RotateCw aria-hidden /></IconButton>
-            <IconButton label="Seams" tip="above" aria-pressed={showSeamLines} onClick={() => setShowSeamLines(shown => !shown)}><Scissors aria-hidden /></IconButton>
+            </label>}
+            {atelier&&explodeFactor>=.985 ? <>
+              <IconButton label="Zoom in on cuts" tip="above" onClick={()=>nudgeViewRef.current('+')}><ZoomIn aria-hidden/></IconButton>
+              <IconButton label="Zoom out of cuts" tip="above" onClick={()=>nudgeViewRef.current('-')}><ZoomOut aria-hidden/></IconButton>
+            </> : <>
+              <IconButton label="Spin" tip="above" aria-pressed={autoRotate} onClick={() => setAutoRotate(spinning => !spinning)}><RotateCw aria-hidden /></IconButton>
+              <IconButton label="Seams" tip="above" aria-pressed={showSeamLines} onClick={() => setShowSeamLines(shown => !shown)}><Scissors aria-hidden /></IconButton>
+            </>}
             <IconButton label="Reset 3D camera & selection" tip="above" onClick={() => {
               onSelectPiece(null);
               setAutoRotate(false);
+              cancelAnimationFrame(playFrame.current);
               setExplodeFactor(0);
               resetViewRef.current();
             }}><RotateCcw aria-hidden /></IconButton>
           </>}
-          <IconButton label={controlsCollapsed ? 'Show 3D controls' : 'Hide 3D controls'} tip="above"
+          {!atelier&&<IconButton label={controlsCollapsed ? 'Show 3D controls' : 'Hide 3D controls'} tip="above"
             aria-expanded={!controlsCollapsed} onClick={() => setControlsCollapsed(collapsed => !collapsed)}>
             {controlsCollapsed ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}
-          </IconButton>
+          </IconButton>}
         </>}
       </div>
+      {explain&&join&&guide&&<StudioSheet title={guide.step?.title??join.step} onClose={()=>setExplain(false)} className="assembly-seam-sheet">
+        <SeamDiagram guide={guide} selected={selectedPieceKey}/>
+        <div className="assembly-edge-list">
+          {guide.edges.map(({piece,copy,length},i)=><p key={i} data-active={selectionRole(piece.pieceKey,copy,selectedPieceKey,join)==='primary'}>
+            <span>{piece.name}{piece.cutQty>1?' · '+(copy+1):''}</span><b>{formatLength(length,pattern.unitSystem)}</b>
+          </p>)}
+        </div>
+        <p>{join.id} · Align the dots, then follow the highlighted edges.</p>
+        {guide.step&&<p>{guide.step.instruction}</p>}
+      </StudioSheet>}
       {showDrawings && <StudioSheet title="Front and back drawings" onClose={()=>setShowDrawings(false)}>
         {!drawings.length ? <p role="status">Preparing views from the draft…</p> :
           <div className="technical-drawings">{drawings.map((src,i)=><figure key={i}>

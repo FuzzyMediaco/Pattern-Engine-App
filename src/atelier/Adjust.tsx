@@ -1,0 +1,105 @@
+import {useState} from 'react';
+import {Check} from 'lucide-react';
+import {StudioSheet} from '../components/StudioControls';
+import {blocks, garmentMeasurementsSchema,type GarmentMeasurements} from '../ai/garmentPlan';
+import {conceptOf} from './construct';
+import type {Change} from './session';
+import type {UniversalPatternBundle as Pattern} from '../types/pattern';
+
+const colors=['#B84B40','#D97A43','#E4AD68','#E9D8BC','#8BA781','#316563','#4A6791','#452F50','#C08AA1','#6C423A','#25252B'];
+const label=(key:string)=>key.replace(/([A-Z])/g,' $1').replace(/^./,c=>c.toUpperCase());
+type Body=keyof GarmentMeasurements;
+export function Adjust({pattern,cancel,apply}:{pattern:Pattern;cancel:()=>void;apply:(change:Change)=>void}){
+  const prior=pattern.draftSpec!;
+  const [current]=useState(()=>pattern.atelier?.current??conceptOf(prior));
+  const [color,setColor]=useState(pattern.primaryColor);
+  const [error,setError]=useState('');
+  const [units,setUnits]=useState(pattern.unitSystem);
+  const factor=units==='in'?25.4:units==='cm'?10:1;
+  const [fields,setFields]=useState<Record<string,number>>({});
+  const [shape,setShape]=useState(current?.tool.method==='outline'?current.tool.build:'padded');
+  const tool=current?.tool;
+  const [smooth,round]=useState(tool?.method==='outline'&&tool.smooth);
+  const block=tool?.method==='block';
+  const fitted=tool?.method==='fitted';
+  const body=fitted?(prior.cloudDesign?.garmentMeasurements??blocks[tool.block]):undefined;
+  const size=Object.entries(block?prior.measurements??{}:body??{});
+  const number=(key:string,name:string,value:number,unit=true)=><label key={key+units}>{name}<input aria-label={name} type="number" step="any" required
+    defaultValue={Number.isFinite(fields[key]??value)?Number(((fields[key]??value)/(unit?factor:1)).toFixed(units==='in'?3:2)):''}
+    onChange={event=>setFields({...fields,[key]:event.currentTarget.valueAsNumber*(unit?factor:1)})}/></label>;
+  function save(){
+    if(Object.values(fields).some(n=>!Number.isFinite(n)))return setError('Enter each dimension before applying.');
+    const locks={...pattern.atelier?.locks??prior.cloudDesign?.locks};
+    const c=structuredClone(current);
+    if(!c||block){
+      const spec=structuredClone(prior);
+      spec.primaryColor=color;
+      if(spec.cloudDesign)spec.cloudDesign.proposal.color=color;
+      if(spec.measurements)spec.measurements={...spec.measurements,...fields};
+      apply({spec,locks});return;
+    }
+    c.color=color;
+    for(const key of ['width','height','depth'] as const) if(fields[key]!==undefined) {
+      if(fields[key]<20||fields[key]>1800)return setError('Choose dimensions between 20 and 1,800 mm.');
+      locks[key]=c[key]=Math.round(fields[key]*1000)/1000;
+    }
+    const t=c.tool;
+    if(t.method==='outline'){
+      t.smooth=smooth;t.build=shape;
+      if(shape!=='gusset')delete locks.depth;
+    }
+    if(t.method==='volume'){
+      for(const [i,g] of t.groups.entries()){
+        g.length=fields['limb'+i]??g.length;
+        g.bend=fields['bend'+i]??g.bend;
+      }
+    }
+    if(t.method==='carry'&&t.style!=='pouch')t.strapLength=fields.strap??t.strapLength;
+    const measures:Partial<GarmentMeasurements>={};
+    if(t.method==='fitted'){
+      size.forEach(([key])=>{if(key in fields)measures[key as Body]=fields[key]});
+      const parsed=garmentMeasurementsSchema.safeParse({...body,...measures});
+      if(!parsed.success)return setError('Check '+label(parsed.error.issues[0].path.join(' '))+' and the selected units.');
+      t.sweep=fields.sweep??t.sweep;
+      t.ease=fields.ease??t.ease;
+      if(t.layer){
+        t.layer.ridgeMm=fields.ridge??t.layer.ridgeMm;
+        t.layer.dropMm=fields.drop??t.layer.dropMm;
+      }
+    }
+    apply({concept:c,locks,measures:Object.keys(measures).length?measures:undefined});
+  }
+  return <StudioSheet className="at-dialog" title="Fit & fabric" onClose={cancel} footer={<>
+    <span>{units==='in'?'Inches':units==='cm'?'Centimeters':'Millimeters'}</span>
+    <button className="at-button" onClick={save}><Check size={16}/> Apply</button>
+  </>}>
+    <div className="at-swatches">{colors.map(hex=><button key={hex} title={'Use '+hex} style={{background:hex}}
+      aria-label={'Use '+hex} aria-pressed={color===hex} onClick={()=>setColor(hex)}/>)}
+      <input type="color" aria-label="Custom color" value={/^#[a-f0-9]{6}$/i.test(color)?color:'#a04161'} onChange={e=>setColor(e.target.value)}/>
+    </div>
+    <div className="at-units">{(['in','cm','mm'] as const).map(u=><button key={u} aria-pressed={u===units} onClick={()=>setUnits(u)}>{u}</button>)}</div>
+    {tool?.method==='outline'&&<>
+      <div className="at-units">{(['padded','gusset','flat'] as const).map(s=><button key={s} aria-pressed={s===shape} onClick={()=>setShape(s)}>{s}</button>)}</div>
+      <label><input type="checkbox" checked={smooth} onChange={e=>round(e.target.checked)}/> Round the corners</label>
+    </>}
+    {current&&!block&&<><h3>{tool?.method==='volume'?'Body, excluding limbs':tool?.method==='outline'?'Stitch outline before filling':'Pattern measurements'}</h3>
+      <div className="at-fields">
+        {!fitted&&number('width','Width',current.width)}
+        {number('height',fitted?'Shoulder to hem':'Height',current.height)}
+        {(!fitted&&(tool?.method!=='outline'||shape==='gusset'))&&number('depth','Depth',current.depth)}
+        {fitted&&number('ease','Chest ease',tool.ease)}
+        {fitted&&number('sweep','Hem sweep',tool.sweep)}
+        {fitted&&tool.layer&&number('drop','Overskirt length',tool.layer.dropMm)}
+        {fitted&&tool.layer&&number('ridge','Ridge depth',tool.layer.ridgeMm)}
+        {tool?.method==='carry'&&tool.style!=='pouch'&&number('strap','Strap length',tool.strapLength)}
+      </div></>}
+    {tool?.method==='volume' && !!tool.groups.length && <>
+      <h3>Appendages</h3>{tool.groups.map((g,i)=><div key={i} className="at-fields">
+        {number('limb'+i,g.name+' length',g.length)}
+        {number('bend'+i,'Bend (°)',g.bend,false)}</div>)}</>}
+    {!!size.length&&<><h3>Body measurements</h3>
+      <p>Unconfirmed values use a sample body. Fit a toile before cutting your final fabric.</p>
+      <div className="at-fields">{size.map(([key,value])=>number(key,label(key),value))}</div></>}
+    {error&&<p role="alert">{error}</p>}
+  </StudioSheet>
+}

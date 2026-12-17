@@ -6,6 +6,7 @@ import { blazerAssembly } from './blazerAssembly';
 import {catalogAssembly} from './catalogAssembly';
 import { garmentAssembly } from './garmentAssembly';
 import {isRelaxedPose,type GarmentPoseInput} from './garmentPose';
+import { contourAssembly, fittedAssembly } from './contourAssembly';
 import { componentAssembly } from './componentAssembly';
 import { flatSewnForm } from './flatSewnForms';
 import { sewnDetails, sewnForm, fabricInstanceScale, type FabricPose } from './sewnForms';
@@ -219,7 +220,7 @@ export function buildAssemblyPiece(pattern: UniversalPatternBundle, piece: Patte
   instances: FabricPose[];
   scale: THREE.Vector3;
 } {
-  const sewn = blazerAssembly(pattern, piece, unit, pose) ?? garmentAssembly(pattern, piece, unit, pose) ?? catalogAssembly(pattern,piece,unit) ?? componentAssembly(pattern, piece, unit) ?? sewnForm(pattern, piece, unit) ?? flatSewnForm(pattern, piece, unit);
+  const sewn = contourAssembly(pattern,piece,unit) ?? fittedAssembly(pattern,piece,unit,pose) ?? blazerAssembly(pattern, piece, unit, pose) ?? garmentAssembly(pattern, piece, unit, pose) ?? catalogAssembly(pattern,piece,unit) ?? componentAssembly(pattern, piece, unit) ?? sewnForm(pattern, piece, unit) ?? flatSewnForm(pattern, piece, unit);
   if (sewn) return sewn;
   const { x, y, z } = piece.assembly3D?.scale ?? { x: 1, y: 1, z: 1 };
   return {
@@ -230,6 +231,7 @@ export function buildAssemblyPiece(pattern: UniversalPatternBundle, piece: Patte
 }
 
 export function pieceColor(piece: PatternPiece, pattern: UniversalPatternBundle): string {
+  if (piece.materialGroup==='Organza') return '#'+new THREE.Color(pattern.primaryColor).lerp(new THREE.Color('#fff9ed'),.44).getHexString();
   if (pattern.draftSpec?.componentDesign?.bomber) {
     if (piece.fabricZone==='Contrast') return '#'+new THREE.Color(pattern.primaryColor).lerp(new THREE.Color('#302420'),.34).getHexString();
     if (piece.fabricZone==='Lining') return '#'+new THREE.Color(pattern.primaryColor).lerp(new THREE.Color('#ddd2c5'),.34).getHexString();
@@ -377,21 +379,23 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
   if (!ctx) return;
 
   const design = pattern.draftSpec?.componentDesign;
-  const smoothSurface = Boolean(pattern.draftSpec?.constructionId === 'hi' || design?.fill || design?.bomber ||
+  const jersey = pattern.draftSpec?.constructionId==='teagan' || pattern.draftSpec?.constructionId==='sven';
+  const smoothSurface = Boolean(jersey || design?.fit || pattern.draftSpec?.constructionId === 'hi' || design?.fill || design?.bomber ||
     (pattern.draftSpec?.constructionId === 'jaeger' && isRelaxedPose(pose)) ||
     design?.panels.some(panel => panel.form.kind === 'developed-strip'));
   const pieceScale = scaleForPattern(pattern.pieces);
   const shark=pattern.draftSpec?.constructionId==='hi';
   const plush=design?.fill==='loose-fiber';
-  const garment=pattern.draftSpec?.constructionId==='jaeger' || design?.bomber ||
+  const garment=jersey || design?.fit || pattern.draftSpec?.constructionId==='jaeger' || design?.bomber ||
     design?.panels.some(panel=>panel.form.kind==='developed-strip');
-  const overview=plushCamera(design);
+  const profile=design?.freeform;
+  const overview=profile?{azimuth:.28,elevation:.12}:plushCamera(design);
   let elevation=plush ? overview.elevation : .24;
   let azimuth=(plush?-overview.azimuth:-.37)-(viewIndex*Math.PI)/2;
   if(shark && viewIndex===0) { elevation=.20; azimuth=-.30; }
   // The second angle is also sent for visual review. A front/ventral
   // inspection exposes paired fins, tooth rows and the contrast belly.
-  if(viewIndex===1 && (shark || plush)) {
+  if(viewIndex===1 && (shark || (plush&&!profile))) {
     elevation=shark ? -.85 : -.77;
     azimuth=shark ? -1.04 : -1.00;
   } else if(viewIndex===1 && garment) {

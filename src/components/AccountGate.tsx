@@ -88,18 +88,15 @@ function Credentials({apply,notice}:{apply:(session:StudioSession)=>void;notice:
       </div>
       {signup && <details><summary>Have an owner claim?</summary><label>Owner claim<input type="password" autoComplete="off" value={claim} onChange={e=>setClaim(e.target.value)}/></label></details>}
       {error && <p role="alert" className="account-error">{error}</p>}
-      <div className="account-entry-action">
+      <button className="account-submit" aria-label={signup?'Create account':'Sign in'} type="submit" disabled={busy} aria-busy={busy}>
         <span>{busy?'Checking your account…':signup?'Create account':'Sign in'}</span>
-        <IconButton label={signup?'Create account':'Sign in'} tone="primary" type="submit" disabled={busy} aria-busy={busy}>
-          {busy ? <LoaderCircle className="studio-spinner" aria-hidden /> : signup ? <UserRoundPlus aria-hidden /> : <LogIn aria-hidden />}
-        </IconButton>
-      </div>
+        {busy ? <LoaderCircle className="studio-spinner" aria-hidden /> : signup ? <UserRoundPlus aria-hidden /> : <LogIn aria-hidden />}
+      </button>
     </form>
-    <div className="account-entry-action account-entry-switch"><span>{signup?'Already registered?':'New to Pattern Engine?'}</span>
-      <IconButton label={signup?'Already registered? Sign in':'New to Pattern Engine? Create an account'} disabled={busy} onClick={changeMode}>
-        {signup ? <LogIn aria-hidden /> : <UserRoundPlus aria-hidden />}
-      </IconButton>
-    </div>
+    <button className="account-entry-action account-entry-switch" aria-label={signup?'Already registered? Sign in':'New to Pattern Engine? Create an account'} disabled={busy} onClick={changeMode}>
+      <span>{signup?'Already registered? Sign in':'New to Pattern Engine? Create an account'}</span>
+      {signup ? <LogIn aria-hidden /> : <UserRoundPlus aria-hidden />}
+    </button>
   </section><figure className="account-sample" aria-label="Example from the drafting studio">
     <img src={sampleAssembly} alt="Approximate assembly of the octopus plush pattern" width="585" height="400" />
     <figcaption>Octopus plush <span>Approximate assembly</span></figcaption>
