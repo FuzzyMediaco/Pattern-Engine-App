@@ -694,10 +694,11 @@ export async function exportTechPackPdf(pattern: UniversalPatternBundle) {
   }
   if (design?.lofts?.length) {
     heading('Measured cross-sections');
+    const mm=(n:number)=>Number(n.toFixed(2));
     for (const loft of design.lofts) {
       const losses = loftCircumferenceLoss(loft);
       for (const [i, station] of loft.stations.entries()) {
-        write(`Section ${i + 1} at ${station.height} mm: ${station.width} × ${station.depth} mm. Center offset ${station.across} mm across and ${station.forward} mm forward. Sewn perimeter ${Math.round(losses[i].measuredMm)} mm.`, 9);
+        write(`Section ${i + 1} at ${mm(station.height)} mm: ${mm(station.width)} × ${mm(station.depth)} mm. Center offset ${mm(station.across)} mm across and ${mm(station.forward)} mm forward. Sewn perimeter ${Math.round(losses[i].measuredMm)} mm.`, 9);
       }
       write(`The sewn perimeter is up to ${Math.max(...losses.map(s => s.differencePercent)).toFixed(1)}% shorter than the smooth ellipse. Check clearance and shape in a sample.`, 9);
     }

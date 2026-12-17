@@ -5,6 +5,7 @@ import {sameDraftGeometry} from '../src/ai/draftComparison';
 import {conceptOf,construct} from '../src/atelier/construct';
 import {conceptSchema,type Concept,turnSchema} from '../src/atelier/contract';
 import {localDesign} from '../src/atelier/localDesign';
+import {constructionLocks,missingConstruction} from '../src/atelier/evidence';
 import {draftLocalPattern} from '../src/local/construction';
 import {readProjectJson} from '../src/local/libraryFormat';
 import {exportBlockers} from '../src/utils/exportReadiness';
@@ -53,4 +54,19 @@ test('unrecognized model content is data, and only bounded construction paramete
   assert.equal(conceptSchema.safeParse({...profile,source:'<script/>'}).success,false);
   assert.equal(conceptSchema.safeParse({...profile,tool:{method:'outline',contour:'M0 0'}}).success,false);
   assert.equal(turnSchema.safeParse({action:'edit',message:'ok',inferred:[],observed:[],concept:{...profile,tool:{...profile.tool,sides:1e6}}}).success,false);
+});
+
+test('a zipper on the main opening and an open patch pocket cannot stand in for a zipped pocket',()=>{
+  const d=localDesign('A lined backpack with a patch pocket and a zipper');
+  assert.equal(missingConstruction(d,'A lined backpack with a patch pocket and a zipper'),undefined);
+  assert.deepEqual(missingConstruction(d,'A padded case with a zip pocket and one shoulder sling')?.missing,
+    ['a pocket with its own opening finish','a fitted padding layer','a single sling attachment']);
+  assert.equal(missingConstruction(d,'A daypack with no padding'),undefined);
+});
+test('sidewall dimensions only lock the corresponding distance in the right construction',()=>{
+  const c:Concept={...profile,tool:{method:'outline',contour:[[0,0],[1,0],[1,1],[.5,.5],[0,1]],details:[],build:'gusset',smooth:false}};
+  assert.deepEqual(constructionLocks(c,'A 3-inch gusset','in',{height:457.2}),{height:457.2,depth:76.2});
+  assert.deepEqual(constructionLocks(profile,'A 3-inch gusset','in',{}),{});
+  const wrap:Concept={...profile,tool:{method:'wrap',filled:false,reinforce:false,corners:[],outline:'ellipse',radius:0,pocket:null}};
+  assert.equal(constructionLocks(wrap,'A 12 inch side drop','in',{width:457.2}).height,304.8);
 });

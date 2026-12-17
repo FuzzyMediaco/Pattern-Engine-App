@@ -13,6 +13,7 @@ export function Adjust({pattern,cancel,apply}:{pattern:Pattern;cancel:()=>void;a
   const prior=pattern.draftSpec!;
   const [current]=useState(()=>pattern.atelier?.current??conceptOf(prior));
   const [color,setColor]=useState(pattern.primaryColor);
+  const [fabric,setFabric]=useState(current?.material);
   const [error,setError]=useState('');
   const [units,setUnits]=useState(pattern.unitSystem);
   const factor=units==='in'?25.4:units==='cm'?10:1;
@@ -39,6 +40,7 @@ export function Adjust({pattern,cancel,apply}:{pattern:Pattern;cancel:()=>void;a
       apply({spec,locks});return;
     }
     c.color=color;
+    if(fabric)c.material=fabric;
     for(const key of ['width','height','depth'] as const) if(fields[key]!==undefined) {
       if(fields[key]<20||fields[key]>1800)return setError('Choose dimensions between 20 and 1,800 mm.');
       locks[key]=c[key]=Math.round(fields[key]*1000)/1000;
@@ -63,6 +65,9 @@ export function Adjust({pattern,cancel,apply}:{pattern:Pattern;cancel:()=>void;a
       t.sweep=fields.sweep??t.sweep;
       t.ease=fields.ease??t.ease;
       if(t.layer){
+        if(fields.peaks!==undefined&&(!Number.isInteger(fields.peaks)||fields.peaks<2||fields.peaks>6))
+          return setError('Choose two to six peaks.');
+        t.layer.peaks=fields.peaks??t.layer.peaks;
         t.layer.ridgeMm=fields.ridge??t.layer.ridgeMm;
         t.layer.dropMm=fields.drop??t.layer.dropMm;
       }
@@ -73,6 +78,13 @@ export function Adjust({pattern,cancel,apply}:{pattern:Pattern;cancel:()=>void;a
     <span>{units==='in'?'Inches':units==='cm'?'Centimeters':'Millimeters'}</span>
     <button className="at-button" onClick={save}><Check size={16}/> Apply</button>
   </>}>
+    {current&&!block&&<label className="at-fabric">Main fabric
+      <select value={fabric} onChange={event=>setFabric(event.target.value as typeof fabric)}>
+        {[...new Set([current.material,...(fitted?['satin','linen','cotton','twill','denim','wool','taffeta']:
+          tool?.method==='carry'?['canvas','denim','cotton','linen','twill']:['fleece','minky','felt','cotton','canvas','linen','twill'])])]
+          .map(name=><option key={name} value={name}>{label(name)}</option>)}
+      </select>
+    </label>}
     <div className="at-swatches">{colors.map(hex=><button key={hex} title={'Use '+hex} style={{background:hex}}
       aria-label={'Use '+hex} aria-pressed={color===hex} onClick={()=>setColor(hex)}/>)}
       <input type="color" aria-label="Custom color" value={/^#[a-f0-9]{6}$/i.test(color)?color:'#a04161'} onChange={e=>setColor(e.target.value)}/>
@@ -90,6 +102,7 @@ export function Adjust({pattern,cancel,apply}:{pattern:Pattern;cancel:()=>void;a
         {fitted&&number('ease','Chest ease',tool.ease)}
         {fitted&&number('sweep','Hem sweep',tool.sweep)}
         {fitted&&tool.layer&&number('drop','Overskirt length',tool.layer.dropMm)}
+        {fitted&&tool.layer&&number('peaks','Hem peaks',tool.layer.peaks,false)}
         {fitted&&tool.layer&&number('ridge','Ridge depth',tool.layer.ridgeMm)}
         {tool?.method==='carry'&&tool.style!=='pouch'&&number('strap','Strap length',tool.strapLength)}
       </div></>}

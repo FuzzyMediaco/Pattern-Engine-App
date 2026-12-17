@@ -57,7 +57,8 @@ function Review({item}:{item:Pattern}){
   const img=useMemo(()=>renderAssemblyPreview(item),[item]);
   return <figure>{img&&<img alt={'Assembly of '+item.title} src={img}/>}<figcaption>
     <b>{item.title}</b><p>{draftSummary(item)}</p>
-    <p>{item.draftSpec?.targetDimensionsSummary}</p></figcaption></figure>;
+    <p>{item.draftSpec?.targetDimensionsSummary}</p>
+    <ul>{item.techPack.materials.map(({item,quantity},i)=><li key={i}>{item} · {quantity}</li>)}</ul></figcaption></figure>;
 }
 function Transcript({turns,item}:{turns:Revision['turns'];item?:Pattern}){
   const ref=useRef<HTMLDivElement>(null);
@@ -83,6 +84,8 @@ export default function Atelier(){
   const [turns,talk]=useState<Revision['turns']>([]);
   const [error,warn]=useState(''), [status,progress]=useState('');
   const [retry,setRetry]=useState<Order>();
+  const [resume,restore]=useState<ComposerEntry>();
+  const currentOrder=useRef<Order|undefined>(undefined);
   const [expanded,expand]=useState(true);
   const [sample,cycle]=useState(0);
   const [demo,setDemo]=useState<Pattern>();
@@ -96,7 +99,7 @@ export default function Atelier(){
   const load=useCallback((p:Pattern|undefined)=>{
     running.current?.abort();running.current=null;
     talk(p?.atelier?.turns??[]);show(p);if(p)unit(p.unitSystem);
-    select(null);progress('');warn('');setMode('3d');open(null);setRetry(undefined);
+    select(null);progress('');warn('');setMode('3d');open(null);setRetry(undefined);restore(undefined);currentOrder.current=undefined;
   },[]);
   const pick=(p?:Pattern)=>{load(p);setRedo([]);expand(true)};
   useEffect(()=>{
@@ -124,7 +127,7 @@ export default function Atelier(){
   }
   async function run(order:Order){
     if(running.current)return;
-    close();warn('');setRetry(undefined);progress('Preparing your project…');
+    close();warn('');setRetry(undefined);currentOrder.current=order;restore(undefined);progress('Preparing your project…');
     const job=new AbortController();
     running.current=job;
     try{
@@ -138,19 +141,24 @@ export default function Atelier(){
       if(!job.signal.aborted){
         const message=err instanceof Error ? err.message:'Could not complete this draft.';
         warn(message.length>350?'Check the size and proportions. This combination could not be sewn as drawn.':message);
-        setRetry(order);
+        setRetry(order);if(!order.edit)restore(order.entry);
       }
-    }finally{if(running.current===job){running.current=null;progress('')}}
+    }finally{if(running.current===job){running.current=null;currentOrder.current=undefined;progress('')}}
   }
   const submit=(entry:ComposerEntry,edit?:Change)=>void run({entry,prior:item,turns,provider,edit,units});
-  function cancel(){running.current?.abort();running.current=null;progress('');warn('');}
-  const composer=(compact:boolean)=><Composer compact={compact} busy={busy} onCancel={cancel} onSubmit={submit}
+  function cancel(){
+    const job=currentOrder.current;
+    running.current?.abort();running.current=null;currentOrder.current=undefined;
+    if(job&&!job.edit)restore(job.entry);
+    progress('');warn('');
+  }
+  const composer=(compact:boolean)=><Composer key={item?.id??'home'} resume={resume} compact={compact} busy={busy} onCancel={cancel} onSubmit={submit}
     provider={provider} voice={!!service.status.transcriptionAvailable} placeholder={item?'Describe a change or ask about this design…':'Describe your idea or add a reference…'}/>;
   const providerSwitch=<button className="at-textlink" type="button" onClick={()=>open('options')} title="Designer and units">
     {titleFor(provider)} · {units}<ChevronDown size={13}/></button>;
   const errorPanel=error&&<div className="at-error" role="alert"><p>{error}</p><div>
-    {retry&&<button onClick={()=>void run(retry)}>Retry</button>}
-    {retry?.provider&&!retry.entry.photos.length&&<button onClick={()=>void run({...retry,provider:null})}>Try on device</button>}
+    {retry&&!retry.entry.photos.length&&<button onClick={()=>void run(retry)}>Retry</button>}
+    {retry?.provider&&!retry.entry.photos.length&&!retry.edit&&<button onClick={()=>void run({...retry,provider:null})}>Try on device</button>}
     <button onClick={()=>{warn('');setRetry(undefined)}}>Dismiss</button></div></div>;
   const pending=busy&&<div className="at-pending" role="status"><PatternMark animated/><span>{status}</span><IconButton label="Cancel design" onClick={cancel}><X/></IconButton></div>;
   const newDesign=()=>pick(undefined);

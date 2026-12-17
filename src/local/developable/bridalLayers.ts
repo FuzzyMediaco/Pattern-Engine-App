@@ -82,12 +82,22 @@ export function addOverskirt(design: Design, rings: V3[][], style: NonNullable<G
     }));
   }
   const dx = flare(0), dz = flare(2);
+  // Put each high and low point on a real marked rail. Sampling a smooth
+  // wave at a half-rail offset creates pairs of equal-height corners (tabs).
+  // Interpolate between alternating registered corners so the drawn hem and
+  // the profile on the assembled skirt have the same number of peaks.
+  const turns=Array.from({length:peaks*2},(_,j)=>{
+    const index=((Math.round((j/2-phase)*24/peaks)%24)+24)%24;
+    const height=(j%2?-1:1)+.21*Math.sin(index*Math.PI/12-.4);
+    return {index,height};
+  }).sort((a,b)=>a.index-b.index);
   const stations = Array.from({length:24}, (_, i) => {
     const side = Math.floor(i / subdivisions);
     const p = mix(waist[side], waist[(side + 1) % n], i / subdivisions - side);
-    const angle = 2 * Math.PI * i / 24;
-    // Break exact symmetry so the peaks can be turned around the figure.
-    const crest = Math.cos(angle * peaks + phase * 2 * Math.PI) + .21 * Math.sin(angle - .4);
+    const start=turns.filter(t=>t.index<=i).at(-1)??turns.at(-1)!;
+    const end=turns.find(t=>t.index>i)??turns[0];
+    const along=((i-start.index+24)%24)/((end.index-start.index+24)%24);
+    const crest=start.height+(end.height-start.height)*along;
     return {p, crest};
   });
   const lo = Math.min(...stations.map(v => v.crest)), hi = Math.max(...stations.map(v => v.crest));

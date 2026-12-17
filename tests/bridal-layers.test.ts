@@ -90,3 +90,15 @@ test('earlier gored shape still accepts a registered overlay, contradictory leng
   assert.throws(()=>project('A',{...organza,dropMm:1190}),/below the dress/);
   assert.throws(()=>project('A',{...organza,dropMm:260}),/at least 100 mm/);
 });
+
+test('fractional phase never flattens opposite ridges into paired tabs',()=>{
+  for(const peaks of [2,3,4,5,6]){
+    const draft=project('A',{...organza,phase:peaks/48,peaks});
+    assert.deepEqual(exportBlockers(draft),[]);
+    const layer=draft.draftSpec!.componentDesign!.panels.filter(p=>p.id.startsWith('overskirt'));
+    const heights=layer.flatMap(p=>p.form.kind==='developed-strip'?p.form.rows.slice(0,-1).map(row=>row[1][1]):[]);
+    assert.equal(heights.length,24);
+    assert.equal(heights.filter((h,i)=>h>heights[(i+1)%24]&&h>heights[(i+23)%24]).length,peaks);
+    assert.ok(heights.every((h,i)=>Math.abs(h-heights[(i+1)%24])>2));
+  }
+});

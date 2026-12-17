@@ -12,6 +12,7 @@ import {usesCatalogCutView} from '../utils/garmentPose';
 import type {ComposerEntry} from './Composer';
 import {conceptOf,construct} from './construct';
 import {designState,revisionSchema,turnSchema,visualSchema,type Concept,type DesignState,type Locks,type Provider,type Revision} from './contract';
+import {constructionLocks,missingConstruction} from './evidence';
 import {bodyFields} from './localGarment';
 import {classify,localDesign} from './localDesign';
 
@@ -161,6 +162,7 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
   };
   if(edit||entry.sketch){
     const current=edit?.concept??(entry.sketch?traceConcept(entry,locks):undefined);
+    if(current && entry.sketch)locks=constructionLocks(current,prompt,units,locks);
     const built=current?construct(current,{units,source:entry.sketch?'image':'prompt',locks,
       prior:prior?.draftSpec,request:prompt,measures:edit?.measures}):undefined;
     const spec=built?.spec??edit?.spec;
@@ -187,6 +189,8 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
       return commit(p,'I redrew the pattern from your saved outline.',{current:result.concept,repairs:result.notes});
     }
     spec=localDesign(prompt,prior?.draftSpec,units);
+    const gap=missingConstruction(spec,prompt);
+    if(gap)throw Error('I can draft '+gap.available+'. This construction still needs '+gap.missing.join(' and ')+'. Edit the request or choose a different construction.');
     restart=!!prior && spec.options?.atelierKind!==prior.draftSpec?.options?.atelierKind;
     if(restart)locks=latest;
     const p=await draft(spec);
@@ -197,7 +201,7 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
   const revisionRequested=another.test(prompt);
   let attempted=false;
   let checked:Response|undefined;
-  let issue='';
+  let issue='',missing='';
   for(let attempt=0;attempt<3;attempt++){
     progress(attempt?'Refining the construction…':entry.photos.length?'Reading the silhouette…':'Designing your pattern…');
     try {
@@ -214,11 +218,19 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
       }
       const observations=notEmpty([...(restart?[]:state.observations),...turn.observed]);
       const c=turn.concept;
+      locks=state.locks=constructionLocks(c,prompt,units,locks);
       state.current=c;
       state.observations=observations;
       const measures=c.tool.method==='fitted'||c.tool.method==='block'?wearer(prompt,units):undefined;
       const built=construct(c,{units,source:entry.photos.length?'image':'prompt',locks,prior:restart?undefined:prior?.draftSpec,
         request:prompt,provider,model,observations,uncertainties:turn.inferred,measures});
+      const requestGap=missingConstruction(built.spec,prompt);
+      const gap=requestGap??missingConstruction(built.spec,c.title+' '+turn.message);
+      if(gap){
+        missing='I can draft '+gap.available+'. The proposal still needs '+gap.missing.join(' and ')+'. Would you like to use that simpler construction?';
+        throw Error('The proposal lacks '+gap.missing.join(' and ')+'. Available construction is '+gap.available+'. Use a supported tool with these features, ask before simplifying, or state the limitation. Only describe what is actually included.');
+      }
+      missing='';
       state.current=built.concept;
       const result=await draft(built.spec);
       if(!restart)assertRevision(prior,result,prompt,turn.action==='alternative');
@@ -229,7 +241,7 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
         try {
           const preview=await renderEvidence(result);
           if(preview){
-            const evidence=JSON.stringify({inventory:result.pieces.map(p=>[p.name,p.cutQty]),
+            const evidence=JSON.stringify({designerMessage:turn.message,notions:result.techPack.notions.slice(0,8).map(n=>n.item),inventory:result.pieces.map(p=>[p.name,p.cutQty]),
               joins:result.constructionGraph?.sizes[0]?.joins.length,review:sewingEvidence(result)}).slice(0,3000);
             const {check}=visual.parse(await infer(provider,{...state,current:built.concept,evidence,
               fit:JSON.stringify({summary:result.draftSpec?.targetDimensionsSummary,selected:result.title,
@@ -257,6 +269,7 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
     }
   }
   if(checked)return checked;
+  if(missing)return {turns:respond(missing)};
   throw Error(/(height|room|width|measurement|length)/i.test(issue)?
     'I could not fit all the pieces at this size. Try a larger size or adjust the proportions. Your previous version is safe.':
     'I couldn’t verify this construction. Try a different silhouette or draw the outline to start with the exact shape.');

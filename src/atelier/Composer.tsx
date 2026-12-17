@@ -19,6 +19,7 @@ type Props = {
   voice: boolean;
   compact: boolean;
   initial?: string;
+  resume?: ComposerEntry;
   placeholder?: string;
 };
 
@@ -190,7 +191,7 @@ function SketchSheet({ current, images, onClose, onUse }: {
   </StudioSheet>;
 }
 
-export function Composer({ onSubmit, busy, onCancel, provider, voice, compact, initial='', placeholder }: Props) {
+export function Composer({ onSubmit, busy, onCancel, provider, voice, compact, initial='', resume, placeholder }: Props) {
   const [text,setText]=useState(initial);
   const [photos,setPhotos]=useState<VisionImage[]>([]);
   const [sketch,setSketch]=useState<Sketch>();
@@ -204,6 +205,15 @@ export function Composer({ onSubmit, busy, onCancel, provider, voice, compact, i
   useEffect(()=>{setApproved(null);},[photos,provider,sketch]);
   useEffect(()=>{if(!voice && dialog==='voice') setDialog(undefined);},[voice,dialog]);
   useEffect(()=>{setText(initial.slice(0,limit));},[initial]);
+  // Restore attempted work if validation or the network interrupts a turn.
+  // New submissions still require explicit photo consent.
+  useEffect(()=>{
+    if(!resume)return;
+    setText(resume.text);setPhotos(resume.photos);setApproved(null);
+    const aspect=resume.aspect??1;
+    const w=440*Math.min(1,aspect),h=440*Math.min(1,1/aspect);
+    setSketch(resume.sketch?{smooth:!!resume.smooth,points:resume.sketch.map(([x,y])=>[250+w*(x-.5),250+h*(y-.5)])}:undefined);
+  },[resume]);
   useLayoutEffect(()=>{
     const el=field.current;
     if (!el) return;
