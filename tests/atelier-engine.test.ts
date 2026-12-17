@@ -5,7 +5,7 @@ import {sameDraftGeometry} from '../src/ai/draftComparison';
 import {conceptOf,construct} from '../src/atelier/construct';
 import {conceptSchema,type Concept,turnSchema} from '../src/atelier/contract';
 import {localDesign} from '../src/atelier/localDesign';
-import {constructionLocks,missingConstruction} from '../src/atelier/evidence';
+import {constructionLocks,correctedChange,missingConstruction} from '../src/atelier/evidence';
 import {draftLocalPattern} from '../src/local/construction';
 import {readProjectJson} from '../src/local/libraryFormat';
 import {exportBlockers} from '../src/utils/exportReadiness';
@@ -69,4 +69,39 @@ test('sidewall dimensions only lock the corresponding distance in the right cons
   assert.deepEqual(constructionLocks(profile,'A 3-inch gusset','in',{}),{});
   const wrap:Concept={...profile,tool:{method:'wrap',filled:false,reinforce:false,corners:[],outline:'ellipse',radius:0,pocket:null}};
   assert.equal(constructionLocks(wrap,'A 12 inch side drop','in',{width:457.2}).height,304.8);
+});
+
+test('a narrower body cannot make a request for thicker arms produce thinner cuts',()=>{
+  const base=structuredClone(profile);
+  assert.ok(base.tool.method==='volume');
+  base.width=base.depth=300;
+  base.tool.sections[0]=[0,.78,.78,0,0];
+  Object.assign(base.tool.groups[0],{length:230,fullness:.9,bend:135});
+  const prior=construct(base,inputs).spec;
+  const before=prior.cloudDesign?.proposal.shape;
+  assert.ok(before?.kind==='surface');
+  const next=structuredClone(base);
+  assert.ok(next.tool.method==='volume');
+  next.width=280;next.depth=260;
+  next.tool.sections[0]=[0,.8,.8,0,0];
+  Object.assign(next.tool.groups[0],{name:'Curled frond',length:380,fullness:1,bend:140,taper:.15});
+  const change={...inputs,prior,request:'Longer, thicker curved arms and a narrower body.'};
+  const {spec}=construct(next,change);
+  const after=spec.cloudDesign?.proposal.shape;
+  assert.ok(after?.kind==='surface');
+  assert.equal(after.limbs.length,before.limbs.length);
+  for(const [i,limb] of after.limbs.entries()){
+    assert.ok(limb.shoulderMm!>before.limbs[i].shoulderMm!);
+    assert.ok(limb.reach>before.limbs[i].reach);
+  }
+  const actual=draftLocalPattern(spec);
+  assert.deepEqual(exportBlockers(actual),[]);
+  const reply=correctedChange(prior,actual.draftSpec,'mm');
+  assert.match(reply!,/230 mm to 380 mm/);
+  assert.match(reply!,/body width from 300 mm to 280 mm/);
+  assert.match(reply!,new RegExp(before.limbs[0].shoulderMm+' mm to '+after.limbs[0].shoulderMm+' mm'));
+  const other=construct(next,{...change,request:'Make the body narrower, no thicker arms.'}).spec.cloudDesign?.proposal.shape;
+  assert.ok(other?.kind==='surface' && other.limbs[0].shoulderMm! < after.limbs[0].shoulderMm!);
+  next.tool.groups[0].length=84;
+  assert.throws(()=>construct(next,change),/wider limbs need more clearance/);
 });

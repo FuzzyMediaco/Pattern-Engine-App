@@ -18,7 +18,7 @@ type Branch=Extract<Concept['tool'],{method:'volume'}>['groups'][number];
 // A narrow attachment is only the start of a curved tube. Give the
 // shoulder its own measured profile. Leave straight material near the root
 // for turning, and keep the inner bend outside the seam allowance.
-function shoulder(c:Concept,arm:Branch,sides:number) {
+function shoulder(c:Concept,arm:Branch,sides:number,minimum=0) {
   if(!arm.lift||arm.fullness<.38||arm.length<75||c.tool.method!=='volume')return {};
   const straightLeadFraction=.32;
   const radius=arm.length*(1-straightLeadFraction)/Math.max(.01,Math.abs(arm.bend)*Math.PI/180);
@@ -26,11 +26,23 @@ function shoulder(c:Concept,arm:Branch,sides:number) {
   const run=Math.min(c.width*base[1],c.depth*base[2]);
   const separation=(run+.4*arm.length)*Math.sin(Math.PI/sides);
   const span=Math.min(195,.94*separation,arm.length*.57,(radius-10)*2,
-    Math.min(c.width,c.depth)*(.08+.27*arm.fullness));
+    Math.max(minimum,Math.min(c.width,c.depth)*(.08+.27*arm.fullness)));
   return span<16?{}:{straightLeadFraction,shoulderMm:Math.round(span*100)/100};
 }
 
-function volume(c:Concept,groups:Branch[],prior?:Surface):Surface {
+// Fullness is relative to the current shell. In a revision that narrows the
+// body, a larger ratio can otherwise produce a smaller physical cross-section.
+// Only infer a group-wide direction for one unambiguous bank of like limbs.
+function widerBank(request:string,groups:Branch[],prior?:Surface){
+  if(groups.length!==1 || !prior || groups[0].count!==prior.limbs.length)return;
+  const width=prior.limbs[0]?.shoulderMm;
+  if(!width||prior.limbs.some(l=>l.shoulderMm!==width))return;
+  const text=request.toLowerCase().replace(/[’]/g,"'");
+  if(/\b(?:not|no|avoid|don't|without)\b[^.,;]{0,24}\b(?:thicker|fatter|chunkier|plumper|fuller)\b/.test(text))return;
+  if(/\b(?:thicker|fatter|chunkier|plumper|fuller)\b[^.,;]{0,28}\b(?:arms|limbs|legs|flippers|tentacles)\b|\b(?:arms|limbs|legs|flippers|tentacles)\b[^.,;]{0,24}\b(?:thicker|fatter|chunkier|plumper|fuller)\b/.test(text))return width;
+}
+
+function volume(c:Concept,groups:Branch[],prior:Surface|undefined,oldWidth?:number):Surface {
   const t=c.tool;
   if(t.method!=='volume') throw Error('Choose a cross-section profile first.');
   const limbs=groups.flatMap(g=>Array.from({length:g.count},(_,i)=>({...g,name:g.count===1?g.name:g.name+' '+(i+1)})));
@@ -54,9 +66,9 @@ function volume(c:Concept,groups:Branch[],prior?:Surface):Surface {
       reach:limb.length,tip:clamp(1-limb.taper,.15,.85),curl:limb.bend,
       ...(retain?{sector:prior.limbs[i].sector,center:prior.limbs[i].center,shoulderMm:prior.limbs[i].shoulderMm,
         straightLeadFraction:prior.limbs[i].straightLeadFraction}:{}),
-      ...(!retain || Math.abs(prior.limbs[i].root-limb.fullness)>.001 ||
+      ...(!retain || oldWidth || Math.abs(prior.limbs[i].root-limb.fullness)>.001 ||
         (prior.limbs[i].curlPlane==='upright')!==limb.lift || prior.limbs[i].reach!==limb.length ||
-        Math.abs(prior.limbs[i].curl)!==Math.abs(limb.bend) ? shoulder(c,limb,sides):{}),
+        Math.abs(prior.limbs[i].curl)!==Math.abs(limb.bend) ? shoulder(c,limb,sides,(oldWidth??0)*1.1):{}),
       curlPlane:limb.lift?'upright':'flat',curlAtTip:retain?prior.limbs[i].curlAtTip:false,
     }))};
 }
@@ -66,7 +78,15 @@ function form(c:Concept,input:Inputs,notes:string[]):Proposal['shape'] {
   switch(t.method){
     case 'volume': {
       const previous=input.prior?.cloudDesign?.proposal.shape;
-      return volume(c,t.groups,previous?.kind==='surface'?previous:undefined);
+      const prior=previous?.kind==='surface'?previous:undefined;
+      const oldWidth=widerBank(input.request,t.groups,prior);
+      const result=volume(c,t.groups,prior,oldWidth);
+      if(oldWidth){
+        if(result.limbs.some(l=>(l.shoulderMm??0)<=oldWidth+.5))
+          throw Error('The requested wider limbs need more clearance. Keep the previous size locks and increase the base span or length, or soften the bend.');
+        notes.push('Increased each limb’s shoulder width from '+oldWidth+' to '+result.limbs[0].shoulderMm+' mm.');
+      }
+      return result;
     }
     case 'wrap': return {kind:'enclosure',silhouette:t.outline,corner:Math.min(c.width/2,c.depth/2,t.radius),
       contour:t.corners,base:t.filled?'filled':'open',reinforce:t.reinforce,gap:Math.round(clamp(.25*Math.max(c.width,c.depth),55,165)),

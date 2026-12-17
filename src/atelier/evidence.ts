@@ -41,3 +41,31 @@ export function missingConstruction(spec:ConfirmedDraftSpec,description:string){
   return {missing,available:s.kind==='bag'?'a boxed '+s.style+' with optional lining and open patch pockets':
     s.style==='bomber'?'a lined or unlined bomber with optional patch pockets':'a fitted, unlined gown with an optional overskirt'};
 }
+
+// A critique can trigger an internal redraw. Its response compares two
+// internal candidates, whereas the maker last saw the committed revision.
+export function correctedChange(before:ConfirmedDraftSpec|undefined,after:ConfirmedDraftSpec|undefined,units:UnitSystem) {
+  const a=before?.cloudDesign?.proposal,b=after?.cloudDesign?.proposal;
+  if(!a || !b)return;
+  const length=(value:number)=>Number((value/(units==='in'?25.4:units==='cm'?10:1)).toFixed(2))+' '+units;
+  const delta=(name:string,x?:number,y?:number)=>x!==undefined&&y!==undefined&&Math.abs(x-y)>.1?
+    name+' from '+length(x)+' to '+length(y):'';
+  const differences:string[]=[];
+  if(a.shape.kind==='surface' && b.shape.kind==='surface'){
+    const uniform=(values:(number|undefined)[])=>values.every(n=>n===values[0])?values[0]:undefined;
+    const old=a.shape.limbs,now=b.shape.limbs;
+    if(old.length===now.length && old.length){
+      differences.push(delta('limb length',uniform(old.map(l=>l.reach)),uniform(now.map(l=>l.reach))),
+        delta('limb shoulder width',uniform(old.map(l=>l.shoulderMm)),uniform(now.map(l=>l.shoulderMm))));
+    }else if(old.length!==now.length)differences.push('the limb count from '+old.length+' to '+now.length);
+    differences.push(delta('body width',a.dimensions.width,b.dimensions.width),delta('height',a.dimensions.height,b.dimensions.height));
+  }else if(a.shape.kind==='garment' && b.shape.kind==='garment'){
+    const x=a.shape.overskirt,y=b.shape.overskirt;
+    if(x&&y){
+      if(x.peaks!==y.peaks)differences.push('the hem from '+x.peaks+' to '+y.peaks+' peaks');
+      differences.push(delta('ridge depth',x.ridgeMm,y.ridgeMm));
+    }
+  }
+  const edits=differences.filter(Boolean);
+  if(edits.length)return 'I changed '+new Intl.ListFormat('en').format(edits.slice(0,3))+'.';
+}

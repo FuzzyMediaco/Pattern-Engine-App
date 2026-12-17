@@ -12,7 +12,7 @@ import {usesCatalogCutView} from '../utils/garmentPose';
 import type {ComposerEntry} from './Composer';
 import {conceptOf,construct} from './construct';
 import {designState,revisionSchema,turnSchema,visualSchema,type Concept,type DesignState,type Locks,type Provider,type Revision} from './contract';
-import {constructionLocks,missingConstruction} from './evidence';
+import {constructionLocks,correctedChange,missingConstruction} from './evidence';
 import {bodyFields} from './localGarment';
 import {classify,localDesign} from './localDesign';
 
@@ -258,6 +258,12 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
       } else if(checked?.pattern) {
         assertRevision(checked.pattern,result,'reshape');
         info.check={verdict:'uncertain',note:'Adjusted after visual review. Inspect the revised assembly before cutting.',correction:''};
+      }
+      // Describe the net result after an internal repair. The last model
+      // message can say something stayed fixed that the first pass changed.
+      if(checked?.pattern&&!restart&&prior){
+        const net=correctedChange(prior.draftSpec,result.draftSpec,units);
+        return commit(result,(net??'I adjusted the pattern after reviewing its shape.')+' Compare the two versions before cutting.',info);
       }
       return commit(result,turn.message,info);
     } catch(e) {
