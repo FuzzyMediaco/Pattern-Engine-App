@@ -1,3 +1,4 @@
+import {EngineeringNotes,MethodLibrary} from '../engineering/MethodLibrary';
 import {inventory,mayWriteProject} from '../stitch/assurance';
 import {mountedPort,portHelp,carrier} from '../stitch/requirements';
 import {Mechanism} from './Mechanism';
@@ -42,7 +43,7 @@ const modes=[
   ['sew','Sew',BookOpen],['print','Print',Download],
 ] as const;
 type View='3d'|MakeMode;
-type Panel='projects'|'chat'|'adjust'|'menu'|'compare'|'options'|'work'|'pocket'|'replacement'|null;
+type Panel='methods'|'projects'|'chat'|'adjust'|'menu'|'compare'|'options'|'work'|'pocket'|'replacement'|null;
 const titleFor=(p:Provider|null)=>p==='openai'?'OpenAI':p==='anthropic'?'Claude':'On device';
 const textEntry=(text:string):ComposerEntry=>({text,photos:[]});
 
@@ -58,6 +59,7 @@ function Evidence({item}:{item:Pattern}){
     {m?.assumptions.map((t,i)=><p key={i}>{t}</p>)}
     {m?.repairs.map((t,i)=><p key={i}>{t}</p>)}
     {m?.check&&<p>Visual review · {m.check.note}</p>}
+    {m&&<EngineeringNotes record={m}/>}
     {m?.source&&<p>Created with {m.model??(m.source==='drawing'?'your outline':m.source==='editor'?'manual adjustments':'on-device drafting')}</p>}
     <p>Digital pattern and approximate assembly. Check the scale and make a sample before cutting final fabric.</p>
   </details>;
@@ -332,6 +334,9 @@ export default function Atelier(){
     {panel==='compare'&&item&&previous&&<StudioSheet className="at-dialog at-compare" title="Compare revisions" onClose={close}>
       <div><Review item={previous}/><Review item={item}/></div><Evidence item={item}/>
     </StudioSheet>}
+    {panel==='methods'&&<MethodLibrary close={close} design={text=>{newDesign();restore(textEntry(text))}}
+      start={concept=>void run({entry:textEntry('Calculate '+concept.title.toLowerCase()),provider:null,units,turns:[],
+        edit:{concept,locks:{width:concept.width,height:concept.height,depth:concept.depth}}})}/>}
     {panel==='projects'&&<StudioSheet className="at-dialog" title="My projects" onClose={close} footer={<>
       <small>Saved in this browser. Project JSON includes private measurements, conversation and sewing progress.</small><button className="at-button" onClick={()=>file.current?.click()}><Upload size={15}/> Import JSON</button></>}>
       {!library.length&&<p>Your designs and revisions will appear here.</p>}
@@ -346,6 +351,7 @@ export default function Atelier(){
         <button onClick={newDesign}><Plus/> New project</button>
         <button onClick={()=>open('projects')}><FolderOpen/> My projects</button>
         <button onClick={()=>open('options')}><Settings2/> Designer and units</button>
+        <button onClick={()=>open('methods')}><Layers/> Construction library</button>
         <a href="/?workspace=references"><Search/> Browse reference patterns</a>
         <a href="/?workspace=draft"><Scissors/> Advanced drafting studio</a>
       </div>
@@ -359,6 +365,8 @@ export default function Atelier(){
       <p>{provider?'The designer receives your messages, project measurements and assembled views. Photos require your permission.':
         'On-device drafting includes drawn shapes and supported constructions. Photo interpretation and open-ended AI design require an account with provider access.'}</p>
       {service.status.pausedProviders.length>0&&<p>Paused for billing · {service.status.pausedProviders.map(titleFor).join(', ')}</p>}
+      <button className="at-textlink" onClick={()=>open('methods')}><Layers size={16}/> Construction library</button>
+      <p>AI design can use anonymous methods from earlier digital reviews. The shared library excludes conversations, measurements and photos.</p>
       <h3>Measurements</h3><div className="at-units">{(['in','cm','mm'] as const).map(u=><button key={u} aria-pressed={u===units} onClick={()=>unit(u)}>{u}</button>)}</div>
     </StudioSheet>}
     <input hidden type="file" ref={file} accept="application/json,.json" onChange={e=>{

@@ -1,4 +1,4 @@
-import {turnSchema, conceptSchema} from '../src/atelier/contract';
+import {turnSchema, conceptSchema,wireTool} from '../src/atelier/contract';
 import { z } from 'zod';
 import {intakeDecisionSchema} from '../src/ai/protocol';
 import {packedIntakeSchema,unpackIntake} from './intakeWire';
@@ -18,8 +18,8 @@ export function providerSchema<T>(schema: z.ZodType<T>, provider: 'openai' | 'an
   // Claude expands each object permutation in a large union. Keep its wire
   // grammar small. The same bounded, typed tool schema still validates the result.
   const atelier=provider==='anthropic' && schema===(turnSchema as z.ZodType);
-  const compact=atelier ? turnSchema.extend({concept:conceptSchema.extend({
-    tool:z.string().max(6500).describe('One compact JSON-encoded object, including the method field, as specified in the tool guide.')
+  const compact=schema===(turnSchema as z.ZodType) ? turnSchema.extend({concept:conceptSchema.extend({
+    tool:atelier?z.string().max(6500).describe('One compact JSON-encoded object, including the method field, as specified in the tool guide.'):wireTool
   }).nullable()}) : schema;
   const source: JsonSchema = z.toJSONSchema(packed?packedIntakeSchema:compact) as JsonSchema;
   function convert(node: JsonSchema): JsonSchema {
@@ -57,6 +57,15 @@ export function providerSchema<T>(schema: z.ZodType<T>, provider: 'openai' | 'an
     if (atelier) {
       const proposal=(normalized as {concept?:{tool?:unknown}})?.concept;
       if (proposal && typeof proposal.tool==='string' && proposal.tool.length<=6500) proposal.tool=JSON.parse(proposal.tool);
+    }
+    if(schema===(turnSchema as z.ZodType)){
+      const proposal=(normalized as {concept?:{tool?:{method?:unknown,definition?:unknown}}})?.concept;
+      const t=proposal?.tool;
+      if(proposal&&t?.method==='program'&&typeof t.definition==='string'&&t.definition.length<=6400&&Object.keys(t).length===2){
+        const definition:unknown=JSON.parse(t.definition);
+        if(definition && typeof definition==='object' && !Array.isArray(definition) &&
+           (!('method' in definition)||definition.method==='program'))proposal.tool={...definition,method:'program'};
+      }
     }
     return packed?unpackIntake(normalized):normalized;
   }};

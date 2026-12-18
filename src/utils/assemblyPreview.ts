@@ -220,18 +220,26 @@ export function buildAssemblyPiece(pattern: UniversalPatternBundle, piece: Patte
   seamLineGeometry: THREE.BufferGeometry;
   instances: FabricPose[];
   scale: THREE.Vector3;
+  /** Layout poses only. Do not imply this piece has been wrapped to its seams. */
+  schematic?: true;
 } {
   const sewn = (pattern.draftSpec?.stitch?.trousers ? trouserAssembly(pattern,piece,unit,pose) : undefined) ?? contourAssembly(pattern,piece,unit) ?? fittedAssembly(pattern,piece,unit,pose) ?? blazerAssembly(pattern, piece, unit, pose) ?? garmentAssembly(pattern, piece, unit, pose) ?? catalogAssembly(pattern,piece,unit) ?? componentAssembly(pattern, piece, unit) ?? sewnForm(pattern, piece, unit) ?? flatSewnForm(pattern, piece, unit);
   if (sewn) return sewn;
   const { x, y, z } = piece.assembly3D?.scale ?? { x: 1, y: 1, z: 1 };
   return {
     ...buildSculptedPieceGeometry(piece, unit),
+    schematic: true,
     instances: getAssemblyInstances(piece),
     scale: new THREE.Vector3(x, y, z),
   };
 }
 
 export function pieceColor(piece: PatternPiece, pattern: UniversalPatternBundle): string {
+  if (pattern.draftSpec?.options?.atelierKind === 'program') {
+    if (piece.fabricZone === 'Contrast') return pattern.draftSpec.componentDesign?.undersideColor ?? suggestUndersideColor(pattern.primaryColor);
+    if (piece.fabricZone === 'Lining') return '#' + new THREE.Color(pattern.primaryColor).lerp(new THREE.Color('#ddd2c5'), .34).getHexString();
+    if (piece.fabricZone === 'Interfacing') return '#f3f0e9';
+  }
   if (piece.materialGroup==='Organza') return '#'+new THREE.Color(pattern.primaryColor).lerp(new THREE.Color('#fff9ed'),.44).getHexString();
   if (pattern.draftSpec?.componentDesign?.bomber) {
     if (piece.fabricZone==='Contrast') return '#'+new THREE.Color(pattern.primaryColor).lerp(new THREE.Color('#302420'),.34).getHexString();

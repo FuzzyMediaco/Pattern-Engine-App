@@ -37,7 +37,7 @@ export interface DesignConnection {
   legacyCloudflare?: boolean;
 }
 
-async function send(data: DesignRequest, signal: AbortSignal, connection: DesignConnection) {
+async function send(data: Exclude<DesignRequest,{stage:'methods'}>, signal: AbortSignal, connection: DesignConnection) {
   if (!canUseCloud()) throw Error('Online design needs the hosted studio.');
   const headers: Record<string, string> = {'Content-Type': 'application/json'};
   if (data.provider && data.provider !== 'cloudflare' && connection.trialPass) headers.Authorization = 'Bearer ' + connection.trialPass;

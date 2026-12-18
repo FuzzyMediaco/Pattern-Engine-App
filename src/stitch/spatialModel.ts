@@ -73,7 +73,7 @@ export function spatialModel(spec:ConfirmedDraftSpec, study:Study) {
     disc.rotation.x=Math.PI/2;
     return disc;
   }
-  let pose:(p:number,station?:number)=>void=()=>{};
+  let pose:(p:number,station?:number,selected?:number)=>void=()=>{};
   let eye=new T.Vector3(.22,.32,1);
   let top=new T.Vector3(0,0,1);
   if(study.kind==='waist'){
@@ -165,58 +165,60 @@ export function spatialModel(spec:ConfirmedDraftSpec, study:Study) {
   }
   if(study.kind==='bays') {
     const b=carryLayout(spec).bays!, u=stitch.bays!;
-    const [bottle,sleeve,foam,divider]=groups;
+    const group=(name:string)=>groups[study.parts.findIndex(t=>t.name===name)];
+    const bottle=group('Bottle'), sleeve=group('Sleeve'), foam=group('Insulation');
     const {depth:d=0,width:w,height:h}=spec.scaleMm;
     const left=d/2, rear=-b.centerDepth, ox=b.centerX;
-    const height=u.bottleHeightMm, radius=u.bottleDiameterMm/2;
-    const cap=Math.min(26,height*.18,radius*.78);
-    const dryStart=b.wipeX-ox;
-    const floorY=b.foam;
-    const wall=(g:T.Group,r1:number,r2:number,color:string)=>{
-      const ring=new T.Shape();
-      // The cutaway exposes the true inner and outer radii.
-      const near=Math.PI*.24, far=Math.PI*.76;
-      ring.absarc(0,0,r2,far,near+2*Math.PI,false);
-      ring.absarc(0,0,r1,near,far-2*Math.PI,true);
-      ring.closePath();
-      const mesh=put(g,new T.ExtrudeGeometry(ring,{depth:b.sleeveH-b.foam,curveSegments:54,bevelEnabled:false}),color,0,b.sleeveH,0,true);
-      mesh.rotation.x=Math.PI/2;
-    };
-    const bore=b.bore/2, outer=b.outer/2;
-    wall(sleeve,outer,outer+1.1,ink.forest);
-    wall(sleeve,bore-.65,bore,'#9bbcac');
-    if(b.foam)wall(foam,bore,outer,ink.brass);
-    put(sleeve,new T.CylinderGeometry(outer+1,outer+1,1,64),ink.forest,0,0,0);
-    if(b.foam)put(foam,new T.CylinderGeometry(outer,outer,b.foam,64),ink.brass,0,b.foam/2,0);
-    // Both dimensions are the widest envelope. The sculpted shoulder and
-    // cap here denote contents only; no hidden bottle details are inferred.
-    const heightToNeck=height-cap*1.5;
-    const outline=[[0,0],[.88,0],[.95,heightToNeck*.01],[1,heightToNeck*.035],
-      [1,heightToNeck*.925],[.99,heightToNeck*.97],[.95,heightToNeck],[.84,heightToNeck+cap*.24],
-      [.66,heightToNeck+cap*.37],[.62,heightToNeck+cap*.48],[.62,height-cap*.6],[0,height-cap*.6]];
-    put(bottle,new T.LatheGeometry(outline.map(([r,y])=>new T.Vector2(r*radius,y)),60),ink.flax,0,floorY,0);
-    put(bottle,new T.CylinderGeometry(radius*.72,radius*.72,cap,64),ink.charcoal,0,floorY+height-cap/2,0);
-    const ribs=new T.InstancedMesh(new T.BoxGeometry(1.24,cap*.8,1.24),mat('#615567'),44);
-    for(let i=0;i<44;i++){
-      const a=i*Math.PI*2/44;
-      ribs.setMatrixAt(i,new T.Matrix4().makeTranslation(Math.cos(a)*radius*.72,floorY+height-cap/2,Math.sin(a)*radius*.72));
-    }
-    bottle.add(ribs);
-    put(bottle,new T.CylinderGeometry(radius*1.004,radius*1.004,heightToNeck*.23,64),ink.cream,0,floorY+.6*heightToNeck,0);
-    for (const t of [0,.5,1]){
-      const trim=new T.TorusGeometry(outer+1.25,t?.6:1.2,8,60,1.48*Math.PI);
-      const ring=put(sleeve,trim,t?'#9db5ab':'#376157',0,b.sleeveH-Math.min(9*t,b.sleeveH/3),0);
-      ring.rotation.set(Math.PI/2,0,.76*Math.PI);
-    }
-    for(const f of [.28,.68]){
-      const drop=Math.min(.2*b.sleeveH,27),ty=(1-f)*b.sleeveH;
-      panel(sleeve,ink.wine,0,ty-drop/2-2,rear+4,30,drop+14);
-      disk(sleeve,ink.brass,0,ty-drop,rear+5.2,3,1.5);
+    if (b.bottle) {
+      const height=u.bottleHeightMm, radius=u.bottleDiameterMm/2;
+      const cap=Math.min(26,height*.18,radius*.78);
+      const floorY=b.foam;
+      const wall=(g:T.Group,r1:number,r2:number,color:string)=>{
+        const ring=new T.Shape();
+        // The cutaway exposes the true inner and outer radii.
+        const near=Math.PI*.24, far=Math.PI*.76;
+        ring.absarc(0,0,r2,far,near+2*Math.PI,false);
+        ring.absarc(0,0,r1,near,far-2*Math.PI,true);
+        ring.closePath();
+        const mesh=put(g,new T.ExtrudeGeometry(ring,{depth:b.sleeveH-b.foam,curveSegments:54,bevelEnabled:false}),color,0,b.sleeveH,0,true);
+        mesh.rotation.x=Math.PI/2;
+      };
+      const bore=b.bore/2, outer=b.outer/2;
+      wall(sleeve,outer,outer+1.1,ink.forest);
+      wall(sleeve,bore-.65,bore,'#9bbcac');
+      if(b.foam)wall(foam,bore,outer,ink.brass);
+      put(sleeve,new T.CylinderGeometry(outer+1,outer+1,1,64),ink.forest,0,0,0);
+      if(b.foam)put(foam,new T.CylinderGeometry(outer,outer,b.foam,64),ink.brass,0,b.foam/2,0);
+      // Both dimensions are the widest envelope. The sculpted shoulder and
+      // cap here denote contents only; no hidden bottle details are inferred.
+      const heightToNeck=height-cap*1.5;
+      const outline=[[0,0],[.88,0],[.95,heightToNeck*.01],[1,heightToNeck*.035],
+        [1,heightToNeck*.925],[.99,heightToNeck*.97],[.95,heightToNeck],[.84,heightToNeck+cap*.24],
+        [.66,heightToNeck+cap*.37],[.62,heightToNeck+cap*.48],[.62,height-cap*.6],[0,height-cap*.6]];
+      put(bottle,new T.LatheGeometry(outline.map(([r,y])=>new T.Vector2(r*radius,y)),60),ink.flax,0,floorY,0);
+      put(bottle,new T.CylinderGeometry(radius*.72,radius*.72,cap,64),ink.charcoal,0,floorY+height-cap/2,0);
+      const ribs=new T.InstancedMesh(new T.BoxGeometry(1.24,cap*.8,1.24),mat('#615567'),44);
+      for(let i=0;i<44;i++){
+        const a=i*Math.PI*2/44;
+        ribs.setMatrixAt(i,new T.Matrix4().makeTranslation(Math.cos(a)*radius*.72,floorY+height-cap/2,Math.sin(a)*radius*.72));
+      }
+      bottle.add(ribs);
+      put(bottle,new T.CylinderGeometry(radius*1.004,radius*1.004,heightToNeck*.23,64),ink.cream,0,floorY+.6*heightToNeck,0);
+      for (const t of [0,.5,1]){
+        const trim=new T.TorusGeometry(outer+1.25,t?.6:1.2,8,60,1.48*Math.PI);
+        const ring=put(sleeve,trim,t?'#9db5ab':'#376157',0,b.sleeveH-Math.min(9*t,b.sleeveH/3),0);
+        ring.rotation.set(Math.PI/2,0,.76*Math.PI);
+      }
+      for(const f of [.18,.6]){
+        const drop=Math.min(.2*b.sleeveH,27),ty=(1-f)*b.sleeveH;
+        panel(sleeve,ink.wine,0,ty-drop/2-2,rear+4,30,drop+14);
+        disk(sleeve,ink.brass,0,ty-drop,rear+5.2,3,1.5);
+      }
     }
     const partition=new T.Group();
     partition.name='bay-divider';
     if(u.divider){
-      const div=b.foam?divider:foam;
+      const div=group('Divider');
       div.add(partition);
       box(partition,ink.wine,b.dividerX-ox,b.dividerH/2+6,rear+d/2,2.6,b.dividerH,b.dividerD,1);
       for(const z of [rear+5,rear+d-5]){
@@ -225,17 +227,33 @@ export function spatialModel(spec:ConfirmedDraftSpec, study:Study) {
         for(let i=0;i<3;i++)box(div,'#b77e84',b.dividerX-ox+(i+.5)*b.wingW,b.dividerH/2+6,z+(z<0?-1.1:1.1),20,b.dividerH,.55);
       }
     }
-    // Let the loaded sleeve and dry bay share the same stitch frame. A
-    // short crop of the back is enough to show the adjacent wipe opening.
-    const baseW=Math.min(w,b.wipeX+b.wipeW-left+8);
+    // All anchors use the same rear-wall datum, even when a module is absent.
+    const baseW=Math.min(w,Math.max(b.wipes?b.wipeX+b.wipeW-left+8:0,
+      u.divider?b.lane+b.railW+16:0,b.bottle?b.envelope+28:0));
     const baseX=baseW/2+left-ox;
-    const cropH=Math.max(b.sleeveH,h-b.wipeY)+8;
+    const cropH=Math.max(b.sleeveH,b.wipes?h-b.wipeY:0,u.divider?b.dividerH+6:0)+8;
     box(root,'#bfb0a1',baseX,-2.6,rear+d/2,baseW,3,d,1);
     box(root,'#d4c2b0',baseX,cropH/2,rear,baseW,cropH,2,1);
-    const wipeCenter=dryStart+b.wipeW/2;
-    panel(root,'#a5887d',wipeCenter,h-b.wipeY-b.wipeH/2,rear+7,b.wipeW,b.wipeH,[[0,0,b.wipeSlotW,b.wipeSlotH]]);
-    box(root,ink.cream,wipeCenter,h-b.wipeY-b.wipeH/2,rear+4,b.wipeW-4,b.wipeH-4,4,2);
-    pose=(p,station=0)=>{bottle.position.y=p*b.sleeveH;partition.position.x=station*b.wingW};
+    const refill=new T.Group();
+    if(b.wipes) {
+      const pocket=group('Refill'), wipeCenter=b.wipeX-ox+b.wipeW/2,cy=h-b.wipeY-b.wipeH/2;
+      const thickness=b.packD||4, depth=b.wipeGussetD||thickness+1;
+      pocket.add(refill);
+      if (b.wipeGussetD){
+        const strip=group('Gusset'), z=rear+2+depth/2;
+        for(const side of [-1,1])box(strip,'#7a5863',wipeCenter+side*b.wipeW/2,cy,z,1,b.wipeH,depth);
+        box(strip,'#7a5863',wipeCenter,cy-b.wipeH/2,z,b.wipeW,1,depth);
+      }
+      panel(pocket,'#a5887d',wipeCenter,cy,rear+depth+2,b.wipeW,b.wipeH,[[0,0,b.wipeSlotW,b.wipeSlotH]]);
+      box(refill,ink.cream,wipeCenter,cy,rear+depth/2+2,b.packW||b.wipeW-4,b.packH||b.wipeH-4,thickness,2);
+    }
+    pose=(p,station=0,selected=-1)=>{
+      const move=study.lift!(selected).name;
+      if (b.bottle) bottle.position.y=move==='Bottle'?p*b.sleeveH:0;
+      refill.position.y=move==='Refill'?p*b.wipeH:0;
+      partition.position.y=move==='Divider'?p*b.dividerH:0;
+      partition.position.x=station*b.wingW;
+    };
     eye.set(-.44,.69,1);top.set(.001,1,.01);
   }
   if(study.kind==='route'){

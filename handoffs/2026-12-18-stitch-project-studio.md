@@ -1,5 +1,7 @@
 # STITCH project studio · 18 December 2026
 
+> The owner subsequently authorized full member rollout. The release hold and owner-only advice below are historical. See [the engineering library handoff](2026-12-18-stitch-engineering-library.md).
+
 ## Release decision
 
 **Draft PR [#16](https://github.com/FuzzyMediaco/Pattern-Engine-App/pull/16) stays on `codex/stitch-project-studio`.** The new workflow works for the examples below. The broader result falls well short of the requested 54 independently reviewed designs out of 60 with zero known invalid cutting exports. Do not promote a count of software checks to a release score. Production has no changes from this branch.

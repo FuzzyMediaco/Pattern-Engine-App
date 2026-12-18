@@ -19,9 +19,11 @@ import {readFile,writeFile} from 'node:fs/promises';
 import {build} from 'esbuild';
 import {Miniflare,convertV4MiniflareOptions,Log,LogLevel} from 'miniflare';
 
+const workshop=process.argv.includes('--workshop');
 const live=process.argv.includes('--live-providers');
 const replay=process.argv.includes('--replay');
 const holdout=process.argv.includes('--holdout');
+if(workshop&&(holdout||replay||process.argv.includes('--capture')))throw Error('Workshop tests use separate example briefs.');
 if(holdout && replay)throw Error('Replay uses the four anchors only.');
 // Leave room for the 31 earlier checks within the same 120-call window.
 const ceiling=holdout?89:20;
@@ -152,7 +154,7 @@ const signup=async (email,ownerClaim)=>{
   return response.headers.get('set-cookie').split(';')[0];
 };
 const query=(provider,brief,current,history=[])=>({stage:'atelier',provider,photos:[],photoConsent:false,
-  state:{version:1,brief,units:'in',history,observations:[],locks:{},current}});
+  state:{version:1,...(workshop?{engineering:1}:{}),brief,units:'in',history,observations:[],locks:{},current}});
 const request=query('openai','A padded lighthouse');
 try {
   const member=await signup('ordinary@example.invalid');
@@ -165,7 +167,11 @@ try {
   if(holdout){
     await runHoldout(session);
   }else{
-  const tasks=[
+  const tasks=workshop?[
+    ['program','Create a padded oval footrest with two identical curved faces 407 mm wide by 271 mm high joined by an 80 mm deep contrasting perimeter gusset. Leave a turning gap then stuff and close. I want the side piece to follow the entire curved edge if I resize it.','Make that side band 105 mm deep, keep the two flat panels unchanged.'],
+    ['waist','I am a new sewer. Design flowing office maternity trousers with an adjustable hidden waist that can grow without replacing the band. Use sample measurements.','Change it to non-stretch buttoned side tabs, preserving the original leg length and hem width.'],
+    ['wipes','Create a lined commuter tote with a dedicated removable wipes pack pocket. No insulation, bottle compartment or cable. Use a medium sample size.','Add a separate adjustable divider without removing the wipes pocket or adding a bottle sleeve.']
+  ]:[
     ['waist','Make beginner-friendly soft, flowy office maternity pants with a flat front and a hidden adjustable waistband that can expand, not just stretchy fabric. Start with sample measurements.','Switch to nonelastic side tabs. Keep my trouser length and hem.'],
     ['jacket','Draft a tan canvas bomber jacket with a corduroy collar, silk lining, two front patch pockets and an inside zipper pocket. Use an editable sample size.','Make only the inside pocket opening half an inch shorter. Keep the jacket fit and the rest of the design.'],
     ['cable','Design a lined backpack with a protected USB-C cable exit on the right, a removable lead and a separate power bank holder. Use a sample plug and battery.','Move only the cable exit to the left, keeping the same bag body.'],
@@ -218,7 +224,7 @@ try {
         const blockers=exportBlockers(p);
         const job=p.draftSpec.stitch;
         const t=job?.trousers,w=job?.window,r=job?.route,b=job?.bays;
-        const feature=id==='waist'?t&&[t.adjuster,t.position,t.travel,t.hem,t.inseam]:
+        const feature=id==='program'?c.tool.method==='program'&&[c.tool.panels.length,c.tool.joins?.length,c.depth]:id==='wipes'?b&&[b.divider,b.wipeWidthMm]:id==='waist'?t&&[t.adjuster,t.position,t.travel,t.hem,t.inseam]:
           id==='jacket'?w&&[job.collar,job.lining,w.widthMm,w.zipMm,p.pieces.some(x=>x.pieceKey==='bomber-pocket')]:
           id==='cable'?r&&[r.side,r.plugWidthMm,r.plugHeightMm]:b&&[b.insulationMm,b.bottleDiameterMm,b.divider];
         row.feature=feature;

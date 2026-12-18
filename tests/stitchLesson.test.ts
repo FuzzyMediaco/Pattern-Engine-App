@@ -128,7 +128,7 @@ test('a removed dependency stays blocked and the walk follows arc length around 
 test('each carry opening needs its own intact facing, stitched box and inspection', () => {
   const bag = draftLocalPattern(
     localDesign(
-      'A backpack with a removable USB-C cable sleeve and an insulated bottle pocket',
+      'A backpack with a removable USB-C cable sleeve and an insulated bottle pocket and a wipes pocket',
       undefined,
       'mm',
     ),

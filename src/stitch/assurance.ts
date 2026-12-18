@@ -1,10 +1,11 @@
-import type {StitchPlan} from './plan';
+import {hasBottle} from './carryChoice';
+import {flatRefillLimitMm,type StitchPlan} from './plan';
 import type {ConfirmedDraftSpec} from '../types/pattern';
 import {z} from 'zod';
 
 // Project v2 keeps a compact checklist separate from the geometry. Losing a
 // feature in a damaged import must not make that feature's checks disappear.
-export const feature=z.enum(['adjustable','woven-tabs','selectable-elastic','zip-pocket','shaped-collar','lining','removable-lead','insulated-bay','divider']);
+export const feature=z.enum(['adjustable','woven-tabs','selectable-elastic','zip-pocket','shaped-collar','lining','removable-lead','insulated-bay','divider','wipe-pocket','wipe-gusset']);
 export function inventory(p?:StitchPlan){
  const list:z.infer<typeof feature>[]=[];
  if(p?.trousers&&p.trousers.adjuster!=='none')list.push('adjustable',p.trousers.adjuster==='tabs'?'woven-tabs':'selectable-elastic');
@@ -12,8 +13,13 @@ export function inventory(p?:StitchPlan){
  if(p?.collar&&p.collar!=='rib')list.push('shaped-collar');
  if(p?.lining)list.push('lining');
  if(p?.route)list.push('removable-lead');
- if(p?.bays)list.push('insulated-bay');
+ if(hasBottle(p?.bays))list.push('insulated-bay');
  if(p?.bays?.divider)list.push('divider');
+ // Older v2 inventories predate the optional pocket and must reopen unchanged.
+ if(p?.bays?.wipes===true){
+  list.push('wipe-pocket');
+  if((p.bays.wipeDepthMm??0)>flatRefillLimitMm)list.push('wipe-gusset');
+ }
  return list;
 }
 export function verifyInventory(p:StitchPlan|undefined,expected:string[]|undefined){
@@ -31,7 +37,8 @@ export function unsupportedTechnique(spec:ConfirmedDraftSpec,description:string)
  if(/\b(?:stiffened|boned|boning|stiffeners?)\b/i.test(text))pending.push('shaped support and reinforcement');
  if(/\b(?:living hinges?|hinged|articulated|articulating|pivoting|opening shutters?|bellows[- ]shaped)\b/i.test(text))pending.push('a moving joint with checked travel');
  if(/\b(?:magnetic snaps?|magnets?|hook and eye|snap[- ](?:on|off|open))\b/i.test(text))pending.push('the fastener layout and reinforced anchor points');
- if(/\b(?:wearable|sewn|slide|slip|thread|feed|pass|through|protected|reinforced)\b.{0,45}\bslots?\b/i.test(text)&&!spec.stitch?.trousers)pending.push('measured and faced slots');
+ if(/\b(?:wearable|sewn|slide|slip|thread|feed|pass|through|protected|reinforced)\b.{0,45}\bslots?\b/i.test(text)&&!spec.stitch?.trousers&&
+    !(spec.options?.atelierKind==='program'&&spec.componentDesign?.finishes.some(f=>f.treatment==='open'&&f.edge.window?.part==='opening')))pending.push('measured and faced slots');
  if(/\b(?:cords?|wires?|cables?) (?:sleeves?|exits?|ports?|channels?)\b|\b(?:opens?|opening) around .{0,32}(?:wire|cable)\b/i.test(text)&&!spec.stitch?.route)pending.push('a measured cable route and attachment');
  if(/\b(?:eyelets?|grommets?|rod pockets?|rods? in .{0,14}casings?|sewn casings?|tie cords?)\b/i.test(text))pending.push('channel dimensions and reinforced exits');
  if(/\b(?:back drawcord|ankle drawcords?|drawstrings?|drawcords?)\b/i.test(text)&&s?.kind!=='bag'&&!spec.stitch?.trousers&&!!spec.componentDesign?.freeform)pending.push('a casing and working cord path');

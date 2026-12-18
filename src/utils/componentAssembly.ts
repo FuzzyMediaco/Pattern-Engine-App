@@ -1,3 +1,4 @@
+import { programAssembly } from '../engineering/programAssembly';
 import { composedAssembly } from './composedAssembly';
 import {loftSurfaces,supportedLoft} from '../local/developable/loftAssembly';
 import * as THREE from 'three';
@@ -61,6 +62,17 @@ function developedFaces(pattern:UniversalPatternBundle){
 }
 
 export function componentAssembly(pattern: UniversalPatternBundle, piece: PatternPiece, unit: number) {
+  if (pattern.draftSpec?.options?.atelierKind === 'program') {
+    const surface = programAssembly(pattern, piece, unit);
+    if (surface) return surface;
+    const design = pattern.draftSpec.componentDesign;
+    if (design?.panels.length === 1 && design.panels[0].form.kind === 'gore') {
+      // A cap with finished or twisted edges is not a closed radial shell.
+      const ring = design.joins;
+      if (ring.length !== piece.cutQty || ring.some(j => j.orientation !== 'opposite' ||
+          j.mode !== 'match' || j.a.edge === j.b.edge || j.a.window || j.b.window)) return;
+    }
+  }
   const composed=composedAssembly(pattern,piece,unit);
   if(composed)return composed;
   const developed=developedFaces(pattern);

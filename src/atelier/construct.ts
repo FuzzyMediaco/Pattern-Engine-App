@@ -1,3 +1,4 @@
+import {programSpec} from '../engineering/workspace';
 import {isActivity,resolvePlan,trouserSpec,isTailored,novice} from '../stitch/actions';
 import type {StitchPlan} from '../stitch/plan';
 import {buildCloudSpec, normalizeSectionHeights,reconcileAttachmentBanks,reconcileAppendageDirections} from '../ai/compile';
@@ -141,11 +142,25 @@ function compileConcept(original:Concept,input:Inputs) {
   const notes:string[]=[];
   for (const [key,mm] of Object.entries(input.locks)) if (mm!=null) c[key as keyof Locks]=mm;
   const t=c.tool;
+  if(t.method==='program'){
+    if(c.operations?.length)throw Error('Represent all features on the custom panels or use a compatible base for the extra operations.');
+    const spec=programSpec(c,input.units,input.source,input.allowance);
+    if(novice.test(input.request))spec.proficiencyLevel=1;
+    return {spec,concept:c,notes};
+  }
   const was=input.prior?.stitch;
   const host=t.method==='block'&&(t.style==='tailored'||t.style==='paco'&&(was?.trousers||isTailored(input.request)))?'trouser':
     t.method==='fitted'&&t.style==='bomber'?'jacket':t.method==='carry'?'bag':undefined;
   const inherit=host==='trouser'?was?.trousers:host==='bag'?was?.bays||was?.route:was?.window||was?.collar||was?.lining;
   if(c.operations?.length&&!host)throw Error('Choose an operation that belongs on these pieces.');
+  // Some planners copy easePercent into a millimetre operation. A maker's
+  // explicit fit choice always wins. Keep the existing fit or sample when
+  // the guessed allowance is too small for this woven block.
+  const proposedEase=c.operations?.find(a=>a.op==='ease')?.mm;
+  if(host==='trouser'&&proposedEase!=null&&proposedEase<50&&!/\bease\b/i.test(input.request)){
+    c.operations=c.operations?.filter(a=>a.op!=='ease');
+    notes.push('The suggested seat allowance was too small for woven trousers. Kept the existing or sample allowance.');
+  }
   const program=host?resolvePlan(host,input.request,input.units,inherit?was:undefined,c.operations,input.program):undefined;
   // Store the resolved program, never replay a previous turn's commands.
   delete c.operations;

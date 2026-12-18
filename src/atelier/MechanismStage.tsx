@@ -31,6 +31,7 @@ export default function MechanismStage({spec,study,fraction,station,selected,pro
     for(const state of [0,.5,1]){
       model.pose(state,2);bounds.expandByObject(root);
     }
+    if(study.lift) groups.forEach((_,i)=>{model.pose(1,2,i);bounds.expandByObject(root)});
     const size=bounds.getSize(new T.Vector3()), center=bounds.getCenter(new T.Vector3());
     const span=Math.max(1,size.length());
     const camera=new T.OrthographicCamera(-1,1,1,-1,.1,span*9);
@@ -104,7 +105,7 @@ export default function MechanismStage({spec,study,fraction,station,selected,pro
     });
     stage.current={
       pose(p,station,index){
-        model.pose(p,station);
+        model.pose(p,station,index);
         // Keep the current cutaway centered, including tall bottle travel.
         bounds.setFromObject(root);
         const target=bounds.getCenter(new T.Vector3());

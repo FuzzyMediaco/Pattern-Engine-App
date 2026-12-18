@@ -1,4 +1,6 @@
 import './assemblyAtelier.css';
+import {SeamRehearsal} from './SeamRehearsal';
+import {detectSoftwareWebGL,inLayer,rehearsalAvailable,type LayerFilter} from '../utils/seamStudy';
 import {createUnfolder, joinsFor, spreadLayers, inspectJoin, selectionRole} from '../utils/unfoldAssembly';
 import {formatLength} from '../local/intakeDimensions';
 import {PatternMark} from './PatternLoading';
@@ -9,7 +11,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { Box, X, PanelsTopLeft, ChevronDown, ChevronUp, BookOpen, ZoomIn, ZoomOut, Layers, RotateCcw, RotateCw, Scissors, ScanLine, Shirt, Wind } from 'lucide-react';
+import { Blend, Box, X, PanelsTopLeft, ChevronDown, ChevronUp, BookOpen, ZoomIn, ZoomOut, Layers, RotateCcw, RotateCw, Scissors, ScanLine, Shirt, Wind } from 'lucide-react';
 import { IconButton, StudioSheet } from './StudioControls';
 import { safePreviewUrl } from '../local/librarySvg';
 import { buildAssemblyPiece, scaleForPattern, pieceColor, renderAssemblyPreview } from '../utils/assemblyPreview';
@@ -44,17 +46,6 @@ const _vecB = new THREE.Vector3();
 const _vecC = new THREE.Vector3();
 const _box = new THREE.Box3();
 const _sphere = new THREE.Sphere();
-
-function detectSoftwareWebGL(gl: WebGLRenderingContext | WebGL2RenderingContext): boolean {
-  try {
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    if (!ext) return false;
-    const renderer = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '');
-    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(renderer);
-  } catch {
-    return false;
-  }
-}
 
 function createTextileTextures(finish: Piece3DMaterialFinish, maxAnisotropy: number) {
   const height= textileSwatch(finish);
@@ -111,12 +102,23 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [explodeFactor, setExplodeFactor] = useState(0);
   const [joinId,setJoinId]=useState('');
+  const [layer,setLayer]=useState<LayerFilter>('all');
+  const layerRef=useRef<LayerFilter>('all');
+  const fabrics=useMemo(()=>Array.from(new Set(pattern.pieces.map(piece=>piece.fabricZone))),[pattern]);
+  const showLayer=(layer==='pair'&&!selectedPieceKey) || explodeFactor>=.985 ? 'all' : layer;
+  useEffect(()=>{
+    if(!selectedPieceKey&&layer==='pair')setLayer('all');
+    layerRef.current=showLayer;
+    requestRenderRef.current();
+  },[showLayer,layer,selectedPieceKey]);
   const joins = useMemo(()=>atelier?joinsFor(pattern,selectedPieceKey):[],[atelier,pattern,selectedPieceKey]);
-  const join=joins.find(j=>j.id===joinId)??joins[0];
+  const join=joins.find(j=>j.id===joinId)??joins.find(rehearsalAvailable)??joins[0];
   const joinRef=useRef(join);
   function pickCopy(key:string|null,copy=0){
     if(atelier){
-      const seam=joinsFor(pattern,key).find(j=>[j.a,j.b].some(ref=>ref.piece===key&&ref.copy===copy));
+      const available=joinsFor(pattern,key).filter(j=>[j.a,j.b].some(ref=>ref.piece===key&&ref.copy===copy));
+      const seam=available.find(rehearsalAvailable)??available[0];
+      if(key&&layer!=='pair'&&layer!=='all'&&pattern.pieces.find(p=>p.pieceKey===key)?.fabricZone!==layer)setLayer('all');
       setJoinId(seam?.id??'');
     }
     onSelectPiece(key);
@@ -132,6 +134,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
   useEffect(()=>{joinRef.current=join;requestRenderRef.current();},[join]);
   useEffect(()=>{
     setJoinId('');
+    setLayer('all');
     setAutoRotate(false);
     setShowStudy(false);
     setExplain(false);
@@ -174,9 +177,6 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
     return ()=>window.cancelAnimationFrame(frame);
   },[showDrawings,pattern]);
   const studyAvailable=!!supportedLoft(pattern);
-  const assemblyLabel=atelier&&explodeFactor>=.985 ? 'Flat cuts' : atelier&&explodeFactor>=.16 ? 'Exploded assembly' : usesCatalogCutView(pattern) ? 'Individual cuts · assembly unavailable' : garment
-    ? (pose === 'relaxed' ? 'Approximate worn drape' : 'Construction assembly')
-    : 'Approximate assembly';
   const [webglError, setWebglError] = useState<string | null>(null);
   const flatFallback=webglError && atelier && explodeFactor>=.985;
   const [fallbackAngle, setFallbackAngle] = useState(0);
@@ -184,6 +184,12 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
   const sceneId=useMemo(()=>Symbol(),[pattern,pose,atelier,Boolean(webglError)]);
   const [renderedScene,markRendered]=useState<symbol>();
   const sceneReady=renderedScene===sceneId;
+  const [layoutScene,markLayout]=useState<symbol>();
+  const schematic=layoutScene===sceneId || (Boolean(webglError)&&pattern.draftSpec?.options?.atelierKind==='program');
+  const assemblyLabel=atelier&&explodeFactor>=.985 ? 'Flat cuts' : atelier&&explodeFactor>=.16 ? 'Exploded assembly' : usesCatalogCutView(pattern) ? 'Individual cuts · assembly unavailable' : schematic ? 'Schematic piece layout' : garment
+    ? (pose === 'relaxed' ? 'Approximate worn drape' : 'Construction assembly')
+    : 'Approximate assembly';
+
   const staticPreview = useMemo(() => {
     if (webglError) return renderAssemblyPreview(pattern, fallbackAngle, pose);
     return safePreviewUrl(pattern.finishedPreviewImageUrl);
@@ -217,7 +223,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
 
   useEffect(() => {
     onSelectRef.current = pickCopy;
-  }, [onSelectPiece,pattern,atelier]);
+  }, [onSelectPiece,pattern,atelier,layer]);
 
   useEffect(() => {
     selectedKeyRef.current = selectedPieceKey;
@@ -346,6 +352,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
 
       const modelGroup = new THREE.Group();
       const pieceInstances: PieceInstanceEntry[] = [];
+      const sourceByKey=new Map(pattern.pieces.map(piece=>[piece.pieceKey,piece]));
       const interactiveMeshes: THREE.Mesh[] = [];
       const disposableGeos: THREE.BufferGeometry[] = [discGeo, ringGeo, shadowPlane.geometry, ground.geometry];
       const disposableMats: THREE.Material[] = [discMat, ringMat, shadowPlane.material as THREE.Material, ground.material];
@@ -354,8 +361,10 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
       const maxAniso = renderer.capabilities.getMaxAnisotropy();
       const swatches=new Map<Piece3DMaterialFinish,ReturnType<typeof createTextileTextures>>();
 
+      let hasLayoutPose=false;
       pattern.pieces.forEach((piece) => {
-        const { geometry, seamLineGeometry, instances, scale } = buildAssemblyPiece(pattern, piece, globalScaleFactor, pose);
+        const { geometry, seamLineGeometry, instances, scale, schematic } = buildAssemblyPiece(pattern, piece, globalScaleFactor, pose);
+        if(schematic)hasLayoutPose=true;
         disposableGeos.push(geometry, seamLineGeometry);
 
         const finish=pieceFinish(pattern,piece);
@@ -638,15 +647,21 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
           updateFrame(expVal,partial.fan,partial.unfold);
           if(expVal>.33)modelGroup.rotation.y=0;
         }
-        if((activeKey ?? '')!==lastShadowPose || expVal!==lastShadowExplode) {
+        const drawingState=[activeKey,join?.id,layerRef.current].join(':');
+        if(drawingState!==lastShadowPose || expVal!==lastShadowExplode) {
           renderer.shadowMap.needsUpdate=true;
-          lastShadowPose=activeKey ?? '';
+          lastShadowPose=drawingState;
           lastShadowExplode=expVal;
         }
 
         const updatedMats = new Set<THREE.Material>();
 
         for (const inst of pieceInstances) {
+          if(atelier) {
+            const visible=!partial?.flat && inLayer(sourceByKey.get(inst.pieceKey)!,inst.mesh.userData.copy,layerRef.current,activeKey,join);
+            inst.mesh.visible=visible;
+            if(!visible)continue;
+          }
           const role=selectionRole(inst.pieceKey,inst.mesh.userData.copy,activeKey,join);
           const isSelected=role==='primary',isMate=role==='mate';
           const isDimmed = activeKey !== null && !isSelected && !isMate;
@@ -700,7 +715,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         lastHoverCheckTs = now;
         updatePointerNdc(e);
         raycaster.setFromCamera(ndc, camera);
-        const hits = raycaster.intersectObjects(unfold&&explodeRef.current>=.985?unfold.pickables:interactiveMeshes,false);
+        const hits = raycaster.intersectObjects(unfold&&explodeRef.current>=.985?unfold.pickables:interactiveMeshes.filter(mesh=>mesh.visible),false);
         if (hits.length > 0) {
           renderer.domElement.style.cursor = 'pointer';
           setHoveredPieceName(String(hits[0].object.userData.pieceName || ''));
@@ -723,7 +738,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         if (dist > 6) return;
         updatePointerNdc(e);
         raycaster.setFromCamera(ndc, camera);
-        const hits = raycaster.intersectObjects(unfold&&explodeRef.current>=.985?unfold.pickables:interactiveMeshes,false);
+        const hits = raycaster.intersectObjects(unfold&&explodeRef.current>=.985?unfold.pickables:interactiveMeshes.filter(mesh=>mesh.visible),false);
         if (hits.length > 0) {
           const hitKey = String(hits[0].object.userData.pieceKey || '');
           if (hitKey) {
@@ -854,7 +869,10 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
             // The first draw's GPU fence must signal before scheduling the
             // paint. Do not mark a newly mounted, still empty canvas ready.
             paintFrame=requestAnimationFrame(()=>{
-              if(!disposed)markRendered(sceneId);
+              if(!disposed){
+                if(hasLayoutPose)markLayout(sceneId);
+                markRendered(sceneId);
+              }
             });
             firstFrame = false;
           }
@@ -954,6 +972,9 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         {!atelier && !selectedPieceKey && hoveredPieceName && <strong>{hoveredPieceName}</strong>}
       </div>
       <div className="assembly-scene">
+        {atelier&&showLayer!=='all'&&!webglError&&<button type="button" className="fabric-filter-clear" aria-label="Show all layers" onClick={()=>setLayer('all')}>
+          {showLayer==='pair' ? (join?'Seam pair':'Selected piece') : showLayer} <X size={14} aria-hidden/>
+        </button>}
         {atelier&&hoveredPieceName&&!selectedPieceKey&&<span className="assembly-hit">{hoveredPieceName}</span>}
         {flatFallback ? <FlatAssembly pattern={pattern} selected={selectedPieceKey} join={join} onPick={pickCopy}/> : staticPreview && <img src={staticPreview} className="assembly-placeholder" alt={webglError ? `Assembly of ${pattern.title}` : ''} />}
         {!webglError && !sceneReady && !staticPreview && <span className="assembly-building" role="status" aria-label="Preparing assembly"><PatternMark animated/></span>}
@@ -974,10 +995,23 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
               cancelAnimationFrame(playFrame.current);setAutoRotate(false);setExplodeFactor(1-Number(e.target.value)/1000);
             }}/>
         </div>
-        <button type="button" aria-pressed={explodeFactor===0} onClick={()=>moveTo(0)}><Box aria-hidden/>Sewn</button>
+        <button type="button" aria-pressed={explodeFactor===0} onClick={()=>moveTo(0)}><Box aria-hidden/>{schematic?'Pieces':'Sewn'}</button>
       </div>}
       <div className="assembly-dock" aria-label="Assembly tools" role="group">
         {atelier&&!webglError&&<IconButton label="Show exploded assembly" tip="above" aria-pressed={Math.abs(explodeFactor-.34)<.01} onClick={()=>moveTo(.34)}><Layers aria-hidden/></IconButton>}
+        {atelier&&!webglError&&explodeFactor<.985&&(fabrics.length>1||selectedPieceKey)&&
+          <label className="studio-icon fabric-filter" data-active={layer!=='all'} title="Isolate fabric layers">
+            <Blend aria-hidden/>
+            <select aria-label="Isolate fabric layers" value={showLayer} onChange={event=>{
+              const value=event.target.value as LayerFilter;
+              if(value!=='pair'&&value!=='all')onSelectPiece(null);
+              setHoveredPieceName(null);setLayer(value);
+            }}>
+              <option value="all">All layers</option>
+              {selectedPieceKey&&<option value="pair">{join?'Only this seam pair':'Only the selected piece'}</option>}
+              {fabrics.map(zone=><option key={zone} value={zone}>{zone} only</option>)}
+            </select>
+          </label>}
         {(!atelier || explodeFactor<.985) && posePicker}
         {pattern.draftSpec?.componentDesign?.bomber && <IconButton label="Front and back drawings" tip="above"
           aria-haspopup="dialog" onClick={()=>setShowDrawings(true)}><ScanLine aria-hidden /></IconButton>}
@@ -1006,6 +1040,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
             </>}
             <IconButton label="Reset 3D camera & selection" tip="above" onClick={() => {
               onSelectPiece(null);
+              setLayer('all');
               setAutoRotate(false);
               cancelAnimationFrame(playFrame.current);
               setExplodeFactor(0);
@@ -1019,6 +1054,7 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
         </>}
       </div>
       {explain&&join&&guide&&<StudioSheet title={guide.step?.title??join.step} onClose={()=>setExplain(false)} className="assembly-seam-sheet">
+        {!webglError&&<SeamRehearsal key={join.id} pattern={pattern} join={join} selected={selectedPieceKey}/>}
         <SeamDiagram guide={guide} selected={selectedPieceKey}/>
         <div className="assembly-edge-list">
           {guide.edges.map(({piece,copy,length},i)=><p key={i} data-active={selectionRole(piece.pieceKey,copy,selectedPieceKey,join)==='primary'}>

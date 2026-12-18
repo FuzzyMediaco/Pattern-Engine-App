@@ -259,26 +259,64 @@ export function carryAssembly(pattern: UniversalPatternBundle, piece: PatternPie
         6,
         4,
       );
-    if (k === 'bay-wipes')
-      return panel(
-        (u, v) => {
-          const p = surface(b.wipeX + pw * u, b.wipeY + ph * v, 4);
-          return pos(p.x, p.y, -p.z);
-        },
-        [lift(0, 0, -0.16)],
-        16,
+    if (b.wipes && k.startsWith('bay-wipe')) {
+      const project = (x: number, y: number, depth: number) => {
+        const p = surface(b.wipeX + x, b.wipeY + y, 3);
+        return pos(p.x, p.y, -p.z + depth);
+      };
+      if (k === 'bay-wipe-gusset') {
+        // The ends and both corner marks are explicit mesh rows. The two
+        // long edges land on the rear lining and on the pocket perimeter.
+        return panel(
+          (u, v) => {
+            const side = 3 * v,
+              depth = u * pw;
+            if (side <= 1) return project(b.wipeW, b.wipeH * side, depth);
+            if (side <= 2) return project(b.wipeW * (2 - side), b.wipeH, depth);
+            return project(0, b.wipeH * (3 - side), depth);
+          },
+          [lift(0, 0, -0.2)],
+          6,
+          36,
+        );
+      }
+      // Both layers turn through the same centered slot. Place exact nodes
+      // along the slot edges and omit its centre from the mesh, so inspecting
+      // the opening never reveals a second solid rectangle behind it.
+      const face = k === 'bay-wipes';
+      const zone = (t: number, span: number, opening: number) => {
+        const step = t * 3,
+          margin = (span - opening) / 2;
+        return step <= 1
+          ? margin * step
+          : step <= 2
+            ? margin + (step - 1) * opening
+            : span - margin * (3 - step);
+      };
+      const layer = panel(
+        (u, v) =>
+          project(
+            (b.wipeW - pw) / 2 + zone(u, pw, b.wipeSlotW),
+            (b.wipeH - ph) / 2 + zone(v, ph, b.wipeSlotH),
+            b.wipeGussetD + (face ? 1 : 0),
+          ),
+        [lift(0, 0, face ? -0.16 : -0.24)],
+        12,
         12,
       );
-    if (k === 'bay-wipe-facing')
-      return panel(
-        (u, v) => {
-          const p = surface(b.wipeX + (b.wipeW - pw) / 2 + pw * u, b.wipeY + (b.wipeH - ph) / 2 + ph * v, 3);
-          return pos(p.x, p.y, -p.z);
-        },
-        [lift(0, 0, -0.2)],
-        10,
-        10,
-      );
+      const triangles = layer.geometry.getIndex()!;
+      const used: number[] = [];
+      for (let i = 0; i < triangles.count; i += 6) {
+        const cell = i / 6,
+          col = cell % 12,
+          row = Math.floor(cell / 12);
+        if (row < 4 || row >= 8 || col < 4 || col >= 8)
+          for (let j = 0; j < 6; j++) used.push(triangles.getX(i + j));
+      }
+      layer.geometry.setIndex(used);
+      layer.geometry.computeVertexNormals();
+      return layer;
+    }
     if (k === 'bay-divider')
       return panel(
         (u, v) => pos(dx, h - dh - 6 + v * ph, pw * (0.5 - u)),

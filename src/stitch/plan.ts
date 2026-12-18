@@ -13,7 +13,11 @@ export const trouserSchema=z.object({
 export const windowSchema=z.object({widthMm:range(80,220),heightMm:range(7,16),zipMm:range(80,340)}).strict();
 export const routeSchema=z.object({plugWidthMm:range(5,55),plugHeightMm:range(3,45),bendMm:range(8,120),
   batteryWidthMm:range(30,240),batteryHeightMm:range(40,360),batteryDepthMm:range(4,100),side:z.enum(['left','right'])}).strict();
-export const baysSchema=z.object({dividerOffsetMm:range(0,150).optional(),bottleDiameterMm:range(30,185),bottleHeightMm:range(60,420),insulationMm:range(0,20),divider:z.boolean(),gripMm:range(4,60)}).strict();
+export const flatRefillLimitMm = 28;
+export const baysSchema=z.object({
+  bottle:z.boolean().optional(),wipes:z.boolean().optional(),
+  wipeWidthMm:range(80,320).optional(),wipeHeightMm:range(48,240).optional(),wipeDepthMm:z.number().min(1).max(80,'This refill pocket fits sealed packs up to 80 mm thick. Try a thinner pack or a separate box insert.').optional(),
+  dividerOffsetMm:range(0,150).optional(),bottleDiameterMm:range(30,185),bottleHeightMm:range(60,420),insulationMm:range(0,20),divider:z.boolean(),gripMm:range(4,60)}).strict();
 export const stitchSchema=z.object({
   version:z.literal(1),trousers:trouserSchema.nullable(),window:windowSchema.nullable(),route:routeSchema.nullable(),
   bays:baysSchema.nullable(),collar:z.enum(['rib','woven','corduroy']).nullable(),lining:z.enum(['silk','cotton','synthetic']).nullable()

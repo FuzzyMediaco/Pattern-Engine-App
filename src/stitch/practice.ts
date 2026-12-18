@@ -271,7 +271,8 @@ function exercises(pattern:Pattern) {
   if(spec && (plan?.route || plan?.bays)){
     const {route,bays}=carryLayout(spec);
     if(route)cards.push(passThrough(route));
-    if(bays)cards.push(binding(bays,pattern.seamAllowanceMm),wipeWindow(bays));
+    if(bays?.bottle)cards.push(binding(bays,pattern.seamAllowanceMm));
+    if(bays?.wipes)cards.push(wipeWindow(bays));
   }
   if(!cards.length)cards.push(seamSample(pattern)??machineSample(pattern));
   return cards;

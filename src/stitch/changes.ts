@@ -12,6 +12,11 @@ const mm=(n:number)=>Math.round(n*1000)/1000;
 export function cleanLength(input:string){
  return normalizeFractions(input.replace(/\b(?:one[- ]?)?half[- ](?:an? )?inch/gi,'0.5 inch').replace(/\b(?:an?|one) inch/gi,'1 inch'));
 }
+export function editAmount(text:string,units:UnitSystem){
+ const s=cleanLength(text);
+ const a=new RegExp(String.raw`(?:by\s+)?(${lengthQuantity})\s*(mm|cm|inches|inch|in\b|["″])`,'i').exec(s);
+ return a?lengthMm(a[1],a[2],units):undefined;
+}
 export function change(text:string, names:string, previous:number, units:UnitSystem){
  const k='(?:'+names+')';
  const source=cleanLength(text);

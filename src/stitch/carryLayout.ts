@@ -1,6 +1,7 @@
 import type { ConfirmedDraftSpec } from '../types/pattern';
 import { mm, round, selected } from '../local/blocks';
-import { baysSchema, routeSchema } from './plan';
+import { baysSchema, flatRefillLimitMm, routeSchema } from './plan';
+import { hasBottle, hasWipes, legacyInserts, wipeSample } from './carryChoice';
 
 function clearance(name: string, have: number, need: number) {
   if (!Number.isFinite(have) || !Number.isFinite(need)) throw Error('Check the bag and insert measurements.');
@@ -24,55 +25,101 @@ function bottleBay(spec: ConfirmedDraftSpec) {
   const b = baysSchema.parse(spec.stitch.bays);
   const { width: w, height: h, depth: d = 0 } = spec.scaleMm,
     left = d / 2;
-  const bore = b.bottleDiameterMm + 2 * b.gripMm,
-    foam = b.insulationMm;
+  const bottle = hasBottle(b),
+    wipes = hasWipes(b),
+    legacy = legacyInserts(b);
+  if (!bottle && !b.divider && !wipes) throw Error('Choose at least one insert or remove the empty organizer.');
+  const bore = bottle ? b.bottleDiameterMm + 2 * b.gripMm : 0,
+    foam = bottle ? b.insulationMm : 0;
   const outer = bore + 2 * foam,
     middle = bore + foam;
-  // 4 mm per side for turn of cloth / seam bulk, plus handling room.
-  // Only the partition rails move. Sleeve anchors and loaded bottle
-  // clearance keep their own datum even in a widened compartment.
-  const envelope = outer + 8,
-    bottleLane = envelope + 12,
+  // Allow 4 mm on either side for seam bulk. Only the rail moves when
+  // the maker widens the lane. Never steal space from the actual sleeve.
+  const envelope = bottle ? outer + 8 : 0,
+    bottleLane = bottle ? envelope + 12 : 0,
     dividerOffsetMm = b.divider ? (b.dividerOffsetMm ?? 0) : 0,
-    lane = bottleLane + dividerOffsetMm;
-  clearance('Open rim around the bottle and hand', w + d - 32, (Math.PI * envelope) / 2);
-  clearance('Loaded bottle bay depth', d, bottleLane);
-  clearance('Headroom to close the bag above the cap', h, b.bottleHeightMm + foam + Math.max(26, d / 4));
-  const sleeveH = round(Math.min(0.83 * b.bottleHeightMm, b.bottleHeightMm - 16));
-  clearance('Bottle wall above the insulated base', sleeveH - foam, 32);
-  const centerX = left + bottleLane / 2;
-  // Anchor next to the back lining. Five millimetres of clearance for the
-  // folded webbing; the sleeve can be lifted away from the rear wall.
-  const centerDepth = outer / 2 + 6;
-  const railW = 66,
-    dividerX = left + lane;
-  const wingW = 22,
+    railW = 66,
+    wingW = 22,
     dividerD = d - 12;
-  const dividerH = Math.floor(Math.min(h - 70, Math.max(72, sleeveH - 8)));
-  const reserve = b.divider ? railW + 10 : 8;
+  const sleeveH = bottle ? round(Math.min(0.83 * b.bottleHeightMm, b.bottleHeightMm - 16)) : 0;
+  if (bottle) {
+    clearance('Open rim around the bottle and hand', w + d - 32, (Math.PI * envelope) / 2);
+    clearance('Loaded bottle bay depth', d, bottleLane);
+    clearance('Headroom to close the bag above the cap', h, b.bottleHeightMm + foam + Math.max(26, d / 4));
+    clearance('Bottle wall above the insulated base', sleeveH - foam, 32);
+  }
+  const centerX = left + bottleLane / 2,
+    centerDepth = bottle ? outer / 2 + 6 : d / 2;
+  const dividerH = Math.floor(Math.min(h - 70, Math.max(72, bottle ? sleeveH - 8 : h * 0.6)));
+  if (b.divider) {
+    clearance('Divider height below the closure', dividerH, 55);
+    clearance('Divider seam for a 40 mm turning gap', dividerD * 0.56, 40);
+  }
+  // In a flat patch pocket the face must travel around both sides of a
+  // rigid refill and under its base. Retain the old flat envelope on
+  // saved projects which predate separate refill measurements.
+  const packW = wipes && !legacy ? (b.wipeWidthMm ?? wipeSample.wipeWidthMm) : 0,
+    packH = wipes && !legacy ? (b.wipeHeightMm ?? wipeSample.wipeHeightMm) : 0,
+    packD = wipes && !legacy ? (b.wipeDepthMm ?? wipeSample.wipeDepthMm) : 0;
+  // A bulky refill is held by a separate U gusset, rather than relying
+  // on a flat patch to stretch around the pack. Include loading ease.
+  const wipeGussetD = packD > flatRefillLimitMm ? packD + 8 : 0;
+  const mouth = wipes ? (legacy ? 120 : Math.max(120, packW + (wipeGussetD ? 12 : 2 * packD + 8))) : 0;
+  const reserve = b.divider ? railW + 10 : bottle ? 8 : 0;
+  // Independent rails prefer one third across the base. A full box can
+  // move the free datum left, never the bottle station or a user's offset.
+  const freeRail = Math.floor((w - railW) / 3);
+  const datum = wipeGussetD ? Math.min(freeRail, Math.floor(w - reserve - 12 - mouth)) : freeRail;
+  const baseLane = bottle ? bottleLane : b.divider ? Math.max(28, datum) : 0;
+  const lane = baseLane + dividerOffsetMm,
+    dividerX = left + lane;
   const dryW = w - lane - reserve - 12;
-  const needed = lane + reserve + 12 + 120;
+  const needed = lane + reserve + 12 + Math.max(mouth, b.divider ? 28 : 0);
   if (dividerOffsetMm > 0 && needed - w > 0.01 && needed - dividerOffsetMm <= w)
     throw Error(
       'Allow ' +
         mm(needed) +
         ' bag width for this divider position or shift the rails by at most ' +
         mm(Math.floor(w - (needed - dividerOffsetMm))) +
-        ' to keep the wipe refill opening clear.',
+        (wipes ? ' to keep the wipe refill opening clear.' : ' to keep the dry bay open.'),
     );
-  clearance('Bag width for the sleeve and separate wipe pocket', w, needed);
+  clearance(
+    wipes ? 'Bag width for the wipe refill and attachments' : 'Bag width for inserts and grip room',
+    w,
+    needed,
+  );
   const dryRight = left + w - 12;
-  const wipeW = Math.min(180, dryW),
+  const wipeW = wipes ? (legacy ? Math.min(180, dryW) : mouth) : 0,
     wipeX = dryRight - wipeW,
-    wipeH = Math.min(120, Math.floor((h - 56) * 0.66));
-  clearance('Wipe pack height', wipeH, 55);
+    wipeH = wipes
+      ? legacy
+        ? Math.min(120, Math.floor((h - 56) * 0.66))
+        : packH + (wipeGussetD ? 10 : packD + 8)
+      : 0;
+  if (wipes) {
+    clearance('Wipe pack height', wipeH, 55);
+    if (!legacy) {
+      clearance(
+        'Clearance to slide the refill below the bag closure',
+        h,
+        wipeH + 18 + Math.max(36, (wipeGussetD || packD) + 15),
+      );
+      clearance('Wipe refill thickness and finger access', d, (wipeGussetD || packD) + 24);
+    }
+  }
   const wipeY = h - wipeH - 18;
-  const wipeSlotW = Math.min(108, wipeW - 40),
-    wipeSlotH = Math.min(36, wipeH - 30);
+  const wipeSlotW = wipes ? Math.min(108, wipeW - 40, packW ? packW - 16 : Infinity) : 0,
+    wipeSlotH = wipes ? Math.min(36, wipeH - 30, packH ? packH - 12 : Infinity) : 0;
   const rimWidth = 24 + foam;
   // The walls have different neutral radii. Keep both actual stitch
   // circumferences; a stretch edge bridges them at the mouth.
   return {
+    bottle,
+    wipes,
+    legacy,
+    packW,
+    packH,
+    packD,
     bore,
     outer,
     middle,
@@ -94,6 +141,7 @@ function bottleBay(spec: ConfirmedDraftSpec) {
     wipeY,
     wipeW,
     wipeH,
+    wipeGussetD,
     wipeSlotW,
     wipeSlotH,
     rimWidth,
@@ -112,7 +160,10 @@ function leadRoute(spec: ConfirmedDraftSpec, bay: ReturnType<typeof bottleBay>) 
   const bankW = r.batteryWidthMm + 12,
     bankD = r.batteryDepthMm + 8,
     bankH = r.batteryHeightMm - 8;
-  const low = bay ? bay.dividerX + (spec.stitch?.bays?.divider ? bay.railW + 10 : 8) : d / 2 + 12;
+  const low =
+    bay && (bay.bottle || spec.stitch?.bays?.divider)
+      ? bay.dividerX + (spec.stitch?.bays?.divider ? bay.railW + 10 : 8)
+      : d / 2 + 12;
   const high = d / 2 + w - 12,
     support = Math.max(bankW, patchW, channelW);
   clearance('Width for battery cradle and its opening', high - low, support);
@@ -145,7 +196,9 @@ function leadRoute(spec: ConfirmedDraftSpec, bay: ReturnType<typeof bottleBay>) 
     clearance('Space above the front patch pocket', 0.56 * (h + d / 2 - 0.36 * h), y + patchH / 2 + 10);
   if (selected(spec, 'badge', 'patch', 'applique', 'appliqué'))
     throw Error('Move the front appliqué clear of the cord route before drafting both on this panel.');
-  clearance('Loaded depth for the cradle and service bend', d, bankD + 2 * r.bendMm + (bay ? 38 : 10));
+  const overlapsRefill = !!bay?.wipes && axis + support / 2 > bay.wipeX && axis - support / 2 < bay.dryRight;
+  const serviceRoom = bay?.legacy ? 38 : overlapsRefill ? (bay!.wipeGussetD || bay!.packD) + 18 : 10;
+  clearance('Loaded depth for the cradle and service bend', d, bankD + 2 * r.bendMm + serviceRoom);
   const bankY = h - bankH - 18;
   const channelTop = y + Math.max(patchH / 2 + 6, r.bendMm + 6),
     channelBottom = bankY - 36;
@@ -208,10 +261,7 @@ export function carryClips(x: number, y: number, w: number, h: number) {
   const paths = w === h ? [] : [ends];
   for (const u of [-1, 1])
     for (const v of [-1, 1]) {
-      paths.push([
-        ends[(w >= h ? u : v) > 0 ? 1 : 0],
-        { x: x + u * (w / 2 - 0.7), y: y + v * (h / 2 - 0.7) },
-      ]);
+      paths.push([ends[(w >= h ? u : v) > 0 ? 1 : 0], { x: x + u * (w / 2 - 0.7), y: y + v * (h / 2 - 0.7) }]);
     }
   return paths;
 }

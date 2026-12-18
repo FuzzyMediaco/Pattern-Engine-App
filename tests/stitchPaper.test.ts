@@ -85,7 +85,7 @@ test('portable issue labels survive the schema and every mechanism makes a calib
   for(const [brief,expect] of [
     ['Maternity trousers with an adjustable waist', ['Thread the adjustable band']],
     ['Flowy pants with adjustable side tabs and no elastic', ['Fit a button through the tab']],
-    ['A wired backpack with an insulated bottle pocket and a cable channel', ['Pass the plug through','Bind a loaded rim','Turn the wipe opening']],
+    ['A wired backpack with an insulated bottle pocket, a wipes pocket and a cable channel', ['Pass the plug through','Bind a loaded rim','Turn the wipe opening']],
     ['Orange octopus plush', ['Match two stitch lines']],
   ] as const){
     const p=make(brief);

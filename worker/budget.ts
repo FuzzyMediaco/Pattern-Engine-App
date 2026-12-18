@@ -1,3 +1,5 @@
+import { SolutionLibrary, type MethodHint } from './solutionLibrary';
+import type { Concept } from '../src/atelier/contract';
 import type {TrialTransfer} from './trialTransfer';
 import { DurableObject } from 'cloudflare:workers';
 import {trialLimitMicroUsd} from './externalTrial';
@@ -14,6 +16,8 @@ const hourlyCalls = 24;
 export class InferenceBudget extends DurableObject {
   private get sql() { return this.ctx.storage.sql; }
 
+  private readonly methods: SolutionLibrary;
+
   constructor(ctx: DurableObjectState, env: Cloudflare.Env) {
     super(ctx, env);
     this.sql.exec('CREATE TABLE IF NOT EXISTS quotas (id TEXT PRIMARY KEY, used INTEGER NOT NULL, expires INTEGER NOT NULL)');
@@ -27,6 +31,19 @@ export class InferenceBudget extends DurableObject {
     )`);
     this.sql.exec('CREATE INDEX IF NOT EXISTS external_trial_opened ON external_trial_calls(opened)');
     initializeAccounts(this.sql);
+    this.methods = new SolutionLibrary(ctx.storage);
+  }
+
+  findMethods(brief: string, method?: string): MethodHint[] {
+    return this.methods.find(brief, method);
+  }
+
+  issueMethod(owner: string, brief: string, concept: Concept, links:string[]=[], repair?:string) {
+    return this.methods.issue(owner, brief, concept,links,repair);
+  }
+
+  confirmMethod(owner: string, ticket: string, current: Concept, consistent: boolean) {
+    return this.methods.confirm(owner, ticket, current, consistent);
   }
 
   /** One lifetime budget shared by both external providers. All Worker routes

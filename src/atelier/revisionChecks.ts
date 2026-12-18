@@ -1,3 +1,4 @@
+import {measurement} from '../stitch/changes';
 import {readLocks,startsNewDesign} from '../ai/client';
 import {sameDraftGeometry} from '../ai/draftComparison';
 import {physical} from '../stitch/progress';
@@ -38,7 +39,7 @@ export function assertRevision(prior:Pattern|undefined,next:Pattern,request:stri
     throw Error('Keep the separately cut overskirt attached at the waist.');
   const same=sameDraftGeometry(prior,next);
   if(same&&!force&&!another.test(request)&&!wantsChange.test(request)&&fitChanged(prior,next))return;
-  const sameMaterials=prior.draftSpec?.stitch?.lining===next.draftSpec?.stitch?.lining && prior.draftSpec?.stitch?.collar===next.draftSpec?.stitch?.collar && prior.primaryColor===next.primaryColor && prior.draftSpec?.fabricType===next.draftSpec?.fabricType;
+  const sameMaterials=prior.draftSpec?.componentDesign?.undersideColor===next.draftSpec?.componentDesign?.undersideColor && prior.draftSpec?.stitch?.lining===next.draftSpec?.stitch?.lining && prior.draftSpec?.stitch?.collar===next.draftSpec?.stitch?.collar && prior.primaryColor===next.primaryColor && prior.draftSpec?.fabricType===next.draftSpec?.fabricType;
   if(same && (force||another.test(request)||wantsChange.test(request)||sameMaterials))
     throw Error('The proposed design repeats the same cuts. Change the silhouette and its seam relationships while keeping the locked measurements.');
   if(!force&&!another.test(request))return;
@@ -57,8 +58,19 @@ export function orderState(order:Order) {
   const garment=isTailored(text)||prior?.draftSpec?.stitch?.trousers;
   const bag=carrier(text)||prior?.draftSpec?.stitch?.bays||prior?.draftSpec?.stitch?.route;
   const latest=garment?{}:readLocks(bag?carriedSize(text):text);
-  const locks:Locks={...(memory?.locks??prior?.draftSpec?.cloudDesign?.locks),...latest};
   const current=memory?.current??conceptOf(prior?.draftSpec);
+  const bandDepth=current?.tool.method==='program'&&current.tool.panels.some(p=>
+    p.form==='band'&&p.size?.[0]==='depth');
+  if(bandDepth && !/\b(?:maybe|about|roughly|approximately|if|between)\b/i.test(text)){
+    const band='(?:gusset|side[ -]?wall|side band)';
+    const name='(?:depth|thickness) of (?:the |my )?'+band+'|'+band+'(?: depth| thickness)?';
+    const depth=measurement(text,name,current!.depth,units);
+    if(depth!==undefined){
+      if(depth<20||depth>1800||!Number.isFinite(depth))throw Error('Set the gusset depth between 20 and 1,800 mm.');
+      latest.depth=depth;
+    }
+  }
+  const locks:Locks={...(memory?.locks??prior?.draftSpec?.cloudDesign?.locks),...latest};
   const history=(prior===order.prior?turns:[]).slice(-8).map(t=>(t.by+' '+t.text).slice(0,600));
   const fit=prior?.draftSpec?.cloudDesign?.garmentMeasurements;
   const state:DesignState={version:1,program:prior?.draftSpec?.stitch,brief:text||'Design an original sewable version of the foreground subject.',units,history,current,
