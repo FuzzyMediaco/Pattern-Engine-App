@@ -188,6 +188,93 @@ function centeredWindow(piece:PatternPiece) {
     font:Math.min(3.8,a.y/3.5),bottom:b.y,w:b.x-a.x,h:b.y-a.y};
 }
 
+// A narrow mirrored pair can have the same guide on both copies. Preserve
+// every physical mark and title, but share the legend only after checking
+// that the two registered sets, including their multiplicities, coincide.
+function stripLegend(piece: PatternPiece) {
+  const { widthMm: w, heightMm: h, constructionMarks: marks } = piece;
+  if (
+    !piece.mirror ||
+    piece.cutQty !== 2 ||
+    piece.cutOnFold ||
+    piece.darts.length ||
+    piece.notches.length ||
+    !marks?.length ||
+    h < 26 ||
+    h > 36 ||
+    w < 30 ||
+    w > 350 ||
+    piece.geometry?.edges.length !== 4 ||
+    !piece.geometry.edges.every((e) => e.kind === 'line') ||
+    piece.grainlineStart.y !== h / 2 ||
+    piece.grainlineEnd.y !== h / 2 ||
+    !piece.verticesMm.every((v) => (v.x === 0 || v.x === w) && (v.y === 0 || v.y === h))
+  )
+    return;
+  const key = (m: ConstructionMark) => m.label.replace(/^(?:Right|Left) /, '');
+  const signature = (copy: number) =>
+    marks
+      .filter((m) => m.copy === copy)
+      .map((m) => JSON.stringify([m.kind, key(m), m.points]))
+      .sort();
+  if (
+    marks.some((m) => m.copy !== 0 && m.copy !== 1) ||
+    JSON.stringify(signature(0)) !== JSON.stringify(signature(1))
+  )
+    return;
+  const holes: { label: string; x: number }[] = [];
+  const guides = new Set<string>();
+  let topTick = false;
+  for (const m of marks.filter((m) => m.copy === 0)) {
+    const [a, b] = m.points;
+    if (m.points.length !== 2) return;
+    if (
+      /^Hole \d+$/.test(m.label) &&
+      m.kind === 'placement' &&
+      a.x === b.x &&
+      a.x >= 72 &&
+      a.x <= w - 9 &&
+      a.y >= 5 &&
+      b.y <= h - 5 &&
+      holes.every((t) => Math.abs(t.x - a.x) >= 17)
+    ) {
+      holes.push({ label: m.label, x: a.x });
+    } else if (m.kind === 'placement' && a.y === h / 2 && b.y === a.y && a.x === 0 && b.x === w) {
+      guides.add(key(m));
+    } else if (m.kind === 'notch' && a.x === w / 2 && a.x === b.x && (a.y === h / 2 || a.y === 0) && b.y - a.y <= 4) {
+      guides.add(key(m));
+      topTick ||= a.y === 0;
+    } else return;
+  }
+  if (guides.size > 1 || (topTick && h < 32)) return;
+  const axis = holes.length ? Math.min(...holes.map((t) => t.x), w / 2) - 3 : w;
+  if (holes.length && axis < 54) return;
+  const x = axis / 2;
+  const zone = piece.materialGroup ?? piece.fabricZone;
+  // Some closed rectangles explicitly repeat the first point before Z.
+  const boundary = piece.pathD.replace(/ L 0 0 Z$/, ' Z');
+  const zero = piece.pathD === piece.seamAllowancePathD || boundary === piece.seamAllowancePathD;
+  const line = (str: string, y: number, bold = false) => {
+    const font = Math.min(bold ? 3.2 : 2.8, (axis - 3) / (str.length * 0.63));
+    return `<text x="${x}" y="${y}" font-size="${font}"${bold ? ' font-weight="bold"' : ''}>${xml(str)}</text>`;
+  };
+  // Keep the type above and below the grain arrow and the support join.
+  // Short backing squares have room for two short lines on each side.
+  const small = w < 52;
+  if (small && !zero) return;
+  const lines = [
+    line(piece.name, topTick ? 9 : 5, true),
+    line(small ? 'Cut 2 mirrored' : 'Cut 2 mirrored · ' + zone, topTick ? 13.5 : 9.5),
+    line(
+      small ? zone : (zero ? 'Cut to size' : 'Stitch size') + ' · ' + Number(w.toFixed(2)) + ' × ' + h + ' mm',
+      h - 6.4,
+    ),
+    line(small && zero ? 'No allowance' : ([...guides][0] ?? 'Marks') + ' · both copies', h - 2.2),
+    ...holes.map((t) => `<text x="${t.x}" y="${h - 1.8}" font-size="2.35">${xml(t.label)}</text>`),
+  ];
+  return { zero, svg: `<g text-anchor="middle" font-family="sans-serif" fill="${ink}">${lines.join('')}</g>` };
+}
+
 function constructionMarks(
   marks: ConstructionMark[] | undefined,
   piece: PatternPiece,
@@ -365,6 +452,7 @@ export function pieceDrawing(piece: PatternPiece, options: PrintOptions): string
   const result: string[] = [];
 
   const graded = options.multiSize && piece.gradedContours.length > 1;
+  const narrow = graded ? undefined : stripLegend(piece);
   const exactGrades = graded && piece.gradedContours.every(g => Boolean(g.cutPathD));
   if (!exactGrades && options.showSeamAllowance && piece.seamAllowancePathD) result.push(path(piece.seamAllowancePathD, cutPen, 0.5));
   if (graded) {
@@ -374,7 +462,7 @@ export function pieceDrawing(piece: PatternPiece, options: PrintOptions): string
       if (exactGrades && grade.marksPathD) result.push(path(grade.marksPathD, grade.strokeColor, 0.45));
       if (exactGrades && grade.pathD !== piece.pathD) result.push(constructionMarks(grade.constructionMarks, piece, grade.strokeColor, false));
     }
-  } else if (!options.showSeamAllowance || piece.seamAllowancePathD!==piece.pathD) {
+  } else if (!options.showSeamAllowance || (!narrow?.zero && piece.seamAllowancePathD!==piece.pathD)) {
     // A zero-allowance layer is cut right on the join. Painting an extra
     // dashed line here also misidentifies alignment ticks as cutting ink.
     result.push(path(piece.pathD, ink, 0.45, options.showSeamAllowance ? '3 2' : 'none'));
@@ -398,7 +486,7 @@ export function pieceDrawing(piece: PatternPiece, options: PrintOptions): string
     const marks = stitchMarksPath(piece.notches, piece.darts);
     if (marks) result.push(path(marks, ink, 0.4));
   }
-  result.push(constructionMarks(piece.constructionMarks, piece, accent));
+  result.push(constructionMarks(piece.constructionMarks, piece, accent, !narrow));
   const a = piece.grainlineStart, b = piece.grainlineEnd;
   result.push(line(a, b, accent, 0.35));
   const length = Math.hypot(b.x - a.x, b.y - a.y);
@@ -410,6 +498,7 @@ export function pieceDrawing(piece: PatternPiece, options: PrintOptions): string
       }
     }
   }
+  if (narrow) return result.join('') + narrow.svg;
   const label = `Cut ${piece.cutQty}${piece.mirror ? ' mirrored' : ''}${piece.cutOnFold ? ' on fold' : ''} · ${piece.materialGroup ?? piece.fabricZone}`;
   const pair = paperPair(piece);
   const centered = centeredWindow(piece);

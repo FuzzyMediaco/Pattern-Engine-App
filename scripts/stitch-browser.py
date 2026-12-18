@@ -25,7 +25,7 @@ def send(s):
  if p.locator('.at-error').count():raise Exception(p.locator('.at-error').inner_text())
  expect(p.locator('.mech-launch')).to_be_visible(timeout=7000)
  p.wait_for_timeout(450)
-def check_paper(key,path,z,manifest):
+def check_paper(key,z,manifest):
  import importlib,json,tempfile
  click('My projects')
  with p.expect_download() as d:
@@ -45,6 +45,19 @@ def check_paper(key,path,z,manifest):
   (out/(key+'.measure.json')).write_text(json.dumps(proof,indent=2,allow_nan=False)+'\n')
   if not proof['passed']:print('MEASURE',key,proof['issues'][:3],flush=True)
   return proof['passed']
+def cutting_geometry(payload):
+ # Ignore text layout differences between browser engines. Compare all cut
+ # templates by ID with their untouched local coordinates and physical counts.
+ from xml.etree.ElementTree import fromstring
+ drawings={}
+ for part in fromstring(payload).iterfind('.//*[@data-piece-key]'):
+  key=part.attrib['data-piece-key']
+  assert key not in drawings
+  assert part[0].tag.endswith('}path') and part[0].get('d')
+  drawings[key]=(part[0].attrib['d'],part.attrib['data-seam-path'],
+                 part.attrib['data-cut-qty'],part.attrib['data-on-fold'])
+ assert drawings
+ return drawings
 def kit(key):
  import zipfile,hashlib,json
  click('Print')
@@ -59,7 +72,13 @@ def kit(key):
   manifest=json.loads(z.read('manifest.json'))
   assert manifest['paper']=='letter' and len(manifest['files'])==4
   assert all(hashlib.sha256(z.read(f['path'])).hexdigest()==f['sha256'] for f in manifest['files'])
-  if '--measure' in sys.argv and not check_paper(key,path,z,manifest):failures.append(key+' scale')
+  if '--measure' in sys.argv and not check_paper(key,z,manifest):failures.append(key+' scale')
+  other=next((a.split('=',1)[1] for a in sys.argv[3:] if a.startswith('--compare=')),None)
+  if other:
+   def vector(archive):
+    return archive.read(next(f for f in archive.namelist() if f.startswith('04-vector-')))
+   with zipfile.ZipFile(Path(other)/path.name) as reference:
+    assert cutting_geometry(vector(z))==cutting_geometry(vector(reference)),key+' changed across browsers'
   return manifest['issue']
 def download(key):
  click('Print')
@@ -71,7 +90,7 @@ def download(key):
  return dest.read_bytes()
 failures=[]
 with sync_playwright() as api:
- b=api.chromium.launch(args=['--enable-unsafe-swiftshader'])
+ b=api.firefox.launch() if '--firefox' in sys.argv else api.chromium.launch(args=['--enable-unsafe-swiftshader'])
  for n,(name,brief,edit) in enumerate(briefs):
   if any(not a.startswith('--') for a in sys.argv[3:]) and name not in sys.argv[3:]:continue
   mobile=n in [2,3]
@@ -110,7 +129,8 @@ with sync_playwright() as api:
   except Exception as exc:
    failures.append(name)
    print('FAIL',name,str(exc)[:420],err,flush=True)
-   snap(name+'-error')
+   try:snap(name+'-error')
+   except Exception:pass  # Navigation failure may have destroyed the page.
   p.close()
  b.close()
 

@@ -136,3 +136,39 @@ test('draped and construction views place all physical copies and register the s
     }
   }
 });
+
+test('narrow mirrored templates label buttonholes once, clear of grain and type, while preserving both transfers', () => {
+  for (const travel of [40, 120, 240]) {
+    const q = draft({ adjuster: 'tabs', travel, pitch: 20 });
+    const file = buildStandaloneSvg(q, { multiSize: false, showSeamAllowance: true });
+    const svg = new DOMParser().parseFromString(file, 'image/svg+xml');
+    const groups = Array.from(svg.getElementsByTagName('g'));
+    const tab = groups.find((e) => e.getAttribute('data-piece-key') === 'waistTab')!;
+    const labels = Array.from(tab.getElementsByTagName('text'));
+    const holes = labels.filter((t) => t.textContent?.startsWith('Hole '));
+    assert.equal(holes.length, travel / 40 + 1);
+    assert.equal(
+      Array.from(tab.getElementsByTagName('title')).filter((t) => t.textContent?.startsWith('Hole ')).length,
+      2 * holes.length,
+    );
+    const first = Number(holes[0].getAttribute('x'));
+    for (const label of labels) {
+      const y = Number(label.getAttribute('y'));
+      assert.ok(y < 11 || y > 18);
+      if (holes.includes(label)) assert.ok(y > 23 && y < 26);
+      else
+        assert.ok(
+          Number(label.getAttribute('x')) +
+            Number(label.getAttribute('font-size')) * label.textContent!.length * 0.32 <
+            first,
+        );
+    }
+    const backing = groups.find((e) => e.getAttribute('data-piece-key') === 'buttonBacking')!;
+    assert.match(backing.textContent!, /No allowance/);
+    assert.equal(
+      Array.from(backing.getElementsByTagName('path')).filter((e) => e.getAttribute('stroke-width') === '0.45')
+        .length,
+      0,
+    );
+  }
+});

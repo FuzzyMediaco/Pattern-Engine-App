@@ -6,7 +6,7 @@
 
 The source baseline is `77c3d6c431bdc401b42df199afaff5246d36f563` on GitHub and Relay Code main, PR #15. The Relay release record for project-pattern / pattern-engine-app names that commit at release 72, Worker `pattern-engine`, deployment `922533a4-8cbd-4ada-9b58-2baa590063f5`, version `4b930342-5d52-432e-8d7e-0cdbbb9e0606`. No public or private Worker was published. No live account change, migration, billing change or API key change was needed. The public domain remains [patternengine.app](https://patternengine.app). There is no offline application download.
 
-Implementation commits are [6fbb3db](https://github.com/FuzzyMediaco/Pattern-Engine-App/commit/6fbb3db61fc651390fcb731fe6f4f036646dafb0) and [8452b7b](https://github.com/FuzzyMediaco/Pattern-Engine-App/commit/8452b7b888393ade6e2434f71669967794d3f5ad). This handoff and its adjacent evidence are on the same branch. The original 200 briefs and the 60 additional prompts are versioned in [docs/qa/stitch](../docs/qa/stitch).
+The first implementation commits are [6fbb3db](https://github.com/FuzzyMediaco/Pattern-Engine-App/commit/6fbb3db61fc651390fcb731fe6f4f036646dafb0) and [8452b7b](https://github.com/FuzzyMediaco/Pattern-Engine-App/commit/8452b7b888393ade6e2434f71669967794d3f5ad). This handoff and its adjacent evidence are on the same branch. The original 200 briefs and the 60 additional prompts are versioned in [docs/qa/stitch](../docs/qa/stitch).
 
 ## Product decision
 
@@ -22,20 +22,24 @@ The supplied Alder experiment made a good case for a well-organized kit and a te
 - **Bags and mixed uses.** `src/stitch/carry*.ts` and `src/local/bags.ts` provide a removable cable route, faced exit, battery retention, separately dimensioned insulation, lining and shell, divider and wipes opening. A request for a mounted socket needs a mounting template. Never silently substitute a loose cable or imply electrical certification. Moving the exit can be a correct mark-only edit. Thickness changes need new cutting geometry.
 - **Teaching and progress.** `LessonStudio`, `LessonScene`, `Mechanism`, `MechanismStage`, `FitMechanisms`, `MakerPanel` and the stitch lesson, spatial, record and progress files provide linked views, staged controls, stills and checkpoints. The view is instructional. There is no validated cloth simulation. Work is recorded per copy and project in the local workspace. Undo cannot erase a slit. A replacement zipper is never consent to replace a cut lining. The document kit intentionally omits private project state. Do not assume cross-device progress synchronization.
 - **Paper and shopping.** Sizing, shopping, practice, issue and kit utilities feed `Make.tsx`, `patternExporter.ts` and export checks. The archive contains a local index, a guide, practice sheet(s), scale pattern PDF, SVG and a manifest with per-file hashes. There is support for selective tile replacement. A changed layout requires replacing the affected board. The narrow fusible example is checked against usable width. The shopping estimate still needs actual stock, directional cutting, recovery and sample checks.
-- **Independent review fixes.** Added regressions for mixed-unit edits, unrelated constraints, lead side retention, irreversible work, mismatched per-copy cut marks, altered seam allowances and stale or reordered directions. Validate exact mark multiplicity and each physical copy. The PDF inspection caught a double stroke on coincident zero-allowance insulation boundaries. The exporter now paints it once. All four affected PDFs passed without tolerance changes.
+- **Independent review fixes.** Added regressions for mixed-unit edits, unrelated constraints, lead side retention, irreversible work, mismatched per-copy cut marks, altered seam allowances and stale or reordered directions. Validate exact mark multiplicity and each physical copy. The PDF inspection caught a double stroke on coincident zero-allowance insulation boundaries. The exporter now paints it once. All four affected PDFs passed without tolerance changes. The final print review also exposed colliding labels on the narrow release tabs. Shared legends require equal per-copy marks and preserve every transfer. Handled equivalent implicit and explicit rectangle closure on cut-to-size backing.
 
 ## What was actually tested
 
 | Test | Evidence and limits |
 | --- | --- |
-| Local suite | 320 tests passed, TypeScript app and Worker checks passed, production build passed. Vite reports large chunks and ineffective dynamic imports involving assembly and the viewer. Nine Python PDF inspection tests passed. Website-only build and dry-run Worker checks passed. |
+| Local suite | 321 tests passed, TypeScript app and Worker checks passed, production build passed. Vite reports large chunks and ineffective dynamic imports involving assembly and the viewer. Nine Python PDF inspection tests passed. Website-only build and dry-run Worker checks passed. |
 | Historical regression | Strict 50/50 briefs and 33 × 80 parameter variations, 2,640 fully checked. Earlier targeted sweeps covered 216 trouser combinations and 36 carry combinations. These test known constructions. |
 | Workers | Cloud, external providers, gateway, account, corpus, voice, online studio and Atelier scripts passed on local Workers. Replay passed all 16 paid examples after fixes with zero new calls. |
 | Real text APIs | Local, authenticated Worker pair using synthetic accounts. After initial failures, both providers handled four starts and four edits each. All 16 cleared draft checks and reopened. The separate trial below is harder. 109 paid calls across all runs, estimated **$1.376110** in total before credits or tax. [Methods, costs and failures](../docs/qa/stitch/provider.md). |
 | Generalization | In the additional 60 text requests, 17 cleared initial software checks, 30 reached a limit, nine returned questions, two produced intake warnings and two produced construction errors. Ten of the 17 follow-ups cleared checks. Six changed outlines, three changed marks only, one was unchanged. Some first drafts missed essential functions. [All provisional inventories reviewed](../docs/qa/stitch/transfer-review.md) and [raw paid results](../docs/qa/stitch/provider-heldout.json). The paid trial predates the last intake fixes. No fresh blinded multimodal result. |
 | On device | The final 200 original prompts plus edits and 60 additional prompts plus edits ran without inference. 27/200 and 18/60 initial drafts cleared downstream checks. Respect the separate warnings and absent signals. [Results](../docs/qa/stitch/device.json) and [interpretation](../docs/qa/stitch/device-review.md). These are different trials from the paid runs. |
-| Browser | Built local studio, synthetic owner fixture, Chromium software WebGL, phone-sized and desktop viewports across light and dark. Five starts, edits, lessons, supplies, downloads and reopening. Every edited SVG differed from its predecessor and matched the reopened SVG byte for byte. Legacy change, undo, redo, restoration, mobile drawing and failure paths passed. Three additional A4, Letter and A0 kit checks. No device, live billing, signed-in production or physical printer test. |
+| Browser | Built local studio, synthetic owner fixture, Chromium software WebGL and Firefox, phone-sized and desktop viewports across light and dark. Five starts, edits, lessons, supplies, downloads and reopening. Every edited SVG differed from its predecessor and matched the reopened SVG byte for byte within its browser. Cut contours, stitch paths, fold flags and physical quantities agreed across browsers for all ten kits. Legacy change, undo, redo, restoration, mobile drawing and failure paths passed. Three additional A4, Letter and A0 kit checks. No device, live billing, signed-in production or physical printer test. |
 | Paper | [Ten measured Letter PDFs](../docs/qa/stitch/paper.json) across five initial and updated projects. 440 pages including maps, 157 template comparisons, maximum calibration error 0.008 mm, maximum sampled outline distance 0.125 mm and maximum raster size error 0.13 mm. A separate jacket fixture had 60 cutting tiles. Nine replacement tiles covered five visibly changed interiors. Compositing those replacements over the original reproduced all updated tile interiors at 130 dpi. This second fixture differs from the 53-tile browser jacket. |
+
+### Compare the actual exports
+
+[Four before-and-after studies](../docs/qa/stitch/pattern-changes.pdf) show reduced excerpts of the actual browser-exported vectors. These are for comparison only. The 24 × 18 mm exit moves 95.2 mm on the plain backpack and 117.6 mm in the combined version. In the latter, left means the left part of the available dry zone beyond the bottle divider. The bore diameter stays at 84 mm as the outer stitch diameter increases from 94 to 98 mm. The user must still check the loaded assembly.
 
 ### Review the screens
 
@@ -68,10 +72,11 @@ node scripts/check-cloud-worker.mjs artifacts/stitch/worker/index.js
 node scripts/atelier-worker-e2e.mjs
 ```
 
-Serve the built assets locally with `python -m http.server --bind 127.0.0.1 --directory dist 3588`. In a second shell with Chromium available run the following.
+Serve the built assets locally with `python -m http.server --bind 127.0.0.1 --directory dist 3588`. In a second shell with Playwright Chromium and Firefox available run the following.
 
 ```sh
 python scripts/stitch-browser.py http://127.0.0.1:3588/ artifacts/stitch/browser --measure
+python scripts/stitch-browser.py http://127.0.0.1:3588/ artifacts/stitch/firefox --firefox --compare=artifacts/stitch/browser
 python tests/stitchPaperKit.py http://127.0.0.1:3588/ artifacts/stitch/formats
 python scripts/atelier-browser-check.py http://127.0.0.1:3588/ --out artifacts/stitch/legacy
 ```
