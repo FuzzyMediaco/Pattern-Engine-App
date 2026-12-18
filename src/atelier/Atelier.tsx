@@ -1,5 +1,10 @@
+import {inventory,mayWriteProject} from '../stitch/assurance';
+import {mountedPort,portHelp,carrier} from '../stitch/requirements';
+import {Mechanism} from './Mechanism';
+import {portableProject,resumeImported,workReview,pocketAdvice,pocketChoices,windowConflict,liningQuestion} from '../stitch/continuity';
+import {impact,physicalChanged,reportPocket} from '../stitch/progress';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import {ArrowLeft,ArrowRight,Box,BookOpen,Check,ChevronDown,Download,FolderOpen,History,Layers,Menu,MessageCircle,Palette,PanelLeftClose,PanelLeftOpen,Plus,Redo2,Scissors,Search,Settings2,Shuffle,Undo2,Upload,X} from 'lucide-react';
+import {PencilLine,SquareDashed,Split,ArrowLeft,ArrowRight,Box,BookOpen,Check,ChevronDown,Download,FolderOpen,History,Layers,Menu,MessageCircle,Palette,PanelLeftClose,PanelLeftOpen,Plus,Redo2,Scissors,Search,Settings2,Shuffle,Undo2,Upload,X} from 'lucide-react';
 import {useStudioAccount} from '../components/AccountGate';
 import {AccountMenu} from '../components/AccountMenu';
 import {Object3DViewer} from '../components/Object3DViewer';
@@ -22,18 +27,22 @@ import {localDesign} from './localDesign';
 import type {Revision,Provider} from './contract';
 import './atelier.css';
 
-const options=[
+const examples=[
   {name:'Octopus',text:'An orange octopus plush, 12 inches tall'},
   {name:'Gown',text:'An ivory wedding dress inspired by the Rocky Mountains'},
   {name:'Bomber',text:'A cinnamon brown bomber jacket'},
   {name:'Tote',text:'A lined sage tote bag with a pocket'},
+  {name:'Trousers',text:'Flowing maternity trousers with an adjustable band for a beginner'},
+  {name:'Pocket',text:'A tan canvas bomber jacket with corduroy collar, silk lining and inside zip pocket'},
+  {name:'Daypack',text:'A lined backpack with a USB-C route and removable power bank'},
+  {name:'Organizer',text:'A diaper bag with an insulated bottle sleeve and removable divider'},
 ];
 const modes=[
   ['3d','Assembly',Box],['pattern','Pattern',Scissors],['materials','Supplies',Layers],
   ['sew','Sew',BookOpen],['print','Print',Download],
 ] as const;
 type View='3d'|MakeMode;
-type Panel='projects'|'chat'|'adjust'|'menu'|'compare'|'options'|null;
+type Panel='projects'|'chat'|'adjust'|'menu'|'compare'|'options'|'work'|'pocket'|'replacement'|null;
 const titleFor=(p:Provider|null)=>p==='openai'?'OpenAI':p==='anthropic'?'Claude':'On device';
 const textEntry=(text:string):ComposerEntry=>({text,photos:[]});
 
@@ -71,6 +80,8 @@ function Transcript({turns,item}:{turns:Revision['turns'];item?:Pattern}){
 
 export default function Atelier(){
   const account=useStudioAccount(), workspace=libraryWorkspace(account);
+  const writeV2=mayWriteProject(import.meta.env.VITE_STITCH_WRITES,account.account?.role);
+  const options=writeV2?examples:examples.slice(0,4);
   const service=useDesignService();
   const providers=service.providers.filter((p):p is Provider=>p!=='cloudflare');
   const [choice,choose]=useState<Provider|'device'|undefined>();
@@ -93,22 +104,35 @@ export default function Atelier(){
   const [viewport,resize]=useState(()=>window.visualViewport?.height??window.innerHeight);
   const running=useRef<AbortController|null>(null);
   const file=useRef<HTMLInputElement>(null);
-  const previous=library.find(p=>p.id===item?.atelier?.parent);
+  const previous=library.find(p=>p.id===item?.atelier?.parent && (!p.atelier || p.atelier.project===item?.atelier?.project));
+  const [candidate,propose]=useState<{pattern:Pattern;warning:string}>();
+  const [progressVersion,updateProgress]=useState(0);
+  const [unsaved,markUnsaved]=useState(new Set<string>());
+  const currentImport=useRef(0);
   const busy=!!status;
+  const review=useMemo(()=>item?workReview(item,workspace):'',[item,workspace,progressVersion]);
+  const pendingPocket=turns.at(-1)?.by==='studio' && turns.at(-1)?.text===liningQuestion;
+  const workRows=panel==='work'&&item?impact(item,workspace):[];
+  useEffect(()=>{
+    const update=()=>updateProgress(n=>n+1);
+    window.addEventListener(physicalChanged,update);
+    window.addEventListener('storage',update);
+    return ()=>{window.removeEventListener(physicalChanged,update);window.removeEventListener('storage',update)};
+  },[]);
   const close=()=>open(null);
   const load=useCallback((p:Pattern|undefined)=>{
-    running.current?.abort();running.current=null;
+    running.current?.abort();running.current=null;currentImport.current++;propose(undefined);
     talk(p?.atelier?.turns??[]);show(p);if(p)unit(p.unitSystem);
     select(null);progress('');warn('');setMode('3d');open(null);setRetry(undefined);restore(undefined);currentOrder.current=undefined;
   },[]);
   const pick=(p?:Pattern)=>{load(p);setRedo([]);expand(true)};
   useEffect(()=>{
     let disposed=false;
-    void listPatterns(workspace).then(v=>{if(!disposed)files(v)}).catch(()=>{if(!disposed)warn('The device library is unavailable. Download a project file to keep a copy.')});
+    void listPatterns(workspace).then(v=>{if(!disposed)files(current=>[...current,...v.filter(p=>!current.some(c=>c.id===p.id))])}).catch(()=>{if(!disposed)warn('The device library is unavailable. Download a project file to keep a copy.')});
     const sync=()=>resize(window.visualViewport?.height??window.innerHeight);
     window.visualViewport?.addEventListener('resize',sync);
     window.addEventListener('resize',sync);
-    return ()=>{disposed=true;running.current?.abort();running.current=null;window.visualViewport?.removeEventListener('resize',sync);window.removeEventListener('resize',sync)};
+    return ()=>{disposed=true;currentImport.current++;running.current?.abort();running.current=null;window.visualViewport?.removeEventListener('resize',sync);window.removeEventListener('resize',sync)};
   },[workspace]);
   useEffect(()=>{
     if(item)return;
@@ -123,18 +147,48 @@ export default function Atelier(){
   },[sample,!!item,units]);
   function keep(p:Pattern){
     files(l=>[p,...l.filter(t=>t.id!==p.id)]);
-    void savePattern(p,workspace).catch(()=>warn('Keep this revision by downloading the project. Device storage is unavailable.'));
+    markUnsaved(ids=>new Set(ids).add(p.id));
+    void savePattern(p,workspace).then(()=>markUnsaved(ids=>{const next=new Set(ids);next.delete(p.id);return next})).catch(()=>warn('Keep this revision by downloading the project. Device storage is unavailable.'));
+  }
+  function response(text:string,reply:string){
+    const next=[...turns,{by:'maker' as const,text:text.slice(0,1500)},{by:'studio' as const,text:reply}].slice(-30);
+    talk(next);expand(true);
+    if(item?.atelier){
+      const updated={...item,atelier:{...item.atelier,turns:next}};
+      show(updated);keep(updated);
+    }
+  }
+  function applyRevision(next:Pattern){
+    show(next);keep(next);select(null);setMode('3d');setRedo([]);propose(undefined);
+  }
+  function downloadProject(p:Pattern){
+    try{downloadTextFile(p.title.replace(/[^a-z0-9_-]/gi,'-')+'.json',JSON.stringify(portableProject(p,workspace)),'application/json')}
+    catch{
+      const {work:_,...pattern}=p;
+      downloadTextFile(p.title.replace(/[^a-z0-9_-]/gi,'-')+'-design-only.json',JSON.stringify(pattern),'application/json');
+      close();warn('Progress could not be read. The downloaded project contains the design only.');
+    }
   }
   async function run(order:Order){
     if(running.current)return;
-    close();warn('');setRetry(undefined);currentOrder.current=order;restore(undefined);progress('Preparing your project…');
+    if(!writeV2&&order.prior?.atelier?.version===2){
+      warn('This project is open for reading. You can review the saved issue and download it. New revisions are paused.');return;
+    }
+    currentImport.current++;propose(undefined);close();warn('');setRetry(undefined);currentOrder.current=order;restore(undefined);progress('Preparing your project…');
     const job=new AbortController();
     running.current=job;
     try{
-      const result=await design(order,job.signal,value=>{if(running.current===job)progress(value)});
+      const result=await design({...order,workspace},job.signal,value=>{if(running.current===job)progress(value)});
       job.signal.throwIfAborted();
       if(result.pattern){
-        show(result.pattern);keep(result.pattern);select(null);setMode('3d');setRedo([]);
+        if(!writeV2&&result.pattern.atelier?.version===2){
+          warn('This design uses a construction in private testing. Your previous project is unchanged.');return;
+        }
+        const warning=order.prior&&windowConflict(order.prior,result.pattern,workspace,order.entry.text);
+        if(warning){
+          propose({pattern:result.pattern,warning});open('replacement');return;
+        }
+        applyRevision(result.pattern);
       }else if(item&&window.innerWidth<800)open('chat');
       talk(result.turns);expand(true);
     }catch(err){
@@ -145,7 +199,22 @@ export default function Atelier(){
       }
     }finally{if(running.current===job){running.current=null;currentOrder.current=undefined;progress('')}}
   }
-  const submit=(entry:ComposerEntry,edit?:Change)=>void run({entry,prior:item,turns,provider,edit,units});
+  const submit=(entry:ComposerEntry,edit?:Change)=>{
+    if(running.current)return;
+    if(!edit&&!entry.sketch&&!entry.photos.length&&mountedPort(entry.text)){
+      warn(portHelp);setRetry({entry,prior:item,turns,provider,units});restore(entry);return;
+    }
+    const advice=!edit&&!entry.sketch&&!entry.photos.length&&item?pocketAdvice(item,workspace,entry.text,!!pendingPocket):undefined;
+    if(advice&&item){
+      const saved=!advice.report || reportPocket(item,workspace,advice.report);
+      const detail=saved?'':' I could not update the physical record. Check the current copy under Supplies.';
+      warn('');setRetry(undefined);restore(undefined);propose(undefined);
+      response(entry.text,advice.reply+detail);
+      open(advice.ask?'pocket':window.innerWidth<=800?'chat':null);
+      return;
+    }
+    void run({entry,prior:item,turns,provider,edit,units});
+  };
   function cancel(){
     const job=currentOrder.current;
     running.current?.abort();running.current=null;currentOrder.current=undefined;
@@ -157,8 +226,10 @@ export default function Atelier(){
   const providerSwitch=<button className="at-textlink" type="button" onClick={()=>open('options')} title="Designer and units">
     {titleFor(provider)} · {units}<ChevronDown size={13}/></button>;
   const errorPanel=error&&<div className="at-error" role="alert"><p>{error}</p><div>
-    {retry&&!retry.entry.photos.length&&<button onClick={()=>void run(retry)}>Retry</button>}
-    {retry?.provider&&!retry.entry.photos.length&&!retry.edit&&<button onClick={()=>void run({...retry,provider:null})}>Try on device</button>}
+    {retry&&error===portHelp&&(carrier(retry.entry.text)||retry.prior?.draftSpec?.cloudDesign?.proposal.shape.kind==='bag')&&
+      <button onClick={()=>void run({...retry,entry:{...retry.entry,text:retry.entry.text+' Use a removable USB-C cable pass-through instead.'}})}>Use a removable cable</button>}
+    {retry&&error!==portHelp&&!retry.entry.photos.length&&<button onClick={()=>void run(retry)}>Retry</button>}
+    {retry?.provider&&error!==portHelp&&!retry.entry.photos.length&&!retry.edit&&<button onClick={()=>void run({...retry,provider:null})}>Try on device</button>}
     <button onClick={()=>{warn('');setRetry(undefined)}}>Dismiss</button></div></div>;
   const pending=busy&&<div className="at-pending" role="status"><PatternMark animated/><span>{status}</span><IconButton label="Cancel design" onClick={cancel}><X/></IconButton></div>;
   const newDesign=()=>pick(undefined);
@@ -197,7 +268,7 @@ export default function Atelier(){
           <button className="at-open" disabled={busy||!demo} onClick={()=>{
             if(!demo)return;
             const p={...demo,id:crypto.randomUUID()};
-            p.atelier={version:1,project:crypto.randomUUID(),source:'device',turns:[{by:'maker',text:options[sample].text},
+            p.atelier={...(p.draftSpec?.stitch?{version:2 as const,features:inventory(p.draftSpec.stitch)}:{version:1 as const}),project:crypto.randomUUID(),source:'device',turns:[{by:'maker',text:options[sample].text},
               {by:'studio',text:'Here’s a sample to work from. Adjust the measurements or tell me what you’d like to change.'}],
               current:conceptOf(p.draftSpec),locks:p.draftSpec?.cloudDesign?.locks??{},observations:[],repairs:[],assumptions:[]};
             keep(p);pick(p);
@@ -214,7 +285,7 @@ export default function Atelier(){
       </div>
       <div className="at-work">
         <section className="at-surface" aria-label={item.title}>
-          {mode==='3d'?<Stage item={item} selected={selected} select={select}/>:<Make pattern={item} selected={selected} onSelect={select} provider={provider} mode={mode} onView3D={()=>setMode('3d')}/>}
+          {mode==='3d'?<><Stage item={item} selected={selected} select={select}/><div className="st-interact"><Mechanism pattern={item}/></div></>:<Make pattern={item} selected={selected} onSelect={select} provider={provider} mode={mode} onView3D={()=>setMode('3d')}/>}
           {pending}
         </section>
         {errorPanel}
@@ -223,11 +294,38 @@ export default function Atelier(){
           <div className="at-mobile-chat"><button onClick={()=>open('chat')}><MessageCircle size={17}/><span>{turns.at(-1)?.text||'Project notes'}</span><ChevronDown size={14}/></button>
             <IconButton label="Mobile fit & fabric" tip="above" onClick={()=>open('adjust')} disabled={busy||!item.draftSpec}><Palette/></IconButton>
           </div>
+          {pendingPocket&&<button className="st-worknote" style={{display:"flex",alignItems:"center",gap:6,minHeight:36}} onClick={()=>open('pocket')}>Check the left lining <ArrowRight size={15}/></button>}
+          {review&&<button className="st-worknote" style={{display:"flex",alignItems:"center",gap:6,minHeight:36}} title={review} onClick={()=>open('work')}>{review.split('. ')[0]} <ArrowRight size={15}/></button>}
           {composer(true)}
-          <div className="at-foot">{providerSwitch}<small><Check size={14}/> Saved locally</small></div>
+          <div className="at-foot">{providerSwitch}<small>{unsaved.has(item.id)?'In this session':<><Check size={14}/> Saved locally</>}</small></div>
         </aside>
       </div>
     </main>}
+    {panel==='pocket'&&item&&<StudioSheet className="at-dialog" title="Check the left lining" onClose={close}>
+      <p>What have you done so far? This records the fabric in front of you and keeps the pattern unchanged.</p>
+      <div className="at-links">{Object.values(pocketChoices).map((text,i)=>{
+        const Icon=[Scissors,PencilLine,SquareDashed,Split][i];
+        return <button key={text} onClick={()=>submit(textEntry(text))}><Icon size={16}/>{text}</button>
+      })}</div>
+    </StudioSheet>}
+    {panel==='replacement'&&candidate&&<StudioSheet className="at-dialog" title="Protect your lining" onClose={close}
+      footer={<><button className="at-textlink" onClick={close}>Keep current</button><button className="at-button" onClick={()=>{
+        applyRevision(candidate.pattern);talk(candidate.pattern.atelier?.turns??[]);expand(true);close();
+      }}>Use fresh lining</button></>}>
+      <p>{candidate.warning}</p>
+      <p>The new design changes the pocket opening. Use it only with a new lining. The existing work stays recorded.</p>
+    </StudioSheet>}
+    {panel==='work'&&item&&<StudioSheet className="at-dialog" title="Before you cut" onClose={close}
+      footer={<button className="at-button" onClick={()=>{close();setMode('materials')}}>Review physical copies</button>}>
+      {workRows.length===0&&<p>{review||'No physical work recorded yet.'}</p>}
+      {[true,false].map(changed=>{
+        const rows=workRows.filter(r=>r.changed===changed);
+        return rows.length>0&&<section key={String(changed)}>
+          <h3>{changed?'Recheck before reuse':'Matching cuts'} · {rows.length}</h3>
+          {rows.map(row=><p key={row.piece+':'+row.copy}><strong>{row.name} · copy {row.copy+1} · {row.opening??row.stage}</strong><br/>{row.advice}</p>)}
+        </section>
+      })}
+    </StudioSheet>}
     {panel==='chat'&&<StudioSheet className="at-dialog" title="Conversation" onClose={close}
       footer={<>{revisionTools}{providerSwitch}</>}><Transcript item={item} turns={turns}/></StudioSheet>}
     {panel==='adjust'&&item&&<Adjust pattern={item} cancel={close} apply={value=>submit(textEntry('Update my fit and fabric'),value)}/>}
@@ -235,12 +333,12 @@ export default function Atelier(){
       <div><Review item={previous}/><Review item={item}/></div><Evidence item={item}/>
     </StudioSheet>}
     {panel==='projects'&&<StudioSheet className="at-dialog" title="My projects" onClose={close} footer={<>
-      <small>Saved in this browser</small><button className="at-button" onClick={()=>file.current?.click()}><Upload size={15}/> Import JSON</button></>}>
+      <small>Saved in this browser. Project JSON includes private measurements, conversation and sewing progress.</small><button className="at-button" onClick={()=>file.current?.click()}><Upload size={15}/> Import JSON</button></>}>
       {!library.length&&<p>Your designs and revisions will appear here.</p>}
       {library.map(p=><div className="at-file" key={p.id}>
         <button type="button" onClick={()=>pick(p)}><i style={{backgroundColor:p.primaryColor}}/><span><b>{p.title}</b>
         <small>{new Date(p.createdAt).toLocaleString()} · {p.pieces.length} templates</small></span></button>
-        <IconButton label={'Download project '+p.title} onClick={()=>downloadTextFile(p.title.replace(/[^a-z0-9_-]/gi,'-')+'.json',JSON.stringify(p),'application/json')}><Download/></IconButton>
+        <IconButton label={'Download project '+p.title} onClick={()=>downloadProject(p)}><Download/></IconButton>
       </div>)}
     </StudioSheet>}
     {panel==='menu'&&<StudioSheet title="Studio menu" onClose={close} className="at-dialog">
@@ -265,10 +363,16 @@ export default function Atelier(){
     </StudioSheet>}
     <input hidden type="file" ref={file} accept="application/json,.json" onChange={e=>{
       const f=e.target.files?.[0];e.target.value='';if(!f)return;close();
+      const token=++currentImport.current;
       void readProjectFile(f).then(async p=>{
+        if(currentImport.current!==token)return;
         const blockers=exportBlockers(p);if(blockers.length)throw Error('This project needs further editing. Open it in the advanced drafting studio.');
-        const saved=await importPattern(p,workspace);files(l=>[saved,...l]);pick(saved);
-      }).catch(e=>warn((e as Error).message));
+        const saved=await importPattern(p,workspace);
+        if(currentImport.current!==token)return;
+        const restored=resumeImported(saved,workspace);
+        files(l=>[saved,...l]);pick(saved);
+        if(saved.work&&!restored)warn('Project imported. Existing progress was kept, or browser storage could not restore the included work.');
+      }).catch(e=>{if(currentImport.current===token)warn((e as Error).message)});
     }}/>
   </div>;
 }

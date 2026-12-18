@@ -1,3 +1,6 @@
+import {extraPocket,carrier,unsupportedCarrier,carriedSize,portHelp,mountedPort} from '../stitch/requirements';
+import {resolvePlan,routeWanted,bayWanted,isActivity,novice,trouserSpec,isTailored,pants} from '../stitch/actions';
+import {construct,conceptOf} from './construct';
 import {styleShift} from './localVariation';
 import bodies from '../../docs/qa/campaign-bodies.json';
 import {buildCloudSpec} from '../ai/compile';
@@ -36,6 +39,7 @@ export function classify(text:string) {
     /\b(?:dress|gown)\b/i.test(text)&&/\b(?:eiffel|rocky|mountain|alpine)\b/i.test(text)) return 'bridal-slip';
   if (/\b(?:pillow|cushion)s?\b/i.test(text)&&!/\b(?:cover|case|zipper|envelope|pocket|lining)\b/i.test(text)) return 'pillow';
   const found=matchConstruction(text);
+  if((found==='skirt'||found==='sandy')&&(!/\bskirt\b/i.test(text)||/\b(?:vent|equipment|ottoman|faucet|awning|sidewall|drape|table|drip|draft skirt|furniture)\b/i.test(text)))throw Error(unsupported);
   if(!found&&/^(?:(?:make|draft|sew)(?: me)? )?(?:a )?(?:classic |plain )?shirt[.!?]?$/i.test(text)) return 'simon';
   // A generic stuffed shape or a blank panel is not a match for a novel object.
   if (found==='plush'||found==='panel'||found==='components'&&!/fitted (?:pencil )?skirt/i.test(text)) throw Error(unsupported);
@@ -190,7 +194,40 @@ function foundation(id:string,text:string,units:UnitSystem,prior:ConfirmedDraftS
 export function localDesign(text:string, prior?:ConfirmedDraftSpec, units:UnitSystem='in', variant=0):ConfirmedDraftSpec {
   const request=text.trim().replaceAll('’',"'");
   if (!request&&!prior) throw Error('Describe a project, such as a lined tote or a T-shirt.');
-  const selected=classify(request);
+  const isBag=routeWanted.test(request)||bayWanted.test(request);
+  const carry=carrier(request);
+  const previousBag=prior?.cloudDesign?.proposal.shape.kind==='bag'?prior.constructionId:undefined;
+  const active=previousBag&&(prior?.stitch?.route||prior?.stitch?.bays);
+  const revision=!!active&&!/\b(?:switch to|new project|instead make|make me a|now make)\b/i.test(request)&&
+    /^(?:add|remove|move|use|change|replac|shift|increase|decrease|shorten|make (?:it|the|this)|split|raise|lower|give it|widen|thicker)\b/i.test(request);
+  if(mountedPort(request))throw Error(portHelp);
+  if(isBag&&(!carry&&!previousBag||!carry&&unsupportedCarrier.test(request)))throw Error('Choose the carrier for this insert. I can measure a tote, backpack or boxed pouch. I won’t change another object into a bag.');
+  const selected=revision?previousBag:isBag?carry??previousBag:classify(request);
+  if(isTailored(request)||prior?.stitch?.trousers&&(!selected||pants.test(request))){
+    const base=prior?.stitch?.trousers?prior:undefined;
+    return trouserSpec(resolvePlan('trouser',request,units,base?.stitch),units,request,base);
+  }
+  if(isBag||prior?.stitch&&(prior.stitch.bays||prior.stitch.route)&&(!selected||selected===prior.constructionId)){
+    const base=prior?.cloudDesign?.proposal.shape.kind==='bag'&&(!selected||selected===prior.constructionId)?prior:undefined;
+    const current=conceptOf(base);
+    const bay=bayWanted.test(request);
+    const route=routeWanted.test(request);
+    const style=selected==='pouch'?'pouch' as const:selected==='tote'?'tote' as const:'backpack' as const;
+    if(revision&&carry&&carry!==previousBag)throw Error('That change needs a second bag. Keep this design and start a separate '+carry+' project.');
+    const concept=current??{title:bay?'Insulated organizer':'Cable-ready pack',material:'canvas' as const,color:'#406566',
+       width:bay?420:340,depth:bay?185:160,height:route?430:330,
+       tool:{method:'carry' as const,style,lining:true,closure:'zipper' as const,pocket:false,strapLength:selected==='tote'?570:860,strapWidth:32}};
+    if(concept.tool.method==='carry'){
+      if(extraPocket(request))concept.tool.pocket=true;
+      if(/\b(?:without|remove|no|omit) (?:the )?(?:front |patch )pocket/i.test(request))concept.tool.pocket=false;
+    }
+    const dimensions=dimensionsInText(carriedSize(request),units);
+    const locks={...base?.cloudDesign?.locks,...dimensions};
+    if(base&&different.test(request)&&!locks.width)concept.width=Math.round(concept.width*1.16);
+    const {spec}=construct(concept,{request,units,source:'prompt',locks,prior:base});
+    spec.options={...spec.options,atelierKind:spec.constructionId??'backpack'};
+    return spec;
+  }
   const old=prior?.cloudDesign?.proposal.shape;
   const previous=prior?.options?.atelierKind??(old?.kind==='garment'?old.style:prior?.constructionId);
   if(!selected&&prior&&/\b(?:instead make|now make|switch to|start a|new project|make me a|make an?)\b/i.test(request)&&!different.test(request)) throw Error(unsupported);
@@ -206,6 +243,10 @@ export function localDesign(text:string, prior?:ConfirmedDraftSpec, units:UnitSy
     kind==='bomber'||kind==='bridal-slip'?localGarment(kind,request,color,units,prior,variation):
     kind==='pillow'?filled(request,color,units,prior,variation):
     foundation(kind,request,units,prior,variation,color);
-  return {...spec,primaryColor:color,proficiencyLevel:prior?.proficiencyLevel??spec.proficiencyLevel??4,
+  if(kind==='bomber'){
+    const plan=resolvePlan('jacket',request,units,prior?.stitch);
+    if(isActivity(plan))spec.stitch=plan;else delete spec.stitch;
+  }
+  return {...spec,primaryColor:color,proficiencyLevel:novice.test(request)?1:prior?.proficiencyLevel??spec.proficiencyLevel??4,
     options:{...spec.options,atelierKind:kind,atelierVariant:variation||index}};
 }

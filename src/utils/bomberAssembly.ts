@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bagInsetMm, windowIds } from '../stitch/jacketWindow';
 import { bomberIds as ids } from '../local/developable/bomber';
 import { distance, pt, sampleGeometry, type Point } from '../local/developable/geometry';
 import type { PatternPiece, UniversalPatternBundle } from '../types/pattern';
@@ -110,6 +111,44 @@ function stitchedPanels(pattern: UniversalPatternBundle, mode: GarmentPoseInput)
     return anchor.add(vec(spread*v*60,-drop*v*65,0)).lerp(regular,rise);
   }
 
+  // Measure the actual angular station on the curved stand. The inner rail
+  // has extra divisions at the facing seams but follows the same neckline.
+  function stand(key:string,point:Point) {
+    const stored=panels.get(key)!.spec,outer=panels.get(ids.collar)!.spec;
+    const arc=stored.edges[0];
+    if(arc.kind!=='arc') throw Error('The woven stand needs a curved neck rail.');
+    const radius=distance(stored.start,arc.center);
+    const angle=(p:Point)=>Math.atan2(p.x-arc.center.x,p.y-arc.center.y);
+    let station=angle(point)-angle(stored.start);
+    const rail=outer.edges.filter(e=>e.id.startsWith('shell-') && e.kind==='arc');
+    let at=0, fraction=0;
+    for(const edge of rail) {
+      if(edge.kind!=='arc') continue;
+      const span=Math.abs(edge.radians);
+      fraction=unitClamp(station/span);
+      if(station<=span || at===rail.length-1)break;
+      station-=span;
+      at++;
+    }
+    const backSide=at===1 || at===2;
+    const chain=backSide?back!.edge(at===1?'neckRight':'neckLeft'):front!.edge('neck');
+    const anchor=body(sampleChain(chain,at===0?fraction:1-fraction),backSide);
+    if(at===3)anchor.x*=-1;
+    const depth=radius-distance(point,arc.center);
+    const layer=key===ids.collar?0:key===ids.undercollar?1:.5;
+    const shrink=1-depth/radius-.009*layer;
+    anchor.x*=shrink;
+    // Each short end is turned onto the undercollar, never sewn to the
+    // other front. Let the free ends open while holding the neckline fixed.
+    if(at===0 || at===3) {
+      const towardsEnd=at===0 ? 1-fraction : fraction;
+      anchor.x+=(at===0?1:-1)*depth*.42*towardsEnd**3;
+    }
+    anchor.z*=shrink;
+    anchor.y+=depth-.7*layer;
+    return anchor;
+  }
+
   function trim(key:string,point:Point){
     const panel=panels.get(key)!;
     const upper=panel.spec.edges.filter(edge=>edge.id.startsWith('shell-'));
@@ -134,6 +173,10 @@ function stitchedPanels(pattern: UniversalPatternBundle, mode: GarmentPoseInput)
     anchor.y+=(neckline?1:-1)*depth*fold*taper;
     const shrink=1-(neckline?.11:.075)*fold-(inside?.012:0);
     anchor.x*=shrink;anchor.z*=shrink;
+    if(neckline) {
+      const free=1-unitClamp(Math.min(x,span-x)/(span*.14));
+      anchor.x+=(x<span/2?1:-1)*depth*fold*.31*free**2;
+    }
     return anchor;
   }
 
@@ -146,7 +189,20 @@ function stitchedPanels(pattern: UniversalPatternBundle, mode: GarmentPoseInput)
       case ids.liningBack:return point=>body(point,true,true);
       case ids.sleeve:return point=>sleeve(point);
       case ids.liningSleeve:return point=>sleeve(point,true);
-      case ids.band:case ids.collar:return point=>trim(key,point);
+      case ids.undercollar:case ids.collarSupport:case ids.collar:
+        return panels.get(key)?.spec.edges[0].kind==='arc' ? point=>stand(key,point) : point=>trim(key,point);
+      case ids.band:return point=>trim(key,point);
+      case windowIds.bag:case windowIds.support:
+        return point=>{
+          const w=bomber.window!,support=key===windowIds.support;
+          const lining=panels.get(ids.liningFront)!;
+          const x=lining.minX+w.cx+point.x-(support ? (w.widthMm+24) : w.bagWidthMm)/2;
+          const y=lining.minY+w.cy+(support ? point.y-(w.heightMm+24)/2 :
+            Math.min(point.y,2*w.dropMm-point.y)-bagInsetMm);
+          const mapped=body(pt(x,y),false,true);
+          mapped.z+=support?.4:point.y>w.dropMm?1.95:1.05;
+          return mapped;
+        };
       case ids.cuff:
         return point=>{
           const length=cuff.edge('shell-wrist').at(-1)!.x;
@@ -158,7 +214,10 @@ function stitchedPanels(pattern: UniversalPatternBundle, mode: GarmentPoseInput)
         return point=>{
           const pocket=bomber.pocket!;
           const surface=body(pt(point.x+pocket.left,point.y+pocket.top));
-          surface.z+=2+Math.sin(Math.PI*point.x/pocket.width)*Math.sin(Math.PI*point.y/pocket.height)*4;
+          // The three stitched edges stay registered. The open folded mouth
+          // can stand away from the shell and casts a small entry shadow.
+          const y=unitClamp(point.y/pocket.height);
+          surface.z+=2+Math.sin(Math.PI*point.x/pocket.width)*(4*Math.sin(Math.PI*y)+7*(1-y)**3);
           return surface;
         };
       default:return point=>vec(point.x+seamX,point.y,0);
@@ -190,6 +249,16 @@ export function bomberAssembly(pattern: UniversalPatternBundle, piece: PatternPi
   const side=panel.edge(rear?'sideRight':'side');
   const fore=panel.edge('capFront'),back=panel.edge('capBack'),wrist=panel.edge('wrist');
   function cloth(u:number,v:number,lo:number,hi:number,y:number) {
+    if((key===ids.collar || key===ids.undercollar || key===ids.collarSupport) &&
+        panel!.spec.edges[0].kind==='arc'){
+      const center=panel!.spec.edges[0].center;
+      const initial=panel!.spec.start;
+      const top=panel!.spec.edges.find(e=>e.id==='top')!;
+      const angle=(p:Point)=>Math.atan2(p.x-center.x,p.y-center.y);
+      const a=mix(angle(initial),angle(panel!.spec.edges.find(e=>e.id==='end-right')!.to),u);
+      const radius=mix(distance(center,initial),distance(center,top.to),v);
+      return pt(center.x+radius*Math.sin(a),center.y+radius*Math.cos(a));
+    }
     if(body){
       const half=rear?Math.abs(2*u-1):u,sign=rear && u<.5?-1:1;
       const top=half<=.5?sampleChain(neck,2*half):sampleChain(shoulder,2*half-1);
@@ -228,47 +297,130 @@ export function bomberAssembly(pattern: UniversalPatternBundle, piece: PatternPi
   geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
   geometry.setAttribute('stitchMm',new THREE.Float32BufferAttribute(uv.map(v=>v*100),2));
   geometry.setIndex(triangles);geometry.computeVertexNormals();
-  const seamLineGeometry=new THREE.BufferGeometry().setFromPoints([...points,points[0]].map(p=>surface(p).multiplyScalar(unit)));
+  // A straight stitch line in the flat draft can be very curved once sewn.
+  // Preserve the canonical vertex numbers used by seam registration, append
+  // intermediate stations, then walk the rail in sewing order in both views.
+  const boundary=[...points,points[0]].map(p=>surface(p).multiplyScalar(unit));
+  const order:number[]=[];
+  points.forEach((a,i)=>{
+    order.push(i);
+    const b=points[(i+1)%points.length];
+    const samples=Math.min(96,Math.ceil(distance(a,b)/8));
+    for(let step=1;step<samples;step++) {
+      const t=step/samples;
+      order.push(boundary.length);
+      boundary.push(surface(pt(mix(a.x,b.x,t),mix(a.y,b.y,t))).multiplyScalar(unit));
+    }
+  });
+  order.push(points.length);
+  const seamLineGeometry=new THREE.BufferGeometry().setFromPoints(boundary).setIndex(order);
   return {geometry,seamLineGeometry,scale:vec(1,1,1),instances:Array.from({length:piece.cutQty},(_,i)=>({
     position:vec(0,0,0),rotation:new THREE.Euler(),explode:vec(i===0?.3:-.3,.12,0),mirrorX:i%2===1,
   }))};
 }
 
 export function bomberTopstitch(pattern:UniversalPatternBundle,piece:PatternPiece,unit:number,mode:GarmentPoseInput){
-  if(piece.pieceKey!==ids.front && piece.pieceKey!==ids.pocket)return;
+  const key=piece.pieceKey;
+  if(key!==ids.front && key!==ids.band && key!==ids.pocket && key!==ids.collar && key!==windowIds.bag)return;
   const assembly=stitchedPanels(pattern,mode),panel=assembly?.panels.get(piece.pieceKey);
   if(!assembly || !panel)return;
   const surface=assembly.surface(piece.pieceKey);
-  const contrast=new THREE.Color(pattern.primaryColor).lerp(new THREE.Color('#251916'),.68);
+  const cloth=new THREE.Color(pattern.primaryColor);
+  const dark=.2126*cloth.r+.7152*cloth.g+.0722*cloth.b<.10;
+  const contrast=cloth.clone().lerp(new THREE.Color(dark?'#e5dbce':'#251916'),dark?.18:.68);
   function line(points:THREE.Vector3[],color:string) {
     const geometry=new THREE.BufferGeometry().setFromPoints(points.map(point=>point.multiplyScalar(unit)));
     geometry.userData.threadColor=color;
     return geometry;
   }
-  if(piece.pieceKey===ids.pocket){
-    const rails=['outside','bottom','inside','mouth'].map(edge=>Array.from({length:17},(_,i)=>{
-      const point=surface(sampleChain(panel.edge(edge),i/16));
-      point.z+=.9;
+  if(piece.pieceKey===windowIds.bag){
+    const w=pattern.draftSpec!.componentDesign!.bomber!.window!;
+    return [-w.heightMm/2,0,w.heightMm/2].map((dy,j)=>line(Array.from({length:25},(_,i)=>{
+      const point=surface(pt(w.bagWidthMm/2+(i/24-.5)*w.widthMm,bagInsetMm+dy));
+      point.z-=2.5;
       return point;
-    }));
-    return rails.map(rail=>line(rail,'#'+contrast.getHexString()));
+    }),j===1?'#ba9251':'#3e302f'));
   }
-  const tape=panel.edge('zipper'), rib=assembly.panels.get(ids.band)!;
-  const layer=assembly.surface(ids.band),bandEdge=rib.edge('end-left');
-  const depth=Math.abs(bandEdge[0].y-bandEdge[1].y)/2;
-  const band=Array.from({length:9},(_,i)=>{
-    const point=layer(pt(1.3,depth*i/8));
-    point.z+=1.6;
-    return point;
-  });
-  const shell=Array.from({length:25},(_,i)=>{
-    const p=sampleChain(tape,i/24),w=surface(pt(p.x+1.3,p.y));
-    w.z+=1.6;
-    return w;
-  });
-  // Follow the printed zipper edge from the marked top stop to the bottom
-  // box at the actual waistband fold. The other front mirrors this rail.
+
+  // A single WebGL line is one physical pixel regardless of the camera.
+  // Sweep a visible-width ink stroke between two stations on the same cut,
+  // so the trim follows the sewn surface and separates with its own piece.
+  // Widths and colors represent contrast in this teaching view only.
+  const shade='#'+contrast.clone().multiplyScalar(dark?1.5:.34).getHexString();
+  function stroke(edge:string,color:string,count:number,at:(t:number,side:number)=>Point,layer=1.1) {
+    const vertices:number[]=[],index:number[]=[];
+    for (let i=0;i<=count;i++) {
+      for (const side of [0,1]) {
+        const p=surface(at(i/count,side));
+        p.z+=layer;
+        vertices.push(...p.multiplyScalar(unit).toArray());
+      }
+      if(i<count) {
+        const j=2*i;
+        index.push(j,j+1,j+2,j+2,j+1,j+3);
+      }
+    }
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+    g.setIndex(index);
+    g.userData={threadColor:color,trimEdge:edge};
+    return g;
+  }
+  if(key===ids.pocket){
+    const rails=['outside','bottom','inside'].map(edge=>line(Array.from({length:33},(_,i)=>{
+      const point=surface(sampleChain(panel.edge(edge),i/32));
+      point.z+=1;
+      return point;
+    }),'#'+contrast.clone().multiplyScalar(.54).getHexString()));
+    const mouth=panel.edge('mouth');
+    // The hem is double turned by 10 mm. Show its upper edge and hem stitch.
+    rails.push(stroke('mouth',shade,40,(t,side)=>{
+      const p=sampleChain(mouth,t);
+      return pt(p.x,p.y+side*3.2);
+    }));
+    rails.push(line(Array.from({length:41},(_,i)=>{
+      const p=sampleChain(mouth,i/40);
+      const v=surface(pt(p.x,p.y+10));
+      v.z+=1;
+      return v;
+    }),'#'+contrast.getHexString()));
+    return rails;
+  }
+  if(key===ids.collar){
+    return ['end-left','end-right'].map((edge,i)=>{
+      const chain=panel.edge(edge);
+      const woven=panel.spec.edges[0].kind==='arc';
+      return stroke(edge,'#38211b',20,(t,side)=>{
+        const p=sampleChain(chain,woven?t:i===0?1-t/2:t/2);
+        return pt(p.x+(i===0?1:-1)*side*1.8,p.y);
+      });
+    });
+  }
+  // Each of the two zipper tapes continues across its own end of the
+  // single folded waistband. Only the shell fronts are physical mirrors.
+  function zipper(edge:string,start:Point,end:Point,sign:number) {
+    const length=distance(start,end);
+    if(!Number.isFinite(length)||length<=0)return [];
+    const n=Math.min(240,Math.ceil(length/4));
+    const path=(t:number,dx:number)=>pt(start.x+sign*dx,mix(start.y,end.y,t));
+    const tape=stroke(edge,'#392722',n,(t,k)=>path(t,k*5.6));
+    const teeth=stroke(edge,'#c0945a',n,(t,k)=>path(t,k*2.2),1.55);
+    // Signed travel is from the waist seam to either the stop or box.
+    const lock=stroke(edge,'#a16d35',3,(t,k)=>path(1-(1-t)*Math.min(1,6/length),k*3.8),2);
+    return [tape,teeth,lock];
+  }
+  if(key===ids.band){
+    return ['end-left','end-right'].flatMap((edge,i)=>{
+      const chain=panel.edge(edge);
+      return zipper(edge,i===0?chain.at(-1)!:chain[0],sampleChain(chain,.5),i===0?1:-1);
+    });
+  }
+  const tape=panel.edge('zipper'), end=tape.at(-1)!;
   const inset=pattern.draftSpec!.componentDesign!.bomber!.zipperStopInsetMm;
-  shell[shell.length-1].y-=inset;
-  return [line([...band.reverse(),...shell],'#'+contrast.getHexString())];
+  const neck=panel.edge('neck');
+  const join=stroke('neck',shade,48,(t,k)=>{
+    const p=sampleChain(neck,t);
+    return pt(p.x,p.y+2.1*k);
+  });
+  return [...zipper('zipper',tape[0],pt(end.x,end.y+inset),1),join];
 }

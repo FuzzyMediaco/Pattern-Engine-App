@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {trouserAssembly} from '../stitch/trouserAssembly';
 import {suggestUndersideColor} from '../local/contrastFabric';
 import {pieceFinish,swatchSize,textileAppearance,textileSwatch} from './textileSwatch';
 import {plushCamera} from './plushCamera';
@@ -220,7 +221,7 @@ export function buildAssemblyPiece(pattern: UniversalPatternBundle, piece: Patte
   instances: FabricPose[];
   scale: THREE.Vector3;
 } {
-  const sewn = contourAssembly(pattern,piece,unit) ?? fittedAssembly(pattern,piece,unit,pose) ?? blazerAssembly(pattern, piece, unit, pose) ?? garmentAssembly(pattern, piece, unit, pose) ?? catalogAssembly(pattern,piece,unit) ?? componentAssembly(pattern, piece, unit) ?? sewnForm(pattern, piece, unit) ?? flatSewnForm(pattern, piece, unit);
+  const sewn = (pattern.draftSpec?.stitch?.trousers ? trouserAssembly(pattern,piece,unit,pose) : undefined) ?? contourAssembly(pattern,piece,unit) ?? fittedAssembly(pattern,piece,unit,pose) ?? blazerAssembly(pattern, piece, unit, pose) ?? garmentAssembly(pattern, piece, unit, pose) ?? catalogAssembly(pattern,piece,unit) ?? componentAssembly(pattern, piece, unit) ?? sewnForm(pattern, piece, unit) ?? flatSewnForm(pattern, piece, unit);
   if (sewn) return sewn;
   const { x, y, z } = piece.assembly3D?.scale ?? { x: 1, y: 1, z: 1 };
   return {
@@ -338,10 +339,18 @@ function drawVisibleStitch(
   const previous = new THREE.Vector3(),
     next = new THREE.Vector3();
   const { width, height } = ctx.canvas;
+  // A trim is a pair of registered rails. Trace its center for the static
+  // preview, retaining the same depth test as ordinary topstitching.
+  const stride=geometry.userData.trimEdge?2:1;
+  const order=stride===1?geometry.index:null;
+  const edge=new THREE.Vector3();
+  const strokeWidth=stride===2?Math.max(1,fit*edge.fromBufferAttribute(points,0).distanceTo(next.fromBufferAttribute(points,1))):detail?2.4:.9;
   ctx.beginPath();
   let penDown = false;
-  for (let i = 0; i < points.count; i++) {
-    next.fromBufferAttribute(points, i).applyMatrix4(transform);
+  for (let i = 0; i < (order?.count??points.count); i+=stride) {
+    next.fromBufferAttribute(points, order?order.getX(i):i);
+    if(stride===2)next.lerp(edge.fromBufferAttribute(points,i+1),.5);
+    next.applyMatrix4(transform);
     next.set(offsetX + next.x * fit, offsetY - next.y * fit, next.z);
     const samples = i ? Math.max(1, Math.ceil(Math.hypot(next.x - previous.x, next.y - previous.y))) : 1;
     for (let step = 1; step <= samples; step++) {
@@ -363,7 +372,7 @@ function drawVisibleStitch(
     }
     previous.copy(next);
   }
-  ctx.lineWidth = detail ? 2.4 : 0.9;
+  ctx.lineWidth = strokeWidth;
   ctx.lineCap = 'round';
   ctx.strokeStyle = detail ? geometry.userData.threadColor ?? '#34262b' : 'rgba(65, 39, 49, 0.22)';
   ctx.stroke();
@@ -380,13 +389,13 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
 
   const design = pattern.draftSpec?.componentDesign;
   const jersey = pattern.draftSpec?.constructionId==='teagan' || pattern.draftSpec?.constructionId==='sven';
-  const smoothSurface = Boolean(jersey || design?.fit || pattern.draftSpec?.constructionId === 'hi' || design?.fill || design?.bomber ||
+  const smoothSurface = Boolean(pattern.draftSpec?.stitch?.trousers || jersey || design?.fit || pattern.draftSpec?.constructionId === 'hi' || design?.fill || design?.bomber ||
     (pattern.draftSpec?.constructionId === 'jaeger' && isRelaxedPose(pose)) ||
     design?.panels.some(panel => panel.form.kind === 'developed-strip'));
   const pieceScale = scaleForPattern(pattern.pieces);
   const shark=pattern.draftSpec?.constructionId==='hi';
   const plush=design?.fill==='loose-fiber';
-  const garment=jersey || design?.fit || pattern.draftSpec?.constructionId==='jaeger' || design?.bomber ||
+  const garment=pattern.draftSpec?.stitch?.trousers || jersey || design?.fit || pattern.draftSpec?.constructionId==='jaeger' || design?.bomber ||
     design?.panels.some(panel=>panel.form.kind==='developed-strip');
   const profile=design?.freeform;
   const overview=profile?{azimuth:.28,elevation:.12}:plushCamera(design);

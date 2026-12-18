@@ -81,6 +81,7 @@ export interface IntakeMessage {
 }
 
 export interface ConfirmedDraftSpec {
+  stitch?: import("../stitch/plan").StitchPlan;
   constructionId?: string;
   componentDesign?: Design;
   cloudDesign?: SavedDesign;
@@ -263,6 +264,7 @@ export interface ValidationReport {
 }
 
 export interface UniversalPatternBundle {
+  work?: import('../stitch/record').PortableWork;
   atelier?: import('../atelier/contract').Revision;
   constructionGraph?: ConstructionGraph;
   draftSpec?: ConfirmedDraftSpec;

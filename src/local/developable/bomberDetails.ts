@@ -2,6 +2,8 @@ import type { PatternPiece } from '../../types/pattern';
 import { GraphBuilder, line, rim } from '../graphBuilder';
 import { bomberIds as ids } from './bomber';
 import type { Design } from './design';
+import {windowIds} from '../../stitch/jacketWindow';
+import {declareWindow, pocketHardware, pocketSteps} from './bomberWindow';
 import { pt, sampleGeometry } from './geometry';
 
 type Bomber = NonNullable<Design['bomber']>;
@@ -13,6 +15,7 @@ const foldRib = 'Prepare the stretch ribbing';
 
 export function bomberNotions(bomber: Bomber) {
   return [
+    ...(bomber.window ? [pocketHardware(bomber.window)] : []),
     {item:'Separating jacket zipper', quantity:'1',
       spec:`${bomber.zipperMm} mm usable length. Shorten longer stock from the top and replace the top stops.`},
     {item:'Lightweight fusible stay tape', quantity:`${2 * bomber.zipperMm + 40} mm`,
@@ -21,7 +24,8 @@ export function bomberNotions(bomber: Bomber) {
 }
 
 export const bomberPreparation = (bomber: Bomber) => [
-  {title:foldRib, pieces:[ids.band,ids.collar,ids.cuff],
+  ...(bomber.window ? pocketSteps(bomber.window) : []),
+  {title:foldRib, pieces:[ids.band,...(bomber.collar && bomber.collar!=='rib' ? [] : [ids.collar]),ids.cuff],
     text:`Use rib knit with at least ${bomber.ribStretchPercent}% recoverable crosswise stretch. Test a 100 mm strip along the printed stretch direction before cutting. Press each rib piece along its long fold mark, then unfold it for sewing.` +
       (bomber.handMm && bomber.sleeveOpeningMm ? ` The shell opening is ${bomber.sleeveOpeningMm.toFixed(0)} mm around. Check it over the hand before closing the cuffs. ${bomber.measuredHand?'The entered':'The estimated'} hand circumference is ${bomber.handMm.toFixed(0)} mm.`:'')},
   ...(bomber.pocket ? [
@@ -33,12 +37,31 @@ export const bomberPreparation = (bomber: Bomber) => [
 
 export function applyBomberMaterials(pieces: PatternPiece[], bomber: Bomber) {
   for (const piece of pieces) {
-    if (piece.fabricZone === 'Contrast') {
+    if(piece.pieceKey===windowIds.bag) {
+      piece.materialGroup='Pocketing';
+      piece.materialSpec='Lightweight cotton poplin pocketing';
+      piece.sewingNotes='Cut one flat. Slash only after sewing the box to left front lining. Fold up only after inserting the zipper.';
+    } else if(piece.pieceKey===windowIds.support) {
+      piece.materialGroup='Organza';
+      piece.materialSpec='Lightweight sew-in organza support';
+      piece.sewingNotes='Center on the wrong side of left front lining. Trim excess margin outside the basting.';
+    } else if(piece.pieceKey===ids.collarSupport){
+      piece.materialGroup='Collar interfacing';
+      piece.materialSpec='Lightweight woven sew-in interfacing';
+      piece.sewingNotes='Match the inner collar. Baste on the wrong side and trim bulk after stitching.';
+    } else if((piece.pieceKey===ids.collar || piece.pieceKey===ids.undercollar) && bomber.collar && bomber.collar!=='rib'){
+      piece.materialGroup=bomber.collar==='corduroy'?'Corduroy':'Woven collar';
+      piece.materialSpec=bomber.collar==='corduroy'?'Fine-wale corduroy, nap one way':'Stable woven collar fabric';
+      piece.sewingNotes='Cut flat, one layer. Point the nap toward the neckline on both collars. Never stretch the neck edge.';
+    } else if (piece.fabricZone === 'Contrast') {
       piece.materialGroup = 'Rib knit';
       piece.materialSpec = `Recovery rib knit · ${bomber.ribStretchPercent}% crosswise stretch. Ribs run with the grain arrow.`;
       piece.sewingNotes = 'Cut flat. Fold the piece along its center line during assembly.';
     } else if (piece.fabricZone === 'Lining') {
-      piece.materialSpec = 'Lightweight woven jacket lining';
+      piece.materialSpec = bomber.lining==='silk'?'Silk twill lining':bomber.lining==='cotton'?'Cotton lawn lining':
+        bomber.lining==='synthetic'?'Lightweight synthetic satin lining':'Lightweight woven jacket lining';
+      if(piece.pieceKey===ids.liningFront && bomber.window)
+        piece.sewingNotes='Transfer window to wearer’s LEFT only (copy 1). Do not clip until the complete box is sewn.';
     }
   }
 }
@@ -53,7 +76,8 @@ export function declareBomber(g: GraphBuilder, bomber: Bomber) {
     return rim(piece.pieceKey,copy,run.start,run.end);
   };
   const waist = g.p(ids.band), cuff = g.p(ids.cuff), collar = g.p(ids.collar);
-  for(const piece of [waist,cuff,collar]){
+  if(bomber.window) declareWindow(g,bomber.window);
+  for(const piece of [waist,cuff,...(bomber.collar && bomber.collar!=='rib'?[]:[collar])]){
     const depth = piece.heightMm/2;
     g.dimension(piece.name+' fold',piece.widthMm,[{ref:line(piece.pieceKey,0,[pt(0,depth),pt(piece.widthMm,depth)])}],
       'exact','Fold ribbing here');

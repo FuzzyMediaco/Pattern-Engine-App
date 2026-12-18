@@ -1,0 +1,22 @@
+.st-kit{font-size:13px;margin:0 0 18px;border-block:1px solid var(--at-line);padding:9px 0;overflow-wrap:anywhere}
+.st-kit p,.st-details p{line-height:1.55;margin:7px 0;color:var(--at-soft);font-size:13px}
+.st-kit details{margin:0;padding:0;border:0}
+.st-kit summary,.st-details summary,.st-action,.st-head,.st-group,.st-toggle,.st-roll {display:flex;gap:8px;align-items:center;min-height:38px}
+.st-kit summary,.st-details summary{font-size:14px;font-weight:600;list-style:none}
+.st-kit summary::after,.st-details summary::after{content:'+';margin-left:auto;font-size:17px;font-weight:400}
+.st-kit details[open]>summary::after,.st-details details[open]>summary::after{content:'−'}
+.st-kit .st-head,.st-roll{justify-content:space-between;flex-wrap:wrap}
+.st-kit .st-head{color:var(--at-soft);font-size:12px}
+.st-head b{font-weight:600;color:var(--at-text);letter-spacing:.07em;font-family:monospace}
+.st-kit .st-action,.st-group button{border:0;border-radius:20px;font-size:13px;font-weight:600;gap:5px;display:inline-flex;align-items:center;color:var(--at-accent);background:var(--at-tint);padding:8px 14px;min-height:40px}
+.st-group{flex-wrap:wrap;margin-top:9px}.st-group button[aria-pressed=true]{color:var(--at-paper);background:var(--at-accent)}
+.st-kit select{max-width:100%;min-width:0;width:100%}
+.st-toggle{font-size:14px;font-weight:550}
+.st-toggle input{accent-color:var(--at-accent);width:18px;height:18px}
+.st-roll{padding:6px 0;border-bottom:1px solid var(--at-line);gap:10px}
+.st-roll label{display:flex;align-items:center;gap:12px}
+.st-roll input{font-size:16px;border:1px solid var(--at-line);border-radius:10px;color:var(--at-text);background:var(--at-bg);width:98px;padding:7px}
+.st-roll span{max-width:48%}.st-roll .st-alert{color:var(--at-accent);font-weight:600}
+.st-interact{position:absolute;left:50%;transform:translateX(-50%);bottom:20px;z-index:4}
+.st-worknote{display:block;font-size:13px;color:var(--at-accent);margin:6px auto;text-align:left}
+@media(max-width:740px){.st-interact{bottom:12px}.st-kit .st-action{font-size:12px;padding:8px 11px}.st-roll span{max-width:100%}}

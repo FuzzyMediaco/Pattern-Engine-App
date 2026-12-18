@@ -1,0 +1,59 @@
+.mech-launch{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:42px;padding:8px 15px;border-radius:25px;font-size:13px;
+  font-weight:650;color:var(--at-accent);background:var(--at-paper);
+  border:1px solid var(--at-line);box-shadow:0 4px 16px #4920330c;
+}
+.mech-launch:hover{background:var(--at-tint)}
+.studio-sheet.at-dialog.mech-dialog{width:min(760px,96vw);max-height:95dvh}
+.mech-dialog .studio-sheet-content{padding:0;scrollbar-width:thin}
+.mech-stage{isolation:isolate;position:relative;height:clamp(235px,43dvh,402px);background:radial-gradient(#fffdf7,#f3eee9)}
+@media(prefers-color-scheme:dark){.mech-stage{background:radial-gradient(#4a3b44,#272328)}}
+.mech-stage canvas,.mech-flat,.mech-flat svg {position:absolute;inset:0;width:100%;height:100%;display:block}
+.mech-flat svg{padding:37px 24px 46px}
+.mech-stage canvas{cursor:grab;touch-action:none}
+.mech-stage canvas:active{cursor:grabbing}
+.mech-badge,.mech-tools,.mech-angles{display:flex;align-items:center;position:absolute;gap:2px;border-radius:20px;background:color-mix(in srgb,var(--at-paper) 92%,transparent)}
+.mech-badge{top:10px;left:10px;font-size:11px;color:var(--at-soft);padding:6px 10px;pointer-events:none}
+.mech-tools{top:8px;right:9px}
+.mech-tools .studio-icon{width:36px;height:36px}
+.mech-tools svg {width:16px;height:16px}
+.mech-angles{bottom:8px;left:50%;transform:translateX(-50%);padding:2px}
+.mech-stage .mech-angles button{min-height:36px;padding:3px 15px;border-radius:18px;font-size:12px}
+.mech-dialog button[aria-pressed=true]{background:var(--at-tint);color:var(--at-accent)}
+.mech-options{padding:16px 24px 20px}
+.mech-options label,.mech-slider,.mech-parts,.mech-rail,.mech-parts button,.mech-rail button{display:flex;align-items:center;gap:10px}
+.mech-options label{justify-content:space-between;flex-wrap:wrap;gap:2px 8px;font-size:14px}
+.mech-options output{font-weight:600;color:var(--at-accent);font-variant-numeric:tabular-nums;font-size:13px}
+.mech-slider{font-size:13px;font-weight:600;color:var(--at-soft)}
+.mech-slider input{cursor:pointer;flex:1;width:100%;min-width:0;accent-color:var(--at-accent);height:40px}
+.mech-parts,.mech-rail{gap:4px;font-size:13px;flex-wrap:wrap;margin:5px -8px}
+.mech-rail{margin:0 0 8px;justify-content:center}
+.mech-rail span{margin-right:auto}
+.mech-dialog .mech-rail button,.mech-dialog .mech-parts button{border-radius:14px;font-weight:600;min-height:39px;gap:6px;padding:4px 9px}
+.mech-parts i{width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 1px #96818440}
+.mech-options p{line-height:1.55;font-size:14px;min-height:3.2em;margin:8px 0 12px}
+.mech-notes{border-top:1px solid var(--at-line);padding-top:11px;font-size:12px;color:var(--at-soft)}
+@media(max-width:700px){
+  .studio-sheet.at-dialog.mech-dialog{width:100%;max-height:93dvh}
+  .mech-options{padding:12px 15px max(16px,env(safe-area-inset-bottom))}
+  .mech-options label{font-size:13px}
+  .mech-stage{height:clamp(235px,36dvh,318px)}
+  .mech-stage .mech-tools{top:6px;right:5px}.mech-stage .mech-tools button{width:33px;height:33px}
+  .mech-parts,.mech-rail{font-size:12px;gap:2px}
+  .mech-dialog .mech-rail button,.mech-dialog .mech-parts button{padding:4px 7px}
+  .mech-badge{font-size:10px}
+}
+.mech-angles{width:max-content;white-space:nowrap}
+.mech-stage .mech-angles button{white-space:nowrap}
+/* Leave both the continuous flat-to-sewn scrub and the compact phone
+   toolbar available. Hidden detail controls take no area on other projects. */
+.at-surface .st-interact:has(.mech-launch){left:16px;right:auto;top:57px;bottom:auto;transform:none}
+.mech-launch{white-space:nowrap}
+@media(min-width:1200px) and (min-height:680px){
+  .at-surface .st-interact:has(.mech-launch){top:auto;bottom:20px}
+}
+@media(max-width:800px){
+  .at-surface .st-interact:has(.mech-launch){top:51px;left:8px}
+  .mech-launch{font-size:12px;padding:7px 11px;min-height:39px}
+}

@@ -36,6 +36,7 @@
     "@freesewing/teagan": "4.10.2",
     "@xmldom/xmldom": "0.9.12",
     "clipper-lib": "6.4.2",
+    "fflate": "0.8.3",
     "jspdf": "^4.2.1",
     "lucide-react": "^0.546.0",
     "react": "^19.0.1",

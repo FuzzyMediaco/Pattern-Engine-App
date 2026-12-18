@@ -1,3 +1,5 @@
+import {isActivity,resolvePlan,trouserSpec,isTailored,novice} from '../stitch/actions';
+import type {StitchPlan} from '../stitch/plan';
 import {buildCloudSpec, normalizeSectionHeights,reconcileAttachmentBanks,reconcileAppendageDirections} from '../ai/compile';
 import {blocks,garmentMeasurementsSchema,type GarmentMeasurements} from '../ai/garmentPlan';
 import {proposalSchema,type Proposal,type SavedDesign} from '../ai/protocol';
@@ -7,7 +9,7 @@ import type {ConfirmedDraftSpec,SourceType,UnitSystem} from '../types/pattern';
 import {conceptSchema,type Concept,type Locks,type Provider} from './contract';
 
 export interface Inputs {
-  units:UnitSystem; source:SourceType; locks:Locks; prior?:ConfirmedDraftSpec; request:string;
+  program?:StitchPlan; units:UnitSystem; source:SourceType; locks:Locks; prior?:ConfirmedDraftSpec; request:string;
   provider?:Provider; model?:string; observations?:string[]; uncertainties?:string[];
   measures?:Partial<GarmentMeasurements>; allowance?:number;
 }
@@ -114,6 +116,7 @@ function form(c:Concept,input:Inputs,notes:string[]):Proposal['shape'] {
     case 'carry': return {kind:'bag',style:t.style,lining:t.lining,pocket:t.pocket,closure:t.closure,
       ...(t.style!=='pouch'&&{strapLengthMm:t.strapLength,strapWidthMm:t.strapWidth})};
     case 'block': {
+      if(t.style==='tailored')throw Error('Use the woven block with the band measurements.');
       const options=getCatalogDesign(t.style)?.options??[];
       const option=(key:string,value:number)=>{
         const opt=options.find(o=>o.key===key);
@@ -130,10 +133,37 @@ function form(c:Concept,input:Inputs,notes:string[]):Proposal['shape'] {
 }
 
 function compileConcept(original:Concept,input:Inputs) {
-  const c=conceptSchema.parse(original);
+  const keepFit=input.provider&&input.prior?.stitch?.window&&/\b(?:opening|pocket|window)\b/i.test(input.request)
+    &&/\b(?:only|just|alone|keep (?:the |my )?(?:jacket )?fit)\b/i.test(input.request);
+  const previousConcept=keepFit?conceptOf(input.prior):undefined;
+  const c=conceptSchema.parse(previousConcept&&original.tool.method==='fitted'&&previousConcept.tool.method==='fitted'
+    ?{...previousConcept,operations:original.operations}:original);
   const notes:string[]=[];
   for (const [key,mm] of Object.entries(input.locks)) if (mm!=null) c[key as keyof Locks]=mm;
   const t=c.tool;
+  const was=input.prior?.stitch;
+  const host=t.method==='block'&&(t.style==='tailored'||t.style==='paco'&&(was?.trousers||isTailored(input.request)))?'trouser':
+    t.method==='fitted'&&t.style==='bomber'?'jacket':t.method==='carry'?'bag':undefined;
+  const inherit=host==='trouser'?was?.trousers:host==='bag'?was?.bays||was?.route:was?.window||was?.collar||was?.lining;
+  if(c.operations?.length&&!host)throw Error('Choose an operation that belongs on these pieces.');
+  const program=host?resolvePlan(host,input.request,input.units,inherit?was:undefined,c.operations,input.program):undefined;
+  // Store the resolved program, never replay a previous turn's commands.
+  delete c.operations;
+  if(program?.trousers){
+    const t0=program.trousers;
+    for(const key of ['pitch','travel'] as const){
+     const proposed=original.operations?.find(a=>a.op===key)?.mm;
+     if(proposed!=null&&Math.abs(proposed-t0[key])>.001)notes.push('Used '+t0[key]+' mm '+key+' to keep matched fasteners and the requested adjustment.');
+    }
+    const spec=trouserSpec(program,input.units,input.request,input.prior,c);
+    spec.sourceType=input.source;
+    if(t.method==='block')t.style='tailored';
+    return {spec,concept:c,notes};
+  }
+  if(program&&(t.method==='carry'||t.method==='fitted')&&(program.window||program.lining||program.route||program.bays)&&!t.lining){
+    if(/unlined|no lining|without (?:a )?lining/i.test(input.request))throw Error('These inserts need an inner attachment layer. Keep the lining or remove the insert.');
+    t.lining=true;notes.push('Added lining to support the inside features.');
+  }
   if(t.method==='outline'){
     if(input.locks.depth && t.build!=='gusset') throw Error('Use a gusset sidewall for an exact requested thickness.');
     const allowance=input.allowance??6;
@@ -173,6 +203,8 @@ function compileConcept(original:Concept,input:Inputs) {
     (!(old.kind==='garment'&&next.kind==='garment'||old.kind==='bag'&&next.kind==='bag')||next.style===old.style)
     ? input.prior : undefined;
   const spec=buildCloudSpec(saved,input.units,input.source,compatible);
+  if(isActivity(program))spec.stitch=program;else delete spec.stitch;
+  if(novice.test(input.request))spec.proficiencyLevel=1;
   if(compatible?.options?.atelierKind && compatible.constructionId===spec.constructionId) {
     spec.options={...spec.options,atelierKind:compatible.options.atelierKind,atelierVariant:compatible.options.atelierVariant??0};
   }
@@ -218,6 +250,10 @@ export function construct(original:Concept,input:Inputs) {
 }
 
 export function conceptOf(spec?:ConfirmedDraftSpec):Concept|undefined {
+  const t=spec?.stitch?.trousers;
+  if(t&&spec)return conceptSchema.parse({title:spec.objectName,material:spec.fabricType,color:spec.primaryColor,
+    width:t.seat/2,height:t.frontRise+t.inseam,depth:t.hem,
+    tool:{method:'block',style:'tailored',block:'A',easePercent:Math.min(35,Math.round(t.ease*100/t.seat)),lengthBonusPercent:0}});
   const plan=spec?.cloudDesign?.proposal;
   if(!plan)return;
   const shape=plan.shape;

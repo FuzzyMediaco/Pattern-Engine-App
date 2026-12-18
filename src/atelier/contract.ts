@@ -1,3 +1,6 @@
+import {feature} from '../stitch/assurance';
+import {actionsSchema} from '../stitch/actions';
+import {stitchSchema} from '../stitch/plan';
 import {z} from 'zod';
 
 // Design intent is an editable input to the drafting engine. No executable
@@ -36,7 +39,7 @@ const bag=z.object({method:z.literal('carry'),style:z.enum(['tote','backpack','p
   closure:z.enum(['zipper','drawstring','open']),lining:z.boolean(),pocket:z.boolean(),
   strapLength:mm.max(1450),strapWidth:mm.max(75)}).strict();
 const foundation=z.object({method:z.literal('block'),
-  style:z.enum(['teagan','simon','hugo','sven','paco','sandy']),
+  style:z.enum(['teagan','simon','hugo','sven','paco','sandy','tailored']),
   block:z.enum(['A','B']),easePercent:z.number().min(0).max(35),lengthBonusPercent:z.number().min(-20).max(100)
 }).strict();
 const surround=z.object({method:z.literal('wrap'),outline:z.enum(['ellipse','rounded','polygon']),
@@ -44,6 +47,7 @@ const surround=z.object({method:z.literal('wrap'),outline:z.enum(['ellipse','rou
   pocket:z.object({widthMm:mm.max(900),heightMm:mm.max(900),topInsetMm:mm,centerFraction:fraction}).strict().nullable()
 }).strict();
 export const conceptSchema=z.object({
+  operations:actionsSchema.optional(),
   title:label, material:z.enum(['fleece','minky','felt','cotton','canvas','denim','linen','satin','twill','taffeta','wool']),
   color:tint, width:mm,height:mm,depth:mm,
   tool:z.discriminatedUnion('method',[contourTool,volume,panel,bag,foundation,surround]),
@@ -66,6 +70,7 @@ export type Turn=z.infer<typeof turnSchema>;
 export type Provider='openai'|'anthropic';
 export type VisualCheck=z.infer<typeof visualSchema>;
 export const designState=z.object({
+  program:stitchSchema.optional(),
   version:z.literal(1), brief:z.string().max(1500), current:conceptSchema.optional(),locks:lockSchema,
   observations:z.array(z.string().max(160)).max(8), history:z.array(z.string().max(600)).max(8),
   units:z.enum(['mm','in','cm']), fit:z.string().max(600).optional(),
@@ -74,10 +79,10 @@ export const designState=z.object({
 export type DesignState=z.infer<typeof designState>;
 
 export const revisionSchema=z.object({
-  version:z.literal(1),project:z.uuid(),parent:z.string().max(180).optional(),
+  version:z.union([z.literal(1),z.literal(2)]),features:z.array(feature).max(9).optional(),project:z.uuid(),parent:z.string().max(180).optional(),
   source:z.enum(['openai','anthropic','device','drawing','editor']),model:z.string().max(120).optional(),
   turns:z.array(z.object({by:z.enum(['maker','studio']),text:z.string().max(1500)})).max(30),
   current:conceptSchema.optional(),locks:lockSchema,observations:z.array(z.string().max(160)).max(8),
   assumptions:z.array(z.string().max(200)).max(10),repairs:z.array(z.string().max(500)).max(12),check:visualSchema.optional(),
-}).strict();
+}).strict().refine(r=>r.version===1?!r.features:!!r.features,'Check the feature list for this project revision.');
 export type Revision=z.infer<typeof revisionSchema>;

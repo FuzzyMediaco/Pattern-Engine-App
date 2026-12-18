@@ -28,7 +28,7 @@ export function supportsGarmentPose(pattern:UniversalPatternBundle) {
   if(!pattern.validation.passed)return false;
   const spec=pattern.draftSpec,shape=spec?.cloudDesign?.proposal.shape;
   if(spec?.constructionId==='jaeger')return Boolean(pattern.constructionGraph?.sizes[0]?.joins.some(j=>j.id==='Felt to shell, left front neck'));
-  if(spec?.componentDesign?.bomber || hasKnitRails(pattern))return true;
+  if(spec?.stitch?.trousers || spec?.componentDesign?.bomber || hasKnitRails(pattern))return true;
   if(shape?.kind!=='garment')return false;
   return Boolean(spec?.componentDesign?.panels.some(p=>p.form.kind==='developed-strip' && p.id===(shape.style==='bomber'?'arm1s1':'gore1')));
 }
@@ -37,5 +37,5 @@ export function supportsGarmentPose(pattern:UniversalPatternBundle) {
  * placement map. Their 3D view is only for inspecting individual cuts. */
 export function usesCatalogCutView(pattern:UniversalPatternBundle) {
   const shape=pattern.draftSpec?.cloudDesign?.proposal.shape;
-  return shape?.kind==='catalog' && !['hi','jaeger'].includes(shape.selection.foundation) && !hasKnitRails(pattern);
+  return !pattern.draftSpec?.stitch?.trousers && shape?.kind==='catalog' && !['hi','jaeger'].includes(shape.selection.foundation) && !hasKnitRails(pattern);
 }

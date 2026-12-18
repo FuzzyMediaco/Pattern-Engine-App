@@ -1,0 +1,190 @@
+.at-make .ls-pick,
+.at-make .ls-tools,
+.at-make .ls-controls,
+.at-make .ls-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.at-make .ls-tools {
+  margin: -14px 0 10px;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+.at-make .ls-player {
+  min-width: 0;
+}
+.at-make .ls-player .mk-text {
+  font-size: 0.8rem;
+  flex-shrink: 0;
+}
+.at-make .ls-note {
+  justify-content: space-between;
+  margin-top: 5px;
+  min-height: 44px;
+  font-size: 0.84rem;
+}
+.at-make .ls-graphic {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-height: min(31dvh, 370px);
+  border-radius: 16px;
+  background: #f7f2eb;
+}
+.at-make .ls-player input[type='range'] {
+  display: block;
+  width: 100%;
+  height: 38px;
+  cursor: ew-resize;
+  accent-color: var(--at-accent);
+  touch-action: pan-y;
+}
+.at-make .ls-controls {
+  justify-content: center;
+  gap: clamp(2px, 1cqi, 12px);
+}
+.at-make .ls-controls .studio-icon {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+}
+.at-make .ls-controls .studio-icon[aria-pressed='true'] {
+  background: var(--mk-tint);
+  color: var(--at-accent);
+}
+.at-make .ls-controls select {
+  width: 76px;
+  padding: 6px;
+  text-align: center;
+}
+.at-make .ls-filter {
+  display: grid;
+  gap: 8px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--at-paper);
+  padding: 4px 0 10px;
+}
+.at-make .ls-filter input {
+  min-height: 44px;
+  border: 1px solid var(--at-line);
+  border-radius: 10px;
+  font-size: 16px;
+  background: var(--at-paper);
+  padding: 10px;
+  color: var(--at-text);
+}
+.at-make .ls-filter select + select {
+  width: 110px;
+  flex: none;
+}
+.at-make .ls-sheet {
+  background: var(--at-paper);
+  color: var(--at-text);
+}
+.at-make .ls-sheet h2 {
+  margin: 0;
+  font-size: 1.3rem;
+}
+.at-make .ls-results button {
+  display: grid;
+  grid-template-columns: 2em minmax(0, 1fr) auto;
+  width: 100%;
+  padding: 13px 8px;
+  align-items: center;
+  gap: 10px;
+  color: var(--at-text);
+  font-size: 0.91rem;
+  font-weight: 600;
+  border-bottom: 1px solid var(--at-line);
+  text-align: left;
+  min-height: 50px;
+}
+.at-make .ls-results button > span {
+  color: var(--at-soft);
+  font-size: 0.79rem;
+  font-variant-numeric: tabular-nums;
+}
+.at-make .ls-results button:is([aria-current], :hover) {
+  background: var(--mk-tint);
+  color: var(--at-accent);
+}
+.at-make .ls-lock {
+  max-width: 620px;
+  font-size: 1rem;
+  padding: clamp(16px, 3cqi, 32px);
+  margin: 24px auto;
+  background: var(--mk-tint);
+  border-radius: 16px;
+}
+.at-make .ls-lock p {
+  margin: 10px 0;
+}
+.at-make .ls-lock .mk-check {
+  border: 0;
+  padding-bottom: 0;
+}
+.at-make .ls-lock input {
+  min-width: 20px;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  accent-color: var(--at-accent);
+}
+.at-make .mk-sew :is(button, select, input, summary):focus-visible {
+  outline: 2px solid var(--at-accent);
+  outline-offset: 3px;
+}
+@container maker (max-width:690px) {
+  .at-make .mk-sew h2 {
+    margin-bottom: 8px;
+  }
+  .at-make .mk-sew .mk-steps {
+    margin: 12px 0 10px;
+  }
+  .at-make .mk-sew .mk-navigate {
+    padding: 6px 0;
+    margin-top: 4px;
+  }
+}
+@container maker (max-width:340px) {
+  .at-make .ls-pick {
+    gap: 0;
+  }
+  .at-make .ls-controls {
+    flex-wrap: wrap;
+  }
+  .at-make .mk-sew .mk-picker {
+    padding-left: 5px;
+    padding-right: 5px;
+  }
+  .at-make .mk-sew .mk-primary {
+    padding: 10px;
+  }
+}
+.at-make .ls-lock[data-ready='true'] {
+  padding: 8px 12px;
+  margin: 4px 0 8px;
+  font-size: 0.85rem;
+}
+.at-make .ls-lock[data-ready='true'] .mk-check {
+  padding: 4px 0;
+}
+
+@container maker (min-width:691px) {
+  .at-make .mk-sew {
+    padding-top: 16px;
+  }
+  .at-make .mk-sew .mk-steps {
+    margin: 12px 0 6px;
+  }
+  .at-make .mk-sew h2 {
+    margin-bottom: 10px;
+  }
+  .at-make .mk-sew .mk-navigate {
+    position: static;
+    margin-top: 4px;
+  }
+}

@@ -1,3 +1,6 @@
+import {FitMechanisms} from './FitMechanisms';
+import {emptyPlan,stitchSchema} from '../stitch/plan';
+import {isActivity} from '../stitch/actions';
 import {useState} from 'react';
 import {Check} from 'lucide-react';
 import {StudioSheet} from '../components/StudioControls';
@@ -12,6 +15,7 @@ type Body=keyof GarmentMeasurements;
 export function Adjust({pattern,cancel,apply}:{pattern:Pattern;cancel:()=>void;apply:(change:Change)=>void}){
   const prior=pattern.draftSpec!;
   const [current]=useState(()=>pattern.atelier?.current??conceptOf(prior));
+  const [program,update]=useState(()=>prior.stitch??emptyPlan());
   const [color,setColor]=useState(pattern.primaryColor);
   const [fabric,setFabric]=useState(current?.material);
   const [error,setError]=useState('');
@@ -21,7 +25,8 @@ export function Adjust({pattern,cancel,apply}:{pattern:Pattern;cancel:()=>void;a
   const [shape,setShape]=useState(current?.tool.method==='outline'?current.tool.build:'padded');
   const tool=current?.tool;
   const [smooth,round]=useState(tool?.method==='outline'&&tool.smooth);
-  const block=tool?.method==='block';
+  const tailored=!!program.trousers;
+  const block=!tailored&&tool?.method==='block';
   const fitted=tool?.method==='fitted';
   const body=fitted?(prior.cloudDesign?.garmentMeasurements??blocks[tool.block]):undefined;
   const size=Object.entries(block?prior.measurements??{}:body??{});
@@ -30,6 +35,11 @@ export function Adjust({pattern,cancel,apply}:{pattern:Pattern;cancel:()=>void;a
     onChange={event=>setFields({...fields,[key]:event.currentTarget.valueAsNumber*(unit?factor:1)})}/></label>;
   function save(){
     if(Object.values(fields).some(n=>!Number.isFinite(n)))return setError('Enter each dimension before applying.');
+    const checked=stitchSchema.safeParse(program);
+    if(!checked.success){
+      const issue=checked.error.issues[0];
+      return setError(label(issue.path.join(' '))+' • '+issue.message+'. Limits are in mm.');
+    }
     const locks={...pattern.atelier?.locks??prior.cloudDesign?.locks};
     const c=structuredClone(current);
     if(!c||block){
@@ -39,7 +49,7 @@ export function Adjust({pattern,cancel,apply}:{pattern:Pattern;cancel:()=>void;a
       if(spec.measurements)spec.measurements={...spec.measurements,...fields};
       apply({spec,locks});return;
     }
-    c.color=color;
+    c.color=color;delete c.operations;
     if(fabric)c.material=fabric;
     for(const key of ['width','height','depth'] as const) if(fields[key]!==undefined) {
       if(fields[key]<20||fields[key]>1800)return setError('Choose dimensions between 20 and 1,800 mm.');
@@ -72,7 +82,7 @@ export function Adjust({pattern,cancel,apply}:{pattern:Pattern;cancel:()=>void;a
         t.layer.dropMm=fields.drop??t.layer.dropMm;
       }
     }
-    apply({concept:c,locks,measures:Object.keys(measures).length?measures:undefined});
+    apply({concept:c,locks,program:isActivity(program)||prior.stitch?program:undefined,measures:Object.keys(measures).length?measures:undefined});
   }
   return <StudioSheet className="at-dialog" title="Fit & fabric" onClose={cancel} footer={<>
     <span>{units==='in'?'Inches':units==='cm'?'Centimeters':'Millimeters'}</span>
@@ -80,7 +90,7 @@ export function Adjust({pattern,cancel,apply}:{pattern:Pattern;cancel:()=>void;a
   </>}>
     {current&&!block&&<label className="at-fabric">Main fabric
       <select value={fabric} onChange={event=>setFabric(event.target.value as typeof fabric)}>
-        {[...new Set([current.material,...(fitted?['satin','linen','cotton','twill','denim','wool','taffeta']:
+        {[...new Set([current.material,...(tailored?['cotton','linen','twill','wool','denim']:fitted?['canvas','satin','linen','cotton','twill','denim','wool','taffeta']:
           tool?.method==='carry'?['canvas','denim','cotton','linen','twill']:['fleece','minky','felt','cotton','canvas','linen','twill'])])]
           .map(name=><option key={name} value={name}>{label(name)}</option>)}
       </select>
@@ -94,7 +104,8 @@ export function Adjust({pattern,cancel,apply}:{pattern:Pattern;cancel:()=>void;a
       <div className="at-units">{(['padded','gusset','flat'] as const).map(s=><button key={s} aria-pressed={s===shape} onClick={()=>setShape(s)}>{s}</button>)}</div>
       <label><input type="checkbox" checked={smooth} onChange={e=>round(e.target.checked)}/> Round the corners</label>
     </>}
-    {current&&!block&&<><h3>{tool?.method==='volume'?'Body, excluding limbs':tool?.method==='outline'?'Stitch outline before filling':'Pattern measurements'}</h3>
+    <FitMechanisms unit={units} tool={tool} program={program} set={update}/>
+    {current&&!block&&!tailored&&<><h3>{tool?.method==='volume'?'Body, excluding limbs':tool?.method==='outline'?'Stitch outline before filling':'Pattern measurements'}</h3>
       <div className="at-fields">
         {!fitted&&number('width','Width',current.width)}
         {number('height',fitted?'Shoulder to hem':'Height',current.height)}

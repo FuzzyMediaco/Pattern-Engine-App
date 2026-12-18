@@ -1,30 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ArrowLeft,
-  ArrowRight,
-  BookOpen,
-  Box,
-  Check,
-  ChevronDown,
-  Download,
-  ListOrdered,
-  FileText,
-  Layers,
-  Maximize2,
-  Minus,
-  Plus,
-  Undo2,
-} from 'lucide-react';
+import { ArrowRight, Box, Download, FileText, Layers, Maximize2, Minus, Plus } from 'lucide-react';
 import { useStudioAccount } from '../components/AccountGate';
 import { PrintStatus } from '../components/PrintStatus';
 import { SeamWalk } from '../components/SeamWalk';
-import { StepQuestion } from '../components/StepQuestion';
+import { Sew } from './LessonStudio';
+import { MakerPanel } from './MakerPanel';
 import { IconButton } from '../components/StudioControls';
 import { libraryWorkspace } from '../local/library';
-import { sanitizeDiagramSvg } from '../local/librarySvg';
 import { planCuttingLayout } from '../local/materialLayout';
-import { guideIdentity, guideOperation, copyLabel, loadGuideProgress } from '../local/sewingGuide';
-import { instructionAtLevel, skillLevels } from '../local/skillGuide';
+import { guideIdentity, loadGuideProgress } from '../local/sewingGuide';
+import { instructionAtLevel } from '../local/skillGuide';
 import type { PaperFormat, PatternPiece, UniversalPatternBundle as Pattern } from '../types/pattern';
 import { reusablePaperTemplates } from '../utils/printTemplates';
 import { exportBlockers } from '../utils/exportReadiness';
@@ -42,6 +27,7 @@ import {
 } from '../utils/patternExporter';
 import '../components/sewingGuide.css';
 import './make.css';
+import './Lesson.css';
 
 export type MakeMode = 'pattern' | 'materials' | 'sew' | 'print';
 type MakeProps = {
@@ -52,7 +38,11 @@ type MakeProps = {
   provider: 'openai' | 'anthropic' | null;
   onView3D: () => void;
 };
-type Shared = MakeProps & { storageKey: string | null; blockers: string[] };
+type Shared = MakeProps & {
+  workspace: string | null | undefined;
+  storageKey: string | null;
+  blockers: string[];
+};
 const defaults = { multiSize: false, showSeamAllowance: true };
 const count = (n: number, noun: string) => n + ' ' + noun + (n === 1 ? '' : noun === 'notch' ? 'es' : 's');
 const mm = (n: number) => Number(n.toFixed(1)) + ' mm';
@@ -94,6 +84,7 @@ export function Make(props: MakeProps) {
     <Workshop
       {...props}
       key={identity}
+      workspace={workspace}
       storageKey={workspace === null ? null : identity}
       blockers={blockers}
     />
@@ -113,6 +104,7 @@ function Workshop(props: Shared) {
     if (level === pattern.proficiencyLevel) return pattern;
     const assemblySteps = pattern.techPack.assemblySteps.map((s) => ({
       ...s,
+      sourceInstruction: s.sourceInstruction ?? s.instruction,
       instruction: instructionAtLevel(s.sourceInstruction ?? s.instruction, s.title, level),
     }));
     return { ...pattern, proficiencyLevel: level, techPack: { ...pattern.techPack, assemblySteps } };
@@ -216,12 +208,12 @@ function Sheet({
   }, [overview]);
   const packed = useMemo(
     () => (overview ? inspectionLayout(source, aspect) : source),
-    [source, overview, aspect]
+    [source, overview, aspect],
   );
   const options = useMemo(() => ({ ...defaults, multiSize: !!multiSize }), [multiSize]);
   const drawings = useMemo(
     () => source.slots.map(({ piece }) => pieceDrawing(piece, options)),
-    [source, options]
+    [source, options],
   );
   const focus = packed.slots.find((slot) => slot.piece.pieceKey === selected);
   const all = packed.slots.map((slot) => slot.bounds);
@@ -235,7 +227,7 @@ function Sheet({
     if (paper)
       paper.scrollTo(
         (paper.scrollWidth - paper.clientWidth) / 2,
-        (paper.scrollHeight - paper.clientHeight) / 2
+        (paper.scrollHeight - paper.clientHeight) / 2,
       );
   }, [zoom, selected]);
   return (
@@ -426,7 +418,7 @@ function Inspect({ pattern, selected, onSelect, onView3D }: Shared) {
               <strong>
                 {count(
                   pattern.pieces.reduce((sum, p) => sum + p.cutQty, 0),
-                  'fabric cut'
+                  'fabric cut',
                 )}{' '}
                 · {count(joins.length, 'join')}
               </strong>
@@ -463,199 +455,7 @@ function Inspect({ pattern, selected, onSelect, onView3D }: Shared) {
   );
 }
 
-function Sew({
-  pattern,
-  storageKey,
-  provider,
-  changeLevel,
-  selected,
-  onSelect,
-  onView3D,
-  blockers,
-}: Shared & {
-  changeLevel: (level: number) => void;
-}) {
-  const steps = pattern.techPack.assemblySteps;
-  const [position, setPosition] = useState(() => loadGuideProgress(read(storageKey), steps.length));
-  const { index, completed } = position;
-  const step = steps[index];
-  const operation = useMemo(() => step && guideOperation(pattern, step), [step, pattern]);
-  const diagram = useMemo(() => (step ? sanitizeDiagramSvg(step.diagramSvg) : ''), [step]);
-  const [id, setId] = useState('');
-  const join = operation?.joins.find((j) => j.id === id) ?? operation?.joins[0];
-  const top = useRef<HTMLDivElement>(null);
-  const done = completed.includes(index);
-  const focus = selected && pattern.pieces.find((p) => p.pieceKey === selected);
-  const nearby = focus
-    ? steps.flatMap((s, i) =>
-        s.pieceKeysUsed?.includes(focus.pieceKey) || s.piecesUsed.includes(focus.name) ? [i] : []
-      )
-    : [];
-  const title = (s: typeof step) =>
-    /^Sew seam S[0-9]+$/.test(s.title) && s.piecesUsed.length === 2
-      ? s.piecesUsed.join(' + ') + ' · ' + s.title.slice(9)
-      : s.title;
-  const option = (i: number) => (
-    <option key={i} value={i}>
-      {steps[i].stepNumber}. {title(steps[i])}
-      {completed.includes(i) ? ' ✓' : ''}
-    </option>
-  );
-  function go(next: number, toggle = false) {
-    const latest = read(storageKey);
-    const list = latest ? loadGuideProgress(latest, steps.length).completed : completed;
-    const current = {
-      index: next,
-      focused: true,
-      completed: !toggle ? list : list.includes(index) ? list.filter((i) => i !== index) : [...list, index],
-    };
-    if (index !== next) {
-      setId('');
-      top.current?.parentElement?.scrollTo({ top: 0 });
-    }
-    setPosition(current);
-    write(storageKey, current);
-  }
-  if (!step || !operation) return <p>No sewing steps were recorded for this design.</p>;
-  return (
-    <div ref={top} className="mk-page mk-sew">
-      <div className="mk-row">
-        <div className="mk-picker">
-          <span aria-hidden>
-            <ListOrdered size={17} />
-            Steps
-            <ChevronDown size={14} />
-          </span>
-          <select aria-label="Sewing step" value={index} onChange={(e) => go(Number(e.target.value))}>
-            {focus && nearby.length > 0 && nearby.length < steps.length ? (
-              <>
-                <optgroup label={focus.name}>{nearby.map(option)}</optgroup>
-                <optgroup label="All other steps">
-                  {steps.map((_, i) => !nearby.includes(i) && option(i))}
-                </optgroup>
-              </>
-            ) : (
-              steps.map((_, i) => option(i))
-            )}
-          </select>
-        </div>
-        <div className="mk-picker" title={skillLevels[pattern.proficiencyLevel - 1]}>
-          <span aria-hidden>
-            <BookOpen size={17} />
-            Level {pattern.proficiencyLevel}
-            <ChevronDown size={14} />
-          </span>
-          <select
-            aria-label="Instruction detail"
-            value={pattern.proficiencyLevel}
-            onChange={(e) => changeLevel(Number(e.target.value))}
-          >
-            {skillLevels.map((name, i) => (
-              <option key={i} value={i + 1}>
-                {i + 1} · {name.split(' ·')[0]}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-      <div
-        className="mk-steps"
-        role="progressbar"
-        data-many={steps.length > 36 || undefined}
-        aria-label="Completed sewing steps"
-        aria-valuemin={0}
-        aria-valuemax={steps.length}
-        aria-valuenow={completed.length}
-      >
-        {steps.length > 36 ? (
-          <span data-complete style={{ flex: '0 0 ' + (completed.length / steps.length) * 100 + '%' }} />
-        ) : (
-          steps.map((_, i) => (
-            <span
-              key={i}
-              data-complete={completed.includes(i) || undefined}
-              data-current={i === index || undefined}
-            />
-          ))
-        )}
-      </div>
-      <div className="mk-caption" role="status">
-        Step {index + 1} of {steps.length} ·{' '}
-        {completed.length === steps.length ? 'All steps complete' : completed.length + ' complete'}
-      </div>
-      <h2>{title(step)}</h2>
-      <section className="mk-columns">
-        <div>
-          {join ? (
-            <>
-              {operation.joins.length > 1 && (
-                <select aria-label="Inspect seam" value={join.id} onChange={(e) => setId(e.target.value)}>
-                  {operation.joins.map((j) => (
-                    <option key={j.id} value={j.id}>
-                      Seam {j.id}
-                    </option>
-                  ))}
-                </select>
-              )}
-              <SeamWalk key={join.id} pattern={pattern} join={join} />
-            </>
-          ) : (
-            diagram && <div className="mk-illustration" dangerouslySetInnerHTML={{ __html: diagram }} />
-          )}
-        </div>
-        <div className="mk-instructions">
-          <p>{step.instruction}</p>
-          {operation.pieces.length > 0 && (
-            <details open={operation.pieces.length <= 3}>
-              <summary>Pieces for this step ({operation.pieces.length})</summary>
-              {operation.pieces.map((item) => (
-                <button
-                  key={item.piece.pieceKey}
-                  className="mk-text"
-                  title="Locate in 3D"
-                  onClick={() => {
-                    onSelect(item.piece.pieceKey);
-                    onView3D();
-                  }}
-                >
-                  <Box size={16} />
-                  {copyLabel(item)}
-                </button>
-              ))}
-            </details>
-          )}
-          {provider && !blockers.length && (
-            <StepQuestion
-              key={[index, join?.id, provider, pattern.proficiencyLevel].join('/')}
-              pattern={pattern}
-              index={index}
-              seamId={join?.id}
-              service={{ provider, connection: {} }}
-            />
-          )}
-        </div>
-      </section>
-      <div className="mk-row mk-navigate">
-        <IconButton label="Previous step" disabled={!index} onClick={() => go(index - 1)}>
-          <ArrowLeft />
-        </IconButton>
-        <button
-          className={done ? 'mk-text' : 'mk-primary'}
-          aria-pressed={done}
-          onClick={() => go(index, true)}
-        >
-          {done ? <Undo2 size={16} /> : <Check size={16} />}
-          {done ? 'Mark incomplete' : 'Mark complete'}
-        </button>
-        <IconButton label="Next step" disabled={index === steps.length - 1} onClick={() => go(index + 1)}>
-          <ArrowRight />
-        </IconButton>
-      </div>
-    </div>
-  );
-}
-
-function Supplies({ pattern, selected, onSelect, storageKey, onView3D }: Shared) {
+function Supplies({ pattern, selected, onSelect, storageKey, onView3D, workspace }: Shared) {
   const { materials, notions, cuttingInstructions } = pattern.techPack;
   const width = Number(pattern.draftSpec?.options?.fabricWidthMm ?? 1400);
   const layouts = useMemo(() => planCuttingLayout(pattern.pieces, width), [pattern, width]);
@@ -683,6 +483,7 @@ function Supplies({ pattern, selected, onSelect, storageKey, onView3D }: Shared)
         {packed.length} of {items.length} gathered
       </div>
       <h2>Shopping list</h2>
+      <MakerPanel pattern={pattern} workspace={workspace} />
       <div className="mk-columns">
         <section>
           {items.map(({ item, spec, quantity }, i) => (
@@ -758,7 +559,7 @@ function Supplies({ pattern, selected, onSelect, storageKey, onView3D }: Shared)
                               stroke="#703651"
                               strokeWidth={1}
                             />
-                          )
+                          ),
                       )}
                     </g>
                   ))}
@@ -778,7 +579,7 @@ function Supplies({ pattern, selected, onSelect, storageKey, onView3D }: Shared)
   );
 }
 
-function Print({ pattern, blockers }: Shared) {
+function Print({ pattern, blockers, workspace }: Shared) {
   const [format, setFormat] = useState<PaperFormat | 'svg'>('letter');
   const [multiSize, setMultiSize] = useState(false);
   const [busy, setBusy] = useState('');
@@ -790,22 +591,22 @@ function Print({ pattern, blockers }: Shared) {
   const reuseTemplates = mayReuse && reuse;
   const packed = useMemo(
     () => packPatternPieces(reuseTemplates ? paired : pattern.pieces),
-    [pattern, paired, reuseTemplates]
+    [pattern, paired, reuseTemplates],
   );
   const { header, headerWidth } = useMemo(
     () => sheetHeader(pattern, { ...defaults, multiSize }, packed.totalWidthMm),
-    [pattern, multiSize, packed]
+    [pattern, multiSize, packed],
   );
   const map = useMemo(
     () =>
       format === 'svg'
         ? undefined
         : { ...patternPageMap(packed, format, headerWidth), ...paperTileLayout(format) },
-    [packed, format, headerWidth]
+    [packed, format, headerWidth],
   );
   const disabled = !!busy || !!blockers.length;
   const hasGrades = pattern.pieces.some((p) =>
-    p.gradedContours.some((g) => g.sizeLabel !== pattern.baseSize)
+    p.gradedContours.some((g) => g.sizeLabel !== pattern.baseSize),
   );
   async function save(type: 'guide' | 'pattern') {
     if (disabled) return;
@@ -835,10 +636,17 @@ function Print({ pattern, blockers }: Shared) {
         Size {pattern.baseSize} · {count(packed.slots.length, 'template')} ·{' '}
         {count(
           pattern.pieces.reduce((n, p) => n + p.cutQty, 0),
-          'cut'
+          'cut',
         )}
       </div>
       <h2>Print & download</h2>
+      <MakerPanel
+        pattern={pattern}
+        workspace={workspace}
+        format={format}
+        multiSize={multiSize}
+        reuseTemplates={reuseTemplates}
+      />
       <div className="mk-columns">
         <Sheet packed={packed} header={header} map={map} multiSize={multiSize} />
         <section>

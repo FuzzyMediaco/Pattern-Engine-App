@@ -305,6 +305,7 @@ export function checkConstruction(bundle: UniversalPatternBundle): ConstructionR
         JSON.stringify(saved.closures || []) === JSON.stringify(baseBrief.closures) &&
         saved.fabricType === baseBrief.fabric &&
         saved.seamAllowanceMm === baseBrief.seamAllowanceMm &&
+        bundle.seamAllowanceMm === baseBrief.seamAllowanceMm &&
         Number(saved.options?.fabricWidthMm ?? 1400) === baseBrief.fabricWidthMm,
     );
     for (const p of bundle.pieces) {
@@ -571,20 +572,25 @@ export function checkConstruction(bundle: UniversalPatternBundle): ConstructionR
         }
         if (allMarks) {
           const wanted = allMarks.get(p.pieceKey) || [],
-            marks = p.constructionMarks || [];
+            marks = [...(p.constructionMarks || [])];
           check(
             'markings',
             'Registered notches, material directions and openings: ' + p.name,
-            wanted.every((m) =>
-              marks.some(
+            wanted.length === marks.length && wanted.every((m) => {
+              // Every transfer mark must be accounted for once, including the
+              // copy and actual path. An extra slash can ruin the other layer.
+              const found=marks.findIndex(
                 (a) =>
                   a.kind === m.kind &&
                   a.label === m.label &&
                   a.copy === m.copy &&
                   a.points.length === m.points.length &&
                   a.points.every((v, i) => distance(v, m.points[i]) < 0.1),
-              ),
-            ),
+              );
+              if(found<0)return false;
+              marks.splice(found,1);
+              return true;
+            }),
           );
         }
       }

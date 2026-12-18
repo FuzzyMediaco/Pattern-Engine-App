@@ -1,0 +1,69 @@
+import {readLocks,startsNewDesign} from '../ai/client';
+import {sameDraftGeometry} from '../ai/draftComparison';
+import {physical} from '../stitch/progress';
+import {isTailored} from '../stitch/actions';
+import {carriedSize,carrier} from '../stitch/requirements';
+import type {UniversalPatternBundle as Pattern} from '../types/pattern';
+import type {DesignState,Locks} from './contract';
+import {conceptOf} from './construct';
+import type {Order} from './session';
+
+export const another=/\b(different|alternative|another|new take|redo|rethink|try again|don't like|don’t like|more creative)\b/i;
+const wantsChange=/\b(longer|shorter|wider|larger|rounder|smaller|thicker|curled|add|remove|lengthen|reshape|asymmetrical|more mountains)\b/i;
+
+export function fitChanged(a:Pattern,b:Pattern){
+  const x=a.draftSpec?.stitch?.trousers,y=b.draftSpec?.stitch?.trousers;
+  if(!x||!y)return false;
+  const values=(t:typeof x)=>[t.position,t.testedStretchPct,t.recoveryPct,[...t.confirmed].sort(),[...t.recheck??[]].sort()];
+  return JSON.stringify(values(x))!==JSON.stringify(values(y));
+}
+
+// An edit must change the cut or the way physical pieces connect. A small
+// style edit (e.g. a dye change) is allowed and explicitly identified.
+export function assertRevision(prior:Pattern|undefined,next:Pattern,request:string,force=false){
+  if(!prior)return;
+  const before=prior.draftSpec?.cloudDesign?.proposal.shape;
+  const after=next.draftSpec?.cloudDesign?.proposal.shape;
+  if(before?.kind==='surface' && before.limbs.length && !/\b(?:remove|add|drop|fewer|instead|without|flat|silhouette|number of)\b/i.test(request)){
+    if(after?.kind!=='surface'||before.limbs.length!==after.limbs.length)
+      throw Error('Keep all '+before.limbs.length+' independently sewn appendages.');
+    const limbs=/\b(?:arms?|legs?|limbs?|tentacles?|flippers?)\b/i;
+    const mean=(shape:typeof before)=>shape.limbs.reduce((total,l)=>total+l.reach,0)/shape.limbs.length;
+    if(limbs.test(request) && ((/\b(?:longer|extend|lengthen)\b/i.test(request)&&mean(after)<=mean(before)) ||
+       (/\b(?:shorter|shorten)\b/i.test(request)&&mean(after)>=mean(before))))
+      throw Error('Change the actual appendage lengths in the requested direction.');
+  }
+  if(before?.kind==='garment'&&before.overskirt&&after?.kind==='garment'&&!after.overskirt&&
+     !/\b(remove|drop|without|no|single layer)\b/i.test(request))
+    throw Error('Keep the separately cut overskirt attached at the waist.');
+  const same=sameDraftGeometry(prior,next);
+  if(same&&!force&&!another.test(request)&&!wantsChange.test(request)&&fitChanged(prior,next))return;
+  const sameMaterials=prior.draftSpec?.stitch?.lining===next.draftSpec?.stitch?.lining && prior.draftSpec?.stitch?.collar===next.draftSpec?.stitch?.collar && prior.primaryColor===next.primaryColor && prior.draftSpec?.fabricType===next.draftSpec?.fabricType;
+  if(same && (force||another.test(request)||wantsChange.test(request)||sameMaterials))
+    throw Error('The proposed design repeats the same cuts. Change the silhouette and its seam relationships while keeping the locked measurements.');
+  if(!force&&!another.test(request))return;
+  const dims=(p:Pattern)=>p.pieces.map(piece=>[piece.widthMm,piece.heightMm,piece.cutQty]);
+  const a=dims(prior),b=dims(next);
+  const different=a.length!==b.length||a.some((d,i)=>d.some((v,j)=>Math.abs(b[i][j]-v)>Math.max(.1,v*.025)));
+  if(!different&&prior.constructionGraph?.sizes[0].joins.length===next.constructionGraph?.sizes[0].joins.length)
+    throw Error('This variation differs too little. Change panel proportions, dimensions or cut inventory substantially.');
+}
+
+export function orderState(order:Order) {
+  const {entry,units,turns}=order;
+  const {text}=entry;
+  const prior=entry.sketch||startsNewDesign(text,order.prior?.title??'')?undefined:order.prior;
+  const memory=prior?.atelier;
+  const garment=isTailored(text)||prior?.draftSpec?.stitch?.trousers;
+  const bag=carrier(text)||prior?.draftSpec?.stitch?.bays||prior?.draftSpec?.stitch?.route;
+  const latest=garment?{}:readLocks(bag?carriedSize(text):text);
+  const locks:Locks={...(memory?.locks??prior?.draftSpec?.cloudDesign?.locks),...latest};
+  const current=memory?.current??conceptOf(prior?.draftSpec);
+  const history=(prior===order.prior?turns:[]).slice(-8).map(t=>(t.by+' '+t.text).slice(0,600));
+  const fit=prior?.draftSpec?.cloudDesign?.garmentMeasurements;
+  const state:DesignState={version:1,program:prior?.draftSpec?.stitch,brief:text||'Design an original sewable version of the foreground subject.',units,history,current,
+    observations:memory?.observations??[],locks,
+    fit:JSON.stringify({made:prior?physical(prior,order.workspace).slice(-6).map(r=>[r.piece,r.copy,r.stage]):[],existing:fit,confirmed:prior?.draftSpec?.cloudDesign?.garmentMeasuredFields,
+      summary:prior?.draftSpec?.targetDimensionsSummary,selected:prior?.title}).slice(0,600)};
+  return {prior,state,latest};
+}
