@@ -225,6 +225,7 @@ export function localDesign(text:string, prior?:ConfirmedDraftSpec, units:UnitSy
     const locks={...base?.cloudDesign?.locks,...dimensions};
     if(base&&different.test(request)&&!locks.width)concept.width=Math.round(concept.width*1.16);
     const {spec}=construct(concept,{request,units,source:'prompt',locks,prior:base});
+    if(spec.stitch?.bays?.bottle===false&&!spec.stitch.route&&spec.objectName==='Insulated organizer')spec.objectName='Lined organizer';
     spec.options={...spec.options,atelierKind:spec.constructionId??'backpack'};
     return spec;
   }

@@ -188,3 +188,27 @@ test('STITCH • duplicated clip, false allowance and overwritten instructions s
  panel.constructionMarks!.push(clip);
  assert.ok(exportBlockers(readProjectJson(JSON.stringify(damaged))).some(x=>/notch|mark|opening/i.test(x)));
 });
+
+test('a planner value in percent cannot collapse sample seat ease on adjustable pants',()=>{
+ const turn={title:'Sample trouser',height:1090,width:580,depth:590,color:'#884455',material:'twill' as const,
+  tool:{method:'block' as const,style:'tailored' as const,block:'A' as const,easePercent:10,lengthBonusPercent:0},
+  operations:[{op:'button-elastic' as const,mm:null},{op:'ease' as const,mm:10},{op:'travel' as const,mm:150},{op:'pitch' as const,mm:25}]};
+ const input={request:pants,source:'prompt' as const,units:'mm' as const,locks:{}};
+ const built=construct(turn,input);
+ assert.equal(built.spec.stitch?.trousers?.ease,100);
+ assert.equal(built.spec.stitch?.trousers?.travel,150);
+ assert.ok(built.notes.some(text=>text.includes('seat allowance')));
+ assert.deepEqual(exportBlockers(draftLocalPattern(built.spec)),[]);
+ assert.throws(()=>construct(turn,{...input,request:pants+' Use seat ease 10 mm.'}));
+});
+
+test('a precise depth request changes the locked sidewall only, even from an inch workspace',()=>{
+ const current={title:'Measured oval',width:407,height:271,depth:80,material:'cotton' as const,color:'#EEBB22',
+    tool:{method:'program' as const,panels:[{id:'shell',form:'band' as const,size:['depth']}]}};
+ const prior={title:current.title,atelier:{current,locks:{width:407,height:271,depth:80}}} as unknown as import('../src/types/pattern').UniversalPatternBundle;
+ const locks=(text:string)=>orderState({entry:{text,photos:[]},prior,turns:[],units:'in',provider:'openai'}).state.locks;
+ assert.deepEqual(locks('Change only the depth of the gusset to 105 mm. Keep my face dimensions and colors.'),{width:407,height:271,depth:105});
+ assert.equal(locks('Make the gusset thicker by 25 mm.').depth,105);
+ assert.equal(locks('Make the sidewall thinner by 2 cm.').depth,60);
+ assert.equal(locks('Make my zipper 105 mm long.').depth,80);
+});

@@ -206,12 +206,7 @@ function wire(r: NonNullable<Layout['route']>, s: Writer) {
   join(
     'Cradle placement',
     edge(strip, 3),
-    line(front, 0, [
-      pt(x - bw / 2, by),
-      pt(x - bw / 2, by + bh),
-      pt(x + bw / 2, by + bh),
-      pt(x + bw / 2, by),
-    ]),
+    line(front, 0, [pt(x - bw / 2, by), pt(x - bw / 2, by + bh), pt(x + bw / 2, by + bh), pt(x + bw / 2, by)]),
     secure,
   );
   g?.dimension('Unfolded battery gusset', u, [{ ref: edge(strip, 1) }]);
@@ -246,30 +241,11 @@ function wire(r: NonNullable<Layout['route']>, s: Writer) {
   );
 }
 
-function bottle(b: NonNullable<Layout['bays']>, s: Writer, spec: ConfirmedDraftSpec) {
+type InsertLayout = NonNullable<Layout['bays']>;
+function bottle(b: InsertLayout, s: Writer, spec: ConfirmedDraftSpec) {
   const { g, plan, panel, join, finish, mark, stitches, supply } = s;
-  const {
-    bore,
-    outer,
-    middle,
-    foam,
-    sleeveH: sh,
-    centerX: cx,
-    dividerX: dx,
-    railW: rw,
-    dividerD: dd,
-    dividerH: dh,
-    wingW: ww,
-    wipeX: wx,
-    wipeY: wy,
-    wipeW: wwi,
-    wipeH: wh,
-    wipeSlotW: sw,
-    wipeSlotH: sy,
-    rimWidth,
-  } = b;
-  const hasWall = !!spec.stitch?.bays?.divider,
-    H = spec.scaleMm.height;
+  const { bore, outer, middle, foam, sleeveH: sh, centerX: cx, rimWidth } = b;
+  const H = spec.scaleMm.height;
   const practice = 'Test the bottle stack',
     body = 'Sew the bottle cylinders',
     end = 'Set each round base',
@@ -404,6 +380,11 @@ function bottle(b: NonNullable<Layout['bays']>, s: Writer, spec: ConfirmedDraftS
     [shell, tab, back],
   );
   supply('Bottle sleeve snaps', 'Sew-on with reinforcement scraps', '2 pairs');
+}
+
+function wipePocket(b: InsertLayout, s: Writer) {
+  const { g, panel, join, finish, mark, stitches } = s;
+  const { wipeX: wx, wipeY: wy, wipeW: wwi, wipeH: wh, wipeSlotW: sw, wipeSlotH: sy } = b;
   const wipes = 'bay-wipes',
     facing = 'bay-wipe-facing',
     sew = 'Sew the wipe window',
@@ -430,21 +411,54 @@ function bottle(b: NonNullable<Layout['bays']>, s: Writer, spec: ConfirmedDraftS
     'Only after checking the stitching, slit the center and snip into the four corners without breaking a stitch. Turn the facing through and press. Topstitch the window. Use it to access a separately sealed wipe pack.',
     [wipes, facing],
   );
-  join(
-    'Wipe pocket U',
-    rim(wipes, 0, 1, 4),
-    line(back, 0, [pt(wx + wwi, wy), pt(wx + wwi, wy + wh), pt(wx, wy + wh), pt(wx, wy)]),
-    set,
-  );
-  g?.finish(edge(wipes, 0), 'hem', 'Wipe refill mouth', set);
-  g?.opening('Wipe refill access', [edge(wipes, 0)], 120, set);
+  const gusset = 'bay-wipe-gusset',
+    depth = b.wipeGussetD;
+  const form = 'Form the refill gusset';
+  const path = rim(wipes, 0, 1, 4);
+  const rear = [pt(wx + wwi, wy), pt(wx + wwi, wy + wh), pt(wx, wy + wh), pt(wx, wy)];
+  if (depth) {
+    const run = 2 * wh + wwi;
+    panel(gusset, 'Wipe pocket gusset', depth, run);
+    for (const [i, at] of [wh, wh + wwi].entries())
+      mark('Refill corner ' + (i + 1), stripe(gusset, 0, at, depth));
+    join('Wipe pocket U', path, edge(gusset, 1), form);
+    join('Refill gusset to rear lining', edge(gusset, 3), line(back, 0, rear.reverse()), set);
+    for (const end of [0, 2]) g?.finish(edge(gusset, end), 'hem', 'Refill gusset lip', form);
+    g?.dimension('Unfolded refill gusset', run, [{ ref: edge(gusset, 1) }]);
+    g?.opening('Refill depth clearance', [edge(gusset, 0)], b.packD, set);
+    stitches(
+      form,
+      'Hem the pocket mouth and both short ends of the ' +
+        mm(depth) +
+        ' gusset. Match its long edge to the pocket with right sides together. Start at the top right and stop with the needle down at each corner bar. Clip only the gusset allowance to just short of the stitch line, pivot, then continue around the base and up the second side. Finish the raw edges together.',
+      [wipes, gusset],
+    );
+  } else join('Wipe pocket U', path, line(back, 0, rear), set);
+  g?.finish(edge(wipes, 0), 'hem', 'Wipe refill mouth', depth ? form : set);
+  g?.opening('Wipe refill access', [edge(wipes, 0)], b.legacy ? 120 : wwi, set);
   g?.opening('Wipe pull slot', [stripe(wipes, (wwi - sw) / 2, wh / 2, sw)], sw, set);
   stitches(
     set,
-    'Hem the upper edge. Press the other three allowances under and sew the pocket U on the rear lining. Backstitch at the mouth. Test with a slim pack, leaving both the refill edge and dispensing slot open.',
-    [wipes, back],
+    (b.legacy
+      ? ''
+      : 'Test a sealed refill up to ' +
+        mm(b.packW) +
+        ' wide, ' +
+        mm(b.packH) +
+        ' tall and ' +
+        mm(b.packD) +
+        ' deep. Check the actual dispensing tab lines up with the window. ') +
+      (depth
+        ? 'Turn the free long gusset allowance under. Pin to the rear lining along the marked U, matching both lower corners and keeping the window clear. Baste and load the pack from the top. Check hand access and remove it before topstitching the U. Reinforce both ends. Leave the top open.'
+        : 'Hem the upper edge. Press the other three allowances under and sew the pocket U on the rear lining. Backstitch at the mouth. Test with a slim pack, leaving both the refill edge and dispensing slot open.'),
+    depth ? [wipes, gusset, back] : [wipes, back],
   );
-  if (!hasWall) return;
+}
+
+function partition(b: InsertLayout, s: Writer, spec: ConfirmedDraftSpec) {
+  const { g, panel, join, finish, mark, stitches, supply } = s;
+  const H = spec.scaleMm.height;
+  const { dividerX: dx, railW: rw, dividerD: dd, dividerH: dh, wingW: ww, wipeW: wwi } = b;
   const rail = 'bay-rail',
     divider = 'bay-divider',
     wing = 'bay-wing';
@@ -495,12 +509,21 @@ function bottle(b: NonNullable<Layout['bays']>, s: Writer, spec: ConfirmedDraftS
     (b.dividerOffsetMm
       ? 'Allow ' +
         mm(b.dividerOffsetMm) +
-        ' extra beside the bottle. Leave its tabs in place. Looking through the bag from the front, check the first tape center is ' +
+        (b.bottle ? ' extra beside the bottle. Leave its tabs in place. ' : ' extra in the left bay. ') +
+        'Looking through the bag from the front, check the first tape center is ' +
         mm(firstStation) +
-        ' from the left boxed corner on both panels. Check a slim refill fits the ' +
-        mm(wwi) +
-        ' wide wipe pocket. '
+        ' from the left boxed corner on both panels. ' +
+        (b.wipes
+          ? (b.wipeGussetD ? 'Check the full pack fits the ' : 'Check a slim refill fits the ') +
+            mm(wwi) +
+            ' wide wipe pocket. '
+          : '')
       : '') +
+      (b.wipeGussetD && !b.dividerOffsetMm
+        ? 'Measure ' +
+          mm(firstStation) +
+          ' from the left boxed corner to the first station on both panels, leaving the refill gusset room to open. '
+        : '') +
       'Back both lining panels on the wrong side at matching rail rectangles. Sew three parallel loop strips centered on the marked lines on each right side. Check station numbers match front to back. Leave the main zipper path clear.',
     [front, back, rail],
   );
@@ -511,11 +534,15 @@ function bottle(b: NonNullable<Layout['bays']>, s: Writer, spec: ConfirmedDraftS
   );
   stitches(
     mount,
-    'Dry-fit over a cardboard base. Attach both wings to matching stations. Begin at the bottle side and shift by ' +
+    'Dry-fit over a cardboard base. Attach both wings to matching stations. Begin at the ' +
+      (b.bottle ? 'bottle' : 'left') +
+      ' side and shift by ' +
       mm(ww) +
       ' or ' +
       mm(2 * ww) +
-      ' toward the dry area. Check bottle removal past the closure at each position. Remove the partition before sewing the bag shut.',
+      ' toward the dry area. Check ' +
+      (b.bottle ? 'bottle removal' : 'access to both bays') +
+      ' past the closure at each position. Remove the partition before sewing the bag shut.',
     [divider, wing, front, back],
   );
   supply(
@@ -530,7 +557,9 @@ function extensions(spec: ConfirmedDraftSpec, plan: Plan, g?: GraphBuilder) {
   const { route, bays } = carryLayout(spec),
     s = writer(plan, g);
   if (route) wire(route, s);
-  if (bays) bottle(bays, s, spec);
+  if (bays?.bottle) bottle(bays, s, spec);
+  if (bays?.wipes) wipePocket(bays, s);
+  if (bays && spec.stitch?.bays?.divider) partition(bays, s, spec);
 }
 export function addCarry(plan: Plan, spec: ConfirmedDraftSpec) {
   extensions(spec, plan);
@@ -566,7 +595,35 @@ export function finishCarry(plan: Plan, spec: ConfirmedDraftSpec) {
       'center',
     );
   }
-  if (bays)
+  if (bays && !bays.legacy) {
+    const wall = !!spec.stitch?.bays?.divider;
+    const charging = route
+      ? ' Check the battery keeper and cable bend remain reachable with everything loaded.'
+      : '';
+    step(
+      plan,
+      bays.bottle ? 'Load and remove the bottle insert' : 'Load and test the organizer',
+      (bays.bottle ? 'Snap the cup to the rear wall and seat the bottle. ' : '') +
+        (wall
+          ? 'Install the divider at matching stations. Peel both wings free before moving it. Test all three positions. '
+          : '') +
+        (bays.wipes
+          ? 'Slide the sealed refill down through the top of its pocket and pull a wipe through the window. '
+          : '') +
+        'Close the main opening without strain. Reopen it and remove each item separately.' +
+        charging +
+        (bays.bottle ? ' Lift the bottle straight out and unsnap the sleeve before washing.' : '') +
+        (bays.foam ? ' Test thermal performance and food safety separately.' : ''),
+      [
+        ...(bays.bottle ? ['bay-shell', 'bay-tab'] : []),
+        ...(bays.wipes ? ['bay-wipes'] : []),
+        ...(bays.wipeGussetD ? ['bay-wipe-gusset'] : []),
+        ...(wall ? ['bay-divider'] : []),
+        back,
+      ],
+      'center',
+    );
+  } else if (bays)
     step(
       plan,
       'Load and remove the bottle insert',

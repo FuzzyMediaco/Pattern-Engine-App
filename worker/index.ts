@@ -1,3 +1,5 @@
+import {repairClass} from './solutionLibrary';
+import {methodCards,matchesReview,programInventory,workshopContext} from './workshop';
 import {atelierPrompt} from './atelier';
 import {turnSchema,visualSchema} from '../src/atelier/contract';
 import {commercialGateway, forwardProviderRequest, isProductionStudio, productionOrigin, productionProviderStatus, providerOrigin} from './providerGateway';
@@ -206,6 +208,11 @@ export default {
       if (request.headers.get('origin') !== url.origin || !request.headers.get('content-type')?.startsWith('application/json'))
         throw new RequestError(403, 'Use the Pattern Engine workspace to submit a design.');
       const data = await parseBody(request);
+      if(data.stage==='methods'){
+        if(production)return forwardProviderRequest(request,env.PRIVATE_DESIGN,'/api/design',env.STUDIO_CUSTOM_ORIGIN,data,true);
+        if(!account)return json({error:'Sign in to search construction methods.'},403);
+        return json({methods:methodCards(await budget.findMethods(data.brief))});
+      }
       const provider = data.provider ?? 'cloudflare';
       if (production && provider !== 'cloudflare') return forwardProviderRequest(request,env.PRIVATE_DESIGN,'/api/design',env.STUDIO_CUSTOM_ORIGIN,data,publicAccount);
       if (publicAccount) throw new RequestError(403,'Choose a provider available to your account.');
@@ -254,14 +261,31 @@ export default {
       if(data.stage==='atelier') {
         if (!data.state.brief.trim() && !data.photos.length) throw new RequestError(400,'Describe a project or add a reference.');
         const {state,preview,photos}=data;
-        const prompt=atelierPrompt(state,!!preview,photos.length,provider);
+        const {methodTicket,methodOrigin,...design}=state;
+        const prompt=atelierPrompt(design,!!preview,photos.length,provider);
+        const shared=!!(account && !trialAccess && state.engineering);
         if(preview){
           if(!state.current||!state.evidence) throw new RequestError(400,'Select the current project for review.');
           const result=await run(models.vision,visualSchema,prompt,[...photos,preview],620);
-          return json({stage:'atelier',model:modelName(models.vision),check:result});
+          let learned=false;
+          if(shared && methodTicket && methodOrigin && result.verdict!=='uncertain' && matchesReview(state)){
+            const accepted=await budget.confirmMethod(ticketOwner,methodTicket,methodOrigin,result.verdict==='consistent').catch(()=>false);
+            learned=accepted && result.verdict==='consistent';
+          }
+          return json({stage:'atelier',model:modelName(models.vision),check:result,learned});
         }
+        const hints=shared?await budget.findMethods(state.brief,state.current?.tool.method).catch(()=>[]):[];
+        const work=state.engineering?await workshopContext(design,hints,request.signal,env.ASSETS):undefined;
+        if(work)prompt.system+=work.supplement;
         const turn=await run(models.complex,turnSchema,prompt,photos,3000);
-        return json({stage:'atelier',model:modelName(models.complex),turn});
+        let ticket:string|null=null;
+        if(shared && turn.concept && ['create','edit','alternative'].includes(turn.action)){
+          try{
+            if(turn.concept.tool.method==='program')programInventory(turn.concept,state.units);
+            ticket=await budget.issueMethod(ticketOwner,state.brief,turn.concept,work?.context.sources.map(r=>r.url)??[],repairClass(state.feedback));
+          }catch{/* Let the client repair this draft. No shared library write. */}
+        }
+        return json({stage:'atelier',model:modelName(models.complex),turn,context:work?.context,methodTicket:ticket??undefined});
       }
       if (data.stage==='guide') {
         const result=await run(models.routine,stepAnswerSchema,{

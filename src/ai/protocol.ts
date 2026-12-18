@@ -92,6 +92,10 @@ const designContext = z.object({
 }).strict();
 export const designRequestSchema = z.discriminatedUnion('stage', [
   z.object({
+    stage:z.literal('methods'), brief:z.string().trim().min(2).max(320),
+    photos:z.tuple([]),photoConsent:z.literal(false),
+  }).strict(),
+  z.object({
     stage:z.literal('atelier'),provider:z.enum(['openai','anthropic']),state:designState,
     photos:z.array(image).max(3),photoConsent:z.boolean(),preview:image.optional(),
   }).strict(),

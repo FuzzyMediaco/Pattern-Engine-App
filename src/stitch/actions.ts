@@ -1,7 +1,9 @@
 import {z} from 'zod';
+import {resolveInserts} from './carryChoice';
+export {bayWanted,baysDefault,carrySummary} from './carryChoice';
 import {emptyPlan,sampleTrousers,stitchSchema,type StitchPlan,type TrouserPlan} from './plan';
-import {measurement,change,positionAt,cleanLength} from './changes';
-import {namedLength,lengthMm,lengthQuantity} from '../local/intakeDimensions';
+import {measurement,change,positionAt,editAmount} from './changes';
+import {namedLength} from '../local/intakeDimensions';
 import type {ConfirmedDraftSpec,UnitSystem} from '../types/pattern';
 import type {Concept} from '../atelier/contract';
 
@@ -9,20 +11,18 @@ import type {Concept} from '../atelier/contract';
 // confirmed measurements and the previous program. No generated code or paths.
 const choices=['button-elastic','side-tabs','under-bump','over-bump','natural-waist',
   'zip-window','remove-window','woven-collar','corduroy-collar','rib-collar','silk-lining','cotton-lining',
-  'cable-left','cable-right','remove-cable','bottle-bay','divider','remove-divider','remove-bay'] as const;
+  'cable-left','cable-right','remove-cable','bottle-bay','wipes','remove-wipes','divider','remove-divider','remove-bay'] as const;
 const numbers=['windowWidth','windowHeight','zipLength','hem','ease','pitch','travel',
- 'dividerOffset','insulation','bottleDiameter','bottleHeight','grip','plugWidth','plugHeight','bend','batteryWidth','batteryHeight','batteryDepth'] as const;
+ 'dividerOffset','wipeWidth','wipeHeight','wipeDepth','insulation','bottleDiameter','bottleHeight','grip','plugWidth','plugHeight','bend','batteryWidth','batteryHeight','batteryDepth'] as const;
 export const actionsSchema=z.array(z.object({op:z.enum([...choices,...numbers]),mm:z.number().min(0).max(1800).nullable()}).strict()).max(24);
 export type Actions=z.infer<typeof actionsSchema>;
 export type Host='trouser'|'jacket'|'bag';
 export const windowDefault=()=>({widthMm:146.05,heightMm:9.525,zipMm:170});
 export const routeDefault=()=>({plugWidthMm:16,plugHeightMm:10,bendMm:20,batteryWidthMm:76,batteryHeightMm:145,batteryDepthMm:20,side:'right' as const});
-export const baysDefault=()=>({dividerOffsetMm:0,bottleDiameterMm:76,bottleHeightMm:215,insulationMm:5,divider:true,gripMm:4});
 export const adjustable=/\b(?:maternity|pregnan\w*|buttonhole elastic|adjustable|expandable|flex[- ]?waist|wide[- ]?leg|flowy|woven|drapey|palazzo|non[- ]?stretch|twill|tailored)\b/i;
 export const pants=/\b(?:pants|trousers|palazzos?|slacks|culottes)\b/i;
 export const interiorZip=/\b(?:zip(?:p?er)?(?:ed)?|zipped)[- ](?:(?:inside|internal|inner|interior|concealed|hidden|chest) )?(?:pockets?|pick)\b|\b(?:inside|internal|inner|interior|concealed|hidden) (?:\w+ ){0,2}pocket\b[^.!?]{0,24}\bzip/i;
 export const routeWanted=/\b(?:usb[- ]?c|charg(?:ing|er) (?:cord|cable|port)|power bank|cable (?:channel|pass|sleeve|port|route|exit)|wired backpack)\b/i;
-export const bayWanted=/\b(?:bottle (?:holster|sleeve|holder|pocket|bay|compartment)|insulated (?:\w+ ){0,2}(?:pocket|sleeve|compartment|bottle))\b/i;
 export const novice=/\b(?:beginner|first[- ]time|inexperienced|never (?:sewn|sewed)|new to sewing|doesn.t know how to sew)\b/i;
 const variations=/\b(?:another|different|alternative|change the silhouette)\b/i;
 export const isTailored=(text:string)=>pants.test(text)&&adjustable.test(text);
@@ -44,11 +44,6 @@ function setBody(t:TrouserPlan,request:string,units:UnitSystem){
   if(!t.confirmed.includes(k))t.confirmed.push(k);
  }
 }
-function editAmount(text:string,units:UnitSystem){
- const s=cleanLength(text);
- const a=new RegExp(String.raw`(?:by\s+)?(${lengthQuantity})\s*(mm|cm|inches|inch|in\b|["″])`,'i').exec(s);
- return a?lengthMm(a[1],a[2],units):undefined;
-}
 export function resolvePlan(host:Host,request:string,units:UnitSystem,prior?:StitchPlan,actions:Actions=[],manual?:StitchPlan){
  if(manual)return stitchSchema.parse(manual);
  const p=prior?structuredClone(prior):emptyPlan();
@@ -63,7 +58,7 @@ export function resolvePlan(host:Host,request:string,units:UnitSystem,prior?:Sti
  for(const a of actions){
   if((numbers as readonly string[]).includes(a.op)!==(a.mm!==null))throw Error('Supply a number only for a dimension.');
   const target=/(?:window|collar|lining)|zipLength/i.test(a.op)?'jacket':
-   /(?:bottle|bay|divider|cable|grip|battery|insulation|plug|bend)/i.test(a.op)?'bag':'trouser';
+   /(?:bottle|bay|divider|wipe|cable|grip|battery|insulation|plug|bend)/i.test(a.op)?'bag':'trouser';
   if(host!==target)throw Error('This adjustment needs a '+target+' construction.');
  }
  if(host==='trouser'){
@@ -133,12 +128,10 @@ export function resolvePlan(host:Host,request:string,units:UnitSystem,prior?:Sti
  }else{
   if(has('cable-left')||has('cable-right')||routeWanted.test(request))p.route??=routeDefault();
   if(has('remove-cable')||/remove (?:the )?(?:cable|port|cord)/i.test(request))p.route=null;
-  if(has('bottle-bay')||bayWanted.test(request))p.bays??=baysDefault();
-  if(has('remove-bay')||/remove (?:the )?(?:bottle|insulated) (?:bay|pocket|holder)/i.test(request))p.bays=null;
   if(p.route){
    const r=p.route;
    const cable=targetText(/\b(?:cable|lead|port|exit|power bank|usb[- ]?c|plug)\b/i);
-   const changingBay=!!prior?.route&&/divider|lane|bay|bottle|insulation|compartment/i.test(request)&&!cable;
+   const changingBay=!!prior?.route&&/divider|lane|bay|bottle|wipes?|refill|insulation|compartment/i.test(request)&&!cable;
    if(!changingBay){
     if(has('cable-left'))r.side='left';
     if(has('cable-right'))r.side='right';
@@ -150,16 +143,7 @@ export function resolvePlan(host:Host,request:string,units:UnitSystem,prior?:Sti
     r[`${key}Mm`]=measurement(request,label,r[`${key}Mm`],units)??val(key)??r[`${key}Mm`];
    }
   }
-  if(p.bays){
-   if(has('divider')||/\bdivider/i.test(request))p.bays.divider=true;
-   if(has('remove-divider')||/\b(?:no|remove|without) (?:the |a )?divider/i.test(request))p.bays.divider=false;
-   const divider=targetText(/\bdivider\b/i);
-   const slide=/\b(?:move|shift|slide) (?:the )?divider/i.test(divider)?editAmount(divider,units):undefined;
-   if(p.bays.divider)p.bays.dividerOffsetMm=slide!==undefined?(p.bays.dividerOffsetMm??0)+(/\bleft\b/i.test(divider)?-slide:slide):change(request,'(?:bottle )?(?:bay|compartment|lane)(?: width)?',p.bays.dividerOffsetMm??0,units)??namedLength(request,'divider offset',units)??val('dividerOffset')??p.bays.dividerOffsetMm;
-   for(const key of ['bottleDiameter','bottleHeight','grip','insulation'] as const){
-    p.bays[`${key}Mm`]=measurement(request,key.replace(/[A-Z]/g,x=>' '+x),p.bays[`${key}Mm`],units)??val(key)??(key==='insulation'&&/thicker insulation/i.test(request)?p.bays.insulationMm+2:p.bays[`${key}Mm`]);
-   }
-  }
+  p.bays=resolveInserts(p.bays,request,units,actions);
  }
  const parsed=stitchSchema.safeParse(p);
  if(!parsed.success)throw Error('Check the '+parsed.error.issues[0].path.join(' ').replace(/([A-Z])/g,' $1').toLowerCase()+' and its units. '+parsed.error.issues[0].message);

@@ -9,7 +9,12 @@ import {waistPlan} from './trouserWaist';
 export type StudyKind = 'waist'|'window'|'route'|'bays';
 export type StudyPart = {name:string; note:string; color:string};
 export const ink = {forest:'#346c63', flax:'#e5bb8c', wine:'#953e5a', brass:'#dc9944', charcoal:'#453d4a', cream:'#f7eddd'};
+export type Lift = {
+  name:'Bottle'|'Refill'|'Divider'; slider:string; checks:string[];
+  describe:(setting:number)=>string;
+};
 export type Study = {
+  lift?:(part?:number)=>Lift;
   kind:StudyKind; title:string; slider:string; start:string; end:string;
   parts:StudyPart[]; max:number; initial:number;
   describe:(setting:number)=>string; checks:string[];
@@ -66,17 +71,33 @@ function available(pattern:UniversalPatternBundle):Study[] {
   if(plan.route || plan.bays){
     const layout=carryLayout(spec);
     const b=layout.bays, r=layout.route;
-    if (b && plan.bays && has('bay-shell')){
+    if (b && plan.bays && (!b.bottle||has('bay-shell'))&&(!b.wipes||has('bay-wipes')&&has('bay-wipe-facing'))&&(!b.wipeGussetD||has('bay-wipe-gusset'))&&(!plan.bays.divider||has('bay-divider'))){
       const u=plan.bays;
-      list.push({kind:'bays',title:'Bottle fit',slider:'Bottle lift',start:'Seated',end:'Lifted',max:100,initial:0,
-        parts:[
-          tag('Bottle','Size to the widest part including the cap. Check the space your hand will need at the rim.',ink.flax),
-          tag('Sleeve','A section of the front wall is hidden so you can inspect the lining and the outside layer.',ink.forest),
-          ...(u.insulationMm?[tag('Insulation','The thickness applies on both sides of the bottle. Allow for seam bulk and test a sample.',ink.brass)]:[]),
-          ...(u.divider?[tag('Divider','Check the neighboring pocket with both bays loaded before fastening the divider.',ink.wine)]:[])
-        ],
-        describe:v=>dim(u.bottleDiameterMm)+' bottle · '+(v?dim(v*b.sleeveH/100)+' lifted':dim(b.bore)+' inside'),
-        checks:[dim((b.bore-u.bottleDiameterMm)/2)+' room per side',dim(b.outer)+' outer diameter','Test by hand with the bag open. The view omits the closure and cannot predict heat retention.']});
+      const parts=[
+          ...(b.bottle?[
+            tag('Bottle','Size to the widest part including the cap. Check the space your hand will need at the rim.',ink.flax),
+            tag('Sleeve','A section of the front wall is hidden so you can inspect the lining and the outside layer.',ink.forest)]:[]),
+          ...(b.foam?[tag('Insulation','The thickness applies on both sides of the bottle. Allow for seam bulk and test a sample.',ink.brass)]:[]),
+          ...(u.divider?[tag('Divider','Align both wings in the same position. Peel the fasteners free before moving the divider.',ink.wine)]:[]),
+          ...(b.wipeGussetD?[tag('Gusset',dim(b.wipeGussetD)+' finished depth. Match the two corner bars to the pocket base. Hem the short ends and leave the top open.',ink.wine)]:[]),
+          ...(b.wipes?[tag('Refill',b.legacy?'Check the slim refill fits the top edge and the opening.':'Check the sealed '+dim(b.packW)+' × '+dim(b.packH)+' × '+dim(b.packD)+' pack against the dispensing window.',ink.cream)]:[])
+      ];
+      // Use the selected layer to control just its own loaded item. The
+      // insulation and lining remain attached when the bottle comes out.
+      const lift=(part=-1):Lift=>{
+        const selected=parts[part]?.name;
+        const name=selected==='Gusset'?'Refill':selected==='Refill'||selected==='Divider'?selected:
+          b.bottle?'Bottle':b.wipes?'Refill':'Divider';
+        const height=name==='Bottle'?b.sleeveH:name==='Refill'?b.wipeH:b.dividerH;
+        const opening=name==='Bottle'?dim(u.bottleDiameterMm)+' bottle':name==='Refill'?dim(b.wipeW)+' mouth':dim(b.dividerD)+' partition';
+        const fit=name==='Bottle'?dim(b.bore)+' inside':name==='Refill'?dim(b.wipeSlotW)+' slot':'Installed';
+        return {name,slider:name+' lift',describe:v=>opening+' · '+(v?dim(v*height/100)+' lifted':fit),
+          checks:name==='Bottle'?[dim((b.bore-u.bottleDiameterMm)/2)+' room per side',dim(b.outer)+' outer diameter','Test by hand with the bag open. The view omits the closure and cannot predict heat retention.']:
+            name==='Refill'?[dim(b.wipeW)+(b.wipeGussetD?' × '+dim(b.wipeGussetD):'')+' opening',dim(b.wipeSlotW)+' × '+dim(b.wipeSlotH)+' slot','Refill from the top. Check the dispensing tab lines up before cutting the front.']:
+            [dim(b.dividerH)+' height',dim(b.wingW)+' between settings','Check each station with the bag loaded. Remove the partition before cleaning.']};
+      };
+      list.push({kind:'bays',title:b.bottle?'Bottle fit':b.wipes?'Refill access':'Divider fit',
+        start:'Seated',end:'Lifted',max:100,initial:0,parts,lift,...lift()});
     }
     if(r && plan.route && has('lead-backing')){
       const u=plan.route;

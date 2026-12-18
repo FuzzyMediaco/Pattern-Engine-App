@@ -24,6 +24,7 @@ export function Adjust({pattern,cancel,apply}:{pattern:Pattern;cancel:()=>void;a
   const [fields,setFields]=useState<Record<string,number>>({});
   const [shape,setShape]=useState(current?.tool.method==='outline'?current.tool.build:'padded');
   const tool=current?.tool;
+  const [contrast,setContrast]=useState(tool?.method==='program'?tool.contrastColor:undefined);
   const [smooth,round]=useState(tool?.method==='outline'&&tool.smooth);
   const tailored=!!program.trousers;
   const block=!tailored&&tool?.method==='block';
@@ -56,6 +57,13 @@ export function Adjust({pattern,cancel,apply}:{pattern:Pattern;cancel:()=>void;a
       locks[key]=c[key]=Math.round(fields[key]*1000)/1000;
     }
     const t=c.tool;
+    if(t.method==='program'){
+      if(contrast)t.contrastColor=contrast;
+      if(t.lets)for(const k of Object.keys(t.lets)){
+        const value=fields['parameter-'+k];
+        if(value!==undefined)t.lets[k]=value;
+      }
+    }
     if(t.method==='outline'){
       t.smooth=smooth;t.build=shape;
       if(shape!=='gusset')delete locks.depth;
@@ -117,6 +125,11 @@ export function Adjust({pattern,cancel,apply}:{pattern:Pattern;cancel:()=>void;a
         {fitted&&tool.layer&&number('ridge','Ridge depth',tool.layer.ridgeMm)}
         {tool?.method==='carry'&&tool.style!=='pouch'&&number('strap','Strap length',tool.strapLength)}
       </div></>}
+    {tool?.method==='program'&&<>
+      {tool.panels.some(p=>p.material==='Contrast')&&<label className="at-swatches">Contrast fabric <input type="color" value={contrast??'#c77c59'} onChange={e=>setContrast(e.target.value)}/></label>}
+      {tool.lets&&<div className="at-fields">{Object.entries(tool.lets).map(([key,value])=>typeof value==='number'?number('parameter-'+key,label(key),value,false):null)}</div>}
+      <small>Linked panel dimensions and seams recalculate when you apply changes. Named formula inputs keep their original units.</small>
+    </>}
     {tool?.method==='volume' && !!tool.groups.length && <>
       <h3>Appendages</h3>{tool.groups.map((g,i)=><div key={i} className="at-fields">
         {number('limb'+i,g.name+' length',g.length)}

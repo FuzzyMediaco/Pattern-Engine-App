@@ -1,8 +1,9 @@
 import {positionAt,checkPosition} from '../stitch/changes';
 import {useState} from 'react';
 import type {Concept} from './contract';
-import {baysDefault,routeDefault,windowDefault} from '../stitch/actions';
-import type {StitchPlan} from '../stitch/plan';
+import {hasBottle, hasWipes, toggleInsert, legacyInserts} from "../stitch/carryChoice";
+import {routeDefault,windowDefault} from '../stitch/actions';
+import {flatRefillLimitMm,type StitchPlan} from '../stitch/plan';
 import {formatLength} from '../local/intakeDimensions';
 import type {UnitSystem} from '../types/pattern';
 
@@ -69,10 +70,18 @@ export function FitMechanisms({tool,program:p,set,unit}:Props){
     onClick={()=>set({...p,route:{...p.route!,side}})}>{side==='left'?'Exit left':'Exit right'}</button>)}</div>
    <div className="at-fields">{field('route','plugWidthMm','Plug width')}{field('route','plugHeightMm','Plug thickness')}
     {field('route','batteryWidthMm','Battery width')}{field('route','batteryHeightMm','Battery height')}{field('route','batteryDepthMm','Battery depth')}{field('route','bendMm','Bend radius')}</div></>}
-  {toggle('Bottle sleeve & wipe pocket',!!p.bays,()=>set({...p,bays:p.bays?null:baysDefault()}))}
-  {p.bays&&<><p>Include the cap in both measurements. Grip room is extra space on each side.</p>
+  {toggle('Bottle sleeve',hasBottle(p.bays),()=>set({...p,bays:toggleInsert(p.bays,'bottle',!hasBottle(p.bays))}))}
+  {hasBottle(p.bays)&&<><p>Include the cap in both measurements. Grip room is extra space on each side.</p>
    <div className="at-fields">{field('bays','bottleDiameterMm','Bottle diameter')}{field('bays','bottleHeightMm','Bottle height')}
-    {field('bays','insulationMm','Insulation thickness')}{field('bays','gripMm','Grip room')}{p.bays.divider&&field('bays','dividerOffsetMm','Extra bay width')}</div>
-   {toggle('Movable divider',p.bays.divider,()=>set({...p,bays:{...p.bays!,divider:!p.bays!.divider}}))}</>}
+    {field('bays','insulationMm','Insulation thickness')}{field('bays','gripMm','Grip room')}</div></>}
+  {toggle('Wipe refill pocket',hasWipes(p.bays),()=>set({...p,bays:toggleInsert(p.bays,'wipes',!hasWipes(p.bays))}))}
+  {hasWipes(p.bays)&&p.bays&&(legacyInserts(p.bays)?
+    <p>Original slim refill. <button type="button" onClick={()=>set({...p,bays:toggleInsert(p.bays,'wipes',true)})}>Size to my pack</button></p>:
+    <><p>Measure the sealed pack including its lid. The pull slot is centered.</p>
+    {(p.bays.wipeDepthMm??0)>flatRefillLimitMm&&<p>A three-sided gusset adds {mm(p.bays.wipeDepthMm!+8)} of depth, including loading room.</p>}
+    <div className="at-fields">{field('bays','wipeWidthMm','Refill width')}{field('bays','wipeHeightMm','Refill height')}
+      {field('bays','wipeDepthMm','Refill depth')}</div></>)}
+  {toggle('Movable divider',!!p.bays?.divider,()=>set({...p,bays:toggleInsert(p.bays,'divider',!p.bays?.divider)}))}
+  {p.bays?.divider&&<div className="at-fields">{field('bays','dividerOffsetMm','Extra bay width')}</div>}
  </div>
 }

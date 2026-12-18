@@ -10,7 +10,7 @@ import './Mechanism.css';
 
 const Stage=lazy(()=>import('./MechanismStage').catch(()=>({default:()=><></>})));
 
-function Sketch({spec,study,value,station}:{spec:ConfirmedDraftSpec;study:Study;value:number;station:number}){
+function Sketch({spec,study,value,station,selected}:{selected:number;spec:ConfirmedDraftSpec;study:Study;value:number;station:number}){
   const s=spec.stitch!, p=value/study.max;
   if(study.kind==='waist'){
     const w=waistPlan(s.trousers!), tabs=s.trousers!.adjuster==='tabs', h=w.depth;
@@ -42,12 +42,22 @@ function Sketch({spec,study,value,station}:{spec:ConfirmedDraftSpec;study:Study;
   }
   if(study.kind==='bays'){
     const b=carryLayout(spec).bays!, u=s.bays!;
-    const w=b.outer+142;
-    return <svg viewBox={[-w/2,-u.bottleHeightMm-b.sleeveH-20,w,u.bottleHeightMm+b.sleeveH+35].join(' ')}>
-      <rect x={-b.outer/2} y={-b.sleeveH} width={b.outer} height={b.sleeveH} fill={ink.brass} stroke={ink.forest} strokeWidth="3"/>
-      <rect x={-b.bore/2} y={-b.sleeveH} width={b.bore} height={b.sleeveH-b.foam} fill="#a1c8bf"/>
-      <rect x={-u.bottleDiameterMm/2} y={-b.foam-u.bottleHeightMm-p*b.sleeveH} width={u.bottleDiameterMm} height={u.bottleHeightMm} fill={ink.flax} rx="10"/>
-      {u.divider&&<rect x={b.dividerX-b.centerX+b.wingW*station} y={-b.dividerH-6} width="4" height={b.dividerH} fill={ink.wine}/>}
+    const left=(spec.scaleMm.depth??0)/2, span=spec.scaleMm.width;
+    const height=Math.max(b.bottle?u.bottleHeightMm+b.foam+b.sleeveH:0,b.wipes?2*b.wipeH+18:0,u.divider?2*b.dividerH+6:0);
+    const move=study.lift!(selected).name;
+    const y=b.wipeY-spec.scaleMm.height;
+    return <svg viewBox={[-10,-height-10,span+20,height+20].join(' ')}>
+      <rect x="0" y={-height/2} width={span} height={height/2} fill="#d4c2b0"/>
+      {b.bottle&&<g transform={'translate('+(b.centerX-left)+' 0)'}>
+        <rect x={-b.outer/2} y={-b.sleeveH} width={b.outer} height={b.sleeveH} fill={ink.brass} stroke={ink.forest} strokeWidth="3"/>
+        <rect x={-b.bore/2} y={-b.sleeveH} width={b.bore} height={b.sleeveH-b.foam} fill="#a1c8bf"/>
+        <rect x={-u.bottleDiameterMm/2} y={-b.foam-u.bottleHeightMm- (move==='Bottle'?p*b.sleeveH:0)} width={u.bottleDiameterMm} height={u.bottleHeightMm} fill={ink.flax} rx="10"/>
+      </g>}
+      {u.divider&&<rect x={b.lane+b.wingW*station} y={-b.dividerH-6-(move==='Divider'?p*b.dividerH:0)} width="4" height={b.dividerH} fill={ink.wine}/>}
+      {b.wipes&&<g transform={'translate('+(b.wipeX-left)+' '+y+')'}>
+        <rect x={(b.wipeW-(b.packW||b.wipeW))/2} y={(b.wipeH-(b.packH||b.wipeH))/2-(move==='Refill'?p*b.wipeH:0)} width={b.packW||b.wipeW} height={b.packH||b.wipeH} rx="3" fill={ink.cream}/>
+        <path fill="#a5887d" fillRule="evenodd" d={`M0 0h${b.wipeW}v${b.wipeH}H0Z M${(b.wipeW-b.wipeSlotW)/2} ${(b.wipeH-b.wipeSlotH)/2}h${b.wipeSlotW}v${b.wipeSlotH}h${-b.wipeSlotW}Z`}/>
+      </g>}
     </svg>;
   }
   const r=carryLayout(spec).route!;
@@ -70,6 +80,7 @@ function Inspector({pattern,study}:{pattern:UniversalPatternBundle;study:Study})
   const onFailure=useCallback(()=>fail(true),[]);
   const flat=!ready||lost, slider=useId(), spec=pattern.draftSpec!;
   const divider=study.kind==='bays'&&spec.stitch?.bays?.divider?carryLayout(spec).bays:undefined;
+  const control=study.lift?.(selected)??study;
   const movement=useRef(0);
   useEffect(()=>()=>cancelAnimationFrame(movement.current),[]);
   const go=(target:number)=>{
@@ -91,7 +102,7 @@ function Inspector({pattern,study}:{pattern:UniversalPatternBundle;study:Study})
   return <>
     <div className="mech-stage">
       {!lost&&<Suspense fallback={null}><Stage {...{fraction:value/study.max,spec,study,selected,station,projection,zoom,reset,onPick:select,onReady,onFailure}}/></Suspense>}
-      {flat&&<div className="mech-flat" role="img" aria-label={study.title+' schematic'}><Sketch {...{study,spec,value,station}}/></div>}
+      {flat&&<div className="mech-flat" role="img" aria-label={study.title+' schematic'}><Sketch {...{study,spec,value,station,selected}}/></div>}
       <div className="mech-badge">{flat?'Flat diagram':'3D cutaway'} · {flat?'use the slider':'drag to rotate'}</div>
       {!flat&&<div className="mech-tools">
         <IconButton label="Zoom in" disabled={zoom>=2} onClick={()=>scale(z=>z+.25)}><Plus/></IconButton>
@@ -103,10 +114,10 @@ function Inspector({pattern,study}:{pattern:UniversalPatternBundle;study:Study})
       </div>}
     </div>
     <div className="mech-options">
-      <label htmlFor={slider}><b>{study.slider}</b><output>{study.describe(value)}</output></label>
+      <label htmlFor={slider}><b>{control.slider}</b><output>{control.describe(value)}</output></label>
       <div className="mech-slider">
         <button onClick={()=>go(0)}>{study.start}</button>
-        <input type="range" id={slider} min="0" step="1" max={study.max} value={value} onChange={e=>{cancelAnimationFrame(movement.current);set(e.currentTarget.valueAsNumber)}} aria-valuetext={study.describe(value)}/>
+        <input type="range" id={slider} min="0" step="1" max={study.max} value={value} onChange={e=>{cancelAnimationFrame(movement.current);set(e.currentTarget.valueAsNumber)}} aria-valuetext={control.describe(value)}/>
         <button onClick={()=>go(study.max)}>{study.end}</button>
       </div>
       {divider&&<div className="mech-rail" role="group" aria-label="Divider station">
@@ -117,8 +128,8 @@ function Inspector({pattern,study}:{pattern:UniversalPatternBundle;study:Study})
         {study.parts.map(({name,color},i)=><button key={name} aria-pressed={selected===i} onClick={()=>select(selected===i?-1:i)}>
           <i style={{backgroundColor:color}}/>{name}</button>)}
       </div>
-      <p aria-live="polite">{selected<0?study.checks[2]:study.parts[selected].note}</p>
-      <div className="mech-notes">{study.checks.slice(0,2).join(' · ')}<br/>Teaching view with exaggerated layer spacing. Verify on a sample.</div>
+      <p aria-live="polite">{selected<0?control.checks[2]:study.parts[selected].note}</p>
+      <div className="mech-notes">{control.checks.slice(0,2).join(' · ')}<br/>Teaching view with exaggerated layer spacing. Verify on a sample.</div>
     </div>
   </>;
 }
