@@ -1,3 +1,8 @@
+import {verifyInventory} from '../stitch/assurance';
+import {stitchSchema} from '../stitch/plan';
+import {trouserBlockers} from '../stitch/trousers';
+import {carryBlockers} from '../stitch/carry';
+import {jacketBlockers} from '../stitch/jacketWindow';
 import svgpath from 'svgpath';
 import { checkConstruction } from '../local/constructionGraph';
 import { sampleCatalogOutline } from '../local/catalogDrawing';
@@ -56,6 +61,27 @@ export function exportBlockers(pattern: UniversalPatternBundle): string[] {
       'This project has no verified construction graph. Re-draft its measurements before printing.',
     ];
   try {
+    const spec = pattern.draftSpec;
+    if(pattern.atelier?.version===2&&!verifyInventory(spec?.stitch,pattern.atelier.features))
+      problems.add('A required feature is missing from this revision. Restore the complete project before printing.');
+    const ids=pattern.pieces.map(p=>p.pieceKey);
+    // Check for orphaned inserts even when an edited project lost its
+    // complete draftSpec. A generic closed outline is insufficient proof.
+    if (ids.some(id=>/^(?:lead-|bay-|bank-)/.test(id))&&!spec?.stitch?.route&&!spec?.stitch?.bays)
+      problems.add('Restore the original carry insert measurements before exporting.');
+    if (ids.some(id=>/^bomber-window-/.test(id))&&(!spec?.stitch?.window||!spec.componentDesign?.bomber))
+      problems.add('Restore the registered inside pocket and lining before exporting.');
+    if (ids.includes('trouserFront')&&ids.includes('waistFront')&&!spec?.stitch?.trousers)
+      problems.add('Restore the trouser fit and band settings before exporting.');
+    if (spec?.stitch) {
+      const job=stitchSchema.parse(spec.stitch);
+      if(job.trousers && spec.constructionId!=='stitch-trousers')problems.add('The measured trouser foundation is missing.');
+      if((job.bays||job.route)&&!['backpack','tote','pouch'].includes(spec.constructionId??''))problems.add('The insert needs a matching bag.');
+      if((job.window||job.collar||job.lining)&&!spec.componentDesign?.bomber)problems.add('The jacket details have no matching garment.');
+    }
+    if(spec?.constructionId==='stitch-trousers'||spec?.stitch?.trousers)trouserBlockers(pattern).forEach(x=>problems.add(x));
+    if(spec?.stitch?.route||spec?.stitch?.bays||['tote','pouch','backpack'].includes(spec?.constructionId??''))carryBlockers(pattern).forEach(x=>problems.add(x));
+    if(spec?.componentDesign?.bomber)jacketBlockers(pattern).forEach(x=>problems.add(x));
     const proof = checkConstruction(pattern);
     for (const reason of proof.blockers) problems.add(reason);
     if (!proof.passed && !proof.blockers.length)

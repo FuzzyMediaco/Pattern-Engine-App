@@ -38,22 +38,27 @@ export function localGarment(style:GarmentPlan['style'], text:string, color:stri
   if(!parsedBody.success)throw Error('Please check the '+parsedBody.error.issues[0].path.join(' ')+' measurement and units. These blocks use adult body measurements.');
   const garmentMeasuredFields=[...new Set([...(previous?.garmentMeasuredFields??[]),...Object.keys(measured) as (keyof GarmentMeasurements)[]])];
   const bomber=style==='bomber';
-  const givenLength=namedLength(parsed,'shoulder to hem|(?:jacket |garment |dress |finished )length|(?<!arm )(?<!sleeve )length|long',units);
-  const relative=/\b(?:longer|lengthen|extend)\b/i.test(text)?1:/\b(?:shorter|shorten|cropped)\b/i.test(text)?-1:0;
+  // A relative edit to the pocket opening must never shorten the jacket.
+  const bodyRequest=bomber ? parsed.split(/[,;!?]|\band\b/i).filter(part=>
+    !/\b(?:pocket|window|opening|zipper)\b/i.test(part) ||
+    /\b(?:jacket|garment|shoulder to hem)\s+(?:length|shorter|longer)\b/i.test(part)
+  ).join(' ') : parsed;
+  const givenLength=namedLength(bodyRequest,'shoulder to hem|(?:jacket |garment |dress |finished )length|(?<!arm )(?<!sleeve )length|long',units);
+  const relative=/\b(?:longer|lengthen|extend)\b/i.test(bodyRequest)?1:/\b(?:shorter|shorten|cropped)\b/i.test(bodyRequest)?-1:0;
   const length=givenLength??(relative&&old?old.lengthMm+relative*(bomber?35:70):undefined);
   const locks={...previous?.locks,...(length!==undefined&&{height:length})};
   const lengthMm=locks.height??old?.lengthMm??(bomber?large?645:600:large?1450:1390);
   const direction=styleShift(variation);
-  const roomy=/\b(?:roomier|relaxed|oversized|boxier|looser|bigger)\b/i.test(text);
-  const fitted=/\b(?:tighter|slimmer|closer|more fitted)\b/i.test(text);
+  const roomy=/\b(?:roomier|relaxed|oversized|boxier|looser|bigger)\b/i.test(bodyRequest);
+  const fitted=/\b(?:tighter|slimmer|closer|more fitted)\b/i.test(bodyRequest);
   const ease=(key:'bustEaseMm'|'waistEaseMm'|'hipEaseMm',field:string,base:number)=>namedLength(text,field+' ease',units)
     ??(roomy?base+(bomber?54:25):fitted?Math.round(base*.8):direction?Math.round(base*(1+.24*direction)):old?.[key]??base);
   const bustEaseMm=ease('bustEaseMm','(?:bust|chest)',bomber?160:large?60:50);
   const waistEaseMm=ease('waistEaseMm','waist',bomber?180:large?40:30);
   const hipEaseMm=ease('hipEaseMm','hip',bomber?80:large?90:55);
   const naturalSweep=bomber?Math.max(body.hip+hipEaseMm,body.waist+waistEaseMm,large?1130:1020):large?2200:1850;
-  const fuller=/\b(?:more flare|fuller|broader|wider|more volume)\b/i.test(text);
-  const narrower=/\b(?:less flare|narrower|less volume)\b/i.test(text);
+  const fuller=/\b(?:more flare|fuller|broader|wider|more volume)\b/i.test(bodyRequest);
+  const narrower=/\b(?:less flare|narrower|less volume)\b/i.test(bodyRequest);
   const sweep=namedLength(text,'hem sweep|hem circumference',units);
   const hemSweepMm=sweep??Math.ceil(Math.max(bomber?naturalSweep:body.hip+hipEaseMm+130,
     fuller?(old?.hemSweepMm??naturalSweep)*1.15:narrower?(old?.hemSweepMm??naturalSweep)*.84:
@@ -78,7 +83,8 @@ export function localGarment(style:GarmentPlan['style'], text:string, color:stri
       if(prev&&!variation&&!high&&!length&&!measured.shoulderToWaist) shape.overskirt={...prev};
     }
   }
-  const material=text.toLowerCase().match(/\b(?:linen|twill|wool|denim|taffeta|satin|cotton)\b/)?.[0] as Proposal['material']|undefined;
+  const shellText=bomber?text.replace(/\b(?:cotton|satin|linen|canvas|twill) (?:lining|lined|interior|collar)\b/gi,''):text;
+  const material=bomber && /\bcanvas\b/i.test(shellText)?'canvas':shellText.toLowerCase().match(/\b(?:linen|twill|wool|denim|taffeta|satin|cotton)\b/)?.[0] as Proposal['material']|undefined;
   const width=(body.bust+bustEaseMm)/Math.PI;
   return buildCloudSpec({version:1,proposal:{version:1,name:bomber?'Bomber jacket':shape.overskirt?'Alpine bridal gown':'Bridal slip dress',
     material:material??plan?.material??(bomber?'twill':'satin'),color,shape,dimensions:{width,height:lengthMm,depth:width*.82}},

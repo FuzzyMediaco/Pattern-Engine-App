@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import {windowSchema} from '../../stitch/plan';
 import { stripSchema } from './panelStrip';
 import { loftSchema } from './loft';
 import { geometrySchema } from './geometry.ts';
@@ -94,6 +95,9 @@ export const componentDesignSchema = z.object({
     zipperStopInsetMm: z.number().min(0).max(30),
     ribStretchPercent: z.number().min(15).max(100),
     measuredRibStretch: z.boolean(),
+    collar:z.enum(['rib','woven','corduroy']).optional(),
+    lining:z.enum(['silk','cotton','synthetic']).optional(),
+    window:windowSchema.extend({cx:length,cy:length,bagWidthMm:length,dropMm:length}).optional(),
     handMm:length.optional(),
     measuredHand:z.boolean().optional(),
     sleeveOpeningMm:length.optional(),

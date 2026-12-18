@@ -16,7 +16,7 @@ def close_pattern_export(page):
     page.get_by_role('button', name='Close export pattern', exact=True).click()
 
 
-def open_studio(page, url):
+def open_studio(page, url, *, fixture_owner=False):
     target = urlsplit(url)
     if target.scheme not in ('http', 'https') or target.hostname not in ('localhost', '127.0.0.1', '::1'):
         raise ValueError('Start the local studio web server and pass its HTTP URL.')
@@ -24,7 +24,7 @@ def open_studio(page, url):
         raise ValueError('The local test URL cannot contain credentials.')
     email = 'sewing-fixture@example.test'
     password = 'test-only-sewing-fixture'
-    account = {'email': email, 'role': 'member', 'complimentary': False, 'plans': []}
+    account = {'email': email, 'role': 'owner' if fixture_owner else 'member', 'complimentary': False, 'plans': []}
     signed_in = False
     unexpected = []
 

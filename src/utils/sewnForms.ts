@@ -1,3 +1,4 @@
+import {carryAssembly} from '../stitch/carryAssembly';
 import {contourThreads} from './contourAssembly';
 import {catalogStitches} from './catalogAssembly';
 import {blazerStitches} from './blazerAssembly';
@@ -129,6 +130,8 @@ function octopus(pattern: UniversalPatternBundle, piece: PatternPiece, unit: num
 }
 
 function bag(pattern: UniversalPatternBundle, piece: PatternPiece, unit: number) {
+  const insert = carryAssembly(pattern, piece, unit);
+  if (insert) return insert;
   const spec = pattern.draftSpec!;
   const w = spec.scaleMm.width * unit,
     h = spec.scaleMm.height * unit;

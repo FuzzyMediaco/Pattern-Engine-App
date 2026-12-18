@@ -421,8 +421,20 @@ export const Object3DViewer: React.FC<Object3DViewerProps> = ({
           mesh.add(seamLine);
           if ((index === 0 || mirrorZ || Boolean(pattern.draftSpec?.componentDesign?.bomber)) && details.length) {
             const threads=new Map<string,THREE.LineBasicMaterial>();
+            const trims=new Map<string,THREE.MeshBasicMaterial>();
             for (const line of details) {
               const color:string=line.userData.threadColor ?? '#442E3A';
+              if(line.userData.trimEdge){
+                let material=trims.get(color);
+                if(!material){
+                  material=new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,toneMapped:false});
+                  trims.set(color,material);disposableMats.push(material);
+                }
+                const detail=new THREE.Mesh(line,material);
+                detail.userData.detail=true;
+                mesh.add(detail);
+                continue;
+              }
               let thread=threads.get(color);
               if (!thread) {
                 thread=new THREE.LineBasicMaterial({color});

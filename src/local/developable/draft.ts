@@ -14,6 +14,7 @@ import {patchPocketPlacement, declarePatchPocket, pocketPrep, pocketAttach} from
 import { embroideryOnLoft } from './embroidery';
 import { type Point, geometryPath, pt, sampleGeometry, translateGeometry } from './geometry';
 import { layerMaterials, layerSteps, declareLayers, princessFinish } from './bridalLayers';
+import { setInBomber } from './bomber';
 import { applyBomberMaterials, bomberNotions, bomberPreparation, declareBomber } from './bomberDetails';
 
 function bounds(points: Point[]) {
@@ -54,7 +55,13 @@ function grain(points: Point[], across: boolean): [Point, Point] {
 }
 
 function getDesign(spec: ConfirmedDraftSpec) {
-  const parsed = componentDesignSchema.safeParse(spec.componentDesign);
+  const garment=spec.cloudDesign?.proposal.shape;
+  const requested=spec.stitch;
+  const design=spec.componentDesign?.bomber && garment?.kind==='garment' && garment.style==='bomber' &&
+    requested && (requested.window || requested.collar || requested.lining || spec.componentDesign.bomber.window || spec.componentDesign.bomber.collar || spec.componentDesign.bomber.lining)
+    ? setInBomber(garment,spec.cloudDesign?.garmentMeasurements ?? blocks[garment.block],requested)
+    : spec.componentDesign;
+  const parsed = componentDesignSchema.safeParse(design);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     throw new Error('Check the component design at ' + (issue.path.join('.') || 'the design') + '. ' + issue.message);
@@ -176,7 +183,9 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
       const ids=design.joins.flatMap((join,i)=>join.operation===title ? ['S'+(i+1)] : []);
       step(title,[...group.text].join(' ') + (ids.length ? ' Match the printed seam IDs '+ids.join(', ')+'.' : ''),group.pieces);
     }
-    step('Finish the inside edges','Turn the collar ends under and slipstitch them at the neckline. Keep the ends clear of the zipper teeth. Enclose the waistband ends behind the zipper tape. If the jacket is unlined, finish the exposed allowances and secure the turned inner rib edges to the shell seam from the inside.',design.finishes.map(f=>f.edge.panel));
+    step('Finish the inside edges',(design.bomber.collar && design.bomber.collar!=='rib'
+      ? 'Keep the shaped stand upright. On an unlined jacket, turn under the inside neck allowance and slipstitch it over the neckline seam.'
+      : 'Turn the collar ends under and slipstitch them at the neckline.')+' Keep the ends clear of the zipper teeth. Enclose the waistband ends behind the zipper tape. If the jacket is unlined, finish the exposed allowances and secure the turned inner rib edges to the shell seam from the inside.',design.finishes.map(f=>f.edge.panel));
     for (const [i,join] of design.joins.entries()) if (join.turningGapMm) {
       step('Turn and close S'+(i+1),'Unzip the front. Turn the jacket through the marked sleeve-lining gap. Smooth the front corners, check the lining for twists, and close the turning gap by edgestitching its folded edges.',[join.a.panel,join.b.panel]);
     }

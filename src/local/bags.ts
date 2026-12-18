@@ -1,3 +1,4 @@
+import {addCarry,finishCarry} from '../stitch/carry.ts';
 import type { ConfirmedDraftSpec } from '../types/pattern.ts';
 import {
   addApplique,
@@ -124,6 +125,7 @@ export function buildBag(
       );
     }
   }
+  addCarry(plan, spec);
   if (zip) {
     plan.notions.push({
       item: 'Zipper',
@@ -211,6 +213,7 @@ export function buildBag(
       `${zip ? 'Turn right side out through the lining gap and open zipper. ' : ''}Turn the gap allowances inward and stitch it closed. Push the lining into the bag and settle the corners. Press the rim clear of the closure.`,
       ['lining-front', 'bag-front'],
     );
+  finishCarry(plan, spec);
   step(
     plan,
     'Check the finished bag',

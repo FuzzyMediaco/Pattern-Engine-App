@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {windowIds} from '../stitch/jacketWindow';
 import {measureFacePosition} from '../local/developable/facePlacement';
 import {measureRef} from '../local/graphBuilder';
 import {appendageProjection,appendageStation} from '../local/developable/appendage';
@@ -96,6 +97,19 @@ export function sewingEvidence(draft:UniversalPatternBundle):SewingEvidence|unde
       const walked=round(segments[0].lengthMm+segments[1].lengthMm);
       closures.push({kind:'separating zipper',panelA:front.piece,panelB:band.piece,
         usableTeethMm:design.bomber.zipperMm,edgeLengthsMm:[walked,walked],segments});
+    }
+    const window=design.bomber.window;
+    if(window){
+      const hardware=(key:string)=>graph.measures.find(m=>m.label==='Hardware length on '+key)?.terms[0]?.ref;
+      const lining=hardware(windowIds.lining),bag=hardware(windowIds.bag);
+      const seam=graph.joins.find(j=>j.id==='Sew box' && j.a.piece===windowIds.lining && j.b.piece===windowIds.bag);
+      if(seam && lining && bag){
+        pockets.push({location:'wearer’s left lining',construction:'turned zipper window',registeredSeam:seam.id});
+        // The stock zipper is intentionally longer than the visible aperture.
+        // Read both marked stop spans. The aperture is listed under openings.
+        closures.push({kind:'zipper',panelA:lining.piece,panelB:bag.piece,usableTeethMm:window.zipMm,
+          edgeLengthsMm:[round(measureRef(lining,pieces.get(lining.piece)!)),round(measureRef(bag,pieces.get(bag.piece)!))]});
+      }
     }
     for(const copy of [1,2]) {
       const registeredSeam='Pocket '+copy+' inside';

@@ -1,11 +1,17 @@
+import {another,assertRevision,fitChanged,orderState} from './revisionChecks';
+export {assertRevision,orderState} from './revisionChecks';
+import {inventory} from '../stitch/assurance';
+import {checkPosition} from '../stitch/changes';
+import {runDraftJob} from '../local/draftClient';
+import type {StitchPlan} from '../stitch/plan';
+import {isTailored,bayWanted,routeWanted,interiorZip} from '../stitch/actions';
 import {z} from 'zod';
-import {readLocks,resizeReference,startsNewDesign} from '../ai/client';
+import {resizeReference} from '../ai/client';
 import {sameDraftGeometry} from '../ai/draftComparison';
 import type {VisionImage} from '../ai/protocol';
 import {sewingEvidence} from '../ai/sewingEvidence';
 import type {GarmentMeasurements} from '../ai/garmentPlan';
 import {namedLength} from '../local/intakeDimensions';
-import {runDraftJob} from '../local/draftClient';
 import type {ConfirmedDraftSpec,UniversalPatternBundle as Pattern,UnitSystem} from '../types/pattern';
 import {exportBlockers} from '../utils/exportReadiness';
 import {usesCatalogCutView} from '../utils/garmentPose';
@@ -19,14 +25,11 @@ import {classify,localDesign} from './localDesign';
 type Thread=Revision['turns'];
 type Progress=(stage:string)=>void;
 type Response={pattern?:Pattern;turns:Thread};
-export type Change={concept?:Concept; spec?:ConfirmedDraftSpec; locks:Locks; measures?:Partial<GarmentMeasurements>};
-export type Order={entry:ComposerEntry; prior?:Pattern; turns:Thread; units:UnitSystem; provider:Provider|null; edit?:Change};
+export type Change={program?:StitchPlan;concept?:Concept; spec?:ConfirmedDraftSpec; locks:Locks; measures?:Partial<GarmentMeasurements>};
+export type Order={workspace?:string|null;entry:ComposerEntry; prior?:Pattern; turns:Thread; units:UnitSystem; provider:Provider|null; edit?:Change};
 const reply=z.object({turn:turnSchema,model:z.string().min(1).max(120)});
 const visual=z.object({check:visualSchema});
 const notEmpty=(values:string[])=>[...new Set(values.filter(Boolean))].slice(-8);
-const another=/\b(different|alternative|another|new take|redo|rethink|try again|don't like|don’t like|more creative)\b/i;
-const wantsChange=/\b(longer|shorter|wider|larger|rounder|smaller|thicker|curled|add|remove|lengthen|reshape|asymmetrical|more mountains)\b/i;
-
 export class ServiceError extends Error {}
 async function infer(provider:Provider,state:DesignState,photos:VisionImage[],signal:AbortSignal,preview?:VisionImage) {
   const response=await fetch('/api/design',{method:'POST',credentials:'same-origin',redirect:'error',cache:'no-store',
@@ -38,36 +41,6 @@ async function infer(provider:Provider,state:DesignState,photos:VisionImage[],si
   return data;
 }
 
-// An edit must change the cut or the way physical pieces connect. A small
-// style edit (e.g. a dye change) is allowed and explicitly identified.
-export function assertRevision(prior:Pattern|undefined,next:Pattern,request:string,force=false){
-  if(!prior)return;
-  const before=prior.draftSpec?.cloudDesign?.proposal.shape;
-  const after=next.draftSpec?.cloudDesign?.proposal.shape;
-  if(before?.kind==='surface' && before.limbs.length && !/\b(?:remove|add|drop|fewer|instead|without|flat|silhouette|number of)\b/i.test(request)){
-    if(after?.kind!=='surface'||before.limbs.length!==after.limbs.length)
-      throw Error('Keep all '+before.limbs.length+' independently sewn appendages.');
-    const limbs=/\b(?:arms?|legs?|limbs?|tentacles?|flippers?)\b/i;
-    const mean=(shape:typeof before)=>shape.limbs.reduce((total,l)=>total+l.reach,0)/shape.limbs.length;
-    if(limbs.test(request) && ((/\b(?:longer|extend|lengthen)\b/i.test(request)&&mean(after)<=mean(before)) ||
-       (/\b(?:shorter|shorten)\b/i.test(request)&&mean(after)>=mean(before))))
-      throw Error('Change the actual appendage lengths in the requested direction.');
-  }
-  if(before?.kind==='garment'&&before.overskirt&&after?.kind==='garment'&&!after.overskirt&&
-     !/\b(remove|drop|without|no|single layer)\b/i.test(request))
-    throw Error('Keep the separately cut overskirt attached at the waist.');
-  const same=sameDraftGeometry(prior,next);
-  const sameMaterials=prior.primaryColor===next.primaryColor && prior.draftSpec?.fabricType===next.draftSpec?.fabricType;
-  if(same && (force||another.test(request)||wantsChange.test(request)||sameMaterials))
-    throw Error('The proposed design repeats the same cuts. Change the silhouette and its seam relationships while keeping the locked measurements.');
-  if(!force&&!another.test(request))return;
-  const dims=(p:Pattern)=>p.pieces.map(piece=>[piece.widthMm,piece.heightMm,piece.cutQty]);
-  const a=dims(prior),b=dims(next);
-  const different=a.length!==b.length||a.some((d,i)=>d.some((v,j)=>Math.abs(b[i][j]-v)>Math.max(.1,v*.025)));
-  if(!different&&prior.constructionGraph?.sizes[0].joins.length===next.constructionGraph?.sizes[0].joins.length)
-    throw Error('This variation differs too little. Change panel proportions, dimensions or cut inventory substantially.');
-}
-
 function wearer(request:string,units:UnitSystem) {
   const measures:Partial<GarmentMeasurements>={};
   const labels=bodyFields;
@@ -76,23 +49,6 @@ function wearer(request:string,units:UnitSystem) {
     if(x!==undefined)measures[key as keyof GarmentMeasurements]=x;
   }
   return Object.keys(measures).length?measures:undefined;
-}
-
-export function orderState(order:Order) {
-  const {entry,units,turns}=order;
-  const {text}=entry;
-  const prior=entry.sketch||startsNewDesign(text,order.prior?.title??'')?undefined:order.prior;
-  const memory=prior?.atelier;
-  const latest=readLocks(text);
-  const locks:Locks={...(memory?.locks??prior?.draftSpec?.cloudDesign?.locks),...latest};
-  const current=memory?.current??conceptOf(prior?.draftSpec);
-  const history=(prior===order.prior?turns:[]).slice(-8).map(t=>(t.by+' '+t.text).slice(0,600));
-  const fit=prior?.draftSpec?.cloudDesign?.garmentMeasurements;
-  const state:DesignState={version:1,brief:text||'Design an original sewable version of the foreground subject.',units,history,current,
-    observations:memory?.observations??[],locks,
-    fit:JSON.stringify({existing:fit,confirmed:prior?.draftSpec?.cloudDesign?.garmentMeasuredFields,
-      summary:prior?.draftSpec?.targetDimensionsSummary,selected:prior?.title}).slice(0,600)};
-  return {prior,state,latest};
 }
 
 export function draftSummary(pattern:Pattern) {
@@ -153,7 +109,7 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
       'This is a working draft. '+extra.check.note+' Check the assembly before cutting.':summary);
     const delta=changes(old,p);
     p.atelier=revisionSchema.parse({
-      version:1,project:old?.atelier?.project??crypto.randomUUID(),parent:old?.id,turns,
+      ...(p.draftSpec?.stitch||old?.atelier?.version===2?{version:2,features:inventory(p.draftSpec?.stitch)}:{version:1}),project:old?.atelier?.project??crypto.randomUUID(),parent:old?.id,turns,
       locks:p.draftSpec?.cloudDesign?.locks??locks,observations:old?.atelier?.observations??[],assumptions:[],
       source:edit?'editor':entry.sketch?'drawing':provider??'device',current:conceptOf(p.draftSpec),
       ...extra,repairs:[...(extra.repairs??[]),...(delta?[delta]:[])].slice(-12),
@@ -164,11 +120,13 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
     const current=edit?.concept??(entry.sketch?traceConcept(entry,locks):undefined);
     if(current && entry.sketch)locks=constructionLocks(current,prompt,units,locks);
     const built=current?construct(current,{units,source:entry.sketch?'image':'prompt',locks,
-      prior:prior?.draftSpec,request:prompt,measures:edit?.measures}):undefined;
+      prior:prior?.draftSpec,request:prompt,measures:edit?.measures,program:edit?.program}):undefined;
     const spec=built?.spec??edit?.spec;
     if(!spec)throw Error('Choose a shape before editing.');
     const pattern=await draft(spec);
     if(prior)assertRevision(prior,pattern,prompt);
+    if(prior&&fitChanged(prior,pattern)&&sameDraftGeometry(prior,pattern))
+      return commit(pattern,'Saved the fit check. The cut lines are unchanged. Review the band measurements before cutting.',{current:built?.concept??conceptOf(spec)});
     return commit(pattern,entry.sketch?'I used your outline for the sewing line. The size and construction are editable.':'Updated your draft. You can compare it with the last version.',{current:built?.concept??conceptOf(spec),repairs:built?.notes});
   }
   if(!provider){
@@ -195,6 +153,17 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
     if(restart)locks=latest;
     const p=await draft(spec);
     if(!restart)assertRevision(prior,p,prompt);
+    if(spec.stitch?.trousers){
+      const t=spec.stitch.trousers;
+      if(prior&&!restart&&fitChanged(prior,p)&&sameDraftGeometry(prior,p))
+        return commit(p,'I recorded your measurements. They match the existing pattern, so the cut lines stayed the same.');
+      const method=t.adjuster==='tabs'?'buttoned fabric tabs and release pleats':'two hidden buttonhole-elastic tapes';
+      const prev=prior?.draftSpec?.stitch?.trousers;
+      const delta=prev?[...(['inseam','hem','travel','pitch','frontRise','backRise','seat','band'] as const)].filter(k=>prev[k]!==t[k]).map(k=>k.replace(/Rise/,' rise')+' '+t[k]+' mm').join(', '):'';
+      return commit(p,'I drafted a smooth front with '+method+' and a plain flowing hem. '+(delta?'Updated '+delta+'. ':'')+(checkPosition(t)?'Your band moved. I kept your measurements. Recheck the circumference and both rises before cutting.':t.confirmed.length?'Check the fit and adjust both sides together.':'This is a sample size. Measure the band position, seat and inseam first in Fit & fabric.'));
+    }
+    if(spec.stitch?.route||spec.stitch?.bays)return commit(p,'I added '+[spec.stitch.route?'a removable cable path and battery cradle':'',spec.stitch.bays?'an insulated bottle sleeve and wipe pocket':''].filter(Boolean).join(' and ')+'. Check the sample dimensions against your items.');
+    if(spec.stitch?.window)return commit(p,'The opening is '+spec.stitch.window.widthMm+' mm wide on both the lining and pocket bag. Practice the window on scraps before cutting the lining.');
     return commit(p,prior&&!restart?'Here’s the revised '+p.title+'. Compare the pieces or keep refining it.':
       'Here’s your '+p.title+'. '+(p.category==='Clothing'?'Check the sample measurements before cutting.':'Select any piece to see how it fits.'));
   }
@@ -209,12 +178,16 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
       signal.throwIfAborted();
       if(!turn.concept||['question','limit','answer'].includes(turn.action)){
         if(checked)return checked;
+        if(turn.action==='limit'&&attempt===0&&(isTailored(prompt)||bayWanted.test(prompt)||routeWanted.test(prompt)||interiorZip.test(prompt))){
+          state.feedback='Review the registered operations before declining. Use the adjustable tailored block, inside window or carry inserts where applicable. Keep essential features.';
+          continue;
+        }
         return {turns:respond(turn.message)};
       }
       if(!state.feedback && prior && turn.action==='create' && !revisionRequested){
         restart=true;
         state.locks=locks=latest;
-        state.history=[];state.observations=[];delete state.fit;
+        state.history=[];state.observations=[];delete state.fit;delete state.program;
       }
       const observations=notEmpty([...(restart?[]:state.observations),...turn.observed]);
       const c=turn.concept;
@@ -224,6 +197,12 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
       const measures=c.tool.method==='fitted'||c.tool.method==='block'?wearer(prompt,units):undefined;
       const built=construct(c,{units,source:entry.photos.length?'image':'prompt',locks,prior:restart?undefined:prior?.draftSpec,
         request:prompt,provider,model,observations,uncertainties:turn.inferred,measures});
+      const expected=restart?undefined:prior?.draftSpec?.stitch;
+      const program=built.spec.stitch;
+      if((isTailored(prompt)||expected?.trousers)&&!program?.trousers)throw Error('Use the tailored block with an integrated adjustable waist.');
+      if((bayWanted.test(prompt)||expected?.bays)&&!program?.bays&&!/remove|omit|without/i.test(prompt))throw Error('Keep the measured insulated sleeve.');
+      if((routeWanted.test(prompt)||expected?.route)&&!program?.route&&!/remove|omit|without/i.test(prompt))throw Error('The cable needs a serviceable route through a lined bag.');
+      if(expected?.window&&!program?.window&&!/remove|omit|without/i.test(prompt))throw Error('Keep the inside zip window and its bag.');
       const requestGap=missingConstruction(built.spec,prompt);
       const gap=requestGap??missingConstruction(built.spec,c.title+' '+turn.message);
       if(gap){
@@ -234,6 +213,7 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
       state.current=built.concept;
       const result=await draft(built.spec);
       if(!restart)assertRevision(prior,result,prompt,turn.action==='alternative');
+      state.program=result.draftSpec?.stitch;
       const info:Partial<Revision>={model,current:built.concept,observations,assumptions:turn.inferred,repairs:built.notes};
       if(!attempted&&!usesCatalogCutView(result)){
         attempted=true;
@@ -241,7 +221,7 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
         try {
           const preview=await renderEvidence(result);
           if(preview){
-            const evidence=JSON.stringify({designerMessage:turn.message,notions:result.techPack.notions.slice(0,8).map(n=>n.item),inventory:result.pieces.map(p=>[p.name,p.cutQty]),
+            const evidence=JSON.stringify({mechanisms:state.program,designerMessage:turn.message,notions:result.techPack.notions.slice(0,8).map(n=>n.item),inventory:result.pieces.map(p=>[p.name,p.cutQty]),
               joins:result.constructionGraph?.sizes[0]?.joins.length,review:sewingEvidence(result)}).slice(0,3000);
             const {check}=visual.parse(await infer(provider,{...state,current:built.concept,evidence,
               fit:JSON.stringify({summary:result.draftSpec?.targetDimensionsSummary,selected:result.title,

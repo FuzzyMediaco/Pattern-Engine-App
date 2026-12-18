@@ -1,4 +1,6 @@
 import { jsPDF } from 'jspdf';
+import { issueCode } from '../stitch/issue';
+import { windowIds } from '../stitch/jacketWindow';
 import { requireExportable } from './exportReadiness';
 import { paperPair, paperLabel, labelRuns, reusablePaperTemplates } from './printTemplates';
 import { techPackLayoutPanels } from './techPackLayout';
@@ -8,7 +10,7 @@ import { loftCircumferenceLoss } from '../local/developable/loft';
 import { safePreviewUrl, sanitizeDiagramSvg } from '../local/librarySvg';
 import type { ConstructionMark, PaperFormat, PatternPiece, Point2D, UniversalPatternBundle } from '../types/pattern';
 
-type PrintOptions = { multiSize: boolean; showSeamAllowance: boolean; reuseTemplates?: boolean };
+export type PrintOptions = { multiSize: boolean; showSeamAllowance: boolean; reuseTemplates?: boolean };
 type Bounds = { left: number; top: number; right: number; bottom: number };
 interface LayoutSlot {
   piece: PatternPiece;
@@ -72,8 +74,14 @@ function pieceBounds(piece: PatternPiece): Bounds {
 
 export function packPatternPieces(pieces: PatternPiece[], maxSheetWidthMm = 806) {
   const gap=10, clearHeader=133;
+  // A smaller pocket window can reuse a zipper and pocket bag. Reserve the
+  // bag span for its backing to keep nearby pieces in register as the support
+  // shrinks. This affects paper packing only, never the actual cutting path.
+  const pocket = pieces.find(p => p.pieceKey === windowIds.bag);
   const rectangles = pieces.map((piece,index)=>{
     const box=pieceBounds(piece);
+    if (pocket && piece.pieceKey === windowIds.support)
+      box.right += Math.max(0, pocket.widthMm - piece.widthMm);
     if (paperPair(piece)) box.bottom += 18; // reserve the transfer key below the actual cut contour
     return {piece,index,box,width:box.right-box.left,height:box.bottom-box.top};
   });
@@ -164,6 +172,22 @@ export function patternPageMap(layout: ReturnType<typeof packPatternPieces>, for
   return { rows, cols, occupied: new Set(tiles.map(tile => tile.code)) };
 }
 
+const isWindow = (mark: ConstructionMark) =>
+  mark.kind === 'placement' && mark.points.length === 5 &&
+  /^(Sew box|Exit rectangle [12]|Stabilized exit|Align both openings|Wipe window)$/.test(mark.label);
+
+// A facing has no room for a centre label or a leader through the opening.
+// Print the piece name above and the transfer legend below the actual seam.
+function centeredWindow(piece:PatternPiece) {
+  if (piece.geometry || !piece.constructionMarks) return;
+  const mark = piece.constructionMarks.find(isWindow);
+  if (!mark) return;
+  const [a,,b] = mark.points;
+  if (Math.abs(a.x+b.x-piece.widthMm)>.01 || Math.abs(a.y+b.y-piece.heightMm)>.01 || a.y<10) return;
+  return {x:piece.widthMm/2,y:a.y/2-0.4,width:piece.widthMm-6,
+    font:Math.min(3.8,a.y/3.5),bottom:b.y,w:b.x-a.x,h:b.y-a.y};
+}
+
 function constructionMarks(
   marks: ConstructionMark[] | undefined,
   piece: PatternPiece,
@@ -177,7 +201,8 @@ function constructionMarks(
   const placed: Bounds[] = [];
   const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
   // Keep the centre piece name and cutting quantity readable on studio-drafted pieces.
-  const box = paperLabel(piece);
+  const centered = centeredWindow(piece);
+  const box = centered ?? paperLabel(piece);
   const fitCaptions = piece.geometry && piece.verticesMm.length <= 160 && marks.length <= 32;
   if (box) placed.push({left:box.x-box.width/2,right:box.x+box.width/2,top:box.y-5,bottom:box.y+13});
   else if (!piece.catalogDrawing)
@@ -187,7 +212,29 @@ function constructionMarks(
       top: piece.heightMm / 2 - 4,
       bottom: piece.heightMm / 2 + 8,
     });
+  // Solid window, short dashes for the Y clips, long dashes for basting.
+  // A registration tick generated at the box corner would otherwise look
+  // like a fifth cut into the seam. The four corners already register it.
+  const windows = marks.filter(isWindow);
+  const window = windows[0];
+  if (window) {
+    const [a,,b] = window.points;
+    placed.push({left:a.x - 6, right:b.x + 6, top:a.y - 3, bottom:b.y + 3});
+  }
+  const clip = (label:string) => label === 'Clip after sewing' || label.startsWith('Cut only after sewing ');
+  if (centered && labels && window) {
+    const dims = Number(centered.w.toFixed(3))+' × '+Number(centered.h.toFixed(3))+' mm';
+    const instruction = marks.some(m=>clip(m.label)) ? 'Dash · clip after sewing' : '';
+    const text = ['Sew box '+dims, instruction].filter(Boolean);
+    const font = Math.min(centered.font,3,centered.width*1.45/Math.max(...text.map(s=>s.length)));
+    const y = (piece.heightMm+centered.bottom)/2+font*(text.length===2?-.3:.3);
+    text.forEach((s,i) => captions.push(
+      `<text text-anchor="middle" x="${centered.x}" y="${y+i*font*1.3}" font-family="sans-serif" font-size="${font}" fill="${xml(color)}">${xml(s)}</text>`));
+    placed.push({left:0,right:piece.widthMm,top:y-font-1,bottom:y+(text.length-1)*font*1.3+1});
+  }
+  const seen = new Set<string>();
   for (const mark of marks) {
+    if (mark.kind === 'notch' && windows.some(w=>w.label === mark.label)) continue;
     const [a, b] = mark.points;
     if (!a || !b) continue;
     const line = mark.points.map((p, i) => (i ? 'L ' : 'M ') + p.x + ' ' + p.y).join(' ');
@@ -204,12 +251,24 @@ function constructionMarks(
     if (mark.kind === 'stretch') extra += ' ' + arrow(a, 1);
     if (mark.kind === 'opening')
       extra = `M ${a.x - dy * 2} ${a.y + dx * 2} L ${a.x + dy * 2} ${a.y - dx * 2}`;
+    const dashes = clip(mark.label) ? '0.85 0.75' :
+      mark.kind !== 'placement' || isWindow(mark) || mark.label === 'Zip stop' ? '' : '2 1';
     strokes.push(
-      `<g><title>${xml(mark.label)}</title><path d="${line} ${extra}" fill="none" stroke="${xml(color)}" stroke-width="0.48"${mark.kind === 'placement' ? ' stroke-dasharray="2 1"' : ''}/></g>`,
+      `<g><title>${xml(mark.label)}</title><path d="${line} ${extra}" fill="none" stroke="${xml(color)}" stroke-width="0.48"${dashes ? ' stroke-dasharray="'+dashes+'"' : ''}/></g>`,
     );
     if (!labels) continue;
-    const label =
-      mark.label + (piece.cutQty > 1 && mark.copy !== undefined ? ' #' + (mark.copy + 1) : '');
+    if (centered && (clip(mark.label) || isWindow(mark))) continue;
+    if (window && mark !== window && isWindow(mark) && JSON.stringify(mark.points)===JSON.stringify(window.points)) continue;
+    if (clip(mark.label) || mark.label === 'Support outline') {
+      const key = mark.label + '-' + mark.copy;
+      if (seen.has(key) || mark.kind === 'notch') continue;
+      seen.add(key);
+    }
+    const dimension = mark === window ?
+      ' ' + Number(Math.abs(b.x - a.x).toFixed(3)) + ' × ' +
+        Number(Math.abs(window.points[2].y - b.y).toFixed(3)) + ' mm' : '';
+    const label = mark.label + dimension +
+      (piece.cutQty > 1 && mark.copy !== undefined ? ' #' + (mark.copy + 1) : '');
     // A deliberately generous Helvetica text estimate also works in an offline browser
     // without loaded fonts. Leaders preserve the exact dart/notch position as keys move.
     const font = Math.max(
@@ -351,10 +410,11 @@ export function pieceDrawing(piece: PatternPiece, options: PrintOptions): string
   }
   const label = `Cut ${piece.cutQty}${piece.mirror ? ' mirrored' : ''}${piece.cutOnFold ? ' on fold' : ''} · ${piece.materialGroup ?? piece.fabricZone}`;
   const pair = paperPair(piece);
-  const box = paperLabel(piece);
+  const centered = centeredWindow(piece);
+  const box = centered ?? paperLabel(piece);
   const tx = box?.x ?? piece.widthMm / 2, ty = box?.y ?? piece.heightMm / 2;
   const detail = piece.geometry ? `${pair ? '' : piece.pieceKey + ' · '}${piece.widthMm.toFixed(1)} × ${piece.heightMm.toFixed(1)} mm stitch` : '';
-  const size = Math.max(1.5, Math.min(4, (box?.width ?? piece.widthMm) * 1.5 / Math.max(piece.name.length, label.length, detail.length)));
+  const size = Math.max(1.5, Math.min(centered?.font ?? 4, (box?.width ?? piece.widthMm) * 1.5 / Math.max(piece.name.length, label.length, detail.length)));
   result.push(`<g text-anchor="middle" fill="${ink}" font-family="sans-serif" font-size="${size}">
     <text x="${tx}" y="${ty}" font-weight="bold">${xml(piece.name)}</text>
     <text x="${tx}" y="${ty + size * 1.4}">${xml(label)}</text>${detail ? `<text x="${tx}" y="${ty + size * 2.8}">${xml(detail)}</text>` : ''}</g>`);
@@ -426,8 +486,10 @@ export function buildStandaloneSvg(pattern: UniversalPatternBundle, options: Pri
     const metadata = `data-pattern-piece="true" data-piece-key="${xml(piece.pieceKey)}" data-piece-name="${xml(piece.name)}" data-seam-path="${xml(piece.pathD)}" data-cut-qty="${xml(piece.cutQty)}" data-on-fold="${piece.cutOnFold ? 'true' : 'false'}"`;
     return drawing.replace('<g ', () => `<g ${metadata} `);
   });
-  return svg([0, 0, w, h], `${w}mm`, `${h}mm`, header + drawings.join(''))
-    .replace('<svg ', `<svg data-seam-allowance-mm="${xml(pattern.seamAllowanceMm)}" `);
+  const issue = issueCode(pattern);
+  const stamp = `<text x="9" y="66" font-size="3.1" font-family="sans-serif" fill="${ink}">Issue ${issue}</text>`;
+  return svg([0, 0, w, h], `${w}mm`, `${h}mm`, header + stamp + drawings.join(''))
+    .replace('<svg ', `<svg data-seam-allowance-mm="${xml(pattern.seamAllowanceMm)}" data-issue="${issue}" `);
 }
 
 export function downloadTextFile(filename: string, content: string, mimeType: string) {
@@ -476,12 +538,92 @@ function registration(pdf: jsPDF, x: number, y: number, w: number, h: number) {
   }
 }
 
+export interface ReprintPlan {
+  previousIssue: string;
+  issue: string;
+  mode: 'all' | 'some' | 'none';
+  total: number;
+  codes: string[];
+  reason: string;
+  layout: string;
+}
+
+function paperSettings(format: PaperFormat, options: PrintOptions) {
+  return [format.toUpperCase(), options.multiSize ? 'nested' : 'single',
+    options.showSeamAllowance ? 'cut' : 'seam', options.reuseTemplates ? 'paired' : 'separate'].join(' / ');
+}
+
+/** The old print must match the issue and paper settings on the replacement cover.
+ * Compare placement and full per-slot artwork rather than the input prompt or a
+ * hash. A changed slot replaces every sheet it reaches, including the common
+ * 5 mm strip on the far side of an apparently unchanged neighbor. */
+export function planReprint(previous: UniversalPatternBundle, current: UniversalPatternBundle,
+  format: PaperFormat, options: PrintOptions): ReprintPlan {
+  requireExportable(current);
+  const sheet = prepareSheet(current, options);
+  const grid = locatePatternTiles(sheet, format, sheet.headerWidth);
+  const codes = grid.tiles.map(t => t.code);
+  const base = {
+    previousIssue: issueCode(previous), issue: issueCode(current), layout: paperSettings(format, options),
+    total: codes.length,
+  };
+  const all = (reason: string): ReprintPlan => ({ ...base, mode: 'all', codes, reason });
+  if (previous.atelier && current.atelier && previous.atelier.project !== current.atelier.project)
+    return all('These editions belong to different projects. Print the complete new set.');
+  try { requireExportable(previous); }
+  catch { return all('The earlier issue cannot be checked. Replace the complete board.'); }
+  const old = prepareSheet(previous, options);
+  const prior = locatePatternTiles(old, format, old.headerWidth);
+  if (old.totalWidthMm !== sheet.totalWidthMm || old.totalHeightMm !== sheet.totalHeightMm ||
+    old.slots.length !== sheet.slots.length || old.slots.some((slot, i) => {
+      const now = sheet.slots[i];
+      return slot.piece.pieceKey !== now.piece.pieceKey || slot.x !== now.x || slot.y !== now.y ||
+        JSON.stringify(slot.bounds) !== JSON.stringify(now.bounds) ||
+        JSON.stringify(paperPair(slot.piece)?.map(p => p.pieceKey)) !==
+          JSON.stringify(paperPair(now.piece)?.map(p => p.pieceKey));
+    }) || prior.tiles.length !== grid.tiles.length || grid.tiles.some((tile,i) => {
+      const p = prior.tiles[i];
+      return tile.code !== p.code || tile.left !== p.left || tile.top !== p.top ||
+        tile.visible.length !== p.visible.length || tile.visible.some((slot,j) => slot.piece.pieceKey !== p.visible[j].piece.pieceKey);
+    }))
+    return all('The sheet layout moved. Replace the complete board to keep every seam in register.');
+  const changes = grid.tiles.filter((t,i) => (t.hasHeader && old.header !== sheet.header) ||
+      t.visible.some((slot, j) => slot.drawing !== prior.tiles[i].visible[j].drawing))
+    .map(t => t.code);
+  if (!changes.length)
+    return { ...base, mode:'none', codes:[], reason:'The printed templates are unchanged. Use the current guide and supply list.' };
+  if (format === 'a0' || changes.length === codes.length)
+    return all('Replace the full set including its calibration marks.');
+  return { ...base, mode:'some', codes:changes,
+    reason:'Replace the sheets touching each revised template, including overlaps. Keep the rest only if the old issue and paper settings match.' };
+}
+
+export async function exportReprintPdf(previous: UniversalPatternBundle, current: UniversalPatternBundle,
+  format: PaperFormat, options: PrintOptions) {
+  const plan = planReprint(previous, current, format, options);
+  if (plan.mode === 'none') throw new Error(plan.reason);
+  const file = await renderPatternPdf(current, format, options, plan.mode === 'some' ? plan : undefined);
+  file.pdf.save(file.filename);
+}
+
 export async function exportPatternPdf(pattern: UniversalPatternBundle, format: PaperFormat, options: PrintOptions) {
+  const file = await renderPatternPdf(pattern, format, options);
+  file.pdf.save(file.filename);
+}
+
+export async function buildPatternPdf(pattern: UniversalPatternBundle, format: PaperFormat, options: PrintOptions) {
+  return (await renderPatternPdf(pattern, format, options)).pdf;
+}
+
+async function renderPatternPdf(pattern: UniversalPatternBundle, format: PaperFormat, options: PrintOptions, patch?: ReprintPlan) {
   requireExportable(pattern);
   const { svg2pdf } = await import('svg2pdf.js');
   const { slots, totalWidthMm, totalHeightMm, header, headerWidth, gradedAllowances } = prepareSheet(pattern, options);
   const { width, height, margin, tileWidth, tileHeight } = paperTileLayout(format);
-  const { rows, cols, tiles } = locatePatternTiles({ slots, totalWidthMm, totalHeightMm }, format, headerWidth);
+  const { rows, cols, tiles: board } = locatePatternTiles({ slots, totalWidthMm, totalHeightMm }, format, headerWidth);
+  const issue = issueCode(pattern);
+  const tiles = patch ? board.filter(t => patch.codes.includes(t.code)) : board;
+  const stamp = `Issue ${issue} · ${paperSettings(format, options)}` + (patch ? ' · replaces ' + patch.previousIssue : '');
   const occupied = new Set(tiles.map(tile => tile.code));
   const pdf = new jsPDF({ unit: 'mm', format: [width, height], precision: 5, compress: true });
   pdf.setProperties({ title: pattern.title, subject: 'Actual-size sewing pattern', creator: 'Pattern Engine' });
@@ -529,7 +671,10 @@ export async function exportPatternPdf(pattern: UniversalPatternBundle, format: 
     pdf.setFontSize(10);
     for (const message of [
       `${paper} · ${cols} × ${rows} tile grid · ${tiles.length} ${tiles.length === 1 ? 'sheet' : 'sheets'}`,
-      'Select a numbered tile in the PDF to jump to that sheet. Blank tiles require no paper.',
+      ...(patch ? [
+        `Replacement sheets for issue ${patch.previousIssue}. Blank cells keep the earlier sheets.`,
+        'Only mix sheets if the previous issue and layout match. Otherwise print the entire new board.',
+      ] : ['Select a numbered tile in the PDF to jump to that sheet. Blank tiles require no paper.']),
       'Print at 100% (actual size). Measure both calibration squares before cutting.',
       'Trim to the dashed page borders, overlap the printed area by 5 mm and align the crosses.',
       `Base size ${pattern.baseSize}. Seam allowance ${pattern.seamAllowanceMm} mm (${options.showSeamAllowance ? 'shown' : 'hidden'}).`,
@@ -582,8 +727,11 @@ export async function exportPatternPdf(pattern: UniversalPatternBundle, format: 
     }
     registration(pdf, margin, margin, tileWidth, tileHeight);
     pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(7);
+    const available = width - 2 * margin - pdf.getTextWidth(stamp) - 8;
     pdf.setFontSize(8);
-    pdf.text(`${paper}  ${code}  |  ${pattern.title}`, margin, margin - 4, { maxWidth: width - 2 * margin });
+    const tileTitle = pdf.splitTextToSize(`${paper}  ${code}  |  ${pattern.title}`, available);
+    pdf.text(tileTitle[0] + (tileTitle.length > 1 ? '...' : ''), margin, margin - 4);
     pdf.text(`Sheet ${index+1} of ${tiles.length}  |  100% actual size · 5 mm overlap`, margin, height - 5);
     if (mapPages.length) {
       const map = 'Tile map';
@@ -598,7 +746,16 @@ export async function exportPatternPdf(pattern: UniversalPatternBundle, format: 
     pdf.setPage(page);
     pdf.link(x,y,size,size,{pageNumber:target});
   }
-  pdf.save(`${slugify(pattern.title)}-${format === 'a0' ? 'A0-plotter' : `tiled-${format}`}.pdf`);
+  // Keep every downloaded page traceable without touching the calibrated
+  // drawing area. A replacement's cover also identifies the retained set.
+  for (let n = 1; n <= pdf.getNumberOfPages(); n++) {
+    pdf.setPage(n);
+    pdf.setTextColor(75, 45, 64);
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(7);
+    pdf.text(stamp, width - margin, margin - 4, { align: 'right' });
+  }
+  return {pdf, filename:`${slugify(pattern.title)}-${issue}${patch ? '-replacement' : ''}-${format === 'a0' ? 'A0-plotter' : `tiled-${format}`}.pdf`};
 }
 
 function imageSvgData(url: string) {
@@ -607,6 +764,13 @@ function imageSvgData(url: string) {
 }
 
 export async function exportTechPackPdf(pattern: UniversalPatternBundle) {
+  const pdf = await buildTechPackPdf(pattern);
+  pdf.save(`${slugify(pattern.title)}-${issueCode(pattern)}-tech-pack.pdf`);
+}
+
+/** The shareable issue kit omits the saved preview and body measurement rows.
+ * Finished dimensions and actual sewing instructions still belong in the guide. */
+export async function buildTechPackPdf(pattern: UniversalPatternBundle, shareable = false) {
   requireExportable(pattern);
   const { svg2pdf } = await import('svg2pdf.js');
   const pdf = new jsPDF({ unit: 'mm', format: 'letter', compress: true, precision: 5 });
@@ -656,7 +820,7 @@ export async function exportTechPackPdf(pattern: UniversalPatternBundle) {
 
   write(pattern.title, 18, true);
   write(`Technical pack · ${pattern.baseSize} · Seam allowance ${pattern.seamAllowanceMm} mm · Skill ${pattern.proficiencyLevel}/10`);
-  const picture = safePreviewUrl(pattern.finishedPreviewImageUrl);
+  const picture = shareable ? undefined : safePreviewUrl(pattern.finishedPreviewImageUrl);
   if (picture?.startsWith('data:image/svg+xml')) {
     await drawDiagram(imageSvgData(picture), 62);
   } else if (picture) {
@@ -687,7 +851,8 @@ export async function exportTechPackPdf(pattern: UniversalPatternBundle) {
     for (const size of sizes) {
       const fit = size.design.fit;
       if (!fit || !pattern.availableSizes.includes(size.label)) continue;
-      write(`${size.label}: confirmed body waist ${fit.bodyWaist} mm and hip ${fit.bodyHip} mm. Wearing ease adds ${fit.waistEase} mm at the waist and ${fit.hipEase} mm at the hip.`);
+      if (!shareable) write(`${size.label}: confirmed body waist ${fit.bodyWaist} mm and hip ${fit.bodyHip} mm. Wearing ease adds ${fit.waistEase} mm at the waist and ${fit.hipEase} mm at the hip.`);
+      else write(`Size ${size.label}`, 10, true);
       write(`Finished waist ${fit.bodyWaist + fit.waistEase} mm, hip ${fit.bodyHip + fit.hipEase} mm, length ${fit.length} mm. Measure the hip ${fit.hipDrop} mm below the waist. Use an invisible zipper with ${fit.zipper} mm of usable teeth.`);
     }
     write('Check ease, the hip depth, and access through the zipper in a sample before cutting the final fabric.', 9);
@@ -750,12 +915,13 @@ export async function exportTechPackPdf(pattern: UniversalPatternBundle) {
     await drawPrepared(art);
     write(step.instruction);
   }
+  const issue = issueCode(pattern);
   const pages = pdf.getNumberOfPages();
   for (let n = 1; n <= pages; n++) {
     pdf.setPage(n); pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8);
-    pdf.text(`Pattern Engine · ${n} / ${pages}`, margin, 269);
+    pdf.text(`Pattern Engine · Issue ${issue} · ${n} / ${pages}`, margin, 269);
   }
-  pdf.save(`${slugify(pattern.title)}-tech-pack.pdf`);
+  return pdf;
 }
 
 function slugify(input: string): string {

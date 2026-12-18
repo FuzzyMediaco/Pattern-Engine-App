@@ -1,4 +1,6 @@
 import type { GarmentMeasurements, GarmentPlan } from '../../ai/garmentPlan';
+import type { StitchPlan } from '../../stitch/plan';
+import { placeWindow, windowIds } from '../../stitch/jacketWindow';
 import type { Design, Endpoint } from './design';
 import { pt, type Geometry } from './geometry';
 import { bodice, edgeLength, outline, setInSleeve, straight } from './setInBlock';
@@ -7,7 +9,7 @@ export const bomberIds = {
   front: 'bomber-front', back: 'bomber-back', sleeve: 'bomber-sleeve',
   liningFront: 'bomber-lining-front', liningBack: 'bomber-lining-back', liningSleeve: 'bomber-lining-sleeve',
   facing: 'bomber-facing', cuff: 'bomber-cuff', collar: 'bomber-collar', band: 'bomber-band',
-  pocket: 'bomber-pocket',
+  pocket: 'bomber-pocket', undercollar:'bomber-undercollar', collarSupport:'bomber-collar-support',
 } as const;
 
 const port = (panel: string, edge: string, copy = 0): Endpoint => ({ panel, edge, copy });
@@ -28,7 +30,22 @@ function foldedRib(upper: Rail, lower: Rail, depth: number) {
   ]);
 }
 
-export function setInBomber(plan: GarmentPlan, body: GarmentMeasurements): Design {
+// Curve the upper edge into the neck with a constant-depth sector. Its longer
+// rail matches the actual neckline. Unlike a rib, neither seam uses stretch.
+function shapedStand(rail:Rail, layer:'shell'|'lining', depth:number) {
+  const total=rail.reduce((sum,r)=>sum+r.length,0);
+  const sweep=.62, radius=total/sweep, center=pt(total/2,-radius);
+  const at=(s:number,r:number)=>pt(center.x+r*Math.sin(s/radius-sweep/2),center.y+r*Math.cos(s/radius-sweep/2));
+  let length=0;
+  const neck=rail.map(r=>({kind:'arc' as const,id:layer+'-'+r.name,center,
+    radians:-r.length/radius,to:at(length+=r.length,radius)}));
+  return outline(at(0,radius),[...neck,
+    straight('end-right',at(total,radius-depth)),
+    {id:'top',kind:'arc',center,radians:sweep,to:at(0,radius-depth)},
+    straight('end-left',at(0,radius))]);
+}
+
+export function setInBomber(plan: GarmentPlan, body: GarmentMeasurements, stitch?:StitchPlan): Design {
   const length = plan.lengthMm, bandDepth = plan.waistbandDepthMm ?? 63, cuffDepth = plan.cuffDepthMm ?? 58;
   const chest = body.bust + plan.bustEaseMm, bodyLength = length - bandDepth;
   const hem = plan.hemSweepMm;
@@ -52,6 +69,9 @@ export function setInBomber(plan: GarmentPlan, body: GarmentMeasurements): Desig
     bicep, sleeveOpening, body.arm - cuffDepth);
   const lined = plan.lining !== 'unlined';
   const ids = bomberIds;
+  const shaped=stitch?.collar==='woven' || stitch?.collar==='corduroy';
+  if (!lined && (stitch?.window || stitch?.lining))
+    throw Error('Choose a lined jacket for a lining pocket or a separate lining material.');
   const design: Design = { version: 1, panels: [], joins: [], finishes: [] };
   const add = (id: string, label: string, geometry: Geometry, material: Design['panels'][number]['material'],
     quantity = 1, mirror = false) => design.panels.push({id,label,material,quantity,mirror,form:{kind:'outline',geometry}});
@@ -65,7 +85,7 @@ export function setInBomber(plan: GarmentPlan, body: GarmentMeasurements): Desig
     add(ids.liningSleeve,'Sleeve lining',sleeve,'Lining',2,true);
   }
   const frontNeck = edgeLength(block.front,'neck'), backNeck = edgeLength(block.back,'neckRight');
-  const neckRatio = Math.max(.87, 1 / (1 + stretch / 100));
+  const neckRatio = shaped ? 1 : Math.max(.87, 1 / (1 + stretch / 100));
   const collarShell: Rail = [
     {name:'front0',length:frontNeck}, {name:'backRight',length:backNeck},
     {name:'backLeft',length:backNeck}, {name:'front1',length:frontNeck},
@@ -77,7 +97,12 @@ export function setInBomber(plan: GarmentPlan, body: GarmentMeasurements): Desig
     collarShell[1],collarShell[2],{name:'front1',length:farNeck},{name:'facing1',length:nearNeck},
   ];
   const collarDepth = plan.collarHeightMm ?? 32;
-  add(ids.collar,'Fold-over rib collar',foldedRib(collarShell,collarInside,collarDepth),'Contrast');
+  if(shaped){
+    const inside=shapedStand(collarInside,'lining',collarDepth);
+    add(ids.collar,'Shaped outer stand collar',shapedStand(collarShell,'shell',collarDepth),'Contrast');
+    add(ids.undercollar,'Shaped inner stand collar',inside,'Contrast');
+    add(ids.collarSupport,'Collar interfacing',inside,'Interfacing');
+  } else add(ids.collar,'Fold-over rib collar',foldedRib(collarShell,collarInside,collarDepth),'Contrast');
   const hemQuarter = Math.min(hem / 4,Math.max(body.waist + limit(plan.waistEaseMm * .32,24,65),hem / (1 + stretch / 100)) / 4);
   const bandShell = ['front0','backRight','backLeft','front1'].map(name=>({name,length:hemQuarter}));
   const facingHem = edgeLength(block.facing,'hemFacing') * hemQuarter / (hem/4);
@@ -97,9 +122,23 @@ export function setInBomber(plan: GarmentPlan, body: GarmentMeasurements): Desig
     add(ids.pocket,'Front patch pocket',outline(pt(0,0),[straight('mouth',pt(width,0)),straight('outside',pt(width,height)),
       straight('bottom',pt(0,height)),straight('inside',pt(0,0))]),'Main',2,true);
   }
+  const window=stitch?.window && placeWindow(stitch.window,{
+    width:Math.min(chest,hem)/4-block.lining.start.x, top:underarm, bottom:bodyLength,
+  });
+  if(window){
+    const {bagWidthMm:w,dropMm:d}=window;
+    add(windowIds.bag,'Folded zipper pocket bag',outline(pt(0,0),[
+      straight('top',pt(w,0)),straight('rightTop',pt(w,d)),straight('rightBottom',pt(w,d*2)),
+      straight('bottom',pt(0,d*2)),straight('leftBottom',pt(0,d)),straight('leftTop',pt(0,0)),
+    ]),'Lining');
+    const sw=window.widthMm+24,sh=window.heightMm+24;
+    add(windowIds.support,'Zipper window support',outline(pt(0,0),[straight('top',pt(sw,0)),straight('right',pt(sw,sh)),
+      straight('bottom',pt(0,sh)),straight('left',pt(0,0))]),'Interfacing');
+  }
   const fullOpening = length-neckDrop;
   const zipperMm = Math.floor((fullOpening-5)/5)*5;
   design.bomber = {version:1,chestMm:chest,shoulderToHemMm:length,zipperMm,zipperStopInsetMm:fullOpening-zipperMm,
+    ...(stitch?.collar && {collar:stitch.collar}),...(stitch?.lining && {lining:stitch.lining}),...(window && {window}),
     ribStretchPercent:stretch,measuredRibStretch:plan.ribStretchPercent !== undefined,
     handMm:hand,measuredHand:body.handCircumference!==undefined,sleeveOpeningMm:sleeveOpening,...(pocket && {pocket})};
   function geometry(id: string) {
@@ -138,6 +177,16 @@ export function setInBomber(plan: GarmentPlan, body: GarmentMeasurements): Desig
       join(port(arm,'underarmFront',copy),port(arm,'underarmBack',copy),undefined,{operation,...(isLining && copy===0 ? {turningGapMm:155} : {})});
     }
   }
+  if(shaped){
+    for(const edge of geometry(ids.undercollar).edges)
+      join(port(ids.collarSupport,edge.id),port(ids.undercollar,edge.id),
+        'Test the interfacing on a scrap. Match the curved edges to the wrong side of the inner collar and baste inside the allowance, keeping the nap smooth.',
+        {orientation:'same',overlay:true,operation:'Stabilize the inner collar'});
+    for(const edge of ['end-left','top','end-right'])
+      join(port(ids.collar,edge),port(ids.undercollar,edge),
+        'Place the two collars right sides together. Sew the short ends and shorter curved top. Grade, clip and turn the corners. Roll the seam slightly inward and press on a towel to protect the pile. Leave the longer curved neckline open.',
+        {orientation:'same',operation:'Shape the stand collar',registerEnds:true});
+  }
   if(lined){
     for(const copy of [0,1])join(port(ids.facing,'liningEdge',copy),port(ids.liningFront,'facingEdge',copy),
       'Join the shell facings to the corresponding front linings right sides together. Keep the neckline and hem ends level.',{registerEnds:true,operation:'Join the facings to the lining'});
@@ -161,8 +210,10 @@ export function setInBomber(plan: GarmentPlan, body: GarmentMeasurements): Desig
     const neckline=id===ids.collar;
     const trimName=neckline?'collar':'waistband';
     function attach(parts:Rail,layer:'shell'|'lining'){
+      const woven=shaped && neckline;
+      const panel=woven && layer==='lining' ? ids.undercollar : id;
       if(layer==='lining' && !lined) {
-        parts.forEach(p=>finish(port(id,layer+'-'+p.name),7));return;
+        parts.forEach(p=>finish(port(panel,layer+'-'+p.name),7));return;
       }
       for(const part of parts){
         const back = part.name.startsWith('back');
@@ -176,6 +227,14 @@ export function setInBomber(plan: GarmentPlan, body: GarmentMeasurements): Desig
           ? (layer==='shell' ? part.name==='front0' : ['backRight','backLeft','front1','facing1'].includes(part.name))
           : (layer==='shell' ? part.name!=='front0' : ['facing0','front0'].includes(part.name));
         const operation='Join the '+trimName+' to the '+(layer==='shell'?'shell':'lining and facings');
+        if(woven){
+          const same=layer==='lining' ? !sameDirection : sameDirection;
+          join(port(panel,layer+'-'+part.name),port(host,hostEdge,copy),layer==='shell'
+            ? 'Pin the outer stand to the neckline with the right sides together. Match the two front ends, shoulder points and center back. Stitch without stretching.'
+            : 'Match the inner stand to the facings and lining. Keep the outer collar free. Clip the neckline curves, press the allowances into the stand and secure them together at the shoulders.',
+            {operation,orientation:same?'same':'opposite',registerEnds:true});
+          continue;
+        }
         rib(port(id,layer+'-'+part.name),port(host,hostEdge,copy),layer==='shell'
           ? 'Match the marked section ends and stretch only the rib edge as you stitch it to the shell.'
           : 'Join the other edge of the folded rib to the inside layer. Keep the shell seam out of the stitching.',operation,sameDirection?'same':'opposite');
@@ -192,7 +251,7 @@ export function setInBomber(plan: GarmentPlan, body: GarmentMeasurements): Desig
   }
   for(const end of ['end-left','end-right']){
     finish(port(ids.band,end),10);
-    finish(port(ids.collar,end),10);
+    if(!shaped) finish(port(ids.collar,end),10);
   }
   if(!lined)for(const copy of [0,1]){
     finish(port(ids.facing,'liningEdge',copy),10);

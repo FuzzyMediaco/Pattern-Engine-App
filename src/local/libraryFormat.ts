@@ -1,3 +1,5 @@
+import {journeySchema} from '../stitch/record';
+import {stitchSchema} from '../stitch/plan';
 import {revisionSchema} from '../atelier/contract';
 import { savedDesignSchema } from "../ai/protocol";
 import { designIntentSchema } from './developable/compose';
@@ -281,6 +283,7 @@ const check = z.object({
 });
 const spec = z.object({
   intent: designIntentSchema.optional(),
+  stitch: stitchSchema.optional(),
   cloudDesign: savedDesignSchema.optional(),
   componentDesign: componentDesignSchema.optional(),
   componentSizes: componentSizesSchema.optional(),
@@ -371,6 +374,7 @@ const bundle = z.object({
   finishedPreviewCaption: text.optional(),
   draftSpec: spec.optional(),
   atelier: revisionSchema.optional(),
+  work: journeySchema.optional(),
   pieces: z
     .array(piece)
     .min(1)

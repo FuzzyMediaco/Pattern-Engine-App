@@ -1,3 +1,4 @@
+import {declareCarry} from '../stitch/carry.ts';
 import { GraphBuilder, rim, line, type EdgeRef } from './graphBuilder.ts';
 import type { ConfirmedDraftSpec, Point2D } from '../types/pattern.ts';
 
@@ -150,6 +151,7 @@ function bags(g: GraphBuilder, spec: ConfirmedDraftSpec) {
       { ref: rectEdge('bag-front', bottom), factor: -1 },
     ]);
   accessories(g, 'bag-front');
+  declareCarry(g, spec);
   if (keys.has('strap')) {
     const key = 'strap',
       p = g.p(key),

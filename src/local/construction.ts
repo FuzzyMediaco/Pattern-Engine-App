@@ -1,3 +1,4 @@
+import {draftTrousers} from '../stitch/trousers';
 import type {
   AssemblyStep,
   ConfirmedDraftSpec,
@@ -206,6 +207,7 @@ export function updateLocalGuide(
 }
 
 export function draftLocalPattern(input: ConfirmedDraftSpec): UniversalPatternBundle {
+  if(input.constructionId==='stitch-trousers')return draftTrousers(input);
   const id = input.constructionId;
   if (id === 'components') return draftComponentSizes(input);
   if (id === 'tracksuit') {
@@ -381,7 +383,7 @@ function draftComponentSizes(input: ConfirmedDraftSpec) {
   );
 }
 
-function certify(
+export function certify(
   bundle: UniversalPatternBundle,
   sizes: { size: string; spec: ConfirmedDraftSpec }[],
   catalog: boolean,

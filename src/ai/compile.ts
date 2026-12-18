@@ -205,7 +205,8 @@ export function buildCloudSpec(design: SavedDesign, units: UnitSystem, sourceTyp
     const block=supplied ?? blocks[shape.block], graph=garmentDesign(shape,block);
     const measuredFields=design.garmentMeasuredFields ?? prior?.cloudDesign?.garmentMeasuredFields;
     const saved={...design,garmentMeasurements:supplied,garmentMeasuredFields:measuredFields};
-    if(!['cotton','linen','denim','satin','twill','taffeta','wool'].includes(plan.material))
+    if(!['cotton','linen','denim','satin','twill','taffeta','wool'].includes(plan.material) &&
+        !(shape.style==='bomber' && plan.material==='canvas'))
       throw Error('Choose a stable woven fashion fabric or toile fabric for this garment.');
     if(design.locks.width!==undefined || design.locks.depth!==undefined)
       throw Error('The fitted garment uses circumference and ease. Use its garment block instead of a box width or depth.');
