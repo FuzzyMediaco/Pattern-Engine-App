@@ -3,14 +3,29 @@ import type { UnitSystem } from '../types/pattern';
 const quantity = String.raw`(?:\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?)`;
 const unit = String.raw`(?:inches|inch|in\b|["″]|millimet(?:er|re)s?|mm\b|centimet(?:er|re)s?|cm\b|feet|foot|ft\b|['′])`;
 
-export function lengthMm(value: string, suffix: string | undefined, fallback: UnitSystem): number {
-  const number = value
+// Match a complete numeric measurement before interpreting its units. The
+// confirmed-size parser needs one extra decimal of precision after conversion.
+export { quantity as lengthQuantity };
+// Convert typographic fractions (e.g. 12½) and mixed inch notation (12-1/2)
+// before matching. A slash must never make the denominator a separate size.
+export function normalizeFractions(text: string) {
+  return text.replace(/[¼½¾⅐-⅞]/gu, c => ' '+c.normalize('NFKC'))
+    .replace(/(\d)\s*[⁄/]\s*(?=\d)/gu, '$1/')
+    .replace(/(\d)-(?=\d+\/\d+)/g, '$1 ');
+}
+
+export function lengthNumber(value: string): number {
+  return value
     .trim()
     .split(/\s+/)
     .reduce((total, term) => {
       const [num, den] = term.split('/').map(Number);
       return total + (den === undefined ? num : num / den);
     }, 0);
+}
+
+export function lengthMm(value: string, suffix: string | undefined, fallback: UnitSystem): number {
+  const number = lengthNumber(value);
   const u = (suffix || fallback).toLowerCase();
   const factor = /^(cm|centi)/.test(u)
     ? 10
@@ -31,6 +46,7 @@ export function formatLength(value: number, units: UnitSystem): string {
 }
 
 export function namedLength(text: string, names: string, units: UnitSystem): number | undefined {
+  text = normalizeFractions(text);
   const before = new RegExp(
     String.raw`\b(?:${names})\b(?:\s+(?:of|is|to|at|about|measures?))?\s*[:=]?\s*(${quantity})[ -]*(${unit})?`,
     'i',
@@ -44,6 +60,7 @@ export function namedLength(text: string, names: string, units: UnitSystem): num
 }
 
 export function dimensionsInText(text: string, units: UnitSystem) {
+  text = normalizeFractions(text);
   const values: { width?: number; height?: number; depth?: number } = {};
   const dim = String.raw`(${quantity})[ -]*(${unit})?`;
   const tuple = new RegExp(String.raw`\b${dim}\s*[x×]\s*${dim}(?:\s*[x×]\s*${dim})?`, 'i').exec(text);
@@ -76,10 +93,12 @@ export function dimensionsInText(text: string, units: UnitSystem) {
 }
 
 export function singleLength(text: string, units: UnitSystem): number | undefined {
+  text = normalizeFractions(text);
   const match = new RegExp(String.raw`^\s*(${quantity})[ -]*(${unit})?\s*$`, 'i').exec(text);
   return match ? lengthMm(match[1], match[2], units) : undefined;
 }
 
 export function projectLength(text: string) {
+  text = normalizeFractions(text);
   return new RegExp(String.raw`\b(${quantity})[ -]*(${unit})`, 'i').exec(text);
 }

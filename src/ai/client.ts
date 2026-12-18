@@ -1,5 +1,6 @@
 import { designProviderSchema, type DesignProvider, planReplySchema, guideReplySchema, reviewReplySchema, type Axis, type Context, type DesignRequest, type SavedDesign, type VisionImage } from './protocol';
 import type { ConfirmedDraftSpec, IntakeMessage, UnitSystem } from '../types/pattern';
+import { lengthNumber, lengthQuantity, normalizeFractions } from '../local/intakeDimensions';
 
 export const canUseCloud = () => /^https?:$/.test(window.location.protocol);
 
@@ -57,9 +58,12 @@ async function send(data: DesignRequest, signal: AbortSignal, connection: Design
 }
 
 export async function transcribeVoiceClip(clip:ArrayBuffer,signal:AbortSignal,connection:DesignConnection) {
-  if(!canUseCloud()||!connection.trialPass)throw Error('OpenAI transcription needs the unlocked online studio.');
-  const response=await fetch('/api/design/transcribe',{method:'POST',redirect:'error',cache:'no-store',
-    headers:{'Content-Type':'audio/wav','X-Pattern-Engine-Audio-Consent':'openai',Authorization:'Bearer '+connection.trialPass},
+  if(!canUseCloud())throw Error('OpenAI transcription needs the hosted studio.');
+  // Account sessions are checked by the Worker. Only legacy trials carry a bearer token.
+  const headers:Record<string,string>={'Content-Type':'audio/wav','X-Pattern-Engine-Audio-Consent':'openai'};
+  if(connection.trialPass) headers.Authorization='Bearer '+connection.trialPass;
+  const response=await fetch('/api/design/transcribe',{method:'POST',redirect:'error',cache:'no-store',credentials:'same-origin',
+    headers,
     body:clip,signal:AbortSignal.any([signal,AbortSignal.timeout(120000)])});
   const data=await response.json().catch(()=>null);
   if(!response.ok||typeof data?.text!=='string'||data.provider!=='openai'||data.model!=='gpt-transcribe')
@@ -104,7 +108,8 @@ const endpointPairs: [Axis, string, string][] = [
   ['width', 'left(?:\\s+(?:side|edge))?', 'right(?:\\s+(?:side|edge))?'],
   ['depth', 'front(?:\\s+(?:side|edge))?', 'back(?:\\s+(?:side|edge))?'],
 ];
-const endpointQuantity = '(\\d+(?:\\.\\d+)?)\\s*-?\\s*(millimeters?\\b|mm\\b|centimeters?\\b|cm\\b|inches\\b|inch\\b|in\\b|[”″"])';
+const endpointQuantity = '(' + lengthQuantity + ')\\s*-?\\s*(millimeters?\\b|mm\\b|centimeters?\\b|cm\\b|inches\\b|inch\\b|in\\b|[”″"])';
+const axisLabel = '(height|tall|high|width|wide|depth|deep)';
 const determiner = '(?:(?:the|its)\\s+)?';
 const endpointExpressions = endpointPairs.flatMap(([axis, from, to]) => {
   const connector = '[\\s–-]+to[\\s–-]+' + determiner;
@@ -119,12 +124,13 @@ const endpointExpressions = endpointPairs.flatMap(([axis, from, to]) => {
 // Only explicit physical quantities can lock or override a dimension. An
 // image or the model's own text cannot create confirmed measurements.
 export function readLocks(text: string, previous?: ConfirmedDraftSpec): SavedDesign['locks'] {
+  text=normalizeFractions(text);
   const locks: SavedDesign['locks'] = {...previous?.cloudDesign?.locks};
   if (previous?.intent?.kind === 'plush-shell' && previous.intent.heightConfirmed) locks.height = previous.intent.height;
   const expressions: {pattern: RegExp; a?: number; axis?: Axis; q: number; u: number}[] = [
     ...endpointExpressions,
-    { pattern: /(\d+(?:\.\d+)?)\s*-?\s*(mm|millimeters?|cm|centimeters?|inches|inch|in\b|[”″"])\s*(?:-?\s*)(height|tall|high|width|wide|depth|deep)\b/ig, a: 3, q: 1, u: 2 },
-    { pattern: /\b(height|tall|high|width|wide|depth|deep)\s*(?:(?:is|of|to|at)\s+|[:=]\s*)?(\d+(?:\.\d+)?)\s*-?\s*(mm\b|millimeters?\b|cm\b|centimeters?\b|inches\b|inch\b|in\b|[”″"])/ig, a: 1, q: 2, u: 3 },
+    { pattern: new RegExp(endpointQuantity+'\\s*-?\\s*'+axisLabel+'\\b','ig'), a: 3, q: 1, u: 2 },
+    { pattern: new RegExp('\\b'+axisLabel+'\\s*(?:(?:is|of|to|at)\\s+|[:=]\\s*)?'+endpointQuantity,'ig'), a: 1, q: 2, u: 3 },
   ];
   const found=expressions.flatMap(({pattern,a,axis,q,u})=>
     Array.from(text.matchAll(pattern),match=>({match,a,axis,q,u}))).sort((left,right)=>left.match.index-right.match.index);
@@ -142,7 +148,8 @@ export function readLocks(text: string, previous?: ConfirmedDraftSpec): SavedDes
     if(observed.has(key)&&!/\b(?:overall|entire|whole|total|instead|actually)\b/i.test(prefix)&&
       !/^\s*(?:overall|in total)\b/i.test(suffix))continue;
     const scale = /^(mm|milli)/i.test(match[u]) ? 1 : /^(cm|centi)/i.test(match[u]) ? 10 : 25.4;
-    const mm = Math.round(Number(match[q])*scale*1000)/1000;
+    const mm = Math.round(lengthNumber(match[q])*scale*1000)/1000;
+    if (!Number.isFinite(mm)) throw Error('Check the fraction for the ' + key + '. The denominator must be greater than zero.');
     if (mm < 20 || mm > 1800) throw Error('The confirmed ' + key + ' must be between 20 and 1,800 mm for the supported cloud shapes.');
     locks[key] = mm;
     observed.add(key);

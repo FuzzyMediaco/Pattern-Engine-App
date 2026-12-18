@@ -28,6 +28,7 @@ const form = z.discriminatedUnion('kind', [
 const endpoint = z.object({
   panel: id, copy: z.number().int().min(0).max(15),
   edge: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/),
+  through: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/).optional(),
   window: z.object({ center: z.number().min(0.1).max(0.9), spanMm: z.number().min(15).max(1000),
     part: z.enum(['before','opening','first-quarter','second-quarter','after']) }).strict().optional(),
 }).strict();
@@ -68,6 +69,11 @@ export const componentDesignSchema = z.object({
   lofts: z.array(loftSchema).max(4).optional(),
   fill: z.literal('loose-fiber').optional(),
   undersideColor:z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  freeform: z.enum(['flat','padded','gusset']).optional(),
+  ornaments: z.array(z.object({
+    name:z.string().trim().min(1).max(48),
+    path:z.array(z.object({x:z.number().min(0).max(3500),y:z.number().min(0).max(3500)}).strict()).min(2).max(16),
+  }).strict()).max(8).optional(),
   embroidery: z.array(z.object({ id, label: label.optional(), style: z.enum(['circle','arc']).optional(), panel: id, triangle: z.number().int().min(0).max(15),
     size: z.number().min(.2).max(.7), widthMm:z.number().min(3).max(120).optional(), anchor: z.tuple([z.number().min(0).max(1),z.number().min(0).max(1)]).optional() }).strict()).max(20).optional(),
   fit: z.object({

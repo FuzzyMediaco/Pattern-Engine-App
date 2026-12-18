@@ -3,6 +3,8 @@ import {suggestUndersideColor} from '../contrastFabric';
 import { blocks } from '../../ai/garmentPlan';
 import { stitchMarksPath } from '../../utils/stitchMarks';
 import { computePolygonAreaSigned } from '../geometryTools';
+import { freeformInstructions } from './freeform';
+import { containsPlacement } from '../surfaceContainment';
 import { GraphBuilder, line, locateRef, measureRef, rim } from '../graphBuilder';
 import { hasCrossingBoundary } from '../offsetBoundaries';
 import { componentDesignSchema, type ComponentPanel, type Design, type Endpoint } from './design';
@@ -11,6 +13,7 @@ import { buildForm } from './forms';
 import {patchPocketPlacement, declarePatchPocket, pocketPrep, pocketAttach} from './patchPocket';
 import { embroideryOnLoft } from './embroidery';
 import { type Point, geometryPath, pt, sampleGeometry, translateGeometry } from './geometry';
+import { layerMaterials, layerSteps, declareLayers, princessFinish } from './bridalLayers';
 import { applyBomberMaterials, bomberNotions, bomberPreparation, declareBomber } from './bomberDetails';
 
 function bounds(points: Point[]) {
@@ -104,7 +107,11 @@ function locate(e: Endpoint, surfaces: Map<string, Surface>) {
   const range = surface?.ranges.get(e.edge);
   if (!surface || !range || e.copy >= surface.piece.cutQty)
     throw new Error('No such edge or physical copy: ' + [e.panel, e.copy + 1, e.edge].join(' / ') + '.');
-  const complete = rim(e.panel, e.copy, range.start, range.end);
+  // Contiguous contours may have many curve segments but only one sewing run.
+  const last = e.through ? surface.ranges.get(e.through) : range;
+  if (!last || last.start < range.start || last.end < range.end)
+    throw Error('The end of a seam run must follow its start on '+surface.piece.name+'.');
+  const complete = rim(e.panel, e.copy, range.start, last.end);
   if (!e.window) return { ref:complete, piece:surface.piece };
   const size = measureRef(complete,surface.piece);
   const from=e.window.center-e.window.spanMm/size/2, to=e.window.center+e.window.spanMm/size/2;
@@ -112,7 +119,7 @@ function locate(e: Endpoint, surfaces: Map<string, Surface>) {
     throw Error(surface.piece.name+' needs at least 12 mm of sewn seam on both sides of its branch opening.');
   const station=(f:number)=>locateRef(complete,surface.piece,f).index;
   const limits = e.window.part==='before' ? [range.start,station(from)]
-    : e.window.part==='after' ? [station(to),range.end]
+    : e.window.part==='after' ? [station(to),last.end]
     : e.window.part==='first-quarter' ? [station(from),station(e.window.center)]
     : e.window.part==='second-quarter' ? [station(e.window.center),station(to)]
     : [station(from),station(to)];
@@ -137,6 +144,10 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
     });
   }
   step('Cut and transfer marks', 'Cut the listed copies on grain. Transfer the seam labels, both ends of each seam and any marked turning gap.', [...surfaces.keys()]);
+  if(design.freeform) {
+    freeformInstructions(design,allowance,step);
+    return steps;
+  }
   const placement=patchPocketPlacement(design,allowance);
   if (placement) {
     step(pocketPrep,'At the marked top, fold the 20 mm allowance twice to the wrong side, 10 mm each time. Stitch the pocket mouth 8 mm below the finished top, catching the inner fold. Press the other three allowances to the wrong side on the marked finished edges. Trim bulk at the lower corners.',[placement.patch]);
@@ -230,8 +241,9 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
   }
   for (const [i, f] of design.finishes.entries()) {
     if (f.treatment !== 'hem' && (f.treatment !== 'bind' || design.fit)) continue;
+    if (garment?.paneling==='princess') continue;
     const { piece } = locate(f.edge,surfaces);
-      if(!design.bomber && garment?.style==='bomber' && f.treatment==='hem'){
+    if(!design.bomber && garment?.style==='bomber' && f.treatment==='hem'){
       step('Finish edge '+(i+1),cutLabel(f.edge,piece)+'. Press the full printed casing allowance to the wrong side along the finished edge. Turn 5 mm under at its raw edge. Match the folds across adjacent panels before stitching a continuous waist or wrist casing. Leave access for threading elastic.',[f.edge.panel]);
       continue;
     }
@@ -240,6 +252,7 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
       : 'Let the garment hang, then check the hem is level. Press the marked allowance to the inside and stitch the hem without stretching it.'),[f.edge.panel]);
   }
   if(!design.bomber && garment?.style==='bomber')step('Thread the waist and wrist elastic', 'Thread 25 mm elastic into the waist casing and 20 mm elastic into each cuff. Check the waist and wrist lengths on the wearer before trimming. Anchor each waist end securely at the zipper allowance. Overlap cuff ends by 20 mm, secure with a box stitch, distribute fullness evenly and stitch casing openings closed.',[...surfaces.keys()]);
+  if (garment?.style==='bridal-slip') layerSteps(garment,allowance,step);
   if (design.fit) step('Bind the stitched waist', 'Press the folded darts and seam allowances toward the centre. Match the waist edges and bind the complete rim with lightweight bias binding. Enclose the cut edge and fold the tape ends away from the zipper teeth, then check that the closure still opens freely.',design.panels.map(p=>p.id));
   return steps;
 }
@@ -260,6 +273,7 @@ export function draftComponents(input: ConfirmedDraftSpec) {
   const fabric = spec.fabricType || 'Medium-weight woven fabric';
   const pieces = [...surfaces.values()].map((surface) => surface.piece);
   if (design.bomber) applyBomberMaterials(pieces,design.bomber);
+  if (spec.cloudDesign?.proposal.shape.kind==='garment' && spec.cloudDesign.proposal.shape.overskirt) layerMaterials(pieces);
   const undersideColor=design.undersideColor ?? (spec.intent?.kind==='plush-shell' && pieces.some(p=>p.fabricZone==='Contrast')
     ? suggestUndersideColor(spec.primaryColor) : undefined);
   if(undersideColor){
@@ -281,6 +295,10 @@ export function draftComponents(input: ConfirmedDraftSpec) {
       fabricSummary: fabric, estimatedYardage: '', materials: [],
       notions: [
         ...design.joins.filter(j=>j.zipperMm).map(j=>({item:j.zipperStyle==='separating'?'Separating front zipper':'Invisible zipper',spec:'Usable teeth: '+j.zipperMm+' mm',quantity:'1'})),
+        ...(garment?.kind==='garment' && garment.overskirt && body ? [{
+          item:'Organza waist stay tape',spec:'6 mm wide, non-stretch, matching the overlay',
+          quantity:Math.ceil(body.waist + garment.waistEaseMm + 40)+' mm including ends',
+        }] : []),
         ...(design.bomber ? bomberNotions(design.bomber) : garment?.kind==='garment' && garment.style==='bomber' && body ? [
           {item:'Waist elastic',spec:'25 mm wide. Fit to wearer before trimming.',quantity:Math.ceil((body.hip+60)/10)*10+' mm stock'},
           {item:'Cuff elastic',spec:'20 mm wide. Fit at wrist before joining.',quantity:'2 lengths of '+(body.wrist+45)+' mm stock'},
@@ -292,6 +310,7 @@ export function draftComponents(input: ConfirmedDraftSpec) {
             return total+measureRef(edge.ref,edge.piece);
           },80)/50)*50)+' mm including ends',
         }] : []),
+        ...(design.ornaments?.length ? [{item:'Embroidery thread',spec:'Colourfast stranded thread and a suitable needle',quantity:'1 skein'}] : []),
         { item: 'Thread', spec: 'Compatible with the fabric and needle', quantity: '1 spool' },
         ...(stuffed ? [{ item: 'Stuffing', spec: 'Washable fiber filling', quantity: 'Enough to fill without straining the seams' }] : []),
       ],
@@ -318,6 +337,7 @@ export function draftComponents(input: ConfirmedDraftSpec) {
         g.dimension('Finished '+label.toLowerCase()+' circumference',target,terms,'exact',label+' line');
       }
       if(bridal){
+        declareLayers(g,garment,body.waist+garment.waistEaseMm);
         balance('Hip',2,body.hip+garment.hipEaseMm);
         balance('Waist',3,body.waist+garment.waistEaseMm);
         balance('Bust',5,body.bust+garment.bustEaseMm);
@@ -361,7 +381,7 @@ export function draftComponents(input: ConfirmedDraftSpec) {
     }
     for (const [i, f] of design.finishes.entries()) {
       const { ref } = locate(f.edge, surfaces);
-      g.finish(ref, f.treatment === 'open' ? 'opening' : f.treatment === 'bind' ? 'finish' : f.treatment, 'Edge ' + f.edge.edge, design.bomber ? 'Finish the inside edges' : f.treatment==='bind' && design.fit ? 'Bind the stitched waist' : 'Finish edge ' + (i + 1), f.allowanceMm);
+      g.finish(ref, f.treatment === 'open' ? 'opening' : f.treatment === 'bind' ? 'finish' : f.treatment, 'Edge ' + f.edge.edge, garment?.kind==='garment' && garment.paneling==='princess' ? princessFinish(f) : design.bomber ? 'Finish the inside edges' : f.treatment==='bind' && design.fit ? 'Bind the stitched waist' : 'Finish edge ' + (i + 1), f.allowanceMm);
     }
     for (const detail of design.embroidery ?? []) {
       const panel = design.panels.find(p=>p.id===detail.panel);
@@ -372,6 +392,31 @@ export function draftComponents(input: ConfirmedDraftSpec) {
       const points = embroideryOnLoft(target,panel.form.sector,detail.triangle,detail.size,detail.style,detail.anchor,detail.widthMm).points;
       const mark = line(panel.id,0,points);
       g.join('Embroidery '+detail.id,mark,mark,'Embroider '+(detail.label ?? detail.id),{orientation:'same',overlay:'both'});
+    }
+    for (const [i, detail] of (design.ornaments ?? []).entries()) {
+      const front=surfaces.get('face')?.piece;
+      if(!front || !containsPlacement(front.verticesMm,detail.path,.02))
+        throw Error('Keep every embroidery stroke on the front panel.');
+      const ref=line(front.pieceKey,0,detail.path);
+      g.dimension('Embroidery '+(i+1)+' stitch length', g.length(ref), [{ref}], 'exact', 'Detail '+(i+1));
+    }
+    const face=surfaces.get('face')?.piece.geometry,wall=surfaces.get('wall')?.piece;
+    if (design.freeform) {
+      g.span('Requested outline width','face','width',spec.scaleMm.width);
+      g.span('Requested outline height','face','height',spec.scaleMm.height);
+      if(design.freeform==='gusset') {
+        if(!spec.scaleMm.depth) g.block('Enter the finished depth of the gusset.');
+        else g.span('Requested finished side depth','wall','height',spec.scaleMm.depth);
+      }
+    }
+    if(design.freeform==='gusset' && face?.edges.every(e=>e.kind==='line') && wall?.geometry) {
+      // A single turn line per sharp corner lets the maker pivot both gusset
+      // seams together. The short end join registers the closing corner.
+      const turns=wall.geometry.edges.filter(e=>e.id.startsWith('near-')).slice(0,-1);
+      for(const [i,turn] of turns.entries()) {
+        const ref=line(wall.pieceKey,0,[turn.to,pt(turn.to.x,wall.heightMm)]);
+        g.dimension('Gusset turn '+(i+1),wall.heightMm,[{ref}],'exact','Turn '+(i+1));
+      }
     }
     const pocket=patchPocketPlacement(design,spec.seamAllowanceMm);
     if (pocket) declarePatchPocket(g,pocket);

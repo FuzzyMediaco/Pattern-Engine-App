@@ -1,5 +1,6 @@
 import { blocks, type GarmentMeasurements, type GarmentPlan } from '../../ai/garmentPlan';
 import type { Design, Endpoint } from './design';
+import {addOverskirt, addPrincessStraps, shoulderRows} from './bridalLayers';
 import {setInBomber} from './bomber';
 import { developStrip, distance3, type Row, type Strip, type V3 } from './panelStrip';
 
@@ -195,7 +196,8 @@ function bridal(plan:GarmentPlan,b:GarmentMeasurements){
   if(plan.collarHeightMm!==undefined)throw Error('The bridal slip has shoulder straps. Use front neckline drop to shape its neckline.');
   if(length<950 || length>1650)throw Error('Choose a shoulder-to-hem sample length between 950 and 1650 mm.');
   if(plan.hemSweepMm < b.hip+plan.hipEaseMm+120)throw Error('The flared bridal skirt needs at least 120 mm more hem sweep than its finished hip.');
-  const angles=[0,25,37,90,143,155,180,205,217,270,323,335];
+  const princess=plan.paneling==='princess';
+  const angles=princess ? [0,40,90,140,180,220,270,320] : [0,25,37,90,143,155,180,205,217,270,323,335];
   const waistY=length-b.shoulderToWaist, hipY=waistY-b.waistToHip, bustY=waistY+b.bustToWaist;
   const bust=b.bust+plan.bustEaseMm,waist=b.waist+plan.waistEaseMm,hip=b.hip+plan.hipEaseMm;
   if(b.bustToWaist+100>=b.shoulderToWaist)throw Error('Bust and shoulder levels leave insufficient length for the straps. Check bust-to-waist and shoulder-to-waist lengths.');
@@ -209,7 +211,7 @@ function bridal(plan:GarmentPlan,b:GarmentMeasurements){
   ];
   const top=degCircle(angles,bust*.91,.66,bustY+80).map(([x,y,z],i):V3=>{
     const theta=angles[i];
-    const isStrapEnd=[1,2,4,5,7,8,10,11].includes(i);
+    const isStrapEnd=princess ? i%2===1 : [1,2,4,5,7,8,10,11].includes(i);
     return [x,isStrapEnd?y+15:theta===0?y+15-(plan.necklineDropMm??35):theta===180?y-10:y-20,z];
   });
   if(b.frontBustArc!==undefined){
@@ -220,32 +222,31 @@ function bridal(plan:GarmentPlan,b:GarmentMeasurements){
     rings[5]=distributeBust(rings[5],bust*frontFraction,bust);
   }
   rings.push(top);
-  ringPanels(shell,rings,'gore','Shaped gown panel');
-  [[1,2,5,4],[11,10,7,8]].forEach(([a,b,c,d],i)=>{
+  ringPanels(shell,rings,'gore',princess?'Princess gown panel':'Shaped gown panel');
+  if(!princess) [[1,2,5,4],[11,10,7,8]].forEach(([a,b,c,d],i)=>{
     const start:Row=[top[a],top[b]],end:Row=[top[c],top[d]];
-    // Carry the strap up, over and down the shoulder. A single sharp apex
-    // introduced an artificial fold in both the sewn target and flat strap.
-    const rows:Row[]=Array.from({length:9},(_,k)=>{
-      if(k===0)return start;
-      if(k===8)return end;
-      const angle=Math.PI*k/8,blend=(1-Math.cos(angle))/2;
-      return start.map((front,j):V3=>{
-        const back=end[j],height=front[1]+blend*(back[1]-front[1]);
-        return [front[0]+blend*(back[0]-front[0]),height+(length-height)*Math.sin(angle),
-          front[2]+blend*(back[2]-front[2])];
-      }) as Row;
-    });
+    const rows=shoulderRows(start,end,length);
     shell.panel('strap'+(i+1),'Bridal shoulder strap '+(i+1),rows);
     for (let k=0;k<rows.length-1;k++)for(let side=0;side<2;side++) shell.finish(rows[k][side],rows[k+1][side],'bind',6);
   });
   angles.forEach((_,i)=>{
     const j=(i+1)%angles.length;
     shell.finish(rings[0][i],rings[0][j],'hem',18);
-    if(![1,4,7,10].includes(i))shell.finish(top[i],top[j],'bind',6);
+    if(princess || ![1,4,7,10].includes(i))shell.finish(top[i],top[j],'bind',6);
   });
-  shell.zipper(rings.slice(2).map(r=>r[6]),'invisible');
-  return shell.complete();
+  shell.zipper(rings.slice(2).map(r=>r[angles.length/2]),'invisible');
+  const design=shell.complete();
+  if (princess) {
+    const names = ['Left centre front', 'Left side front', 'Left side back', 'Left centre back',
+      'Right centre back', 'Right side back', 'Right side front', 'Right centre front'];
+    design.panels.forEach((p,i)=>{p.label=names[i]+' gown panel';});
+    addPrincessStraps(design,top,length);
+  }
+  if (plan.overskirt) addOverskirt(design,rings,plan.overskirt);
+  return design;
 }
 export function garmentDesign(plan:GarmentPlan,measurements=blocks[plan.block]){
+  if (plan.style === 'bomber' && (plan.overskirt || plan.paneling))
+    throw Error('Choose the gown foundation for a fitted overskirt.');
   return plan.style==='bomber'?setInBomber(plan,measurements):bridal(plan,measurements);
 }

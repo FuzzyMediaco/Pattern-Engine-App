@@ -1,3 +1,4 @@
+import Atelier from './atelier/Atelier';
 import {useStudioAccount} from './components/AccountGate';
 import {sewingEvidence} from './ai/sewingEvidence';
 import {AccountMenu} from './components/AccountMenu';
@@ -563,7 +564,7 @@ function PatternEngineStudio() {
       <a className="studio-skip" href="#main-content">Skip to workspace</a>
       <header className="studio-header">
         <button type="button" aria-label="Pattern Engine" title="Pattern Engine" className="studio-brand"
-          onClick={() => openArea('corpus', 'intake')}>
+          onClick={() => window.location.assign('/')}>
           <picture>
             <source media="(prefers-color-scheme: dark)" srcSet={reversedWordmark} />
             <img src={wordmark} alt="" className="studio-wordmark" width="164" height="35" />
@@ -688,7 +689,8 @@ function PatternEngineStudio() {
 export default function App() {
   return (
     <ErrorBoundary>
-      <PatternEngineStudio />
+      {['draft','references'].includes(new URLSearchParams(location.search).get('workspace')??'')
+        ? <PatternEngineStudio /> : <Atelier/>}
     </ErrorBoundary>
   );
 }

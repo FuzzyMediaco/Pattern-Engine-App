@@ -60,3 +60,24 @@
   .account-price { font-size: .8rem; }
   .account-price span { display: block; }
 }
+
+.account-credentials { background:#fbf8f4 }
+.account-credentials h1 { font-weight:480;letter-spacing:-.052em }
+.account-form input {border-radius:13px;min-height:48px;padding-inline-start:15px}
+.account-password-field .studio-icon {top:29px}
+.account-submit, button.account-entry-switch {
+  display:flex; align-items:center; width:100%; cursor:pointer; transition:background .18s;
+}
+.account-submit { justify-content:center; gap:10px; background:#984364; color:white; border-radius:14px; font-weight:650; padding:14px 20px; margin-top:6px; }
+.account-submit:hover {background:#79334f}
+.account-submit svg,button.account-entry-switch svg {width:18px; height:18px; flex:none}
+button.account-entry-switch {min-height:48px;border:0;justify-content:center;gap:9px;text-align:left;font-size:13px}
+button.account-entry-switch:hover {color:var(--mauve-accent-deep)}
+.account-sample {border:0;background:transparent;position:relative}
+.account-sample figcaption {font-size:12px;font-weight:500;color:var(--mauve-muted);justify-content:center;gap:8px}
+.account-sample figcaption span:before {content:'·';padding-right:8px}
+@media(prefers-color-scheme:dark){
+  .account-credentials {background:#211c20}
+  .account-sample {background:#312831}
+  .account-sample img {border-radius:20px}
+}

@@ -11,6 +11,15 @@ export const garmentPlanSchema = z.object({
   hemSweepMm:z.number().min(700).max(3500),
   necklineDropMm:z.number().min(6).max(78).optional(),
   collarHeightMm:z.number().min(12).max(50).optional(),
+  paneling:z.enum(['princess','gored']).optional(),
+  // Longest vertical drop from the waist, lift of the high points, and
+  // rotation expressed as a fraction of one repeat.
+  overskirt:z.object({
+    dropMm:z.number().min(200).max(1200),
+    ridgeMm:z.number().min(0).max(450),
+    phase:z.number().min(0).max(1),
+    peaks:z.number().int().min(2).max(6),
+  }).strict().optional(),
   lining: z.enum(['full', 'unlined']).optional(),
   pockets: z.enum(['patch', 'none']).optional(),
   waistbandDepthMm: z.number().min(35).max(90).optional(),

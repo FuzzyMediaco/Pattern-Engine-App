@@ -1,0 +1,243 @@
+import {buildCloudSpec, normalizeSectionHeights,reconcileAttachmentBanks,reconcileAppendageDirections} from '../ai/compile';
+import {blocks,garmentMeasurementsSchema,type GarmentMeasurements} from '../ai/garmentPlan';
+import {proposalSchema,type Proposal,type SavedDesign} from '../ai/protocol';
+import {getCatalogDesign} from '../local/catalogInfo';
+import {freeformSpec} from '../local/developable/freeform';
+import type {ConfirmedDraftSpec,SourceType,UnitSystem} from '../types/pattern';
+import {conceptSchema,type Concept,type Locks,type Provider} from './contract';
+
+export interface Inputs {
+  units:UnitSystem; source:SourceType; locks:Locks; prior?:ConfirmedDraftSpec; request:string;
+  provider?:Provider; model?:string; observations?:string[]; uncertainties?:string[];
+  measures?:Partial<GarmentMeasurements>; allowance?:number;
+}
+const clamp=(v:number,min:number,max:number)=>Math.min(max,Math.max(v,min));
+type Surface=Extract<Proposal['shape'],{kind:'surface'}>;
+type Branch=Extract<Concept['tool'],{method:'volume'}>['groups'][number];
+
+// A narrow attachment is only the start of a curved tube. Give the
+// shoulder its own measured profile. Leave straight material near the root
+// for turning, and keep the inner bend outside the seam allowance.
+function shoulder(c:Concept,arm:Branch,sides:number,minimum=0) {
+  if(!arm.lift||arm.fullness<.38||arm.length<75||c.tool.method!=='volume')return {};
+  const straightLeadFraction=.32;
+  const radius=arm.length*(1-straightLeadFraction)/Math.max(.01,Math.abs(arm.bend)*Math.PI/180);
+  const base=c.tool.sections[0];
+  const run=Math.min(c.width*base[1],c.depth*base[2]);
+  const separation=(run+.4*arm.length)*Math.sin(Math.PI/sides);
+  const span=Math.min(195,.94*separation,arm.length*.57,(radius-10)*2,
+    Math.max(minimum,Math.min(c.width,c.depth)*(.08+.27*arm.fullness)));
+  return span<16?{}:{straightLeadFraction,shoulderMm:Math.round(span*100)/100};
+}
+
+// Fullness is relative to the current shell. In a revision that narrows the
+// body, a larger ratio can otherwise produce a smaller physical cross-section.
+// Only infer a group-wide direction for one unambiguous bank of like limbs.
+function widerBank(request:string,groups:Branch[],prior?:Surface){
+  if(groups.length!==1 || !prior || groups[0].count!==prior.limbs.length)return;
+  const width=prior.limbs[0]?.shoulderMm;
+  if(!width||prior.limbs.some(l=>l.shoulderMm!==width))return;
+  const text=request.toLowerCase().replace(/[’]/g,"'");
+  if(/\b(?:not|no|avoid|don't|without)\b[^.,;]{0,24}\b(?:thicker|fatter|chunkier|plumper|fuller)\b/.test(text))return;
+  if(/\b(?:thicker|fatter|chunkier|plumper|fuller)\b[^.,;]{0,28}\b(?:arms|limbs|legs|flippers|tentacles)\b|\b(?:arms|limbs|legs|flippers|tentacles)\b[^.,;]{0,24}\b(?:thicker|fatter|chunkier|plumper|fuller)\b/.test(text))return width;
+}
+
+function volume(c:Concept,groups:Branch[],prior:Surface|undefined,oldWidth?:number):Surface {
+  const t=c.tool;
+  if(t.method!=='volume') throw Error('Choose a cross-section profile first.');
+  const limbs=groups.flatMap(g=>Array.from({length:g.count},(_,i)=>({...g,name:g.count===1?g.name:g.name+' '+(i+1)})));
+  if(limbs.length>12) throw Error('Use at most twelve independently sewn roots on one shell.');
+  // A centred stitched smile belongs on one panel. Reserve a centre panel
+  // instead of splitting the embroidery over a seam down the face.
+  const minSides=Math.max(t.sides,limbs.length);
+  const retain=prior&&t.sides===prior.sides&&limbs.length===prior.limbs.length&&
+    limbs.every((limb,i)=>limb.name.toLowerCase()===prior.limbs[i].name.toLowerCase());
+  const sides=retain?prior.sides:t.face==='smile' && minSides<=10 ? (minSides<=6 ? 6 : 10) : minSides;
+  const eyes:Surface['embroidery']=t.face==='none'?[]:[-1,1].map(side=>({
+    name:side<0?'Left eye':'Right eye',style:'circle',size:.55,widthMm:clamp(c.height*.05,5,28),
+    sector:0,triangle:0,frontPosition:{lateral:side*.43,height:.55}
+  }));
+  if(t.face==='smile') eyes.push({name:'Smile',style:'arc',sector:0,triangle:0,
+    frontPosition:{lateral:sides%4===0?.21:0,height:.43},size:.6,widthMm:clamp(c.height*.11,9,38)});
+  return {kind:'surface',sides,stations:structuredClone(t.sections),gap:retain?prior.gap:clamp(Math.round(c.height*.32),55,155),
+    contrast:!!t.underside,...(t.underside?{undersideColor:t.underside}:{}),embroidery:retain&&eyes.length===(prior.embroidery?.length??0)?prior.embroidery:eyes,
+    limbs:limbs.map((limb,i)=>({
+      name:limb.name,sector:Math.floor((i+.5)*sides/limbs.length),center:.5,root:limb.fullness,
+      reach:limb.length,tip:clamp(1-limb.taper,.15,.85),curl:limb.bend,
+      ...(retain?{sector:prior.limbs[i].sector,center:prior.limbs[i].center,shoulderMm:prior.limbs[i].shoulderMm,
+        straightLeadFraction:prior.limbs[i].straightLeadFraction}:{}),
+      ...(!retain || oldWidth || Math.abs(prior.limbs[i].root-limb.fullness)>.001 ||
+        (prior.limbs[i].curlPlane==='upright')!==limb.lift || prior.limbs[i].reach!==limb.length ||
+        Math.abs(prior.limbs[i].curl)!==Math.abs(limb.bend) ? shoulder(c,limb,sides,(oldWidth??0)*1.1):{}),
+      curlPlane:limb.lift?'upright':'flat',curlAtTip:retain?prior.limbs[i].curlAtTip:false,
+    }))};
+}
+
+function form(c:Concept,input:Inputs,notes:string[]):Proposal['shape'] {
+  const t=c.tool;
+  switch(t.method){
+    case 'volume': {
+      const previous=input.prior?.cloudDesign?.proposal.shape;
+      const prior=previous?.kind==='surface'?previous:undefined;
+      const oldWidth=widerBank(input.request,t.groups,prior);
+      const result=volume(c,t.groups,prior,oldWidth);
+      if(oldWidth){
+        if(result.limbs.some(l=>(l.shoulderMm??0)<=oldWidth+.5))
+          throw Error('The requested wider limbs need more clearance. Keep the previous size locks and increase the base span or length, or soften the bend.');
+        notes.push('Increased each limb’s shoulder width from '+oldWidth+' to '+result.limbs[0].shoulderMm+' mm.');
+      }
+      return result;
+    }
+    case 'wrap': return {kind:'enclosure',silhouette:t.outline,corner:Math.min(c.width/2,c.depth/2,t.radius),
+      contour:t.corners,base:t.filled?'filled':'open',reinforce:t.reinforce,gap:Math.round(clamp(.25*Math.max(c.width,c.depth),55,165)),
+      ...(t.pocket&&{pocket:{...t.pocket,contrast:false}})};
+    case 'fitted': {
+      const previous=input.prior?.cloudDesign?.proposal.shape;
+      const dress=t.style==='bridal-slip';
+      const body={...(input.prior?.cloudDesign?.garmentMeasurements??blocks[t.block]),...input.measures};
+      if(dress&&(t.lining||t.pockets))throw Error('The fitted foundation is unlined with no pockets. Keep the openings and choose a separate slip if appropriate.');
+      if(!dress&&t.layer)throw Error('Choose a fitted skirt anchor before adding a shaped overskirt.');
+      const minHem=body.hip+t.hipEase+(dress?120:0);
+      if(t.sweep<minHem){
+        if(/\b(?:sweep|hem circumference)\D{0,10}\d/i.test(input.request)) throw Error('The selected hem is narrower than the hip and required ease.');
+        t.sweep=minHem;
+        notes.push('Added room over the hip at the hem.');
+      }
+      return {kind:'garment',style:t.style,block:t.block,lengthMm:c.height,
+        bustEaseMm:t.ease,waistEaseMm:t.waistEase,hipEaseMm:t.hipEase,hemSweepMm:t.sweep,
+        ...(dress ? {necklineDropMm:t.neckline,paneling:'princess' as const,...(t.layer&&{overskirt:t.layer})} :
+          {collarHeightMm:t.collar,cuffDepthMm:t.cuff,
+            ...(previous?.kind==='garment'&&previous.style===t.style&&previous.waistbandDepthMm?
+              {waistbandDepthMm:previous.waistbandDepthMm}:{}),lining:t.lining?'full' as const:'unlined' as const,
+            pockets:t.pockets?'patch' as const:'none' as const})};
+    }
+    case 'carry': return {kind:'bag',style:t.style,lining:t.lining,pocket:t.pocket,closure:t.closure,
+      ...(t.style!=='pouch'&&{strapLengthMm:t.strapLength,strapWidthMm:t.strapWidth})};
+    case 'block': {
+      const options=getCatalogDesign(t.style)?.options??[];
+      const option=(key:string,value:number)=>{
+        const opt=options.find(o=>o.key===key);
+        if(!opt)return undefined;
+        const resolved=clamp(value,opt.min??value,opt.max??value);
+        if(value!==resolved)notes.push('Adjusted '+key+' to the supported range.');
+        return resolved;
+      };
+      return {kind:'catalog',selection:{foundation:t.style,referenceBlock:t.block,
+        easePercent:option(t.style==='paco'?'seatEase':'chestEase',t.easePercent),lengthBonusPercent:option('lengthBonus',t.lengthBonusPercent)}};
+    }
+    default: throw Error('Use the traced outline tool for this profile.');
+  }
+}
+
+function compileConcept(original:Concept,input:Inputs) {
+  const c=conceptSchema.parse(original);
+  const notes:string[]=[];
+  for (const [key,mm] of Object.entries(input.locks)) if (mm!=null) c[key as keyof Locks]=mm;
+  const t=c.tool;
+  if(t.method==='outline'){
+    if(input.locks.depth && t.build!=='gusset') throw Error('Use a gusset sidewall for an exact requested thickness.');
+    const allowance=input.allowance??6;
+    let spec:ConfirmedDraftSpec|undefined;
+    for(const seamMm of (input.allowance?[allowance]:[allowance,5,4])){
+      try{
+        spec=freeformSpec({kind:'freeform',contour:t.contour,smooth:t.smooth,construction:t.build,details:t.details,
+          seamMm,openingMm:0},{name:c.title,width:c.width,height:c.height,depth:c.depth,
+          color:c.color,units:input.units,sourceType:input.source,material:c.material});
+        if(seamMm!==allowance)notes.push('Used a '+seamMm+' mm seam allowance around the tighter turns.');
+        break;
+      }catch(err){if(seamMm===4||input.allowance||!/allowance/i.test(String(err)))throw err}
+    }
+    if(!spec) throw Error('The outline needs more room at the tightest corner.');
+    return {spec,concept:c,notes};
+  }
+  const proposal=proposalSchema.parse({version:1,name:c.title,color:c.color,material:c.material,
+    dimensions:{width:c.width,height:c.height,depth:c.depth},shape:form(c,input,notes)});
+  if(proposal.shape.kind==='surface'){
+    if(normalizeSectionHeights(proposal))notes.push('Spaced the cross sections within the requested height.');
+    const n=reconcileAttachmentBanks(proposal,{},input.units);
+    if(n)notes.push('Broadened the base within the original dimensions to fit all the attachments.');
+    const turn=reconcileAppendageDirections(proposal,{},input.units,input.request);
+    if(turn)notes.push(turn);
+    if(t.method==='volume')t.sections=structuredClone(proposal.shape.stations);
+  }
+  const saved:SavedDesign={version:1,proposal,provider:input.provider,model:input.model,locks:input.locks,
+    grounding:{observations:(input.observations??[]).filter(Boolean).slice(-6),uncertainties:(input.uncertainties??[]).filter(Boolean).slice(-6)}};
+  const previous=input.prior?.cloudDesign;
+  if(t.method==='fitted' && (input.measures || previous?.garmentMeasurements)){
+    saved.garmentMeasurements=garmentMeasurementsSchema.parse({...blocks[t.block],...previous?.garmentMeasurements,...input.measures});
+    saved.garmentMeasuredFields=[...new Set([...(previous?.garmentMeasuredFields??[]),...Object.keys(input.measures??{}) as (keyof GarmentMeasurements)[]])];
+  }
+  const old=previous?.proposal.shape;
+  const next=proposal.shape;
+  const compatible=old?.kind===next.kind &&
+    (!(old.kind==='garment'&&next.kind==='garment'||old.kind==='bag'&&next.kind==='bag')||next.style===old.style)
+    ? input.prior : undefined;
+  const spec=buildCloudSpec(saved,input.units,input.source,compatible);
+  if(compatible?.options?.atelierKind && compatible.constructionId===spec.constructionId) {
+    spec.options={...spec.options,atelierKind:compatible.options.atelierKind,atelierVariant:compatible.options.atelierVariant??0};
+  }
+  if(t.method==='block'&&spec.measurements) {
+    const replacements:Record<string,number>={};
+    for(const [k,v] of Object.entries(input.measures??{})) {
+      const key:string=k==='bust'&&'chest' in spec.measurements?'chest':k;
+      if(key in spec.measurements)replacements[key]=v;
+      else throw Error('This foundation does not use '+key+' directly. Use its measurement sheet.');
+    }
+    spec.measurements={...spec.measurements,...(compatible?.constructionId===spec.constructionId?compatible?.measurements:{}),...replacements};
+  }
+  if(t.method==='fitted' && t.style==='bridal-slip' && t.layer){
+    spec.subSilhouette='Fitted gown with a shaped organza overskirt';
+    spec.additionalNotes+=' The overskirt is cut separately in four quarters.';
+  }
+  return {spec,concept:c,notes};
+}
+
+// Resolve curved limbs spatially before asking the designer to redesign.
+// No quantities, confirmed sizes or required accents can be dropped here.
+export function construct(original:Concept,input:Inputs) {
+  try{return compileConcept(original,input)}
+  catch(error){
+    const tool=original.tool;
+    if(tool.method!=='volume'||!tool.groups.length||!(error instanceof Error)) throw error;
+    const mayLift=!/\b(flat|horizontal|flat[- ]lay|sideways|lying down)\b/i.test(input.request);
+    const mayEase=!/\d\s*(?:°|deg)/i.test(input.request);
+    const variants=[{lift:mayLift,scale:1},{lift:false,scale:.75},{lift:mayLift,scale:.8}];
+    for(const {lift,scale} of variants){
+      if((scale===1&&!lift)||(!mayEase&&scale!==1)) continue;
+      const groups=tool.groups.map(part=>({...part,lift:part.lift||lift,bend:part.bend*scale}));
+      if(JSON.stringify(groups)===JSON.stringify(tool.groups))continue;
+      try {
+        const result=compileConcept({...original,tool:{...tool,groups}},input);
+        result.notes.push([lift?'Turned the curves upward to clear adjacent seams.':'',
+          scale<1?'Eased estimated bend angles by '+Math.round((1-scale)*100)+'% to make room for stitching.':''].filter(Boolean).join(' '));
+        return result;
+      } catch { /* keep the original, more useful diagnostic for the planner */ }
+    }
+    throw error;
+  }
+}
+
+export function conceptOf(spec?:ConfirmedDraftSpec):Concept|undefined {
+  const plan=spec?.cloudDesign?.proposal;
+  if(!plan)return;
+  const shape=plan.shape;
+  let tool:Concept['tool']|undefined;
+  if (shape.kind==='garment') tool={method:'fitted',style:shape.style,block:shape.block,ease:shape.bustEaseMm,
+    waistEase:shape.waistEaseMm,hipEase:shape.hipEaseMm,sweep:shape.hemSweepMm,neckline:shape.necklineDropMm??35,
+    lining:shape.lining==='full',pockets:shape.pockets==='patch',cuff:shape.cuffDepthMm??58,collar:shape.collarHeightMm??38,layer:shape.overskirt??null};
+  if(shape.kind==='bag')tool={method:'carry',style:shape.style,closure:shape.closure,lining:shape.lining,pocket:shape.pocket,
+    strapLength:shape.strapLengthMm??620,strapWidth:shape.strapWidthMm??32};
+  if(shape.kind==='surface')tool={method:'volume',sections:shape.stations,sides:shape.sides,groups:shape.limbs.map(l=>({
+    count:1,name:l.name,length:l.reach,fullness:l.root,taper:1-l.tip,bend:l.curl,lift:l.curlPlane==='upright'})),
+    face:shape.embroidery?.length ? shape.embroidery.some(e=>e.style==='arc')?'smile':'eyes':'none',
+    underside:shape.undersideColor??null};
+  if(shape.kind==='enclosure')tool={method:'wrap',outline:shape.silhouette,corners:shape.contour,radius:shape.corner,
+    filled:shape.base==='filled',reinforce:shape.reinforce,pocket:shape.pocket?{widthMm:shape.pocket.widthMm,heightMm:shape.pocket.heightMm,
+      topInsetMm:shape.pocket.topInsetMm,centerFraction:shape.pocket.centerFraction}:null};
+  if(shape.kind==='catalog'&&shape.selection.foundation!=='hi'&&shape.selection.foundation!=='jaeger'){
+    const selection=shape.selection;
+    tool={method:'block',style:selection.foundation,block:selection.referenceBlock,easePercent:selection.easePercent??8,lengthBonusPercent:selection.lengthBonusPercent??0};
+  }
+  const parsed=conceptSchema.safeParse({title:plan.name,color:plan.color,material:plan.material,...plan.dimensions,tool});
+  return parsed.success?parsed.data:undefined;
+}

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import {designState} from '../atelier/contract';
 import {stepAnswerSchema,stepContextSchema} from './sewingStep';
 import {sewingEvidenceSchema} from './sewingEvidence';
 import { garmentMeasurementsSchema, garmentPlanSchema } from './garmentPlan';
@@ -90,6 +91,10 @@ const designContext = z.object({
   grounding: grounding.optional(),
 }).strict();
 export const designRequestSchema = z.discriminatedUnion('stage', [
+  z.object({
+    stage:z.literal('atelier'),provider:z.enum(['openai','anthropic']),state:designState,
+    photos:z.array(image).max(3),photoConsent:z.boolean(),preview:image.optional(),
+  }).strict(),
   z.object({
     stage:z.literal('guide'),provider:z.enum(['openai','anthropic']),question:z.string().trim().min(1).max(700),
     step:stepContextSchema,photos:z.tuple([]),photoConsent:z.literal(false),

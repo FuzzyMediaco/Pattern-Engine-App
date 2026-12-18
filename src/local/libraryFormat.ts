@@ -1,3 +1,4 @@
+import {revisionSchema} from '../atelier/contract';
 import { savedDesignSchema } from "../ai/protocol";
 import { designIntentSchema } from './developable/compose';
 import { z } from 'zod';
@@ -369,6 +370,7 @@ const bundle = z.object({
     .transform(safePreviewUrl),
   finishedPreviewCaption: text.optional(),
   draftSpec: spec.optional(),
+  atelier: revisionSchema.optional(),
   pieces: z
     .array(piece)
     .min(1)

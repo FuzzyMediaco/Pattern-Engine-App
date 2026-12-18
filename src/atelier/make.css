@@ -1,0 +1,487 @@
+.at-make {
+  flex: 1 1 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  container: maker / inline-size;
+  color: var(--at-text);
+  font: 470 0.9rem/1.6 var(--font-sans);
+  overflow-wrap: anywhere;
+  --mk-tint: color-mix(in srgb, var(--at-accent) 9%, var(--at-paper));
+  --mk-gutter: clamp(12px, 3.8cqi, 44px);
+  --mk-berry: #963c5b;
+}
+.at-make > .print-status {
+  margin: 8px var(--mk-gutter);
+}
+.at-make h2 {
+  font: 560 clamp(1.55rem, 4.4cqi, 2.3rem) / 1.13 var(--font-display);
+  letter-spacing: -0.036em;
+  margin: 6px 0 22px;
+}
+.at-make h3 {
+  font: 560 1.24rem/1.2 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.at-make strong {
+  font-weight: 680;
+}
+.at-make select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--at-line);
+  border-radius: 11px;
+  background: var(--at-paper);
+  padding: 8px 10px;
+  color: var(--at-text);
+  font: 620 0.86rem/1.4 var(--font-sans);
+  min-height: 44px;
+  text-overflow: ellipsis;
+}
+.at-make button {
+  touch-action: manipulation;
+}
+.at-make :is(button, select, input, summary):disabled {
+  cursor: default;
+  opacity: 0.48;
+}
+.at-make details {
+  border: none;
+  border-radius: 0;
+  border-top: 1px solid var(--at-line);
+  color: var(--at-text);
+  background: none;
+  padding: 0;
+  font-size: 0.86rem;
+}
+.at-make details > :not(summary) {
+  margin-bottom: 9px;
+}
+.at-make details[open] {
+  padding-bottom: 8px;
+}
+.at-make summary {
+  font-weight: 610;
+  padding: 12px 0;
+  min-height: 44px;
+  color: var(--at-text);
+}
+.at-make ol,
+.at-make ul {
+  margin-left: 1.15rem;
+  list-style: disc;
+}
+.at-make ol {
+  list-style: decimal;
+}
+.at-make li + li {
+  margin-top: 8px;
+}
+.at-make .studio-icon {
+  color: var(--at-text);
+  border-radius: 50%;
+}
+.at-make .studio-icon:hover:enabled {
+  background: var(--mk-tint);
+}
+.at-make .studio-icon[data-tone='primary'] {
+  background: var(--mk-berry);
+  color: white;
+}
+.at-make [role='alert'] {
+  color: var(--mauve-urgent);
+}
+.at-make .mk-caption {
+  font: 600 0.78rem/1.5 var(--font-sans);
+  color: var(--at-soft);
+  font-variant-numeric: tabular-nums;
+}
+.at-make .mk-text,
+.at-make .mk-primary {
+  min-height: 44px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  font: 640 0.875rem/1.45 var(--font-sans);
+  transition:
+    background-color 160ms,
+    color 160ms;
+}
+.at-make .mk-text {
+  text-align: left;
+  color: var(--at-accent);
+}
+.at-make .mk-text:hover:enabled {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.at-make .mk-primary {
+  background: var(--mk-berry);
+  color: white;
+  border-radius: 999px;
+  padding: 10px 20px;
+}
+.at-make .mk-primary:hover:enabled {
+  background: #702d46;
+}
+.at-make .mk-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+}
+.at-make .mk-row > div {
+  min-width: 0;
+}
+.at-make .mk-row svg,
+.at-make .mk-text svg {
+  flex: none;
+}
+.at-make .mk-page,
+.at-make .mk-inspect {
+  max-width: 1220px;
+  margin: auto;
+  padding: clamp(12px, 4cqi, 40px) var(--mk-gutter) 24px;
+}
+.at-make .mk-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(265px, 1fr);
+  gap: clamp(18px, 4cqi, 48px);
+  align-items: start;
+  min-width: 0;
+}
+.at-make .mk-columns > * {
+  min-width: 0;
+}
+
+/* The printed lines retain their own ink colours in both themes. */
+.at-make .mk-inspect {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: 12px;
+  padding: 14px clamp(12px, 2.4cqi, 28px) 16px;
+}
+.at-make .mk-sheet {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 220px;
+  min-width: 0;
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fffcfa;
+  background-image: radial-gradient(circle, #b68a982f 0.75px, transparent 1px);
+  background-size: 16px 16px;
+  box-shadow: 0 1px 3px #2819220c;
+}
+.at-make .mk-paper {
+  position: absolute;
+  inset: 0 0 54px;
+  overflow: auto;
+}
+.at-make .mk-paper > svg {
+  display: block;
+  max-height: none;
+}
+.at-make .mk-paper g[role='button'] {
+  pointer-events: bounding-box;
+}
+.at-make svg [role='button'] {
+  cursor: pointer;
+}
+.at-make .mk-paper [role='button'] > path:first-of-type,
+.at-make .mk-layout path {
+  transition: fill 170ms ease;
+}
+.at-make .mk-paper [role='button']:is(:hover, :focus-visible) > path:first-of-type {
+  fill: #efd4db;
+}
+.at-make .mk-zoom {
+  position: absolute;
+  inset: auto auto 9px 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 0;
+  border-radius: 999px;
+  color: #492337;
+  background: white;
+  box-shadow: 0 2px 10px #3714231a;
+}
+.at-make .mk-zoom .studio-icon {
+  color: #482633;
+}
+.at-make .mk-zoom .studio-icon:hover:enabled {
+  background: #f7e8ef;
+}
+.at-make .mk-legend {
+  font-size: 0.8rem;
+  color: var(--at-soft);
+}
+.at-make .mk-legend strong {
+  font: 570 1.1rem/1.2 var(--font-display);
+  color: var(--at-text);
+}
+.at-make .mk-legend p {
+  margin-top: 3px;
+}
+.at-make .mk-legend button {
+  flex: none;
+}
+.at-make .mk-pair {
+  flex: 1;
+  align-self: center;
+  width: min(560px, 100%);
+}
+.at-make .mk-pair .mk-row {
+  flex-wrap: wrap;
+}
+.at-make .sewing-walk {
+  position: relative;
+  padding-top: 6px;
+}
+.at-make .sewing-walk > svg {
+  border: 0;
+  margin: 0 0 12px;
+  max-height: 340px;
+  display: block;
+}
+.at-make .sewing-walk .studio-icon > svg {
+  width: 19px;
+  height: 19px;
+  background: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+.at-make .sewing-walk .walk-zoom {
+  position: absolute;
+  top: 10px;
+  right: 5px;
+  background: var(--at-paper);
+  box-shadow: 0 2px 10px #32132b13;
+}
+.at-make .sewing-walk input {
+  accent-color: var(--at-accent);
+}
+.at-make .sewing-walk p,
+.at-make .sewing-walk .walk-copies span,
+.at-make .walk-actions span {
+  color: var(--at-soft);
+  font-size: 0.82rem;
+}
+
+/* The guide's controls remain reachable while reading a long step. */
+.at-make .mk-picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 99px;
+  padding: 0 12px;
+  min-height: 44px;
+  background: var(--mk-tint);
+  color: var(--at-text);
+  font-size: 0.88rem;
+  font-weight: 620;
+}
+.at-make .mk-picker span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.at-make .mk-picker:focus-within {
+  outline: 2px solid var(--at-accent);
+  outline-offset: 2px;
+}
+.at-make .mk-picker select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.at-make .mk-steps {
+  display: flex;
+  gap: 3px;
+  margin: 20px 0 13px;
+  height: 4px;
+}
+.at-make .mk-steps[data-many] {
+  background: var(--at-line);
+  border-radius: 4px;
+}
+.at-make .mk-steps span {
+  flex: 1;
+  background: var(--at-line);
+  border-radius: 4px;
+}
+.at-make .mk-steps span[data-current] {
+  background: var(--at-text);
+}
+.at-make .mk-steps span[data-complete] {
+  background: var(--at-accent);
+}
+.at-make .mk-instructions > p {
+  white-space: pre-line;
+  font-size: 1rem;
+  line-height: 1.64;
+  margin-bottom: 22px;
+}
+.at-make .mk-instructions .mk-text {
+  justify-content: flex-start;
+  font-size: 0.84rem;
+  margin-bottom: 0;
+}
+.at-make .mk-illustration svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 420px;
+  border-radius: 12px;
+}
+.at-make .mk-navigate {
+  position: sticky;
+  bottom: 0;
+  width: 100%;
+  justify-content: center;
+  padding: 10px 0;
+  gap: 10px;
+  margin: 18px auto -16px;
+  background: var(--at-paper);
+  box-shadow: 0 -8px 14px var(--at-paper);
+  z-index: 2;
+}
+.at-make .mk-navigate .mk-text {
+  padding: 4px 10px;
+}
+.at-make .mk-footnote {
+  color: var(--at-soft);
+  font-size: 0.82rem;
+  margin: 12px 0 15px;
+}
+.at-make .mk-check {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--at-line);
+  cursor: pointer;
+}
+.at-make .mk-check:first-child {
+  padding-top: 0;
+}
+.at-make .mk-check > span:first-of-type {
+  flex: 1;
+}
+.at-make .mk-check > span:last-child {
+  max-width: 38%;
+  font-size: 0.84rem;
+  text-align: right;
+  font-weight: 610;
+}
+.at-make .mk-check span span {
+  display: block;
+  color: var(--at-soft);
+  font-size: 0.83rem;
+  margin-top: 4px;
+}
+.at-make .mk-check input,
+.at-make .mk-nested input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  accent-color: var(--at-accent);
+}
+.at-make .mk-check:has(input:checked) strong {
+  text-decoration: line-through;
+  color: var(--at-soft);
+}
+.at-make .mk-layout {
+  margin-top: 16px;
+}
+.at-make .mk-layout figcaption {
+  font: 600 0.85rem/1.5 var(--font-sans);
+  margin-bottom: 6px;
+}
+.at-make .mk-layout svg {
+  width: 100%;
+  height: auto;
+  max-height: 390px;
+  fill: #e5bfc9;
+}
+.at-make .mk-layout g:is(:hover, :focus-visible, [aria-pressed='true']) {
+  fill: #b45c78;
+}
+.at-make .mk-field {
+  display: grid;
+  gap: 6px;
+  font-weight: 610;
+  font-size: 0.85rem;
+}
+.at-make .mk-nested {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+.at-make .mk-print .mk-sheet {
+  height: clamp(290px, 52vh, 680px);
+}
+.at-make .mk-print section {
+  display: grid;
+  gap: 14px;
+}
+.at-make .mk-print .mk-text {
+  margin-top: -12px;
+}
+.at-make .mk-print .print-status {
+  margin: 0;
+}
+@container maker (max-width: 690px) {
+  .at-make .mk-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .at-make .mk-inspect {
+    gap: 8px;
+  }
+  .at-make .mk-print .mk-sheet {
+    order: 2;
+    height: clamp(260px, 48dvh, 420px);
+  }
+  .at-make .mk-print section {
+    gap: 10px;
+  }
+  .at-make .mk-print section > [role='status']:empty {
+    display:none;
+  }
+  .at-make .mk-sew .mk-steps {
+    margin-top: 14px;
+  }
+  .at-make .mk-sew input:not([type='range']) {
+    font-size: 1rem;
+  }
+  .at-make .mk-instructions > p {
+    font-size: 0.95rem;
+    margin-bottom: 14px;
+  }
+  .at-make .mk-check {
+    gap: 9px;
+  }
+  .at-make .mk-row {
+    gap: 4px;
+  }
+  .at-make .mk-row select {
+    font-size: 1rem;
+  }
+}
