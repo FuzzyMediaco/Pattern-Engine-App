@@ -128,3 +128,14 @@ test('corrupt and invalid progress cannot overwrite an earlier record', () => {
   assert.equal(store.get(key), 'broken');
   assert.match(workReview(base, w), /unavailable/);
 });
+
+test('replacement hardware never grants permission to recut the lining or forget a slit',()=>{
+ const w=crypto.randomUUID();
+ const first='I already cut the pocket slit and have a replacement zipper. Shorten the pocket opening by 10 mm.';
+ assert.equal(pocketAdvice(base,w,first)?.report,'slit');
+ assert.ok(reportPocket(base,w,'slit'));
+ const hardware='Shorten the pocket opening by 10 mm for the replacement zipper.';
+ assert.match(pocketAdvice(base,w,hardware)!.reply,/cannot shrink/);
+ assert.match(windowConflict(base,altered,w,hardware)!,/cannot shrink/);
+ assert.equal(windowConflict(base,altered,w,'Shorten the opening on a replacement left lining.'),undefined);
+});

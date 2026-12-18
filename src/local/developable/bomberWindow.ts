@@ -12,17 +12,7 @@ export function pocketHardware(w: WindowPlacement) {
   };
 }
 
-export function pocketSteps(w:WindowPlacement) {
-  const text=[
-    'Use only the wearer’s left front lining (copy 1). Rehearse on scraps. Center the organza on its wrong side and hand-baste around the support outline. Keep the other lining away. Transfer marks with thread on silk.',
-    'Lay the short end of the unfolded pocket bag on the lining, right sides together, matching the two '+w.widthMm+' × '+w.heightMm+' mm rectangles. The long tail points down. Check all four corners with pins. Stitch the complete box through all three layers with a short straight stitch, pivoting with the needle down.',
-    'Stop and check the four seams and corners. Open the bag out flat. Cut only the center line and four diagonal clips through the three stitched layers. Stop just short of each corner stitch. Keep the opposite front, shell and zipper clear.',
-    'Pull the whole bag through to the wrong side. Roll the seam inward, ease the corners open with a blunt point and press through a cloth. Check the box lies flat. Remove the temporary support basting.',
-    'Center the '+w.zipMm+' mm nylon coil between the stop marks, pull facing out through the opening and slider inside the box. Baste the tape to the turned window. Test the slide and item clearance. With a zipper foot, edgestitch 2 mm around the box, moving the pull out of the way. Hand-bar the ends through the coil clear of hard stops. Trim loose tape inside the bag seams.',
-    'Lift the lining away. Fold the free end of the bag up on the marked fold toward the zipper tape, right sides together. Match the two short edges. Sew the top and both sides of the bag only, keeping the lining clear. Finish raw edges. Test both zipper travel and access before attaching the facing.',
-  ];
-  return titles.map((title,i)=>({title,pieces:Object.values(ids),text:text[i]}));
-}
+export {pocketSteps} from '../../stitch/jacketWindow';
 
 /** The support is basted before slashing. The bag temporarily faces the host
  * along an internal box, then turns through it and folds back onto itself. */

@@ -148,3 +148,41 @@ test('STITCH • staged editor rollout pauses new v2 issues and leaves the reade
  assert.equal(mayWriteProject('all',undefined),false);
  assert.equal(mayWriteProject('typo','owner'),false);
 });
+
+test('STITCH • relative edits belong only to the named mechanism or garment',()=>{
+ const a=localDesign(jacket);
+ const b=localDesign('Shorten the jacket by 20 mm and keep the pocket opening unchanged.',a);
+ assert.equal(b.scaleMm.height,a.scaleMm.height-20);
+ assert.deepEqual(b.stitch!.window,a.stitch!.window);
+ const left=localDesign('Move the cable to the left.',localDesign(bag));
+ const right=localDesign('Shift the divider 30 mm to the right.',left);
+ assert.equal(right.stitch!.route!.side,'left');
+ assert.equal(right.stitch!.bays!.dividerOffsetMm,30);
+});
+test('STITCH • separate host pockets require a registered patch or an independently sewn zipper',()=>{
+ const text='A lined backpack with USB-C cable exit and a separate front pocket';
+ const open=localDesign(text);
+ const pattern=draftLocalPattern(open);
+ assert.ok(pattern.pieces.some(p=>p.pieceKey==='patch-pocket'));
+ assert.deepEqual(exportBlockers(pattern),[]);
+ assert.equal(missingConstruction(open,text),undefined);
+ const zip='A lined backpack with USB-C cable exit and zippered front pocket';
+ assert.ok(missingConstruction(localDesign(zip),zip)?.missing.length);
+});
+test('STITCH • duplicated clip, false allowance and overwritten instructions stop cutting after import',()=>{
+ for(const text of [jacket,pants,bag]){
+  const first=draftLocalPattern(localDesign(text));
+  const damaged=structuredClone(first);
+  damaged.seamAllowanceMm=35;
+  assert.ok(exportBlockers(readProjectJson(JSON.stringify(damaged))).length);
+  const script=structuredClone(first);
+  script.techPack.assemblySteps[1].instruction='Cut through both faces before stitching.';
+  assert.ok(exportBlockers(readProjectJson(JSON.stringify(script))).length);
+ }
+ const damaged=draftLocalPattern(localDesign(bag));
+ const panel=damaged.pieces.find(p=>p.pieceKey==='lead-facing')!;
+ const clip=structuredClone(panel.constructionMarks!.find(m=>m.label.includes('Cut only after'))!);
+ clip.points.forEach(p=>p.y+=15);
+ panel.constructionMarks!.push(clip);
+ assert.ok(exportBlockers(readProjectJson(JSON.stringify(damaged))).some(x=>/notch|mark|opening/i.test(x)));
+});

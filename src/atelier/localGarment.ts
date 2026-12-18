@@ -1,3 +1,4 @@
+import {change} from '../stitch/changes';
 import {styleShift} from './localVariation';
 import { buildCloudSpec } from '../ai/compile';
 import { blocks, garmentMeasurementsSchema, type GarmentMeasurements, type GarmentPlan } from '../ai/garmentPlan';
@@ -45,7 +46,8 @@ export function localGarment(style:GarmentPlan['style'], text:string, color:stri
   ).join(' ') : parsed;
   const givenLength=namedLength(bodyRequest,'shoulder to hem|(?:jacket |garment |dress |finished )length|(?<!arm )(?<!sleeve )length|long',units);
   const relative=/\b(?:longer|lengthen|extend)\b/i.test(bodyRequest)?1:/\b(?:shorter|shorten|cropped)\b/i.test(bodyRequest)?-1:0;
-  const length=givenLength??(relative&&old?old.lengthMm+relative*(bomber?35:70):undefined);
+  const changedLength=old?change(bodyRequest,'(?:jacket|coat|dress|garment|body|hem)(?: length)?|length|it',old.lengthMm,units):undefined;
+  const length=changedLength??givenLength??(relative&&old?old.lengthMm+relative*(bomber?35:70):undefined);
   const locks={...previous?.locks,...(length!==undefined&&{height:length})};
   const lengthMm=locks.height??old?.lengthMm??(bomber?large?645:600:large?1450:1390);
   const direction=styleShift(variation);

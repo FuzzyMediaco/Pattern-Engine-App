@@ -55,6 +55,18 @@ export function placeWindow(input:WindowInput, space:{width:number; top:number; 
 const same = (a:Point2D[],b:Point2D[]) => a.length===b.length &&
   a.every((p,i)=>Math.hypot(p.x-b[i].x,p.y-b[i].y)<.05);
 
+export function pocketSteps(w:WindowPlacement) {
+  const text=[
+    'Use only the wearer’s left front lining (copy 1). Rehearse on scraps. Center the organza on its wrong side and hand-baste around the support outline. Keep the other lining away. Transfer marks with thread on silk.',
+    'Lay the short end of the unfolded pocket bag on the lining, right sides together, matching the two '+w.widthMm+' × '+w.heightMm+' mm rectangles. The long tail points down. Check all four corners with pins. Stitch the complete box through all three layers with a short straight stitch, pivoting with the needle down.',
+    'Stop and check the four seams and corners. Open the bag out flat. Cut only the center line and four diagonal clips through the three stitched layers. Stop just short of each corner stitch. Keep the opposite front, shell and zipper clear.',
+    'Pull the whole bag through to the wrong side. Roll the seam inward, ease the corners open with a blunt point and press through a cloth. Check the box lies flat. Remove the temporary support basting.',
+    'Center the '+w.zipMm+' mm nylon coil between the stop marks, pull facing out through the opening and slider inside the box. Baste the tape to the turned window. Test the slide and item clearance. With a zipper foot, edgestitch 2 mm around the box, moving the pull out of the way. Hand-bar the ends through the coil clear of hard stops. Trim loose tape inside the bag seams.',
+    'Lift the lining away. Fold the free end of the bag up on the marked fold toward the zipper tape, right sides together. Match the two short edges. Sew the top and both sides of the bag only, keeping the lining clear. Finish raw edges. Test both zipper travel and access before attaching the facing.',
+  ];
+  return windowTitles.map((title,i)=>({title,pieces:Object.values(windowIds),text:text[i]}));
+}
+
 export function jacketBlockers(pattern:UniversalPatternBundle):string[] {
   const spec=pattern.draftSpec, bomber=spec?.componentDesign?.bomber;
   if (!bomber) return [];
@@ -108,6 +120,12 @@ export function jacketBlockers(pattern:UniversalPatternBundle):string[] {
      boxJoin.a.copy!==0 || boxJoin.b.copy!==0 || boxJoin.orientation!=='same' || boxJoin.step!==windowTitles[1] ||
      !graph?.openings.some(o=>o.label==='Inside zipper window' && o.minimumMm===width && o.step===windowTitles[4])) {
     errors.push('Restore the matched left-side pocket seam and its measured opening before printing.');
+  }
+  for(const operation of pocketSteps(w)){
+    const steps=pattern.techPack.assemblySteps.filter(s=>s.title===operation.title);
+    if(steps.length!==1||steps[0].sourceInstruction!==operation.text){
+      errors.push('Restore the registered zipper-window instructions before cutting.');break;
+    }
   }
   const sequence=windowTitles.map(title=>pattern.techPack.assemblySteps.findIndex(s=>s.title===title));
   if(sequence.some((v,i)=>v<0 || i>0 && v<=sequence[i-1])) errors.push('Support and sew the window before slashing. Turn, set the zipper and close the bag in order.');

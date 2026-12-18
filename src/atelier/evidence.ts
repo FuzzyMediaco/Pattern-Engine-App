@@ -1,5 +1,5 @@
 import {unsupportedTechnique} from '../stitch/assurance';
-import {mechanismGap} from '../stitch/requirements';
+import {mechanismGap,extraPocketText} from '../stitch/requirements';
 import type {Concept,Locks} from './contract';
 import type {ConfirmedDraftSpec,UnitSystem} from '../types/pattern';
 import {namedLength} from '../local/intakeDimensions';
@@ -22,7 +22,7 @@ export function constructionLocks({tool}:Concept,request:string,units:UnitSystem
 
 const padded=/\b(?:padded|padding|quilted|insulated|foam|batting|wadding)\b/i;
 const sling=/\b(?:sling|cross[- ]?body|single (?:shoulder )?strap)\b/i;
-const zipPocket=/\b(?:(?:zip(?:per(?:ed)?)?|zip[- ]closed|zipped|welt|hidden)(?: (?:outside|inner|internal|exterior))? pockets?|pocket (?:with|closed by) (?:a )?(?:zipper|zip))\b/i;
+const zipPocket=/\b(?:(?:zip(?:per(?:ed)?)?|zip[- ]closed|zipped|welt|hidden)(?: (?:outside|inner|internal|exterior|external|front|back|side|outer|inside))? pockets?|pocket (?:with|closed by) (?:a )?(?:zipper|zip))\b/i;
 
 // An opening zipper cannot also close a patch pocket. Compare the maker's
 // brief and the designer's promises with the actual construction.
@@ -40,7 +40,8 @@ export function missingConstruction(spec:ConfirmedDraftSpec,description:string){
     if(/\b(?:contoured|fitted shell|moulded|molded|shaped shoulders?)\b/i.test(text))missing.push('a fitted contour');
   }
   if(/\b(?:lined|lining)\b/i.test(text)&&!(/\bunlined\b/i.test(text))&&(s.kind==='bag'?!s.lining:s.lining!=='full'))missing.push('lining pieces');
-  if(!spec.stitch?.bays&&!spec.stitch?.route&&/\bpockets?\b/i.test(text)&&!zipPocket.test(text)&&(s.kind==='bag'?!s.pocket:s.pockets!=='patch'))missing.push('pocket pieces');
+  const pocketText=s.kind==='bag'&&(spec.stitch?.bays||spec.stitch?.route)?extraPocketText(text):text;
+  if(/\bpockets?\b/i.test(pocketText)&&!zipPocket.test(text)&&(s.kind==='bag'?!s.pocket:s.pockets!=='patch'))missing.push('pocket pieces');
   if(!missing.length)return;
   return {missing,available:s.kind==='bag'?'a boxed '+s.style+' with optional lining and open patch pockets':
     s.style==='bomber'?'a lined or unlined bomber with optional patch pockets':'a fitted, unlined gown with an optional overskirt'};

@@ -1,4 +1,4 @@
-import {carrier,unsupportedCarrier,carriedSize,portHelp,mountedPort} from '../stitch/requirements';
+import {extraPocket,carrier,unsupportedCarrier,carriedSize,portHelp,mountedPort} from '../stitch/requirements';
 import {resolvePlan,routeWanted,bayWanted,isActivity,novice,trouserSpec,isTailored,pants} from '../stitch/actions';
 import {construct,conceptOf} from './construct';
 import {styleShift} from './localVariation';
@@ -217,6 +217,10 @@ export function localDesign(text:string, prior?:ConfirmedDraftSpec, units:UnitSy
     const concept=current??{title:bay?'Insulated organizer':'Cable-ready pack',material:'canvas' as const,color:'#406566',
        width:bay?420:340,depth:bay?185:160,height:route?430:330,
        tool:{method:'carry' as const,style,lining:true,closure:'zipper' as const,pocket:false,strapLength:selected==='tote'?570:860,strapWidth:32}};
+    if(concept.tool.method==='carry'){
+      if(extraPocket(request))concept.tool.pocket=true;
+      if(/\b(?:without|remove|no|omit) (?:the )?(?:front |patch )pocket/i.test(request))concept.tool.pocket=false;
+    }
     const dimensions=dimensionsInText(carriedSize(request),units);
     const locks={...base?.cloudDesign?.locks,...dimensions};
     if(base&&different.test(request)&&!locks.width)concept.width=Math.round(concept.width*1.16);

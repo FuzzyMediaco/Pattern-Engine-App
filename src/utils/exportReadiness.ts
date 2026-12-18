@@ -1,3 +1,4 @@
+import {instructionAtLevel} from '../local/skillGuide';
 import {verifyInventory} from '../stitch/assurance';
 import {stitchSchema} from '../stitch/plan';
 import {trouserBlockers} from '../stitch/trousers';
@@ -75,6 +76,12 @@ export function exportBlockers(pattern: UniversalPatternBundle): string[] {
       problems.add('Restore the trouser fit and band settings before exporting.');
     if (spec?.stitch) {
       const job=stitchSchema.parse(spec.stitch);
+      for(const step of pattern.techPack.assemblySteps){
+        if(!step.sourceInstruction||step.instruction!==instructionAtLevel(step.sourceInstruction,step.title,pattern.proficiencyLevel)){
+          problems.add('Rebuild the sewing directions before printing. The displayed instructions have changed.');
+          break;
+        }
+      }
       if(job.trousers && spec.constructionId!=='stitch-trousers')problems.add('The measured trouser foundation is missing.');
       if((job.bays||job.route)&&!['backpack','tote','pouch'].includes(spec.constructionId??''))problems.add('The insert needs a matching bag.');
       if((job.window||job.collar||job.lining)&&!spec.componentDesign?.bomber)problems.add('The jacket details have no matching garment.');

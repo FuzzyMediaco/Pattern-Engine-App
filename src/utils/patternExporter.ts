@@ -374,7 +374,9 @@ export function pieceDrawing(piece: PatternPiece, options: PrintOptions): string
       if (exactGrades && grade.marksPathD) result.push(path(grade.marksPathD, grade.strokeColor, 0.45));
       if (exactGrades && grade.pathD !== piece.pathD) result.push(constructionMarks(grade.constructionMarks, piece, grade.strokeColor, false));
     }
-  } else {
+  } else if (!options.showSeamAllowance || piece.seamAllowancePathD!==piece.pathD) {
+    // A zero-allowance layer is cut right on the join. Painting an extra
+    // dashed line here also misidentifies alignment ticks as cutting ink.
     result.push(path(piece.pathD, ink, 0.45, options.showSeamAllowance ? '3 2' : 'none'));
   }
   if (piece.cutOnFold && piece.foldEdgeStart && piece.foldEdgeEnd) {
@@ -413,7 +415,8 @@ export function pieceDrawing(piece: PatternPiece, options: PrintOptions): string
   const centered = centeredWindow(piece);
   const box = centered ?? paperLabel(piece);
   const tx = box?.x ?? piece.widthMm / 2, ty = box?.y ?? piece.heightMm / 2;
-  const detail = piece.geometry ? `${pair ? '' : piece.pieceKey + ' · '}${piece.widthMm.toFixed(1)} × ${piece.heightMm.toFixed(1)} mm stitch` : '';
+  const detail = options.showSeamAllowance && piece.pathD===piece.seamAllowancePathD
+    ? 'Cut on join · no extra allowance' : piece.geometry ? `${pair ? '' : piece.pieceKey + ' · '}${piece.widthMm.toFixed(1)} × ${piece.heightMm.toFixed(1)} mm stitch` : '';
   const size = Math.max(1.5, Math.min(centered?.font ?? 4, (box?.width ?? piece.widthMm) * 1.5 / Math.max(piece.name.length, label.length, detail.length)));
   result.push(`<g text-anchor="middle" fill="${ink}" font-family="sans-serif" font-size="${size}">
     <text x="${tx}" y="${ty}" font-weight="bold">${xml(piece.name)}</text>

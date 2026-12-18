@@ -25,6 +25,26 @@ def send(s):
  if p.locator('.at-error').count():raise Exception(p.locator('.at-error').inner_text())
  expect(p.locator('.mech-launch')).to_be_visible(timeout=7000)
  p.wait_for_timeout(450)
+def check_paper(key,path,z,manifest):
+ import importlib,json,tempfile
+ click('My projects')
+ with p.expect_download() as d:
+  p.locator('.at-file').first.get_by_role('button',name=re.compile('Download project')).click()
+ p.keyboard.press('Escape')
+ report=importlib.import_module('measure-pattern-pdf')
+ with tempfile.TemporaryDirectory(dir=out) as root:
+  project=Path(root)/'project.json'
+  d.value.save_as(project)
+  files=[]
+  for prefix in ['03-pattern','04-vector']:
+   file=next(f['path'] for f in manifest['files'] if f['path'].startswith(prefix))
+   dest=Path(root)/('sample'+Path(file).suffix)
+   dest.write_bytes(z.read(file))
+   files.append(dest)
+  proof=report.measure_project(project,files[1],files[0])
+  (out/(key+'.measure.json')).write_text(json.dumps(proof,indent=2,allow_nan=False)+'\n')
+  if not proof['passed']:print('MEASURE',key,proof['issues'][:3],flush=True)
+  return proof['passed']
 def kit(key):
  import zipfile,hashlib,json
  click('Print')
@@ -39,6 +59,7 @@ def kit(key):
   manifest=json.loads(z.read('manifest.json'))
   assert manifest['paper']=='letter' and len(manifest['files'])==4
   assert all(hashlib.sha256(z.read(f['path'])).hexdigest()==f['sha256'] for f in manifest['files'])
+  if '--measure' in sys.argv and not check_paper(key,path,z,manifest):failures.append(key+' scale')
   return manifest['issue']
 def download(key):
  click('Print')
@@ -52,7 +73,7 @@ failures=[]
 with sync_playwright() as api:
  b=api.chromium.launch(args=['--enable-unsafe-swiftshader'])
  for n,(name,brief,edit) in enumerate(briefs):
-  if len(sys.argv)>3 and name not in sys.argv[3:]:continue
+  if any(not a.startswith('--') for a in sys.argv[3:]) and name not in sys.argv[3:]:continue
   mobile=n in [2,3]
   p=b.new_page(viewport={'width':390,'height':844} if mobile else {'width':1336,'height':870},color_scheme='dark' if n%2==0 else 'light',service_workers='block',accept_downloads=True)
   p.set_default_timeout(8000)

@@ -76,7 +76,7 @@ const advice: Record<PocketState, string> = {
 export const liningQuestion =
   'Did you cut only the left lining panel, mark the box, stitch it, or cut the slit too? A slit cannot shrink. I’ve kept your pattern as it is.';
 const replacement = (text: string) =>
-  /\b(?:re-?cut|replacement|fresh lining|new (?:left )?lining)\b/i.test(text) &&
+  /\b(?:(?:replacement|fresh|new) (?:left |front |silk )*lining|re-?cut (?:the |a |this |my )?(?:left |silk |front )*lining)\b/i.test(text) &&
   !/\b(?:no|never|avoid|without|don['’]?t|do not|can['’]?t)\b.{0,32}\b(?:re-?cut|replacement|new|fresh)/i.test(
     text,
   );
@@ -102,7 +102,6 @@ export function pocketAdvice(
 ): PocketResponse | undefined {
   if (!p.draftSpec?.stitch?.window) return;
   const s = text.toLowerCase().replaceAll('’', "'").trim();
-  if (replacement(s) || /\b(?:outside|outer|exterior|patch|hand) pockets?\b/.test(s)) return;
   const topic = /\b(?:pockets?|window|opening|slit|lining|box|silk)\b/.test(s);
   const edit =
     /\b(?:shorter|shorten|shrink|smaller|narrow(?:er)?|reduce|move|resize|closer|remove|omit|wider|widen|larger|lengthen|longer)\b|\b(?:width|opening) (?:to |of )?\d/.test(
@@ -144,6 +143,7 @@ export function pocketAdvice(
     );
   const entry = liningStatus(p, w);
   const stored = windowState(p, w) ?? (entry?.stage === 'marked' ? 'marked' : undefined);
+  if (!report && !panelCut && (replacement(s) || /\b(?:outside|outer|exterior|patch|hand) pockets?\b/.test(s))) return;
   if (!report && !panelCut && !(edit && topic && stored)) return;
   if (stored === 'slit' && report && report !== 'slit' && entry?.opening === 'slit')
     return {

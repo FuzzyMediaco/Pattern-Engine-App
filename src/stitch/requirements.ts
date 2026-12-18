@@ -38,3 +38,10 @@ export function mechanismGap(spec:Spec,text:string){
  if(/\b(?:removable|detachable) (?:\w+ )?pouch\b/i.test(text)&&spec.constructionId!=='pouch')missing.push('a separate detachable pouch');
  if(missing.length)return {available:'a lined '+spec.constructionId+' with optional removable inserts',missing};
 }
+
+// A battery sleeve or a wipe opening cannot fulfill a second exterior pocket.
+export function extraPocketText(text:string){
+ return text.replace(/\b(?:insulated(?: (?:bottle|drink|cup))?|bottle|cup|battery|charger|cable|power[- ]bank|wipes?|tissue) (?:storage )?pockets?\b/gi,'')
+   .replace(/\b(?:no|without|omit|remove)(?: the| any)? (?:front |patch )?pockets?\b/gi,'');
+}
+export const extraPocket=(text:string)=>/\bpockets?\b/i.test(extraPocketText(text));
