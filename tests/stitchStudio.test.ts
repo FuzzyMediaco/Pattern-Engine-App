@@ -140,9 +140,11 @@ test('STITCH • explicit serviceable alternative retains requested host',()=>{
 });
 
 import {mayWriteProject} from '../src/stitch/assurance';
-test('STITCH • staged editor rollout pauses new v2 issues and leaves the reader independent',()=>{
- assert.equal(mayWriteProject(undefined,'member'),false);
+test('STITCH • every signed-in maker can create, with a separate emergency read mode',()=>{
+ assert.equal(mayWriteProject(undefined,'member'),true);
  assert.equal(mayWriteProject(undefined,'owner'),true);
+ assert.equal(mayWriteProject(undefined,undefined),false);
+ assert.equal(mayWriteProject('owner','member'),false);
  assert.equal(mayWriteProject('read','owner'),false);
  assert.equal(mayWriteProject('all','member'),true);
  assert.equal(mayWriteProject('all',undefined),false);

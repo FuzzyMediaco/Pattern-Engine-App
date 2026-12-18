@@ -47,5 +47,5 @@ export function unsupportedTechnique(spec:ConfirmedDraftSpec,description:string)
 // This is a UI rollout switch. Identity, provider quotas and authentication
 // remain enforced by the Worker. It never controls access to the API.
 export function mayWriteProject(mode:unknown,role:string|undefined){
- return !!role && (mode==='all'|| (mode===undefined||mode==='owner')&&role==='owner');
+ return !!role && (mode===undefined || mode==='all' || (mode==='owner' && role==='owner'));
 }
