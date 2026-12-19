@@ -2,7 +2,9 @@ import * as T from 'three';
 import type { PatternPiece, UniversalPatternBundle as Pattern } from '../types/pattern';
 import type {FabricPose} from '../utils/sewnForms';
 import {isRelaxedPose, type GarmentPoseInput} from '../utils/garmentPose';
-import {placementCandidate, placeRing, placeCushion, type CushionPlacement, type RingPlacement} from './placement';
+import {placementCandidate, solvePlacement, type CushionPlacement, type RingPlacement} from './placement';
+import {openCandidate,type OpenPlacement} from './placementOpen';
+import {polyhedralAssembly} from './polyhedral';
 
 export type CopyMesh = {
   geometry:T.BufferGeometry;
@@ -16,15 +18,24 @@ export type SewnSurface = CopyMesh & {
   schematic?:true;
   technical?:true;
 };
-type Solved = {ring?:RingPlacement; cushion?:CushionPlacement; error?:string};
+type Solved = {ring?:RingPlacement; cushion?:CushionPlacement; open?:OpenPlacement; error?:string};
 const cache=new WeakMap<Pattern,Solved>();
 const pending=new WeakMap<Pattern,Promise<void>>();
+// A measured rigid closure is already a pose. Use the more general open
+// fabric estimate only for networks without this exact realization.
+function rigid(pattern:Pattern){
+  if(!openCandidate(pattern)||!pattern.pieces.length)return false;
+  const view=polyhedralAssembly(pattern,pattern.pieces[0],1);
+  for(const copy of view?.copies??[]){copy.geometry.dispose();copy.seamLineGeometry.dispose();}
+  if(view)cache.set(pattern,{});
+  return !!view;
+}
 export function placement(pattern:Pattern):Solved {
   if(!placementCandidate(pattern))return {};
   const existing=cache.get(pattern);
   if(existing)return existing;
   let value:Solved;
-  try{value={ring:placeRing(pattern),cushion:placeCushion(pattern)};}
+  try{value=rigid(pattern)?{}:solvePlacement(pattern);}
   catch(e){value={error:e instanceof Error?e.message:'Drape calculation failed.'};}
   cache.set(pattern,value);
   return value;
@@ -34,6 +45,7 @@ export async function prepareAssembly(pattern:Pattern,signal?:AbortSignal):Promi
   signal?.throwIfAborted();
   if(cache.has(pattern)||!placementCandidate(pattern))return;
   if(typeof Worker==='undefined'){placement(pattern);return;}
+  if(rigid(pattern))return;
   if(!pending.has(pattern)) {
     const task=new Promise<void>(resolve=>{
       let worker:Worker|undefined;
@@ -47,14 +59,14 @@ export async function prepareAssembly(pattern:Pattern,signal?:AbortSignal):Promi
       const timer=setTimeout(()=>finish({error:'Fabric calculation exceeded the time limit.'}),8500);
       try{
         worker=new Worker(new URL('./placement.worker.ts',import.meta.url),{type:'module'});
-        worker.onmessage=({data})=>finish({ring:data.result,cushion:data.cushion,error:data.error});
+        worker.onmessage=({data})=>finish(data);
         worker.onerror=()=>finish();
         // Only the local mesh inputs go to the worker. Exclude the saved
         // transcript, previews, lesson, papers and any external references.
         const spec=pattern.draftSpec!;
-        const {constructionId,componentDesign,options,measurements,fabricType}=spec;
+        const {constructionId,componentDesign,options,measurements,fabricType,closures}=spec;
         worker.postMessage({baseSize:pattern.baseSize,validation:{passed:pattern.validation.passed},
-          draftSpec:{constructionId,componentDesign,options,measurements,fabricType},
+          draftSpec:{constructionId,componentDesign,options,measurements,fabricType,closures},
           pieces:pattern.pieces.map(({gradedContours,catalogDrawing,seamAllowanceVerticesMm,...piece})=>piece),
           constructionGraph:pattern.constructionGraph});
       }catch{finish();}
@@ -296,16 +308,25 @@ export function ringMotion(pattern:Pattern,unit:number,meshes:T.Mesh[],pose:Garm
 }
 
 
-export function sewnCushion(pattern:Pattern,piece:PatternPiece,unit:number,pose:GarmentPoseInput):SewnSurface|undefined{
-  const {cushion}=placement(pattern);
-  if(!cushion)return;
+export function sewnCushion(pattern:Pattern,piece:PatternPiece,unit:number,pose:GarmentPoseInput){
+  if(placement(pattern).cushion)return sewnFabric(pattern,piece,unit,pose);
+}
+
+export function sewnFabric(pattern:Pattern,piece:PatternPiece,unit:number,pose:GarmentPoseInput):SewnSurface|undefined{
+  const {cushion,open}=placement(pattern);
+  const solved=cushion??open;
+  if(!solved)return;
   const instances:FabricPose[]=[];
-  const positions=isRelaxedPose(pose)?cushion.filled:cushion.rest;
-  const copies=cushion.panels.filter(s=>s.piece===piece.pieceKey).sort((a,b)=>a.copy-b.copy).map(s=>{
+  const positions=isRelaxedPose(pose)?(open?.draped??cushion!.filled):solved.rest;
+  const copies=solved.panels.filter(s=>s.piece===piece.pieceKey).sort((a,b)=>a.copy-b.copy).map(s=>{
     const points=s.particles.map(i=>new T.Vector3().fromArray(positions,i*3).multiplyScalar(unit));
     const geometry=textileGeometry(piece,s.copy,points,s.paper,s.triangles.slice(),s.seams);
     const seamLineGeometry=new T.BufferGeometry().setFromPoints(s.outline.map(i=>points[i]));
-    if('area' in s)geometry.userData.seamSamplingToleranceMm=.12;
+    if('area' in s)geometry.userData.seamSamplingToleranceMm=open?.tolerance??.12;
+    if(open&&'free' in s){
+      geometry.userData.boundary=s.outline;
+      geometry.userData.freeEdges=s.free;
+    }
     const explode='area' in s
       ?points.reduce((sum,p)=>sum.add(p),new T.Vector3()).normalize().multiplyScalar(.35)
       :new T.Vector3(s.side*.18,s.side?0:-.22,s.side*.32);

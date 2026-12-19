@@ -3,6 +3,7 @@ import {traceRef,measureRef} from '../local/graphBuilder';
 import {relaxCloth, fabricSwatch, type ClothPanel} from '../local/developable/clothRelax';
 import {triangulateSeam} from '../local/developable/clothMesh';
 import {closedCandidate,placeClosed} from './placementClosed';
+import {openCandidate,placeOpen} from './placementOpen';
 import {bodyContact, bodyLandmarks, bodySection, fitStudy} from './mannequin';
 
 type Rim = Extract<ConstructionRef, {kind:'rim'}>;
@@ -181,7 +182,7 @@ export function cushionCandidate(pattern:Pattern) {
 }
 export function placementCandidate(pattern:Pattern) {
   const spec=pattern.draftSpec,design=spec?.componentDesign;
-  return cushionCandidate(pattern)||spec?.constructionId==='measured-skirt' ||
+  return cushionCandidate(pattern)||openCandidate(pattern)||spec?.constructionId==='measured-skirt' ||
     Boolean(spec?.options?.atelierKind==='program' && design && !design.fill && design.joins.length &&
       design.panels.every(p=>p.form.kind==='outline'||p.form.kind==='panel'));
 }
@@ -255,6 +256,8 @@ function section(length:number, fractions:number[], ratio:number, amplitude:numb
 
 const grainOf=(p:PatternPiece)=>({x:p.grainlineEnd.x-p.grainlineStart.x,y:p.grainlineEnd.y-p.grainlineStart.y});
 export function placeRing(pattern:Pattern) {
+  const spec=pattern.draftSpec;
+  if(spec?.constructionId!=='measured-skirt'&&spec?.options?.atelierKind!=='program')return;
   if(!placementCandidate(pattern)||cushionCandidate(pattern))return;
   const loop=traverse(pattern);
   if(!loop)return;
@@ -556,3 +559,13 @@ export function placeCushion(pattern:Pattern){
   return placeClosed(pattern,swatchOf(pattern));
 }
 export type CushionPlacement=NonNullable<ReturnType<typeof placeCushion>>;
+
+// Worker and synchronous fallback must select the same sewn surface.
+// Keep the calibrated ring and enclosed-fill models ahead of the open solve.
+export function solvePlacement(pattern:Pattern){
+  const ring=placeRing(pattern);
+  if(ring)return {ring};
+  const cushion=placeCushion(pattern);
+  if(cushion)return {cushion};
+  return {open:placeOpen(pattern,swatchOf(pattern))};
+}

@@ -1,0 +1,147 @@
+import {test} from 'node:test';
+import {strict as assert} from 'node:assert';
+import type {ProgramTool} from '../src/engineering/programSchema';
+import {programSpec} from '../src/engineering/workspace';
+import {placement} from '../src/engineering/sewnSurface';
+import {surfaceContact} from '../src/engineering/surfaceContact';
+import {draftLocalPattern} from '../src/local/construction';
+import {traceRef} from '../src/local/graphBuilder';
+import {assemblyStatus,buildAssemblyPiece,renderAssemblyReview} from '../src/utils/assemblyPreview';
+import type {UniversalPatternBundle as Pattern} from '../src/types/pattern';
+
+function draft(program:Omit<ProgramTool,'method'>){
+  const pattern=draftLocalPattern(programSpec({title:'Cloth study',width:200,height:165,depth:80,
+    material:'cotton',color:'#245e78',tool:{method:'program',...program}},'mm','prompt',6));
+  assert.ok(pattern.validation.passed,pattern.validation.blockers?.join(', '));
+  return pattern;
+}
+function network(drop:number){
+  const cut=(id:string,dy:number):ProgramTool['panels'][number]=>({
+    id,form:'path',copies:2,start:[73,0],path:[
+      {op:'cubic',id:'a',control1:[146*.83,0],control2:[146,163*.47],to:[146,163]},
+      {op:'quadratic',id:'b',control:[73,163+2*dy],to:[0,163]},
+      {op:'cubic',id:'c',control1:[0,163*.47],control2:[146*.17,0],to:[73,0]},
+    ],
+  });
+  return draft({panels:[cut('c',drop),{...cut('d',-drop),material:'Contrast'}],joins:[
+    {a:'c.1.a',b:'d.1.c'},{a:'d.1.a',b:'c.2.c'},{a:'c.2.a',b:'d.2.c'},{a:'d.2.a',b:'c.1.c'}],
+    finishes:[{edge:'c.*.b',how:'hem',allowance:8},{edge:'d.*.b',how:'hem',allowance:8}]});
+}
+
+function audit(p:Pattern,rims:number){
+  const before=JSON.stringify(p),status=assemblyStatus(p),solved=placement(p).open;
+  assert.equal(status.kind,'sewn',status.reason);
+  assert.ok(solved);
+  const {metrics,panels,rest,draped}=solved;
+  assert.equal(status.cloth?.rims,rims);
+  assert.equal(status.pressure,undefined);
+  assert.equal(metrics.pressure,false);
+  assert.equal(metrics.intersections,0);
+  assert.ok(metrics.rmsStrain<.06&&metrics.maxStrain<.5);
+  assert.equal(panels.length,p.pieces.reduce((s,q)=>s+q.cutQty,0));
+  const physical=panels.flatMap(s=>s.triangles.map(i=>3*s.particles[i]));
+  assert.notDeepEqual(rest,draped);
+  for(const pose of [rest,draped]){
+    assert.ok(pose.every(Number.isFinite));
+    assert.equal(surfaceContact(pose,physical).intersections(),0);
+  }
+  // A joined rim has two references to the same degrees of freedom.
+  // A hem has exactly one, even at the junction of multiple copies.
+  const incidences=new Map<string,number>(),boundary=new Set<string>();
+  for(const panel of panels){
+    const cut=p.pieces.find(q=>q.pieceKey===panel.piece)!;
+    for(const [i,j] of panel.outline.slice(0,-1).entries()){
+      const a=panel.particles[j],b=panel.particles[panel.outline[i+1]];
+      const id=Math.min(a,b)+':'+Math.max(a,b);
+      if(panel.free.includes(i))boundary.add(id);
+      incidences.set(id,1+(incidences.get(id)??0));
+    }
+    const marks=cut.constructionMarks?.filter(m=>m.kind==='notch'&&m.copy===panel.copy)??[];
+    const ends=p.constructionGraph!.sizes[0].joins.flatMap(j=>[j.a,j.b])
+      .filter(ref=>ref.piece===panel.piece&&ref.copy===panel.copy)
+      .flatMap(ref=>{const path=traceRef(ref,cut);return [path[0],path.at(-1)!];});
+    for(const point of [...ends,...marks.map(m=>m.points[0])]){
+      assert.ok(panel.outline.some(i=>Math.hypot(panel.paper[i].x-point.x,panel.paper[i].y-point.y)<.001));
+    }
+  }
+  for(const [id,n] of incidences)assert.equal(n,boundary.has(id)?1:2);
+  for(const piece of p.pieces){
+    const view=buildAssemblyPiece(p,piece,1);
+    assert.ok(!view.schematic&&!view.technical);
+    assert.equal(view.copies?.length,piece.cutQty);
+    for(const [copy,{geometry,seamLineGeometry}] of view.copies!.entries()){
+      const panel=panels.find(q=>q.piece===piece.pieceKey&&q.copy===copy)!;
+      assert.deepEqual(geometry.userData.freeEdges,panel.free);
+      const paper=geometry.getAttribute('stitchMm'),position=geometry.getAttribute('position');
+      for(const [i,id] of panel.particles.entries()){
+        assert.equal(position.getZ(i),draped[3*id+2]);
+        assert.ok(Math.abs(paper.getY(i)-panel.paper[i].y)<.001);
+      }
+      geometry.dispose();seamLineGeometry.dispose();
+    }
+  }
+  assert.equal(JSON.stringify(p),before);
+  return solved;
+}
+
+test('alternating curved hems and copied cuts form one open, unpressurized cloth disk',()=>{
+  const p=network(11),pose=audit(p,1);
+  assert.deepEqual(placement(JSON.parse(JSON.stringify(p))).open?.draped,pose.draped);
+});
+
+test('same-direction mirrored cloth at a corner keeps the unstitched side open',()=>{
+  audit(draft({panels:[{id:'a',form:'rect',copies:2,mirror:true,size:[170,155]}],
+    joins:['left','bottom','right'].map(e=>({a:'a.1.'+e,b:'a.2.'+e,orientation:'same'})),
+    finishes:[{edge:'a.*.top',how:'hem',allowance:10}]}),1);
+});
+
+test('a horizontal annular join and an underconstrained five-way apex can settle without a rigid template',()=>{
+  audit(draft({panels:[{id:'a',form:'rect',copies:4,size:[107,132]}],
+    joins:[{a:'a.*.bottom',b:'a.next.top'}],
+    finishes:[{edge:'a.*.left',how:'hem',allowance:8},{edge:'a.*.right',how:'open'}]}),2);
+  audit(draft({panels:[{id:'p',copies:5,form:'path',points:[[60,0],[120,150],[0,150]]}],
+    joins:[{a:'p.*.e1',b:'p.next.e3'}],finishes:[{edge:'p.*.e2',how:'open'}]}),1);
+});
+
+test('several independent apertures stay unjoined on one continuous mesh',()=>{
+  const edges=Array.from({length:8},(_,i)=>'e'+(i+1));
+  const open=['e2','e4','e7'];
+  audit(draft({panels:[{id:'a',form:'path',copies:2,mirror:true,
+    points:[[0,0],[30,0],[60,0],[90,0],[120,0],[150,0],[150,130],[0,130]]}],
+    joins:edges.filter(id=>!open.includes(id)).map(id=>({a:'a.1.'+id,b:'a.2.'+id,orientation:'same'})),
+    finishes:[{edge:'a.*.e2',how:'open'},{edge:'a.*.e4',how:'open'},{edge:'a.*.e7',how:'hem',allowance:10}]}),3);
+});
+
+test('sewn appearance is withheld on planar, incomplete, twisted or excessively strained surfaces',()=>{
+  const flat=draft({panels:[{id:'a',form:'rect',size:[115,94]},{id:'b',form:'rect',size:[115,180]}],
+    joins:[{a:'a.bottom',b:'b.top'}],finishes:[
+      ...['top','right','left'].map(e=>({edge:'a.'+e,how:'finish' as const})),
+      ...['bottom','right','left'].map(e=>({edge:'b.'+e,how:'finish' as const}))]});
+  assert.equal(placement(flat).open,undefined);
+  assert.equal(assemblyStatus(flat).kind,'technical');
+  const source=network(11);
+  for(const change of [
+    (p:Pattern)=>{p.constructionGraph!.sizes[0].finishes.pop();},
+    (p:Pattern)=>{p.constructionGraph!.sizes[0].joins.pop();},
+    (p:Pattern)=>{p.constructionGraph!.sizes[0].joins[0].orientation='same';
+      p.draftSpec!.componentDesign!.joins[0].orientation='same';},
+    (p:Pattern)=>{
+      // Two disconnected pairs with every edge still registered once.
+      const graph=p.constructionGraph!.sizes[0].joins,design=p.draftSpec!.componentDesign!.joins;
+      for(const i of [1,3])graph[i].b.copy=design[i].b.copy=1-graph[i].b.copy;
+    },
+    (p:Pattern)=>{p.pieces[0].verticesMm[1].x+=3;},
+    (p:Pattern)=>{p.pieces[0].grainlineEnd.y=NaN;},
+    (p:Pattern)=>{p.constructionGraph!.sizes[0].joins[0].mechanics='ease';},
+    (p:Pattern)=>{p.draftSpec!.componentDesign!.joins[0].overlay=true;},
+  ]){
+    const p=structuredClone(source);
+    change(p);
+    assert.equal(placement(p).open,undefined);
+    assert.notEqual(assemblyStatus(p).kind,'sewn');
+  }
+  const stressed=network(33);
+  assert.equal(assemblyStatus(stressed).kind,'unavailable');
+  assert.equal(assemblyStatus(stressed).failure,'solver');
+  assert.equal(renderAssemblyReview(stressed),undefined);
+});

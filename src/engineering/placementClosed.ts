@@ -8,7 +8,7 @@ import {surfaceContact} from './surfaceContact';
 type Sample={point:Point;id:number};
 type Segment={start:number;end:number;samples:Sample[];seam:string};
 type RecordPanel={piece:PatternPiece;copy:number;segments:Segment[]};
-type SewnPanel=ClothPanel&{piece:string;copy:number;outline:number[];seams:string[];side:number;area:number};
+export type SewnPanel=ClothPanel&{free:number[];piece:string;copy:number;outline:number[];seams:string[];side:number;area:number};
 const tag=(piece:string,copy:number)=>piece+':'+copy;
 const dist=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y);
 const invalid=(detail:string):never=>{throw Error(detail);};
@@ -28,7 +28,16 @@ function rail(points:Point[]){
   for(let i=1;i<points.length;i++)d.push(d[i-1]+dist(points[i-1],points[i]));
   const length=d.at(-1)!;
   if(!(length>.01))invalid('A seam has no usable path.');
-  return {length,stations:d.map(v=>v/length),at(t:number){
+  return {length,stations:d.map(v=>v/length),project(point:Point){
+    let min=.03,station:number|undefined;
+    for(let i=1;i<points.length;i++){
+      const p=points[i-1],q=points[i],x=q.x-p.x,y=q.y-p.y;
+      const f=Math.max(0,Math.min(1,((point.x-p.x)*x+(point.y-p.y)*y)/(x*x+y*y||1)));
+      const error=dist(point,{x:p.x+f*x,y:p.y+f*y});
+      if(error<min){min=error;station=(d[i-1]+f*(d[i]-d[i-1]))/length;}
+    }
+    return station;
+  },at(t:number){
     const i=Math.max(1,d.findIndex(v=>v>=t*length-1e-7));
     const u=(t*length-d[i-1])/(d[i]-d[i-1]);
     return {x:points[i-1].x+u*(points[i].x-points[i-1].x),y:points[i-1].y+u*(points[i].y-points[i-1].y)};
@@ -38,10 +47,11 @@ function rail(points:Point[]){
 // Resolve registrations independently of the physical order of the pieces.
 // Both sides contribute stations. A shared particle joins both sides without
 // throwing away their independent paper coordinates or grain directions.
-function register(pattern:Pattern){
+export function registerCuts(pattern:Pattern,mode:'closed'|'open'|'fine'='closed'){
+  const open=mode!=='closed',tolerance=mode==='fine'?.06:.12;
   const g=pattern.constructionGraph?.sizes.find(s=>s.size===pattern.baseSize);
-  if(!g||g.blockers.length||g.separateItems?.length||g.finishes.length||!g.joins.length||
-    !g.openings.length||!g.openings.every(o=>/turning/i.test(o.label)))return;
+  if(!g||g.blockers.length||g.separateItems?.length||!g.joins.length)return;
+  if(!open&&(g.finishes.length||!g.openings.length||!g.openings.every(o=>/turning/i.test(o.label))))return;
   const surfaces=new Map<string,RecordPanel>();
   let total=0;
   for(const piece of pattern.pieces){
@@ -50,7 +60,7 @@ function register(pattern:Pattern){
     for(let copy=0;copy<piece.cutQty;copy++)surfaces.set(tag(piece.pieceKey,copy),{piece,copy,segments:[]});
     total+=piece.widthMm*piece.heightMm*piece.cutQty;
   }
-  const target=Math.max(8,Math.min(55,Math.sqrt(total/Math.max(3,surfaces.size))/7));
+  const target=Math.max(8,Math.min(55,Math.sqrt(total/Math.max(3,surfaces.size))/(mode==='fine'?9:7)));
   const parents:number[]=[];
   const newId=()=>parents.push(parents.length)-1;
   function root(i:number):number{
@@ -64,23 +74,21 @@ function register(pattern:Pattern){
     const path=rail(traceRef(r,panel.piece));
     return {panel,path,start:r.start,end:r.end};
   }
-  for(const join of g.joins){
-    const a=side(join.a),b=side(join.b);
-    if(!a||!b||join.overlay||join.easeRatio!==1||Math.abs(a.path.length-b.path.length)>(join.toleranceMm??1.5))return;
-    const flip=join.orientation==='opposite';
-    const stops=[...a.path.stations,...b.path.stations.map(t=>flip?1-t:t)].sort((x,y)=>x-y);
+  // Both sewn edges and free hems use the same bound on chord error.
+  // A free interval owns its particles. Coincident coordinates alone
+  // never establish a seam, even at the ends of a slit.
+  function sample(a:ReturnType<typeof rail>,b?:ReturnType<typeof rail>,flip=false,marks:number[]=[]){
+    const stops=[...a.stations,...(b?.stations??[]).map(t=>flip?1-t:t)].sort((x,y)=>x-y);
     const samples:Sample[]=[],partner:Sample[]=[];
     const add=(t:number)=>{
       const id=newId();
-      samples.push({id,point:a.path.at(t)});partner.push({id,point:b.path.at(flip?1-t:t)});
+      samples.push({id,point:a.at(t)});
+      if(b)partner.push({id,point:b.at(flip?1-t:t)});
     };
-    // Curve sampling for printing is far denser than the mechanical mesh.
-    // Bound interpolation error on BOTH walked seams. Keep every original
-    // junction and prevent sub-millimetre sliver triangles at arc tips.
     function refine(lo:number,hi:number){
-      let error=.12,cut=0;
-      for(const path of [a!.path,b!.path]){
-        const point=(t:number)=>path===b!.path&&flip?path.at(1-t):path.at(t);
+      let error=tolerance,cut=0;
+      for(const path of b?[a,b]:[a]){
+        const point=(t:number)=>path===b&&flip?path.at(1-t):path.at(t);
         const p=point(lo),q=point(hi);
         for(const t of stops){
           if(t<=lo+1e-8||t>=hi-1e-8)continue;
@@ -90,10 +98,31 @@ function register(pattern:Pattern){
         }
       }
       if(cut){refine(lo,cut);refine(cut,hi);return;}
-      const n=Math.ceil((hi-lo)*a!.path.length/target);
+      const n=Math.ceil((hi-lo)*a.length/target);
       for(let i=1;i<=n;i++)add(lo+(hi-lo)*i/n);
     }
-    add(0);refine(0,1);
+    add(0);
+    for(const [i,end] of [...marks,1].entries())refine(marks[i-1]??0,end);
+    return {samples,partner};
+  }
+  if(open)for(const finish of g.finishes){
+    const entry=side(finish.ref);
+    if(!entry||finish.kind==='fold')return;
+    const {samples}=sample(entry.path);
+    entry.panel.segments.push({start:entry.start,end:entry.end,samples,seam:''});
+  }
+  for(const join of g.joins){
+    const a=side(join.a),b=side(join.b);
+    if(!a||!b||join.overlay||join.easeRatio!==1||Math.abs(a.path.length-b.path.length)>(join.toleranceMm??1.5))return;
+    const flip=join.orientation==='opposite';
+    const marks=(s:typeof a,reverse:boolean)=>!open?[]:(s.panel.piece.constructionMarks??[])
+      .filter(m=>m.kind==='notch'&&m.label===join.id&&(m.copy===undefined||m.copy===s.panel.copy)&&m.points.length)
+      .map(m=>s.path.project(m.points[0]))
+      .filter((x):x is number=>x!==undefined&&x>1e-7&&x<1-1e-7)
+      .map(x=>reverse?1-x:x).sort((a,b)=>a-b);
+    const x=marks(a,false),y=marks(b,flip);
+    if(x.length!==y.length||x.some((v,i)=>Math.abs(v-y[i])*a.path.length>.15))return;
+    const {samples,partner}=sample(a.path,b.path,flip,x);
     a.panel.segments.push({start:a.start,end:a.end,samples,seam:join.id});
     b.panel.segments.push({start:b.start,end:b.end,samples:flip?partner.reverse():partner,seam:join.id});
   }
@@ -116,7 +145,12 @@ function register(pattern:Pattern){
     return labels.get(id)!;
   }
   for(const {piece,copy,segments} of surfaces.values()){
-    const samples=segments.flatMap(s=>s.samples.slice(0,-1));
+    const free:number[]=[];
+    const samples:Sample[]=[];
+    for(const segment of segments)for(const point of segment.samples.slice(0,-1)){
+      if(!segment.seam)free.push(samples.length);
+      samples.push(point);
+    }
     const rim=samples.length;
     if(rim<3||rim>260)return;
     const mesh=triangulateCut(samples.map(s=>s.point));
@@ -154,10 +188,10 @@ function register(pattern:Pattern){
     }
     panels.push({particles,paper,triangles,piece:piece.pieceKey,copy,area:Math.abs(area/2),
       grain:{x:piece.grainlineEnd.x-piece.grainlineStart.x,y:piece.grainlineEnd.y-piece.grainlineStart.y},
-      seams:[...new Set(segments.map(s=>s.seam))],outline:[...samples.keys(),0],side:0});
+      free,seams:[...new Set(segments.map(s=>s.seam).filter(Boolean))],outline:[...samples.keys(),0],side:0});
   }
   if(labels.size>6500||labels.size<4)return;
-  return {panels,count:labels.size};
+  return {panels,count:labels.size,tolerance};
 }
 
 function flip(p:SewnPanel){
@@ -280,7 +314,7 @@ function orient(x:Float32Array,cut:SewnPanel){
 
 export function placeClosed(pattern:Pattern,swatch:Swatch){
   if(!closedCandidate(pattern)||!pattern.validation.passed)return;
-  const registered=register(pattern);
+  const registered=registerCuts(pattern);
   if(!registered)return;
   const {panels,count}=registered,initial=seed(panels,count);
   if(!initial)return;

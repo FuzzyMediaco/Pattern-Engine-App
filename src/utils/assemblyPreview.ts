@@ -4,7 +4,7 @@ import {polyhedralAssembly} from '../engineering/polyhedral';
 import {gatheredAssembly} from "../engineering/gatheredSurface";
 import * as THREE from 'three';
 import {closedCandidate} from '../engineering/placementClosed';
-import {placement, sewnRing, sewnCushion, type SewnSurface} from '../engineering/sewnSurface';
+import {placement, sewnRing, sewnFabric, type SewnSurface} from '../engineering/sewnSurface';
 import {checkConstruction, type ConstructionCheck} from '../local/constructionGraph';
 import {layeredAssembly} from '../engineering/layerPlacement';
 import {createOpenings} from '../engineering/openingHardware';
@@ -240,7 +240,7 @@ export function buildAssemblyPiece(pattern: UniversalPatternBundle, piece: Patte
   if(vest)return vest;
   const layered=layeredAssembly(pattern,piece,unit);
   if(layered)return layered;
-  const ring=sewnRing(pattern,piece,unit,pose)??sewnCushion(pattern,piece,unit,pose);
+  const ring=sewnRing(pattern,piece,unit,pose)??sewnFabric(pattern,piece,unit,pose);
   if(ring)return ring;
   const derived=gatheredAssembly(pattern,piece,unit)??polyhedralAssembly(pattern,piece,unit);
   if(derived)return derived;
@@ -265,6 +265,7 @@ export interface AssemblyStatus {
   openings?:number;
   metrics?:import('../engineering/placement').RingPlacement['metrics'];
   pressure?:import('../engineering/placement').CushionPlacement['metrics'];
+  cloth?:import('../engineering/placementOpen').OpenPlacement['metrics'];
 }
 const statuses=new WeakMap<UniversalPatternBundle,AssemblyStatus>();
 
@@ -300,11 +301,11 @@ function inspectAssembly(pattern:UniversalPatternBundle):AssemblyStatus {
       defects: defects.slice(0,12),
     };
   } else if(copies>1)return fail('topology','This project has no registered seam partners.');
-  const {ring,cushion,error}=placement(pattern);
+  const {ring,cushion,open,error}=placement(pattern);
   if(error)return fail('solver',error);
   if(!cushion&&closedCandidate(pattern))
     return fail('solver','Could not verify a closed, consistently oriented fabric surface for these seams.');
-  const placed=ring?.surfaces??cushion?.panels;
+  const placed=ring?.surfaces??cushion?.panels??open?.panels;
   if(placed){
     const registered=new Set(placed.map(p=>p.piece+':'+p.copy));
     const missing=pattern.pieces.filter(p=>{
@@ -313,13 +314,14 @@ function inspectAssembly(pattern:UniversalPatternBundle):AssemblyStatus {
     }).map(p=>p.name);
     if(missing.length||registered.size!==copies||placed.length!==copies)
       return fail('placement','Each physical cut needs a unique sewn surface.',missing);
-    const metrics=ring?.metrics??cushion!.metrics;
+    const metrics=ring?.metrics??open?.metrics??cushion!.metrics;
     if(metrics.intersections>0)return fail('solver','The cloth still crosses itself after the seams are fitted.');
     if(Math.max(metrics.penetrationMm,metrics.surfacePenetrationMm)>1)return fail('solver','The cloth could not clear the body in the registered pose.');
     if(metrics.rmsStrain>.09||metrics.maxStrain>.8)return fail('solver','The sewn cuts require excessive stretching in this pose.');
-    if(!(ring?.draped??cushion!.filled).every(Number.isFinite))
+    if(!(ring?.draped??open?.draped??cushion!.filled).every(Number.isFinite))
       return fail('solver','The drape did not settle to a finite shape.');
   }
+  if(open)return {kind:'sewn',reason:'Estimated cloth pose supported at the free rim.',missing:[],copies,cloth:open.metrics};
   if(cushion)return {kind:'sewn',reason:'Filled after closing all seam intervals.',missing:[],copies,pressure:cushion.metrics};
   if(ring)return {kind:'sewn',reason:'Seams registered on the cut panels.',missing:[],copies,metrics:ring.metrics};
   const missing:string[]=[];
@@ -520,7 +522,7 @@ function drawAssembly(pattern:UniversalPatternBundle,canvas:HTMLCanvasElement,vi
   const design = pattern.draftSpec?.componentDesign;
   const jersey = pattern.draftSpec?.constructionId==='teagan' || pattern.draftSpec?.constructionId==='sven';
   const tailoring=pattern.draftSpec?.constructionId==='tailoring';
-  const smoothSurface = Boolean(tailoring || placement(pattern).ring || pattern.draftSpec?.stitch?.trousers || jersey || design?.fit || pattern.draftSpec?.constructionId === 'hi' || design?.fill || design?.bomber ||
+  const smoothSurface = Boolean(tailoring || placement(pattern).open || placement(pattern).ring || pattern.draftSpec?.stitch?.trousers || jersey || design?.fit || pattern.draftSpec?.constructionId === 'hi' || design?.fill || design?.bomber ||
     (pattern.draftSpec?.constructionId === 'jaeger' && isRelaxedPose(pose)) ||
     design?.panels.some(panel => panel.form.kind === 'developed-strip'));
   const pieceScale = scaleForPattern(pattern.pieces);
