@@ -94,3 +94,32 @@ test('turned lining is evidenced by seams, while a bound copy cannot satisfy a t
   spec.componentDesign!.joins.pop();
   assert.ok(missingConstruction(spec,desc));
 });
+
+import {sizeProposal} from '../src/engineering/proposalSizing';
+import {constructionLocks} from '../src/atelier/evidence';
+import {sampleGeometry} from '../src/local/developable/geometry';
+
+test('a width revision measures overshooting curved boundaries and preserves both opening and height',()=>{
+  const tool=twoPly();
+  tool.panels[0]={id:'shell',form:'path',start:[0,0],path:[
+    {op:'line',id:'e1',to:[320,0]},
+    {op:'cubic',id:'e2',control1:[374,30],control2:[247,126],to:[280,161]},
+    {op:'line',id:'e3',to:[0,161]},
+    {op:'line',id:'e4',to:[0,0]}
+  ]};
+  const concept={...dimensions,width:320,title:'Ridge',material:'linen' as const,color:'#983344',tool};
+  const revise='Make it wider at 320 mm and keep the height.';
+  const locks=constructionLocks(concept,revise,'in',{height:161});
+  assert.deepEqual(locks,{width:320,height:161});
+  assert.equal(constructionLocks(concept,'Wider by 30 mm','in',{}).width,undefined);
+  const notes:string[]=[];
+  const draft=sizeProposal(concept,locks,revise,8,notes,true);
+  assert.equal(draft.joins.find(j=>j.turningGapMm)?.turningGapMm,91);
+  assert.deepEqual(draft.panels[0].form,draft.panels[1].form);
+  const s=draft.panels[0].form;
+  assert.ok(s.kind==='outline');
+  const pts=sampleGeometry(s.geometry).points;
+  assert.ok(Math.abs(Math.max(...pts.map(p=>p.x))-320)<.04);
+  assert.equal(Math.max(...pts.map(p=>p.y)),161);
+  assert.match(notes.join(' '),/curve/);
+});

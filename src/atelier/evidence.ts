@@ -16,6 +16,16 @@ export function constructionLocks({tool}:Concept,request:string,units:UnitSystem
     const length=namedLength(skirtLengthText(skirtText(plain)),skirtLengthNames,units);
     if(length!==undefined)locks.height=length;
   }
+  // "Wider by" is relative. Only an absolute change on a linked sheet
+  // names an overall axis here. Other measurements belong to the part.
+  if(tool.method==='program'&&tool.panels.length===2&&tool.panels.some(p=>p.form==='path'&&p.profile)){
+    const set=/\b(wider|narrower|taller|shorter)\s+(?:at|to)\s+(?=\d)/i.exec(plain);
+    if(set&&!/\b(?:gap|opening|band|edge|seam|pocket|slot|by|about|roughly)\b/i.test(plain.slice(Math.max(0,set.index-28),set.index))){
+      const size=namedLength(plain.slice(set.index),'(?:wider|narrower|taller|shorter) (?:at|to)',units);
+      if(size!==undefined&&size>=20&&size<=1800)
+        locks[/^(wider|narrower)$/i.test(set[1])?'width':'height']=size;
+    }
+  }
   if(tool.method==='outline'){
     const depth=namedLength(plain,'(?:gusset|sidewall)(?: depth| width)?',units);
     if(depth!==undefined)locks.depth=depth;
