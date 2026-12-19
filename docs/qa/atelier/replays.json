@@ -1,0 +1,146 @@
+{
+  "limits": [
+    "One fresh new brief, no image. All five real calls are counted in the cumulative test meter.",
+    "One response failed the provider grammar. Four different saved proposals were redrafted locally. Only two of those compiled on the original attempt.",
+    "The replay exercises the compiler, export blockers and placement status. It is not a completed three-turn session or a blind qualification score."
+  ],
+  "attempts": [
+    {
+      "source": {
+        "brief": "Make me a padded asymmetrical standing pebble with two smooth unequal lobes. Both faces should follow that silhouette, with a 65 mm contrast strip between them. I want it 310 mm wide and 215 mm high. No decoration.",
+        "status": 502,
+        "mode": "blank",
+        "provider": "anthropic",
+        "results": [
+          {
+            "http": 400,
+            "microUSD": null,
+            "held": true,
+            "reason": "schema"
+          }
+        ]
+      },
+      "newCompilerReplay": null
+    },
+    {
+      "source": {
+        "brief": "Make me a padded asymmetrical standing pebble with two smooth unequal lobes. Both faces should follow that silhouette, with a 65 mm contrast strip between them. I want it 310 mm wide and 215 mm high. No decoration.",
+        "status": 200,
+        "mode": "blank",
+        "provider": "anthropic",
+        "results": [
+          {
+            "http": 200,
+            "microUSD": 21126,
+            "held": false,
+            "reason": null
+          }
+        ]
+      },
+      "newCompilerReplay": {
+        "copies": 6,
+        "stockMm": [
+          310,
+          215,
+          65
+        ],
+        "stripMm": 897.0,
+        "placement": "sewn",
+        "repairs": [
+          "join two strip ends",
+          "turning gap",
+          "curve dimensions and strip length"
+        ]
+      }
+    },
+    {
+      "source": {
+        "brief": "Make me a padded asymmetrical standing pebble with two smooth unequal lobes. Both faces should follow that silhouette, with a 65 mm contrast strip between them. I want it 310 mm wide and 215 mm high. No decoration.",
+        "status": 200,
+        "mode": "normal",
+        "provider": "anthropic",
+        "results": [
+          {
+            "http": 200,
+            "microUSD": 28948,
+            "held": false,
+            "reason": null
+          }
+        ]
+      },
+      "newCompilerReplay": {
+        "copies": 3,
+        "stockMm": [
+          310,
+          215,
+          65
+        ],
+        "stripMm": 856.3,
+        "placement": "sewn",
+        "limitation": "Indistinct second lobe and weak visual contrast."
+      }
+    },
+    {
+      "source": {
+        "brief": "Make me a padded asymmetrical standing pebble with two smooth unequal lobes. Both faces should follow that silhouette, with a 65 mm contrast strip between them. I want it 310 mm wide and 215 mm high. No decoration.",
+        "status": 200,
+        "mode": "blank",
+        "provider": "openai",
+        "results": [
+          {
+            "http": 200,
+            "microUSD": 16682,
+            "held": false,
+            "reason": null
+          }
+        ]
+      },
+      "newCompilerReplay": {
+        "copies": 3,
+        "stockMm": [
+          310,
+          215,
+          65
+        ],
+        "stripMm": 893.6,
+        "placement": "sewn",
+        "repairs": [
+          "reverse one edge correspondence",
+          "seed from measured band rails"
+        ],
+        "rmsStrainBefore": 0.0229414241,
+        "rmsStrainAfter": 0.0112036015,
+        "intersections": 0
+      }
+    },
+    {
+      "source": {
+        "brief": "Make me a padded asymmetrical standing pebble with two smooth unequal lobes. Both faces should follow that silhouette, with a 65 mm contrast strip between them. I want it 310 mm wide and 215 mm high. No decoration.",
+        "status": 200,
+        "mode": "normal",
+        "provider": "openai",
+        "results": [
+          {
+            "http": 200,
+            "microUSD": 22690,
+            "held": false,
+            "reason": null
+          }
+        ]
+      },
+      "newCompilerReplay": {
+        "copies": 3,
+        "stockMm": [
+          310,
+          215,
+          65
+        ],
+        "stripMm": 886.8,
+        "placement": "sewn",
+        "repairs": [
+          "relocate an automatic turning gap"
+        ]
+      }
+    }
+  ]
+}

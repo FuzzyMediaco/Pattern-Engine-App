@@ -1,0 +1,77 @@
+{
+  "commit": "1822b3ff807ad8ee773de6bab8ec01d0d94f5f8b",
+  "node": "v24.22.3",
+  "context": "Local TypeScript functions and synthetic data only. No AI inference, fit test or live-site traffic.",
+  "skirts": [
+    {
+      "text": "mini skirt",
+      "firstPieceHeightMm": 379,
+      "outlineSha256": "73ccc4613ac009f29ffd9207ea1f85211a526219e5f2426b9b37afa2cc8d6ac0",
+      "blockers": []
+    },
+    {
+      "text": "maxi skirt",
+      "firstPieceHeightMm": 925,
+      "outlineSha256": "a3c4ca04c26a66b2b198654b86908f7d7e824b6f33d3ad0d52598489d18079ae",
+      "blockers": []
+    },
+    {
+      "text": "a circle maxi skirt",
+      "firstPieceHeightMm": 941.3118150990509,
+      "outlineSha256": "b5ebe2924f23196ed3c2c917202b1e1d0d99bce5ba8122e8f8a23c88ecc0d827",
+      "blockers": []
+    }
+  ],
+  "custom": [
+    {
+      "dipMm": 0,
+      "bounds": [
+        [
+          240,
+          140,
+          2
+        ]
+      ],
+      "outlineSha256": "d22a5488c716a2ec35b1430fe32ac0ef03b5f9df83fde9d013edf755d809d8da",
+      "joinCount": 23,
+      "blockers": [],
+      "additionalLining": {
+        "schemaAccepted": true,
+        "constructorStatus": "accepted for compilation, feature evidence must be checked separately"
+      }
+    },
+    {
+      "dipMm": 32,
+      "bounds": [
+        [
+          240,
+          140,
+          2
+        ]
+      ],
+      "outlineSha256": "822748ad395f7399372b2eb86f2edbc60ea49a9c823f580f60e925f3ec0a74c8",
+      "joinCount": 23,
+      "blockers": [],
+      "additionalLining": {
+        "schemaAccepted": true,
+        "constructorStatus": "accepted for compilation, feature evidence must be checked separately"
+      }
+    }
+  ],
+  "changes": [
+    {
+      "prompt": "Make a different design but keep the overall dimensions",
+      "result": "accepted"
+    },
+    {
+      "prompt": "Reshape the top edge",
+      "result": "accepted"
+    }
+  ],
+  "sameGeometry": false,
+  "independentReference": {
+    "method": "Midpoint integration of the ideal cosine edge. This measures an analytic reference, not a printed file.",
+    "straightMm": 170,
+    "curvedMm": 184.00761299145248
+  }
+}

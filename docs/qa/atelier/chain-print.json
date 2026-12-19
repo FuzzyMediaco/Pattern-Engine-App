@@ -1,0 +1,107 @@
+{
+  "issue": "T8JU2-TV1U8",
+  "practice": {
+    "pages": 1,
+    "calibrationMm": 25.4,
+    "widthsOrPathLengths": [],
+    "footers": [
+      {
+        "squareMm": [
+          25.4,
+          25.4
+        ],
+        "rulerMm": 100.0,
+        "ticks": 21,
+        "notesToRulerMm": 3.734,
+        "footerClearanceMm": 1.566
+      }
+    ]
+  },
+  "guide": {
+    "pages": 17,
+    "steps": 16
+  },
+  "sha256": {
+    "letter.pdf": "afd0a14e114e2be269ee20a5842fbb8510237e486762cf7cf526eb8374a802f9",
+    "a4.pdf": "85e44247c36c8477672b3c1849c349fb4604d05b6e6d4c4933ebcad71d0d5f3b",
+    "practice.pdf": "4fd57dd31bbf13f605ccef6e49737d0ca7ab3e5f4278a444122571e802194d49",
+    "sheet.svg": "0d76794f8f162808df1a2e3d77ced6aad8d3f96ebae658a630a708868b14d37f",
+    "project.json": "63ea4dc5fd8cce9407c5ada499a8e8cde9336a42ecb1f3226b99f248406a41a9",
+    "a0.pdf": "a60f6c4ba596427e1244f41263bcb8014d57b8a1c9949382b6a81a6d988b2723",
+    "kit.zip": "e3e5de1d0a74a46d9766d49c5769f686619bf40773b3f83451b52cb49bb5f0ca",
+    "guide.pdf": "99f2ab70a085cf3e54d90f3dccf60862d8850d51708602c321b52a403ef5c858",
+    "manifest.json": "483189522cf74ee50565253d501d8c47be51414c6826c7298e6513d0ce6b64f2"
+  },
+  "letter": {
+    "pages": 6,
+    "tiles": 5,
+    "cuts": 2,
+    "calibration": [
+      {
+        "targetMm": 100.0,
+        "widthMm": 100.0,
+        "heightMm": 99.995,
+        "passed": true
+      },
+      {
+        "targetMm": 101.6,
+        "widthMm": 101.592,
+        "heightMm": 101.594,
+        "passed": true
+      }
+    ],
+    "maxInkErrorMm": 0.025,
+    "maxSpanErrorMm": 0.0,
+    "maxContourDistanceMm": 0.125,
+    "transfers": 20,
+    "maxErrorMm": 0.0834
+  },
+  "a4": {
+    "pages": 6,
+    "tiles": 5,
+    "cuts": 2,
+    "calibration": [
+      {
+        "targetMm": 100.0,
+        "widthMm": 100.0,
+        "heightMm": 100.0,
+        "passed": true
+      },
+      {
+        "targetMm": 101.6,
+        "widthMm": 101.592,
+        "heightMm": 101.598,
+        "passed": true
+      }
+    ],
+    "maxInkErrorMm": 0.007,
+    "maxSpanErrorMm": 0.0,
+    "maxContourDistanceMm": 0.125,
+    "transfers": 20,
+    "maxErrorMm": 0.0835
+  },
+  "a0": {
+    "pages": 1,
+    "tiles": 1,
+    "cuts": 2,
+    "calibration": [
+      {
+        "targetMm": 100.0,
+        "widthMm": 100.0,
+        "heightMm": 100.0,
+        "passed": true
+      },
+      {
+        "targetMm": 101.6,
+        "widthMm": 101.592,
+        "heightMm": 101.593,
+        "passed": true
+      }
+    ],
+    "maxInkErrorMm": 0.007,
+    "maxSpanErrorMm": 0.0,
+    "maxContourDistanceMm": 0.125,
+    "transfers": 20,
+    "maxErrorMm": 0.0833
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "build": {
+    "source": "86cf2c0755c3b3d7a85e04e891a8ea00c6d63e161b494e4cb1ea4d6b1c7a7c0f",
+    "assets": "881213b8a3917e3029a790ea33aa3fb5b22baeb288c97e30e2609538097c01b9",
+    "prompts": {
+      "package-lock.json": "b3f7372aa7313c9be7e7357eefe2b994aaf574fdd7ba3def63dc94ab27282c20",
+      "src/engineering/programSchema.ts": "ba2f573d03d81919015d64e9c44a691f5f3b4c4083504a148db354262d517871",
+      "worker/atelier.ts": "590b888468d95abd1cda8f6789d8198d9ceda1f5ef9a5a2524e130d1d157109a",
+      "worker/methodResearch.ts": "a62854711e2ad98d22cd6e1975980b2c608761a0a2d6b5dcb6ee7264d5084b98",
+      "worker/providerSchema.ts": "6cf56ae8d75b5b3698d4e16c2e6c54d10f4248eb4f7d5b4f2c04a465d4ae2dce",
+      "worker/providers.ts": "5902cba58348c810b706c5028e0b1056203d720e192dff62549950c9ce2a4111"
+    },
+    "engine": "v24.22.3",
+    "models": {
+      "openai": "gpt-6.2-sol",
+      "anthropic": "claude-sonnet-5-5"
+    },
+    "sharedWrites": false,
+    "blank": {
+      "methods": false,
+      "catalog": false,
+      "research": false,
+      "retrieval": false
+    },
+    "authority": "synthetic-only",
+    "rateLimit": 120,
+    "capMicroUSD": 20000000
+  },
+  "sha": "c4a9f38c289979030127d6b52b62f7740b86f776f0ca1c866d5dd42b4c050840",
+  "commit": "1e9936d510c02cdc9c847a48a969896922b090e7",
+  "created": 1797671211,
+  "pilot": {
+    "budget": 20000000,
+    "units": "microUSD",
+    "calls": 107,
+    "settled": 1587459,
+    "held": 0,
+    "recent": 107
+  }
+}
