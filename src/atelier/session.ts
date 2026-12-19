@@ -1,3 +1,4 @@
+import {runDraftJob} from '../local/draftClient';
 import {ConstructionHold,constructionCause,replanDirection} from '../engineering/recovery';
 import {repairReading} from '../engineering/diagnostic';
 import {optionFor,rankCandidates,selectAssembled} from '../engineering/candidates';
@@ -152,7 +153,6 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
   const draft=async(spec:ConfirmedDraftSpec)=>{
     progress('Walking seams and preparing the pieces…');
     note('solve','Checking the actual cuts and seam network.');
-    const {runDraftJob}=await import('../local/draftClient');
     const p=await runDraftJob({type:'draft',spec},signal,progress);
     signal.throwIfAborted();
 
