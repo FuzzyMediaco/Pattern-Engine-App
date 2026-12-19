@@ -1,6 +1,8 @@
 # ATELIER engineering handoff · 19 December 2026
 
-**Status · Private candidate, draft [PR 18](https://github.com/FuzzyMediaco/Pattern-Engine-App/pull/18).** The independent challenge missed the requested 60 complete projects in each mode. Keep the current production release. A single successful draft, a visually plausible mesh or two matching seam lengths cannot establish that a person can complete the project.
+**Deployment update** · Production authorization followed this study. See the [release record](2026-12-19-atelier-live.md).
+
+**Status at the time of the study · Private candidate, draft [PR 18](https://github.com/FuzzyMediaco/Pattern-Engine-App/pull/18).** The independent challenge missed the requested 60 complete projects in each mode. Keep the current production release. A single successful draft, a visually plausible mesh or two matching seam lengths cannot establish that a person can complete the project.
 
 ## What actually worked
 
