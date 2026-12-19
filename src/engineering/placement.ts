@@ -462,7 +462,7 @@ function pairedCushion(pattern:Pattern){
     const n=Math.ceil((next-s)/Math.max(18,width/68));
     return Array.from({length:n},(_,j)=>lerp(s,next,j/n));
   });
-  if(stations.length<3||stations.length>245)return;
+  if(stations.length<3||stations.length>360)return;
   const rail=(side:Rail[])=>stations.map(s=>{
     const r=side.find(r=>s<=r.to+.0001)!;
     return r.curve.sample((s-r.from)/(r.to-r.from));

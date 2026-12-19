@@ -42,6 +42,7 @@ export function relaxCloth(initial: number[], panels: ClothPanel[], swatch: Swat
   const links: Link[] = [], cross: Link[] = [], bend: Link[] = [];
   const incidence = new Map<number,number>();
   const winding = new Map<number,number>();
+  const distinct=new Set<number>();
   const patch = new Float64Array(count);
   const key = (a:number,b:number)=> a < b ? a*count+b : b*count+a;
   const faces: number[] = [];
@@ -64,6 +65,12 @@ export function relaxCloth(initial: number[], panels: ClothPanel[], swatch: Swat
       const id = key(particles[a], particles[b]);
       incidence.set(id,(incidence.get(id)??0)+1);
       if(options.stuffed) {
+        if(j===0){
+          const x=particles[a],y=particles[b],z=particles[c];
+          const first=Math.min(x,y,z),last=Math.max(x,y,z);
+          const mid=x+y+z-first-last;
+          if(first!==mid&&mid!==last)distinct.add((first*count+mid)*count+last);
+        }
         winding.set(id,(winding.get(id)??0)+(particles[a]<particles[b]?1:-1));
         const x=paper[a],y=paper[b],z=paper[c];
         patch[particles[a]]+=Math.abs((y.x-x.x)*(z.y-x.y)-(y.y-x.y)*(z.x-x.x))/6;
@@ -78,7 +85,7 @@ export function relaxCloth(initial: number[], panels: ClothPanel[], swatch: Swat
     }
   }
   // Injection is allowed only on closed, two-manifold after-turning seams.
-  const pressure = !!options.stuffed && incidence.size>0 && [...incidence.values()].every(n=>n===2)&&[...winding.values()].every(n=>n===0);
+  const pressure = !!options.stuffed && incidence.size>0 && distinct.size===faces.length/3 && [...incidence.values()].every(n=>n===2)&&[...winding.values()].every(n=>n===0);
   const force = new Float64Array(position.length);
   function inflate() {
     force.fill(0);
@@ -134,6 +141,37 @@ export function relaxCloth(initial: number[], panels: ClothPanel[], swatch: Swat
     }
   }
   const cloth=surfaceContact(position,faces);
+  // Sample between vertices too. A tangent chord of a body contour can
+  // penetrate a rounded hip even when both of its endpoints are outside.
+  const sample=new Float64Array(3);
+  function bodySamples(correct:boolean){
+    const body=options.body;
+    if(!body)return 0;
+    let maximum=0;
+    function project(a:number,b:number,c=-1){
+      const count=c<0?2:3;
+      for(let k=0;k<3;k++)sample[k]=(position[a+k]+position[b+k]+(c<0?0:position[c+k]))/count;
+      const x=sample[0],y=sample[1],z=sample[2];
+      const distance=body!(sample,0,correct?thickness/2:0,correct);
+      maximum=Math.max(maximum,distance);
+      if(!correct||distance<=0)return;
+      const free=movable[a/3]+movable[b/3]+(c<0?0:movable[c/3]);
+      if(!free)return;
+      for(const i of [a,b,c])if(i>=0&&movable[i/3]){
+        position[i]+=(sample[0]-x)*count/free;
+        position[i+1]+=(sample[1]-y)*count/free;
+        position[i+2]+=(sample[2]-z)*count/free;
+      }
+    }
+    for(let i=0;i<faces.length;i+=3){
+      const a=faces[i],b=faces[i+1],c=faces[i+2];
+      project(a,b,c);
+      if(a<b||incidence.get(key(a/3,b/3))===1)project(a,b);
+      if(b<c||incidence.get(key(b/3,c/3))===1)project(b,c);
+      if(c<a||incidence.get(key(c/3,a/3))===1)project(c,a);
+    }
+    return maximum;
+  }
   let faceContacts=0;
   const stretch = cross.concat(links), all=bend.concat(stretch);
   const ticks = Math.min(64, options.ticks ?? 18);
@@ -160,6 +198,7 @@ export function relaxCloth(initial: number[], panels: ClothPanel[], swatch: Swat
         position[b]-=wb*f*dx; position[b+1]-=wb*f*dy; position[b+2]-=wb*f*dz;
       }
       if(pass===passes-1 && (step%4===0 || step===ticks-1)){
+        bodySamples(true);
         repel();
         faceContacts+=cloth.resolve(prior,movable,thickness,swatch.friction);
       }
@@ -203,5 +242,5 @@ export function relaxCloth(initial: number[], panels: ClothPanel[], swatch: Swat
   }
   if(options.body)for(let i=0;i<count;i++)penetrationMm=Math.max(penetrationMm,options.body(position,i*3,0,false));
   return {position,metrics: {maxStrain, rmsStrain: Math.sqrt(squared/Math.max(1,stretch.length)), penetrationMm,
-    contacts:contacts+faceContacts, faceContacts, intersections, corrections, pressure, particles:count, stepSeconds:dt, ticks}};
+    surfacePenetrationMm:bodySamples(false), contacts:contacts+faceContacts, faceContacts, intersections, corrections, pressure, particles:count, stepSeconds:dt, ticks}};
 }

@@ -315,7 +315,7 @@ function inspectAssembly(pattern:UniversalPatternBundle):AssemblyStatus {
       return fail('placement','Each physical cut needs a unique sewn surface.',missing);
     const metrics=ring?.metrics??cushion!.metrics;
     if(metrics.intersections>0)return fail('solver','The cloth still crosses itself after the seams are fitted.');
-    if(metrics.penetrationMm>1)return fail('solver','The cloth could not clear the body in the registered pose.');
+    if(Math.max(metrics.penetrationMm,metrics.surfacePenetrationMm)>1)return fail('solver','The cloth could not clear the body in the registered pose.');
     if(metrics.rmsStrain>.09||metrics.maxStrain>.8)return fail('solver','The sewn cuts require excessive stretching in this pose.');
     if(!(ring?.draped??cushion!.filled).every(Number.isFinite))
       return fail('solver','The drape did not settle to a finite shape.');

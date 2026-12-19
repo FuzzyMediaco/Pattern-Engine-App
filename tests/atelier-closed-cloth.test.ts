@@ -1,4 +1,6 @@
 import {test} from 'node:test';
+import {relaxCloth,fabricSwatch} from '../src/local/developable/clothRelax';
+import {localDesign} from '../src/atelier/localDesign';
 import {strict as assert} from 'node:assert';
 import type {Design,Endpoint} from '../src/local/developable/design';
 import {draftLocalPattern} from '../src/local/construction';
@@ -99,4 +101,34 @@ test('equal seam lengths alone cannot certify crossed connections or a failed cl
     assert.equal(status.failure,'solver');
     assert.equal(renderAssemblyReview(p),undefined);
   }
+});
+
+test('contact checks reach between body samples and reject duplicate faces as a volume',()=>{
+  const points=[-8,-6,0,8,-6,0,0,12,0];
+  const panel={particles:[0,1,2],paper:[{x:-8,y:-6},{x:8,y:-6},{x:0,y:12}],triangles:[0,1,2],grain:{x:0,y:1}};
+  const sample=(x:Float64Array,i:number,margin:number,fix:boolean)=>{
+    if(Math.hypot(x[i],x[i+1])>1)return 0;
+    const inside=Math.max(0,2+margin-x[i+2]);
+    if(fix)x[i+2]+=inside;
+    return inside;
+  };
+  const material=fabricSwatch('cotton');
+  const blocked=relaxCloth(points,[panel],material,{fixed:new Set([0,1,2]),ticks:1,body:sample});
+  assert.equal(blocked.metrics.penetrationMm,0);
+  assert.equal(blocked.metrics.surfacePenetrationMm,2);
+  const free=relaxCloth(points,[panel],material,{fixed:new Set(),ticks:1,body:sample});
+  assert.equal(free.metrics.surfacePenetrationMm,0);
+  const duplicate=relaxCloth(points,[panel,{...panel,triangles:[0,2,1]}],material,{fixed:new Set(),stuffed:true});
+  assert.equal(duplicate.metrics.pressure,false);
+});
+
+test('dense continuous curves retain the rim registrations and enough interior fabric for fill',()=>{
+  const p=draftLocalPattern(localDesign('Round cotton pillow'));
+  const status=assemblyStatus(p);
+  assert.equal(status.kind,'sewn',status.reason);
+  const shell=placement(p).cushion!;
+  assert.ok(shell.metrics.pressure&&shell.metrics.intersections===0);
+  const [a,b]=shell.panels;
+  assert.equal(a.outline.length,b.outline.length);
+  assert.ok(a.outline.length>245&&a.particles.length>a.outline.length+24);
 });

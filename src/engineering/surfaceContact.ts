@@ -72,14 +72,14 @@ export function surfaceContact(x:Coordinates,faces:number[]){
     }
   }
 
+  const adjacent=(p:number,q:number)=>seen.has(Math.min(p,q)*n+Math.max(p,q));
   let contacts=0;
   function resolve(prior:Float64Array,movable:Uint8Array,margin:number,friction:number){
     refit(root);work=0;contacts=0;
     function correct(p:number,_:number,a:number,b:number,c:number){
       // Neighbouring material may be sampled more densely than its own
       // thickness. A local edge must not be pried out of the cloth.
-      const adjacent=(q:number)=>seen.has(Math.min(p,q)*n+Math.max(p,q));
-      if(adjacent(a)||adjacent(b)||adjacent(c))return;
+      if(adjacent(p,a)||adjacent(p,b)||adjacent(p,c))return;
       const ux=x[b]-x[a],uy=x[b+1]-x[a+1],uz=x[b+2]-x[a+2];
       const vx=x[c]-x[a],vy=x[c+1]-x[a+1],vz=x[c+2]-x[a+2];
       const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;

@@ -52,6 +52,9 @@ function fair(ring: Vector2[], faces: number[][]) {
  * vertices. A single midpoint belongs to both faces of each refined edge. */
 function panel(ring: Vector2[], lift: number): PinPanel {
   const rimCount = ring.length;
+  // Keep enough room for interior loads on dense curves. The local edge
+  // keys use a stride of 512, so refine strictly below that ceiling.
+  const limit=Math.min(490,Math.max(280,rimCount+150));
   const source = ring.slice();
   const faces = ShapeUtils.triangulateShape(source, []);
   const area = Math.abs(ShapeUtils.area(ring));
@@ -82,7 +85,7 @@ function panel(ring: Vector2[], lift: number): PinPanel {
   }
   fair(ring, faces);
   const size = Math.max(10, Math.sqrt(area) / 6);
-  for (let pass = 0; pass < 5 && ring.length < 280; pass++) {
+  for (let pass = 0; pass < 5 && ring.length < limit; pass++) {
     const leaders = new Map<number, [number, number, number]>();
     for (const [i, j, k] of faces) {
       for (const [a, b] of [
@@ -96,7 +99,7 @@ function panel(ring: Vector2[], lift: number): PinPanel {
       }
     }
     for (const [u, v] of [...leaders.values()].sort((a, b) => b[2] - a[2])) {
-      if (ring.length >= 280) break;
+      if (ring.length >= limit) break;
       const middle = ring[u].clone().lerp(ring[v], 0.5);
       // Skip only prospective interior vertices. Closely spaced folds can
       // put adjacent midpoints a fraction of a mm apart, making artificial
