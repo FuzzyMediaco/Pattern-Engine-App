@@ -110,7 +110,14 @@ export async function liveAdapter(){
         actual=open&&input>16000?input*4+output*15:input*2+output*10;
         Object.assign(info,{input,output});
       }else {
-        info.reason=/schema/i.test(raw.error?.message)?'schema':/workspace/i.test(raw.error?.message)?'workspace':
+        // Provider errors can echo a prompt or credentials. Persist only
+        // coarse fixed diagnostic classes, even in synthetic trials.
+        const cause=String(raw.error?.message??'').slice(0,1200);
+        info.reason=/schema.{0,30}(?:complex|compilation|too large)|grammar.{0,20}(?:state|complex)/i.test(cause)?'schema-complexity':
+          /optional propert|optional field/i.test(cause)?'schema-optionals':
+          /anyOf|union types?/i.test(cause)?'schema-union':
+          /unsupported keyword|unrecognized keyword|unsupported constraint|additionalProperties/i.test(cause)?'schema-keywords':
+          /schema/i.test(cause)?'schema':/workspace/i.test(cause)?'workspace':
           /credit|balance/i.test(raw.error?.message)?'billing':status===429?'rate':status===401?'access':'unsettled';
       }
       return Response.json(raw,{status});
