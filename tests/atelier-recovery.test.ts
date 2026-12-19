@@ -54,3 +54,30 @@ test('follow-up retains the earlier request only for a relative same-context edi
  assert.equal(recoverFollowup(next,{...held,provider:'anthropic'}),next);
  assert.equal(recoverFollowup(next,{...held,entry:{...held.entry,photos:[{mimeType:'image/jpeg',base64:'private'}]}}),next);
 });
+
+test('a failed relative edit always starts from the accepted design and never accumulates',async()=>{
+ const {draftLocalPattern}=await import('../src/local/construction');
+ const {programSpec}=await import('../src/engineering/workspace');
+ const {conceptSchema,revisionSchema}=await import('../src/atelier/contract');
+ const c=conceptSchema.parse({title:'Ankle cover',color:'#114477',material:'cotton',
+ width:330,height:130,depth:54,tool:{method:'program',panels:[{id:'cover',form:'rect',size:['width','height']}],finishes:[{edge:'cover.all',how:'bind'}]}});
+ const p=draftLocalPattern(programSpec(c,'mm','prompt'));
+ p.atelier=revisionSchema.parse({version:1,turns:[],locks:{width:330},observations:[],source:'openai',current:c,
+    assumptions:[],repairs:[],project:crypto.randomUUID()});
+ const raw=globalThis.fetch;
+ const states:any[]=[];
+ try{
+   globalThis.fetch=async(_url,req)=>{
+     const {state}=JSON.parse(String(req?.body));
+     states.push(state);
+     const invalid={...c,height:state.current.height+24,tool:{...c.tool,finishes:[{edge:'cover.lost',how:'bind'}]}};
+     return Response.json({model:'design',turn:{action:'edit',message:'Draft',observed:[],inferred:[],concept:invalid}});
+   };
+   const edit={...order,units:'mm' as const,prior:p,entry:{text:'Lower the edge by 24 mm',photos:[]}};
+   await assert.rejects(design(edit,new AbortController().signal,()=>{}),ConstructionHold);
+   assert.equal(states.length,4);
+   assert.deepEqual(states.map(s=>s.current.height),[130,130,130,130]);
+   assert.ok(states.slice(1).every(s=>s.feedback.includes('once')&&s.locks.width===330));
+   assert.equal(c.height,130);
+ }finally{globalThis.fetch=raw}
+});

@@ -107,6 +107,72 @@ function trueTurn(
   throw Error('Shorten the turn-up to stay clear of the next hem.');
 }
 
+// A concave curve can have several consecutive tessellation chords shorter
+// than their two offset mitres. Their *offset* intersections reverse locally.
+// Trim back to the intersection of the two surviving tangent rails, never
+// modify the paper stitch curve or pinch a full-width seam into less stock.
+// Width steps, folds, sharp returns and actual channels are not eligible.
+function trueSampledOffset(
+  points:Point2D[],width:number,direction:Point2D[],offset:Point2D[],corners:Corner[],area:number,
+):Point2D[]|undefined{
+  const n=points.length;
+  if(n<12||n>1800||width<.1)return;
+  if(corners.some(c=>c.between?.length||dot(minus(c.incoming,c.outgoing),minus(c.incoming,c.outgoing))>epsilon))return;
+  const keep=points.map((_,i)=>i),cut=corners.map(c=>c.outgoing);
+  const turn=(i:number)=>dot(direction[(i+n-1)%n],direction[i]);
+  let trims=0;
+  for(;;){
+    const k=cut.findIndex((p,i)=>dot(minus(cut[(i+1)%cut.length],p),direction[keep[i]])<epsilon);
+    if(k<0)break;
+    if(++trims>300||cut.length<=3)return;
+    const left=keep[(k+cut.length-1)%cut.length],right=keep[(k+1)%cut.length];
+    // Never shortcut a designed corner, skip more than a short arc,
+    // or merge across opposing walls of an inward-facing slot.
+    if(dot(direction[left],direction[right])<.15)return;
+    let run=0;
+    for(let i=(left+1)%n;;i=(i+1)%n){
+      if(turn(i)<.965)return;
+      if(i===right)break;
+      run+=Math.hypot(points[(i+1)%n].x-points[i].x,points[(i+1)%n].y-points[i].y);
+      if(run>1.7*width)return;
+    }
+    const meet=lineIntersection(offset[left],direction[left],offset[right],direction[right]);
+    if(!meet||Math.hypot(meet.x-points[keep[k]].x,meet.y-points[keep[k]].y)>1.35*width)return;
+    cut[(k+1)%cut.length]=meet;
+    cut.splice(k,1);
+    keep.splice(k,1);
+  }
+  const result=cut.map(p=>({x:+p.x.toFixed(4),y:+p.y.toFixed(4)}));
+  if(!trims||hasCrossingBoundary(result)||signedArea(result)/area<=1)return;
+  // Verify both ways at delivered precision, including interior minima
+  // between segments. A valid simple outline with no crossings encloses
+  // the stitch loop if (and only if) one stitch station lies inside it.
+  const threshold=width-.0002;
+  function near(p:Point2D,a:Point2D,b:Point2D) {
+    const ab=minus(b,a),pa=minus(p,a),d=dot(ab,ab);
+    if(d<1e-12)return true;
+    const delta=minus(p,along(a,ab,Math.min(1,Math.max(0,dot(pa,ab)/d))));
+    return dot(delta,delta)<threshold*threshold;
+  }
+  let inside=false;
+  for(let i=0;i<result.length;i++){
+    const a=result[i],b=result[(i+1)%result.length],s=points[0];
+    if((a.y>s.y)!==(b.y>s.y)&&s.x<a.x+(s.y-a.y)*(b.x-a.x)/(b.y-a.y))inside=!inside;
+    const l=Math.min(a.x,b.x)-width,r=Math.max(a.x,b.x)+width;
+    const t=Math.min(a.y,b.y)-width,z=Math.max(a.y,b.y)+width;
+    const ab=minus(b,a);
+    if(!Number.isFinite(ab.x+ab.y)||dot(ab,ab)<1e-12)return;
+    for(let j=0;j<n;j++){
+      const c=points[j],d=points[(j+1)%n];
+      if(Math.max(c.x,d.x)<l||Math.min(c.x,d.x)>r||Math.max(c.y,d.y)<t||Math.min(c.y,d.y)>z)continue;
+      const cd=minus(d,c);
+      if((cross(ab,minus(c,a))*cross(ab,minus(d,a))<0&&cross(cd,minus(a,c))*cross(cd,minus(b,c))<0)||
+        near(a,c,d)||near(b,c,d)||near(c,a,b)||near(d,a,b))return;
+    }
+  }
+  return inside?result:undefined;
+}
+
 /** Develop cut edges from stitch segments. Along a turn-up, the side edge of the hem
  * reflects across its fold so its width matches the garment when pressed up. */
 export function offsetBoundaries(
@@ -210,10 +276,15 @@ export function offsetBoundaries(
   for (let i = 0; i < n; i++) {
     const corner = corners[i],
       next = corners[(i + 1) % n];
-    if (dot(minus(next.incoming, corner.outgoing), direction[i]) < -epsilon)
+    if (dot(minus(next.incoming, corner.outgoing), direction[i]) < -epsilon) {
+      if(!mirroredHemEdges.size&&edgeAllowances.every(a=>a===edgeAllowances[0])){
+        const trued=trueSampledOffset(points,edgeAllowances[0],direction,offset,corners,area);
+        if(trued)return trued;
+      }
       throw new Error(
         'A cutting edge collapses at this allowance. Reduce the allowance or widen the curve.',
       );
+    }
     append(corner.incoming);
     corner.between?.forEach(append);
     append(corner.outgoing);

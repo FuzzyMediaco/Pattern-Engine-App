@@ -157,7 +157,12 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
     signal.throwIfAborted();
 
     const blocked=exportBlockers(p);
-    if(blocked.length)throw Error(blocked[0]);
+    if(blocked.length){
+      // A failed offset also makes every downstream print path unavailable.
+      // Send the first causal defect to the designer instead of that symptom.
+      const cause=p.constructionGraph?.sizes.find(g=>g.blockers.length)?.blockers[0];
+      throw Error(cause||blocked[0]);
+    }
     if(!provider&&!usesCatalogCutView(p)){
       // A manual edit, local resize or trace can invalidate a joined pose
       // exactly as a model proposal can. Recompute before changing the parent.
@@ -259,6 +264,12 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
       'Here’s your '+p.title+'. '+(p.category==='Clothing'?'Check the sample measurements before cutting.':'Select any piece to see how it fits.'));
   }
   const revisionRequested=another.test(prompt);
+  // A proposed edit is never the maker's new measurement baseline. For a
+  // relative request, repeats must patch the parent rather than the result
+  // of the previous failed edit. Keep the attempted measurements as evidence.
+  const anchored=!!(baseline&&prior&&state.intent!=='new'&&/\b(?:by\s+\d+|more|less|lower|raise|higher|deepen|increase|decrease|add|remove|narrower|shorter|wider|reduce|longer|further|thicker|rounder|taller|smaller|bigger|larger|double|halve)\b/i.test(prompt));
+  const parentProgram=state.program,parentFit=state.fit;
+
   // The fitter can apply an explicit dimensional edit to an existing measured
   // draft without accepting an invented replacement. The connected designer
   // still examines the actual sewn result. Leave open-ended edits to planning.
@@ -281,6 +292,15 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
   let issue='',missing='';
   for(let attempt=0;attempt<4;attempt++){
     pose='pending';
+    if(attempt&&anchored&&!restart){
+      state.current=baseline;
+      state.program=parentProgram;
+      state.fit=parentFit;
+      state.locks=locks={...confirmed};
+      delete state.comparison;
+      state.feedback=('The current design is the accepted parent. Apply the requested change exactly once from this parent. '+
+        'Any inspection of a rejected attempt is diagnostic only. '+(state.feedback??'')).slice(0,1450);
+    }
     progress(attempt?'Refining the construction…':entry.photos.length?'Reading the silhouette…':'Designing your pattern…');
     try {
       const reuse=reuseFit;
