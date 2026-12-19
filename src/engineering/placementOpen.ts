@@ -1,3 +1,4 @@
+import {revolvedCandidate,revolvedSeed} from './placementRevolved';
 import {sweptSeed,pairedSeed} from './surfaceSeeds';
 import {walkRange} from '../local/developable/walk';
 import {Vector3} from 'three';
@@ -13,10 +14,10 @@ export function openCandidate(pattern:Pattern){
   const d=pattern.draftSpec?.componentDesign;
   if(!d||pattern.draftSpec?.closures?.length||d.fill||d.freeform||d.features?.length||d.motion?.length||d.lofts?.length||d.patchPocket||
     d.fit||d.bomber||d.insertFrame||d.embroidery?.length||d.ornaments?.length||
-    d.drafting?.shaping?.length||d.drafting?.states?.length||!d.finishes.length||!d.joins.length||
+    d.drafting?.shaping?.length&&!revolvedCandidate(pattern)||d.drafting?.states?.length||!d.finishes.length||!d.joins.length||
     d.joins.some(j=>j.mode!=='match'||j.overlay||j.zipperMm||j.a.window||j.b.window||j.ratio!==undefined&&j.ratio!==1))return false;
   const n=d.panels.reduce((s,p)=>s+p.quantity,0);
-  return n<=24&&d.panels.every(p=>['outline','panel','circle','ellipse'].includes(p.form.kind));
+  return n<=24&&(d.panels.every(p=>['outline','panel','circle','ellipse'].includes(p.form.kind))||!!revolvedCandidate(pattern));
 }
 
 // Verify that the construction graph still refers to the issued cuts. A
@@ -393,10 +394,12 @@ export function placeOpen(pattern:Pattern,swatch:Swatch){
     if(!domain)break;
     // A measured period is an exact isometry. Prefer it to the looser
     // planar pairing, especially with several backing layers on a tube.
-    for(const method of [periodicSeed,sweptSeed,pairedSeed,seed]){
+    const revolved=(network:Domain)=>revolvedSeed(pattern,network);
+    const methods=revolvedCandidate(pattern)?[revolved]:[periodicSeed,sweptSeed,pairedSeed,seed];
+    for(const method of methods){
       const initial=method(domain);
       if(!initial)continue;
-      const oriented=method===sweptSeed||method===pairedSeed;
+      const oriented=method===sweptSeed||method===pairedSeed||method===revolved;
       const result=settle(pattern,domain,swatch,registered.tolerance,initial,oriented);
       if(typeof result!=='string')return result;
       failure=result;

@@ -394,7 +394,7 @@ type Rail = {from:number;to:number;curve:ReturnType<typeof walked>;skin:Skin};
 /** Walk both strip edges through the actual registrations, including the
  * final ladder-stitch interval. The far skin can be a second copy or a
  * separate reflected pattern. Do not infer a closure from coincident rims. */
-function pairedCushion(pattern:Pattern){
+function pairedCushion(pattern:Pattern,pressureScale=1){
   if(!pairedCandidate(pattern)||!pattern.validation.passed)return;
   const graph=pattern.constructionGraph?.sizes.find(g=>g.size===pattern.baseSize);
   if(!graph||graph.blockers.length||graph.finishes.some(f=>f.kind==='opening'))return;
@@ -551,7 +551,7 @@ function pairedCushion(pattern:Pattern){
     });
     panels.push({...wall,piece:band.pieceKey,copy:0,seams:seams(band.pieceKey,0),grain:grainOf(band),side:0});
   }
-  const result=relaxCloth(initial,panels,swatch,{fixed:new Set(),stuffed:true,ticks:28});
+  const result=relaxCloth(initial,panels,swatch,{fixed:new Set(),stuffed:true,ticks:28,pressureScale});
   if(!result.metrics.pressure)throw Error('Check the closed edges before applying fill.');
   return {panels,rest:Float32Array.from(initial),filled:Float32Array.from(result.position),metrics:result.metrics};
 }
@@ -580,7 +580,7 @@ export function solvePlacement(pattern:Pattern){
     }
     throw Error('A separate assembly could not be verified. Inspect the individual seams.');
   }
-  if(backingCandidate(pattern))return placeBacked(pattern,swatchOf(pattern));
+  if(backingCandidate(pattern))return placeBacked(pattern,swatchOf(pattern),pairedCushion);
   const ring=placeRing(pattern);
   if(ring){
     // The fitted grid cannot represent a rim that doubles back or has

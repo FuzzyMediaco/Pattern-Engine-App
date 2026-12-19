@@ -8,7 +8,13 @@ import {programTool} from '../src/engineering/programSchema';
 // expression and method language into either provider's constrained grammar.
 const panel=programTool.shape.panels.element;
 const seam=programTool.shape.joins.unwrap().element;
-const finish=programTool.shape.finishes.unwrap().element;
+// A comma is outside the canonical edge vocabulary. It is an explicit
+// separator only on the hosted wire. No adjacency or matching is inferred.
+const edgeList=z.string().min(3).max(6400).refine(text=>{
+  const refs=text.split(',');
+  return refs.length<=72 && refs.every(ref=>seam.shape.a.safeParse(ref).success);
+}).describe('One panel.edge reference or an ordered list of full references separated by commas without spaces. Join lists must have equal lengths.');
+const finish=programTool.shape.finishes.unwrap().element.extend({edge:edgeList});
 const kinds=programFeaturesSchema.element.options;
 const parameters=new Map<string,string[]>();
 for(const {shape} of kinds) {
@@ -29,6 +35,7 @@ const compactPanel=panel.pick({
 // orientation and tolerance options in the constrained decoder.
 const seamFields=Object.keys(seam.shape).filter(key=>!['a','b','kind','notches'].includes(key));
 const compactSeam=seam.pick({a:true,b:true,kind:true}).required({kind:true}).extend({
+  a:edgeList,b:edgeList,
   fields:z.array(z.object({name:z.enum(seamFields),value:z.union([z.string(),z.number()])}).strict())
     .max(seamFields.length).describe('One named value per join option. Use [] if none.'),
   notches:z.array(seam.shape.notches.unwrap().element).max(20),
@@ -150,8 +157,26 @@ export function expandAnthropicRows(rows:z.infer<typeof anthropicProgramWire>['c
   return finishProgram(expanded.panels,expanded.joins,expanded.finishes,expanded.features,rows.settings);
 }
 
-function finishProgram(panels:RecordData[],joins:RecordData[],finishes:RecordData[],features:RecordData[],
+function finishProgram(panels:RecordData[],joinRows:RecordData[],finishRows:RecordData[],features:RecordData[],
   settings:Rows['settings']):Expanded {
+  // Preserve sequence, copy references, notch order and all seam parameters.
+  // Both the row count and character budget apply AFTER expansion.
+  const joins:RecordData[]=[],finishes:RecordData[]=[];
+  for(const [index,row] of joinRows.entries()){
+    if(typeof row.a!=='string'||typeof row.b!=='string')
+      return {location:'concept.tool.construction.joins.'+index+' (supply both edge references)'};
+    const a=row.a.split(','), b=row.b.split(',');
+    if(a.length!==b.length)return {location:'concept.tool.construction.joins.'+index+
+      ' (pair a and b in order, with one full edge reference on each side of every pair)'};
+    if(joins.length+a.length>72)return {location:'concept.tool.construction.joins (at most 72 expanded joins)'};
+    for(const [i,edge] of a.entries())joins.push({...row,a:edge,b:b[i]});
+  }
+  for(const row of finishRows){
+    if(typeof row.edge!=='string')return {location:'concept.tool.construction.finishes (supply an edge reference)'};
+    const edges=row.edge.split(',');
+    if(finishes.length+edges.length>72)return {location:'concept.tool.construction.finishes (at most 72 expanded finishes)'};
+    for(const edge of edges)finishes.push({...row,edge});
+  }
   const extra:RecordData={};
   let path='concept.tool.construction.settings';
   const problem=(detail:string)=>({location:path+' ('+detail+')'});

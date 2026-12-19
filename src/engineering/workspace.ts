@@ -1,7 +1,7 @@
 import {shadeOptions} from './materialShade';
 import {centerMeasure,resolveCenter,pairDrop,stripPeaks,movePair} from './sectionMeasure';
 import {clothWidths,normalizeFractions} from '../local/intakeDimensions';
-import {completeProposal} from './finishProposal';
+import {sizeProposal} from './proposalSizing';
 import {checkLapFit} from './fitLimits';
 import {lapDimensions} from './wrapClosure';
 import {conceptSchema,type Concept} from '../atelier/contract';
@@ -15,7 +15,7 @@ import {compileProgram,type ProgramTool} from './program';
 type Feature=NonNullable<ProgramTool['features']>[number];
 export type ProgramInput=Pick<Inputs,'units'|'source'|'allowance'|'request'|'program'> & {
   stretch?:{material:string;percent:number};shades?:ReturnType<typeof shadeOptions>;
-  previous?:StitchPlan;stockWidth?:number;sectionHeightMm?:number;previousPeaks?:ReturnType<typeof stripPeaks>;level?:number;proposalLocks?:Inputs['locks'];
+  isRevision?:boolean;previous?:StitchPlan;stockWidth?:number;sectionHeightMm?:number;previousPeaks?:ReturnType<typeof stripPeaks>;level?:number;proposalLocks?:Inputs['locks'];
 };
 export function programInput(input:Inputs):ProgramInput{
   const {units,source,allowance,request,program,prior}=input;
@@ -27,7 +27,7 @@ export function programInput(input:Inputs):ProgramInput{
   const stretch=percent>0&&percent<=250&&prior?.options?.atelierKind==='program'
     ?{material:String(prior.options.stretchBase??''),percent}:undefined;
   return {units,source,allowance,request,program,stretch,shades:shadeOptions(request,prior),stockWidth,sectionHeightMm,previousPeaks,proposalLocks:input.provider?input.locks:undefined,level:prior?.proficiencyLevel,
-    previous:prior?.options?.atelierKind==='program'?prior.stitch:undefined};
+    isRevision:!!prior,previous:prior?.options?.atelierKind==='program'?prior.stitch:undefined};
 }
 
 export function programPlan(features:Feature[]=[]){
@@ -141,7 +141,7 @@ export function buildProgram(original:Concept,input:ProgramInput){
   }
   const {width,height,depth}=c,{units,source,allowance=8}=input;
   let design=input.proposalLocks?
-    completeProposal({...c,tool:c.tool},input.proposalLocks,input.request,allowance,notes):
+    sizeProposal({...c,tool:c.tool},input.proposalLocks,input.request,allowance,notes,!input.isRevision&&!input.previous):
     compileProgram(c.tool,{width,height,depth},allowance,c.material);
   const center=centerMeasure(input.request,units);
   const target=center?.mm??input.sectionHeightMm;

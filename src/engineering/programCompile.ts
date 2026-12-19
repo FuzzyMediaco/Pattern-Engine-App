@@ -16,6 +16,7 @@ import { attachPatchPocket } from '../local/developable/patchPocket';
 import { hasCrossingBoundary } from '../local/offsetBoundaries';
 import { arithmetic } from './programArithmetic';
 import { checks, dependencyGraph, solveConstraints } from './constraints';
+import { fitSeamDimensions } from './fitSeams';
 import { expandProgram } from './methods';
 import { programTool, type ProgramTool, type Drafting, type Shaping } from './programSchema';
 import { shapePanel } from './shaping';
@@ -283,7 +284,8 @@ function evaluate(input:ProgramTool,dimensions:Scope,allowanceMm:number,fabric:s
     allowanceMm, dependencies:[], methods:[], calls:[], groups:[], separate:[],
     variables:[], checks:[], notches:[], resources:{vertices:0,cuts:0,evaluations:1,bytes:0,work:0},
   };
-  const {tool,units} = expandProgram(source,drafting);
+  const {tool:expanded,units} = expandProgram(source,drafting);
+  const tool = fitSeamDimensions(expanded);
   drafting.dependencies = dependencyGraph(tool);
   const panels=new Map(tool.panels.map(p=>[p.id,p]));
   if (panels.size!==tool.panels.length) throw Error('Use a distinct panel ID for each cut.');
