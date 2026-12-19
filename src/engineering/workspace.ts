@@ -13,6 +13,7 @@ import {compileProgram,type ProgramTool} from './program';
 
 type Feature=NonNullable<ProgramTool['features']>[number];
 export type ProgramInput=Pick<Inputs,'units'|'source'|'allowance'|'request'|'program'> & {
+  stretch?:{material:string;percent:number};
   previous?:StitchPlan;stockWidth?:number;sectionHeightMm?:number;previousPeaks?:ReturnType<typeof stripPeaks>;level?:number;proposalLocks?:Inputs['locks'];
 };
 export function programInput(input:Inputs):ProgramInput{
@@ -21,7 +22,10 @@ export function programInput(input:Inputs):ProgramInput{
     Number(prior.options.fabricWidthMm)||undefined:undefined;
   const sectionHeightMm=Number(prior?.options?.sectionHeightMm)||undefined;
   const previousPeaks=sectionHeightMm!==undefined&&pairDrop(request,units)?stripPeaks(prior?.componentDesign):undefined;
-  return {units,source,allowance,request,program,stockWidth,sectionHeightMm,previousPeaks,proposalLocks:input.provider?input.locks:undefined,level:prior?.proficiencyLevel,
+  const percent=Number(prior?.options?.stretchPercent);
+  const stretch=percent>0&&percent<=250&&prior?.options?.atelierKind==='program'
+    ?{material:String(prior.options.stretchBase??''),percent}:undefined;
+  return {units,source,allowance,request,program,stretch,stockWidth,sectionHeightMm,previousPeaks,proposalLocks:input.provider?input.locks:undefined,level:prior?.proficiencyLevel,
     previous:prior?.options?.atelierKind==='program'?prior.stitch:undefined};
 }
 
@@ -164,10 +168,22 @@ export function buildProgram(original:Concept,input:ProgramInput){
     input.proposalLocks&&!/\b(?:selv[ae]dge|fabric width|cut from my|my (?:cloth|fabric|roll)|only have)\b/i.test(input.request)?
     {fabricWidthBasis:'estimate'}:{};
   if(target!==undefined)roll.sectionHeightMm=target;
+  // The stated stretch is a requirement to check on a swatch. A fiber
+  // name by itself cannot imply a percentage. Do not transfer the value
+  // to a different fabric, a lining or a collection of unlike materials.
+  const declared=[...input.request.matchAll(/\b(\d+(?:\.\d+)?)\s*(?:%|percent)\s*(?:mechanical |crosswise |crossgrain )?stretch\b/gi)];
+  const percent=declared.length?Number(declared[0][1]):input.stretch?.material===c.material?input.stretch.percent:undefined;
+  let fabricType:string=c.material;
+  if(design.panels.length===1&&declared.length<=1&&percent&&percent>0&&percent<=250&&
+     !/\b(?:less than|no stretch|non[- ]stretch|lengthwise stretch)\b/i.test(input.request)){
+    roll.stretchPercent=percent;
+    roll.stretchBase=c.material;
+    fabricType=c.material+' with '+percent+'% stretch';
+  }
   const spec:ConfirmedDraftSpec={
     constructionId:'components',componentDesign:design,objectName:c.title,category:design.fill?'Plush':'Custom',
     subSilhouette:'Custom sewn assembly',primaryColor:c.color,unitSystem:units,sourceType:source,baseSize:'Custom',
-    scaleMm:{width,height,depth},seamAllowanceMm:allowance,fabricType:c.material,
+    scaleMm:{width,height,depth},seamAllowanceMm:allowance,fabricType,
     targetDimensionsSummary:wraps.length===1?'Fastened circumferences '+wraps[0].closedTopMm+' and '+wraps[0].closedBottomMm+' mm. Axial height '+wraps[0].axialMm+' mm. Check ease with a sample.':'Design dimensions '+[width,height,depth].join(' × ')+' mm. Check the stitch lines for actual panel sizes.',
     closures:[...closures],
     ...(stitch&&{stitch}),gradingStyle:'single-size',proficiencyLevel:novice.test(input.request)?1:input.level??4,

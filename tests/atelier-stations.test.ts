@@ -71,3 +71,25 @@ test('A specified zipper has stop clearance unless the user specified conflictin
   assert.equal(conflict.widthMm,180);
   assert.throws(()=>placeWindow(conflict,panel),/stops clear/);
 });
+
+test('Stretch and nap are independent. A single strip closed at the short ends keeps both rims free',()=>{
+  const fleece={...strip,material:'fleece'} as const;
+  const p=draft(fleece,'My fleece has 18 percent stretch. Make it 63 mm deep at the center.');
+  const revised=draft(fleece,'Lower both points by 22 mm.',p.draftSpec);
+  for(const pattern of [p,revised]){
+    const marks=pattern.pieces[0].constructionMarks!;
+    const a=marks.find(m=>m.kind==='nap')!.points;
+    const b=marks.find(m=>m.kind==='stretch')!.points;
+    assert.ok(Math.abs((a[0].x-a[1].x)*(b[0].x-b[1].x)+(a[0].y-a[1].y)*(b[0].y-b[1].y))<.001);
+    const steps=pattern.techPack.assemblySteps;
+    assert.equal(steps.length,3);
+    assert.match(steps[0].instruction,/118 mm/);
+    assert.match(steps[1].instruction,/320 mm/);
+    assert.match(steps[2].instruction,/other rim/);
+    assert.deepEqual(exportBlockers(pattern),[]);
+  }
+  const plain=draft(strip,'Switch to plain cotton.',revised.draftSpec);
+  assert.equal(plain.draftSpec?.options?.stretchPercent,undefined);
+  assert.equal(plain.pieces[0].constructionMarks?.some(m=>m.kind==='stretch'),false);
+  assert.equal(draft(fleece,'Use fleece.').draftSpec?.options?.stretchPercent,undefined);
+});

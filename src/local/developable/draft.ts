@@ -8,7 +8,7 @@ import { stitchMarksPath } from '../../utils/stitchMarks';
 import { computePolygonAreaSigned } from '../geometryTools';
 import { freeformInstructions } from './freeform';
 import { containsPlacement } from '../surfaceContainment';
-import { GraphBuilder, line, locateRef, measureRef, rim } from '../graphBuilder';
+import { GraphBuilder, line, locateRef, measureRef, rim, traceRef } from '../graphBuilder';
 import { hasCrossingBoundary } from '../offsetBoundaries';
 import { componentDesignSchema, type ComponentPanel, type Design, type Endpoint } from './design';
 import { loftCircumferenceLoss, type Loft } from './loft';
@@ -148,6 +148,29 @@ function cutLabel(e: Endpoint, p: PatternPiece) {
   return `${p.name}, copy ${e.copy + 1}, ${e.edge}${e.window ? ' '+e.window.part+' the marked branch opening' : ''}`;
 }
 
+// Two unjoined rims of a self-seamed strip each need one continuous
+// finish, regardless of how many segments make up each paper curve.
+const rimStep='Finish both open rims';
+function loopTurn(design:Design,surfaces:Map<string,Surface>,spec:ConfirmedDraftSpec){
+  const percent=Number(spec.options?.stretchPercent);
+  const [p]=design.panels,[j]=design.joins;
+  const allowance=design.finishes[0]?.allowanceMm;
+  if(!(percent>0&&percent<=250)||design.panels.length!==1||p.quantity!==1||p.form.kind!=='outline'||
+    design.joins.length!==1||j.overlay||j.mode!=='match'||j.turningGapMm||j.zipperMm||j.orientation!=='opposite'||
+    j.a.window||j.b.window||design.features?.length||design.fill||design.drafting?.shaping?.length||
+    !allowance||allowance<5||allowance>14||design.finishes.length<2||
+    design.finishes.some(f=>f.treatment!=='open'||f.allowanceMm!==allowance))return;
+  const {piece}=surfaces.get(p.id)!;
+  if(piece.widthMm<piece.heightMm||Math.abs(piece.grainlineEnd.x-piece.grainlineStart.x)>.02)return;
+  const sides=[j.a,j.b].map(end=>{
+    const ref=locate(end,surfaces).ref;
+    const positions=traceRef(ref,piece).map(pt=>pt.x);
+    return positions.every(x=>Math.abs(x)<.05)?-1:positions.every(x=>Math.abs(x-piece.widthMm)<.05)?1:0;
+  });
+  if(sides[0]*sides[1]!==-1)return;
+  return {percent,allowance,width:Number(piece.widthMm.toFixed(2))};
+}
+
 function instructions(design: Design, surfaces: Map<string, Surface>, allowance: number, spec:ConfirmedDraftSpec, work?:FeatureWork) {
   const shape=spec.cloudDesign?.proposal.shape;
   const garment=shape?.kind==='garment'?shape:undefined;
@@ -159,7 +182,11 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
       piecesUsed: [...new Set(keys)].map((key) => surfaces.get(key)!.piece.name), diagramSvg: '',
     });
   }
-  step('Cut and transfer marks', 'Cut the listed copies on grain. Transfer the seam labels, both ends of each seam and any marked turning gap.', [...surfaces.keys()]);
+  const loop=loopTurn(design,surfaces,spec);
+  const preparation=loop?
+    'Mark 100 mm along the greatest stretch on a scrap. Check that it extends to '+(100+loop.percent)+' mm and springs back. Lay the long direction of the piece along this stretch. Keep the grain arrow parallel to the selvage. Transfer both S1 marks and the dashed lines.':
+    'Cut the listed copies on grain. Transfer the seam labels, both ends of each seam and any marked turning gap.';
+  step('Cut and transfer marks',preparation,[...surfaces.keys()]);
   work?.steps('before',step);
   if(design.freeform) {
     freeformInstructions(design,allowance,step);
@@ -220,7 +247,7 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
     step('Sew darts on '+panel.label, 'Transfer both dart legs and the point to the wrong side of each copy. Bring the legs together, stitch from waist to point, and tie off the thread at the point. Press the dart toward the centre. Check the waist edge with the dart folded before binding.', [panel.id]);
   // Raw edges can be finished flat. Hems and binding follow structural assembly.
   for (const [i, f] of design.finishes.entries()) {
-    if (f.treatment === 'hem' || f.treatment === 'bind') continue;
+    if (loop || f.treatment === 'hem' || f.treatment === 'bind') continue;
     const { piece } = locate(f.edge, surfaces);
     const treatment = f.treatment === 'open' ? 'Finish the cut edge and leave it unjoined for access.'
         : 'Secure the cut edge with a finish suitable for the fabric.';
@@ -238,6 +265,11 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
     if(!stacked&&!j.overlay){
       work?.steps('through',step);
       stacked=true;
+    }
+    if(loop){
+      step('Sew seam S1','Place the short ends right sides together without twisting. Match the S1 marks. Baste on the dashed line '+allowance+' mm in from the cut ends. Check that the '+loop.width+' mm relaxed loop fits before sewing with a narrow zigzag. Open the seam allowances.',[j.a.panel]);
+      step(rimStep,'Work around one open rim at a time. Turn the '+loop.allowance+' mm allowance to the wrong side along the dashed line. Ease the outer curves and clip tight inward curves just short of the fold. Baste, then zigzag close to the raw edge through the folded allowance. Keep the opposite side clear. Repeat around the other rim. Test that both rims stretch and recover.',[j.a.panel]);
+      continue;
     }
     const a = locate(j.a, surfaces), b = locate(j.b, surfaces);
     const reference = j.turningGapMm ? ` Leave the marked ${j.turningGapMm} mm turning gap unsewn.` : '';
@@ -441,9 +473,10 @@ export function draftComponents(input: ConfirmedDraftSpec) {
           line(panel.id,copy,[dart.leg2,dart.tip]),step,{orientation:'same',overlay:'both'});
       }
     }
+    const loop=loopTurn(design,surfaces,spec);
     for (const [i, f] of design.finishes.entries()) {
       const { ref } = locate(f.edge, surfaces);
-      g.finish(ref, f.treatment === 'open' ? 'opening' : f.treatment === 'bind' ? 'finish' : f.treatment, 'Edge ' + f.edge.edge, garment?.kind==='garment' && garment.paneling==='princess' ? princessFinish(f) : design.bomber ? 'Finish the inside edges' : f.treatment==='bind' && design.fit ? 'Bind the stitched waist' : 'Finish edge ' + (i + 1), f.allowanceMm);
+      g.finish(ref, f.treatment === 'open' ? 'opening' : f.treatment === 'bind' ? 'finish' : f.treatment, 'Edge ' + f.edge.edge, loop ? rimStep : garment?.kind==='garment' && garment.paneling==='princess' ? princessFinish(f) : design.bomber ? 'Finish the inside edges' : f.treatment==='bind' && design.fit ? 'Bind the stitched waist' : 'Finish edge ' + (i + 1), f.allowanceMm);
     }
     for (const detail of design.embroidery ?? []) {
       const panel = design.panels.find(p=>p.id===detail.panel);

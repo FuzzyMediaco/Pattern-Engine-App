@@ -359,7 +359,10 @@ function constructionMarks(
   // Keep the centre piece name and cutting quantity readable on studio-drafted pieces.
   const centered = centeredWindow(piece);
   const box = centered ?? paperLabel(piece);
-  const fitCaptions = piece.geometry && piece.verticesMm.length <= 160 && marks.length <= 32;
+  // Dense curved profiles still need the same checks against the stitch
+  // line. Bound scan work by the number of marks times the vertex count.
+  const fitCaptions = piece.geometry && marks.length <= 32 &&
+    piece.verticesMm.length * Math.max(1,marks.length) <= 12000;
   if (box) placed.push({left:box.x-box.width/2,right:box.x+box.width/2,top:box.y-5,bottom:box.y+13});
   else if (!piece.catalogDrawing)
     placed.push({
