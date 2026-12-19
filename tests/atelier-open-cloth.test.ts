@@ -172,3 +172,29 @@ test('a translated seam retains a deep curved free edge, including across panel 
     assert.ok(metrics.rmsStrain<.035);
   }
 });
+
+test('opposing cuts with different scallops keep all four free openings',()=>{
+  const cut=(id:string,scoop:number):ProgramTool['panels'][number]=>({
+    id,form:'path',start:[0,0],path:[
+      {op:'line',id:'tab1',to:[36,0]},
+      {op:'quadratic',id:'scoop',control:[90,scoop],to:[144,0]},
+      {op:'line',id:'tab2',to:[180,0]},
+      {op:'line',id:'gap1',to:[216,80]},
+      {op:'quadratic',id:'seam1',control:[194,135],to:[236,270]},
+      {op:'line',id:'base',to:[-56,270]},
+      {op:'quadratic',id:'seam2',control:[-14,135],to:[-36,80]},
+      {op:'line',id:'gap2',to:[0,0]},
+    ]});
+  const p=draft({panels:[cut('f',76),cut('b',27)],joins:[
+      {a:'f.tab1',b:'b.tab2'},{a:'f.tab2',b:'b.tab1'},
+      {a:'f.seam1',b:'b.seam2'},{a:'f.seam2',b:'b.seam1'}],
+    finishes:['f','b'].flatMap(id=>['scoop','gap1','gap2','base'].map(e=>({edge:id+'.'+e,how:'open' as const})))});
+  const pose=audit(p,4);
+  const panel=pose.panels[0];
+  const upper=panel.paper.findIndex(p=>p.y<.01);
+  const lower=panel.paper.findIndex(p=>p.y>269.99);
+  assert.ok(upper>=0&&lower>=0);
+  assert.ok(pose.draped[3*panel.particles[upper]+1]>pose.draped[3*panel.particles[lower]+1]);
+  assert.ok(pose.metrics.rmsStrain<.035);
+  assert.equal(pose.metrics.seamGapMm,0);
+});

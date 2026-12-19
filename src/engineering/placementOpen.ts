@@ -1,3 +1,4 @@
+import {sweptSeed,pairedSeed} from './surfaceSeeds';
 import {walkRange} from '../local/developable/walk';
 import {Vector3} from 'three';
 import type {ConstructionRef, UniversalPatternBundle as Pattern} from '../types/pattern';
@@ -349,8 +350,8 @@ function hasDepth(pose:Float32Array,{panels,rims,count}:Domain,swatch:Swatch){
   return true;
 }
 
-function settle(pattern:Pattern,domain:Domain,swatch:Swatch,tolerance:number){
-  const {panels}=domain,initial=periodicSeed(domain)??seed(domain);
+function settle(pattern:Pattern,domain:Domain,swatch:Swatch,tolerance:number,initial:number[],oriented:boolean){
+  const {panels}=domain;
   if(!initial.every(Number.isFinite))return 'Could not estimate an initial fold for this network.';
   const faces=panels.flatMap(p=>p.triangles.map(i=>p.particles[i]*3));
   let sewn=relaxCloth(initial,panels,swatch,{fixed:new Set(),ticks:38});
@@ -359,10 +360,14 @@ function settle(pattern:Pattern,domain:Domain,swatch:Swatch,tolerance:number){
   if(sewn.metrics.intersections||sewn.metrics.rmsStrain>.03||sewn.metrics.maxStrain>.25)
     sewn=relaxCloth([...sewn.position],panels,swatch,{fixed:new Set(),ticks:30});
   const rest=centered(sewn.position);
-  const support=new Set(domain.rims[domain.rims.length===2?1:0].ids);
+  // Paper Y grows downwards on paired cuts. Hold the upper opening
+  // during gravity relaxation even if a lower hem has a longer perimeter.
+  const level=({ids}:Rim)=>ids.reduce((s,i)=>s+rest[3*i+1],0)/ids.length;
+  const rim=oriented?domain.rims.reduce((a,b)=>level(a)>level(b)?a:b):domain.rims[domain.rims.length===2?1:0];
+  const support=new Set(rim.ids);
   const exposed=pattern.draftSpec?.componentDesign?.finishes;
   const topRim=!!exposed?.length&&exposed.every(f=>f.edge.edge==='top'&&!f.edge.through);
-  if(domain.rims.length===1&&(topRim||pattern.constructionGraph?.sizes.find(g=>g.size===pattern.baseSize)?.finishes
+  if(!oriented&&domain.rims.length===1&&(topRim||pattern.constructionGraph?.sizes.find(g=>g.size===pattern.baseSize)?.finishes
     .some(f=>f.kind==='opening'))){
     for(let i=0;i<rest.length;i+=3){rest[i+1]*=-1;rest[i+2]*=-1;}
   }
@@ -386,9 +391,13 @@ export function placeOpen(pattern:Pattern,swatch:Swatch){
     if(!registered)break;
     const domain=topology(registered);
     if(!domain)break;
-    const result=settle(pattern,domain,swatch,registered.tolerance);
-    if(typeof result!=='string')return result;
-    failure=result;
+    for(const oriented of [true,false]){
+      const initial=oriented?sweptSeed(domain)??pairedSeed(domain):periodicSeed(domain)??seed(domain);
+      if(!initial)continue;
+      const result=settle(pattern,domain,swatch,registered.tolerance,initial,oriented);
+      if(typeof result!=='string')return result;
+      failure=result;
+    }
     if(domain.count>1800)break;
   }
   if(failure)throw Error(failure);
