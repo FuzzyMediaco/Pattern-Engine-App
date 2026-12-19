@@ -153,3 +153,18 @@ test('orientation repair respects authored stations, twists, copy coverage and m
  tool.panels[1].size![0]=140;
  assert.throws(()=>build(),/combined/);
 });
+
+test('finish instructions follow the cut allowance without inventing a garment or a closure',()=>{
+ const tool=radial(3);
+ const bound=draft(tool).techPack.assemblySteps.slice(-3);
+ for(const step of bound){
+  assert.doesNotMatch(step.instruction,/zipper|garment/i);
+  assert.match(step.instruction,/overlap/);
+ }
+ tool.finishes=[{edge:'wall.*.top',how:'hem',allowance:15}];
+ const turned=draft(tool).techPack.assemblySteps.slice(-3);
+ for(const step of turned){
+  assert.match(step.instruction,/15 mm/);
+  assert.doesNotMatch(step.instruction,/zipper|garment|binding/i);
+ }
+});

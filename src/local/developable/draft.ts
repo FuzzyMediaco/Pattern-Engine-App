@@ -332,9 +332,12 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
       step('Finish edge '+(i+1),cutLabel(f.edge,piece)+'. Press the full printed casing allowance to the wrong side along the finished edge. Turn 5 mm under at its raw edge. Match the folds across adjacent panels before stitching a continuous waist or wrist casing. Leave access for threading elastic.',[f.edge.panel]);
       continue;
     }
-    step('Finish edge '+(i+1), cutLabel(f.edge,piece)+'. '+(f.treatment==='bind'
-      ? 'Join bias strips as needed, align with the marked opening and sew continuously across adjacent sections. Wrap the cut edge and secure the binding from the wrong side. Enclose the tape ends at a zipper.'
-      : 'Let the garment hang, then check the hem is level. Press the marked allowance to the inside and stitch the hem without stretching it.'),[f.edge.panel]);
+    const hem=f.allowanceMm ? f.allowanceMm+' mm' : 'marked';
+    const finish=f.treatment==='bind'
+      ? 'Start away from a seam. Open one fold of the bias tape and align the raw edges, right sides together. Sew in the crease, continuing across joined sections without cutting the tape. On a closed edge, turn under the starting end and overlap it with the tail. On an open edge, tuck both ends inside. Wrap the tape over the edge and stitch down the other fold.'
+      : (garment?'Let the garment hang, then check the hem is level. ':'')+
+        'Finish the raw edge. Press the '+hem+' allowance to the inside on the fold line. Match the folds where sections meet. Stitch close to the finished inner edge without stretching it.';
+    step('Finish edge '+(i+1),cutLabel(f.edge,piece)+'. '+finish,[f.edge.panel]);
   }
   if(!design.bomber && garment?.style==='bomber')step('Thread the waist and wrist elastic', 'Thread 25 mm elastic into the waist casing and 20 mm elastic into each cuff. Check the waist and wrist lengths on the wearer before trimming. Anchor each waist end securely at the zipper allowance. Overlap cuff ends by 20 mm, secure with a box stitch, distribute fullness evenly and stitch casing openings closed.',[...surfaces.keys()]);
   if (garment?.style==='bridal-slip') layerSteps(garment,allowance,step);
