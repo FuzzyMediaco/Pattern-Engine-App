@@ -97,6 +97,15 @@ export function expandProgram(source:ProgramTool, log:Drafting) {
     tool.lets![name]=value;
     if (unit) units.set(name,unit);
   }
+  // A planner may repeat the same literal in lets and in the typed
+  // parameter list. Canonicalize only an identical source seed, before
+  // expanding calls. Aliases, calculated expressions and two declarations
+  // of a typed input remain errors, even if they happen to evaluate equally.
+  for (const v of source.variables ?? []) {
+    const seed=source.lets?.[v.id];
+    if (seed===v.value || (typeof seed==='string' && /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(seed.trim()) && Number(seed)===v.value))
+      delete tool.lets![v.id];
+  }
   const current = new Set(tool.panels.map(p=>p.id));
   const aliases = new Set<string>();
   function apply(call:MethodCall) {

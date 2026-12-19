@@ -400,3 +400,36 @@ test('a tuck removes the same width from both sewn ends and trued hems follow an
   near(mark.points[0].x,215);
   near(mark.points[1].x,5);
 });
+
+test('declared input dimensions stay at their typed values when a program has no equation',()=>{
+  const tool:ProgramTool={
+    method:'program',panels:[{id:'leaf',form:'rect',size:['span','fall']}],
+    finishes:[bind('leaf.all')],
+    variables:[{id:'span',value:148,unit:'mm',min:120,max:180},
+      {id:'fall',value:210,unit:'mm',min:140,max:220}],
+  };
+  const snapshot=structuredClone(tool);
+  const log=record(tool);
+  assert.deepEqual(log.variables.map(p=>[p.value,p.locked]),[[148,true],[210,true]]);
+  assert.deepEqual(log.checks,[]);
+  assert.equal(log.resources.evaluations,1);
+  assert.deepEqual(tool,snapshot);
+  assert.equal(draft(tool).pieces[0].widthMm,148);
+  tool.variables![0].value=112;
+  assert.throws(()=>compile(tool),/inside its declared bounds/);
+});
+
+test('duplicate literal seeds normalize without replacing computed relationships or losing units',()=>{
+  const tool:ProgramTool={...structuredClone(cap),lets:{rise:'0.00'}};
+  const log=record(tool);
+  near(log.checks[0].actual,156,.0001);
+  assert.ok(log.variables[0].value>0);
+  assert.equal(log.source.lets?.rise,'0.00');
+  for(const value of ['0*height','1','walk(arm.top)',5]){
+    tool.lets!.rise=value;
+    assert.throws(()=>compile(tool),/Duplicate measurement/);
+  }
+  tool.lets!.rise=0;
+  tool.variables!.push({...tool.variables![0]});
+  assert.throws(()=>compile(tool),/Duplicate measurement/);
+});

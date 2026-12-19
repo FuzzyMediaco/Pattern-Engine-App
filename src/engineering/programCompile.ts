@@ -400,7 +400,12 @@ export function compileProgram(
   }
   let solution:Record<string,number> = {};
   if (tool.constraints?.length || tool.variables?.length) {
-    const result = solveConstraints(tool.variables??[], values=>checks(tool.constraints??[],draft(values,true).n),reads);
+    // A range can describe an editable input even when there is no
+    // equation to solve. Bind its declared value for this compilation,
+    // rechecking bounds. Never search for an unrequested replacement.
+    const inputs=tool.variables??[];
+    const controls=tool.constraints?.length ? inputs : inputs.map(p=>({...p,locked:true}));
+    const result = solveConstraints(controls, values=>checks(tool.constraints??[],draft(values,true).n),reads);
     solution = result.values;
     drafting.resources.evaluations = result.evaluations;
     drafting.variables = result.variables;
