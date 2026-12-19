@@ -1,3 +1,4 @@
+import {materialShade} from '../engineering/materialShade';
 import {lapDriver} from '../engineering/lapSurface';
 import {elasticGeometry, type LoopFilm} from '../engineering/loopMesh';
 import {polyhedralAssembly} from '../engineering/polyhedral';
@@ -350,6 +351,8 @@ function inspectAssembly(pattern:UniversalPatternBundle):AssemblyStatus {
 }
 
 export function pieceColor(piece: PatternPiece, pattern: UniversalPatternBundle): string {
+  const assigned=materialShade(pattern.draftSpec,piece.materialGroup||piece.fabricZone);
+  if(assigned)return assigned.hex;
   if (pattern.draftSpec?.options?.atelierKind === 'program'||pattern.draftSpec?.constructionId==='tailoring'||pattern.draftSpec?.constructionId==='measured-skirt') {
     if(pattern.draftSpec.constructionId==='tailoring'&&piece.fabricZone==='Main'){
       const key=piece.pieceKey.startsWith('waistcoat.')?'waistcoatColor':

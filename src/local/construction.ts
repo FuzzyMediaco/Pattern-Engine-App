@@ -1,3 +1,4 @@
+import {materialShade} from '../engineering/materialShade';
 import { assignActions } from '../stitch/operationBinding';
 import {composeGarments,tailoringSpecs} from './tailoringParts';
 import {draftWaistcoat} from './developable/waistcoat';
@@ -457,6 +458,7 @@ function finalizeCertification(bundle: UniversalPatternBundle) {
   bundle.techPack.cuttingLayoutSvg = buildCuttingLayoutSvg(bundle.pieces, fabricWidth);
   const materialDetails = bundle.techPack.materials;
   bundle.techPack.materials = planCuttingLayout(bundle.pieces, fabricWidth).map((row) => {
+    const dye=materialShade(bundle.draftSpec,row.zone);
     const title = row.zone === 'Main' ? 'Main fabric' : row.zone + ' fabric';
     const spec =
       row.placements[0].piece.materialSpec ||
@@ -465,7 +467,7 @@ function finalizeCertification(bundle: UniversalPatternBundle) {
       (row.zone === 'Main' ? bundle.techPack.fabricSummary : row.zone);
     return {
       item: title,
-      spec,
+      spec: dye?spec+' · '+dye.name:spec,
       quantity: `${(Math.ceil(row.lengthMm / 50) * 0.05).toFixed(2)} m × ${mm(fabricWidth)} wide`,
     };
   });

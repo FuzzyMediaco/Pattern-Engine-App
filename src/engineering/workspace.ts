@@ -1,3 +1,4 @@
+import {shadeOptions} from './materialShade';
 import {centerMeasure,resolveCenter,pairDrop,stripPeaks,movePair} from './sectionMeasure';
 import {clothWidths,normalizeFractions} from '../local/intakeDimensions';
 import {completeProposal} from './finishProposal';
@@ -13,7 +14,7 @@ import {compileProgram,type ProgramTool} from './program';
 
 type Feature=NonNullable<ProgramTool['features']>[number];
 export type ProgramInput=Pick<Inputs,'units'|'source'|'allowance'|'request'|'program'> & {
-  stretch?:{material:string;percent:number};
+  stretch?:{material:string;percent:number};shades?:ReturnType<typeof shadeOptions>;
   previous?:StitchPlan;stockWidth?:number;sectionHeightMm?:number;previousPeaks?:ReturnType<typeof stripPeaks>;level?:number;proposalLocks?:Inputs['locks'];
 };
 export function programInput(input:Inputs):ProgramInput{
@@ -25,7 +26,7 @@ export function programInput(input:Inputs):ProgramInput{
   const percent=Number(prior?.options?.stretchPercent);
   const stretch=percent>0&&percent<=250&&prior?.options?.atelierKind==='program'
     ?{material:String(prior.options.stretchBase??''),percent}:undefined;
-  return {units,source,allowance,request,program,stretch,stockWidth,sectionHeightMm,previousPeaks,proposalLocks:input.provider?input.locks:undefined,level:prior?.proficiencyLevel,
+  return {units,source,allowance,request,program,stretch,shades:shadeOptions(request,prior),stockWidth,sectionHeightMm,previousPeaks,proposalLocks:input.provider?input.locks:undefined,level:prior?.proficiencyLevel,
     previous:prior?.options?.atelierKind==='program'?prior.stitch:undefined};
 }
 
@@ -187,7 +188,7 @@ export function buildProgram(original:Concept,input:ProgramInput){
     targetDimensionsSummary:wraps.length===1?'Fastened circumferences '+wraps[0].closedTopMm+' and '+wraps[0].closedBottomMm+' mm. Axial height '+wraps[0].axialMm+' mm. Check ease with a sample.':'Design dimensions '+[width,height,depth].join(' × ')+' mm. Check the stitch lines for actual panel sizes.',
     closures:[...closures],
     ...(stitch&&{stitch}),gradingStyle:'single-size',proficiencyLevel:novice.test(input.request)?1:input.level??4,
-    options:{atelierKind:'program',...roll},additionalNotes:'Check the scale and marked openings on a sample. Fabric thickness, ease and filling affect the final shape.',
+    options:{atelierKind:'program',...roll,...(input.shades??shadeOptions(input.request))},additionalNotes:'Check the scale and marked openings on a sample. Fabric thickness, ease and filling affect the final shape.',
   };
   return {spec,concept:c,notes};
 }

@@ -1,3 +1,4 @@
+import {shadeOptions} from '../engineering/materialShade';
 import {fitReach} from '../engineering/landmarks';
 import {accessOnly} from './bomberAccess';
 import {applyBomberEdit,type BomberEdit} from './bomberEditor';
@@ -276,7 +277,13 @@ function compileConcept(original:Concept,input:Inputs) {
 // Resolve curved limbs spatially before asking the designer to redesign.
 // No quantities, confirmed sizes or required accents can be dropped here.
 export function construct(original:Concept,input:Inputs) {
-  try{return compileConcept(original,input)}
+  try{
+    const built=compileConcept(original,input);
+    if(built.concept.tool.method==='program')return built;
+    const dyes=shadeOptions(input.request,input.prior);
+    if(Object.keys(dyes).length)built.spec.options={...built.spec.options,...dyes};
+    return built;
+  }
   catch(error){
     const tool=original.tool;
     if(tool.method!=='volume'||!tool.groups.length||!(error instanceof Error)) throw error;
@@ -301,7 +308,7 @@ export function construct(original:Concept,input:Inputs) {
 export function conceptOf(spec?:ConfirmedDraftSpec):Concept|undefined {
   if(spec?.options?.atelierKind==='program'&&spec.componentDesign?.drafting){
     const recovered=conceptSchema.safeParse({title:spec.objectName,color:spec.primaryColor,
-      material:spec.fabricType,...spec.scaleMm,tool:spec.componentDesign.drafting.source});
+      material:spec.options?.stretchBase??spec.fabricType,...spec.scaleMm,tool:spec.componentDesign.drafting.source});
     return recovered.success?recovered.data:undefined;
   }
   if(spec?.constructionId==='measured-skirt'||spec?.constructionId==='tailoring'){

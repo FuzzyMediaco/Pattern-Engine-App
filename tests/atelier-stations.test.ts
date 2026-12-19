@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DOMImplementation,DOMParser,XMLSerializer} from '@xmldom/xmldom';
-import {construct} from '../src/atelier/construct';
+import {conceptOf,construct} from '../src/atelier/construct';
 import type {Concept} from '../src/atelier/contract';
 import {readLocks} from '../src/ai/client';
 import {draftLocalPattern} from '../src/local/construction';
@@ -77,6 +77,7 @@ test('Stretch and nap are independent. A single strip closed at the short ends k
   const p=draft(fleece,'My fleece has 18 percent stretch. Make it 63 mm deep at the center.');
   const revised=draft(fleece,'Lower both points by 22 mm.',p.draftSpec);
   for(const pattern of [p,revised]){
+    assert.equal(conceptOf(pattern.draftSpec)?.material,'fleece');
     const marks=pattern.pieces[0].constructionMarks!;
     const a=marks.find(m=>m.kind==='nap')!.points;
     const b=marks.find(m=>m.kind==='stretch')!.points;
@@ -92,4 +93,26 @@ test('Stretch and nap are independent. A single strip closed at the short ends k
   assert.equal(plain.draftSpec?.options?.stretchPercent,undefined);
   assert.equal(plain.pieces[0].constructionMarks?.some(m=>m.kind==='stretch'),false);
   assert.equal(draft(fleece,'Use fleece.').draftSpec?.options?.stretchPercent,undefined);
+});
+
+import {reviewPacket} from '../src/engineering/review';
+import {pieceColor} from '../src/utils/assemblyPreview';
+import {readProjectJson} from '../src/local/libraryFormat';
+test('A dense lining keeps its own dye and exposes collar and body joins even when the review text is full',()=>{
+  const c:Concept={title:'Outer layer',material:'canvas',color:'#ad8757',width:620,height:660,depth:260,
+    tool:{method:'fitted',style:'bomber',block:'B',ease:130,waistEase:140,hipEase:105,sweep:1150,
+      neckline:20,lining:true,pockets:true,cuff:65,collar:41,layer:null}};
+  const p=draft(c,'Make a deep blue silk lining and burgundy corduroy collar.');
+  const restored=readProjectJson(JSON.stringify(p));
+  const lining=restored.pieces.find(q=>q.fabricZone==='Lining'&&!q.materialGroup)!;
+  const collar=restored.pieces.find(q=>q.materialGroup==='Corduroy')!;
+  const exterior=restored.pieces.find(q=>q.fabricZone==='Main')!;
+  assert.equal(pieceColor(lining,restored),'#183E7A');
+  assert.equal(pieceColor(collar,restored),'#6E2638');
+  assert.notEqual(pieceColor(exterior,restored),'#183E7A');
+  assert.match(restored.techPack.materials.find(m=>m.item==='Lining fabric')!.spec,/deep blue/);
+  const packet=JSON.parse(reviewPacket(restored,'x'.repeat(490)));
+  assert.ok(packet.links.some(([a,b]:number[])=>[a,b].includes(restored.pieces.indexOf(collar)+1)&&[a,b].includes(restored.pieces.indexOf(exterior)+1)));
+  assert.equal(packet.links.reduce((sum:number,row:number[])=>sum+row[2],0),packet.joins);
+  assert.deepEqual(exportBlockers(restored),[]);
 });
