@@ -94,6 +94,13 @@ function belongsToObject(text:string, start:number, end:number, jacket:boolean) 
   // Its measurement belongs to the part even if its noun is outside the catalog.
   if (/(?:^|[,–—])\s*(?:with|featuring|including|add|attach|insert|sew on|use)\s+(?:[\p{L}\d'-]+\s+){1,12}$/iu.test(before))
     return false;
+  // A hardware part may be smaller than the smallest complete pattern.
+  // Keep its dimensions in the brief even for a newly invented part name.
+  const owned=before.match(/\bits\s+([\p{L}\d'’ -]{1,76}?)\s+(?:(?:is|measures?|should be|will be)\s+)?$/iu);
+  if(owned&&!/^(?:(?:outside|finished|final|body|external|total|overall|full|maximum|assembled|whole|entire|approximate)\s*)+$/i.test(owned[1]))return false;
+  const connector='(?:(?:USB[- ]?[AC]|charging|power|barrel|cable|magnetic|male|female)\\s+){0,3}(?:plug|connector|socket|buckle|grommet|snap|button|rivet|eyelet)s?';
+  if(new RegExp('\\b'+connector+'\\s*(?:(?:is|measures?|should be|will be)\\s+)?$','i').test(before)||
+      new RegExp('^\\s*'+connector+'\\b','i').test(after))return false;
   // A tab can be the complete object. Only give its width to a
   // garment component when a jacket is the subject of this brief or edit.
   const jacketTrim=jacket?'(?:woven |canvas |fabric |end ){0,3}tab|rib band|':'';
