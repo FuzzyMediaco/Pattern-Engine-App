@@ -184,6 +184,8 @@ export interface GradedContour {
 }
 
 export interface PatternPiece {
+  /** Flip the first paper copy on the cloth, e.g. a separately drafted right front. */
+  flipForLayout?: boolean;
   geometry?: Geometry;
   materialGroup?: string;
   materialSpec?: string;
@@ -221,6 +223,7 @@ export interface AssemblyStepPieceLayout {
 }
 
 export interface AssemblyStep {
+  binding?: { finishes: string[]; openings: string[]; techniques: string[] };
   sourceInstruction?: string;
   joinIds?: string[];
   stepNumber: number;

@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { draftingSchema } from '../../engineering/programSchema';
+import {motionSchema,programFeaturesSchema} from '../../engineering/featureSchema';
 import {windowSchema} from '../../stitch/plan';
 import { stripSchema } from './panelStrip';
 import { loftSchema } from './loft';
@@ -20,7 +22,7 @@ const form = z.discriminatedUnion('kind', [
     shoulderMm:z.number().min(16).max(200).optional(), curlAtTip:z.boolean().optional(),
     straightLeadFraction:z.number().min(0).max(.6).optional(),
     quarter:z.enum(['dorsal-left','dorsal-right','ventral-left','ventral-right']).optional() }).strict(),
-  z.object({ kind: z.literal('band'), profile: id, depth: length }).strict(),
+  z.object({ kind: z.literal('band'), profile: id, depth: length, integrated:z.literal(true).optional() }).strict(),
   z.object({ kind: z.literal('loft-sheet'), target: id, sector: z.number().int().min(0).max(11) }).strict(),
   z.object({ kind: z.literal('loft-cap'), target: id, end: z.enum(['top','bottom']) }).strict(),
   z.object({ kind: z.literal('fitted-panel'), finishedWaist: length, finishedHip: length, hem: length,
@@ -30,6 +32,8 @@ const endpoint = z.object({
   panel: id, copy: z.number().int().min(0).max(15),
   edge: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/),
   through: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/).optional(),
+  walk:z.object({from:z.number().min(0).lt(1),to:z.number().positive().max(1)})
+    .strict().refine(r=>r.from<r.to).optional(),
   window: z.object({ center: z.number().min(0.1).max(0.9), spanMm: z.number().min(15).max(1000),
     part: z.enum(['before','opening','first-quarter','second-quarter','after']) }).strict().optional(),
 }).strict();
@@ -54,6 +58,9 @@ const join = z.object({
   mode: z.enum(['match', 'gather', 'ease', 'stretch']),
   ratio: z.number().min(0.3).max(5).optional(),
   toleranceMm: z.number().positive().max(1.5).optional(),
+  intervals:z.array(z.object({
+    a:z.number().positive().max(1), b:z.number().positive().max(1), ratio:z.number().positive().max(5),
+  }).strict()).min(2).max(21).optional(),
   turningGapMm: z.number().min(50).max(500).optional(),
   overlay: z.boolean().optional(),
   zipperStyle: z.enum(['invisible','separating']).optional(),
@@ -63,7 +70,11 @@ const join = z.object({
   registerEnds: z.boolean().optional(),
 }).strict();
 export const componentDesignSchema = z.object({
+  drafting:draftingSchema.optional(),
   version: z.literal(1),
+  features:programFeaturesSchema.optional(),
+  motion:motionSchema.optional(),
+  insertFrame:z.object({host:id,lining:id,band:id,width:length,height:length,depth:length}).strict().optional(),
   panels: z.array(piece).min(1).max(64),
   joins: z.array(join).max(180),
   finishes: z.array(finish).max(200),
@@ -95,13 +106,38 @@ export const componentDesignSchema = z.object({
     zipperStopInsetMm: z.number().min(0).max(30),
     ribStretchPercent: z.number().min(15).max(100),
     measuredRibStretch: z.boolean(),
+    sleeveLengthMm: z.number().min(360).max(760).optional(),
+    ribRecoveryPercent: z.number().min(0).max(100).optional(),
+    declaredStretchPercent: z.number().min(15).max(100).optional(),
+    collarSetbackMm:z.number().min(0).max(40).optional(),
+    turningGapMm:z.number().min(50).max(500).optional(),
+    turningSeam:z.enum(['sleeve','side']).optional(),
+    turningSide:z.enum(['left','right']).optional(),
+    facingInterfacing:z.enum(['none','fusible','sew-in','nonwoven-fusible','nonwoven-sew-in']).optional(),
+    frontCapEaseMm:z.number().min(0).max(30).optional(),
+    backCapEaseMm:z.number().min(0).max(30).optional(),
+    sleevePitchMm:z.number().min(30).max(260).optional(),
+    waistTabWidthMm:z.number().min(0).max(120).optional(),
+    waistTabFabric:z.enum(['canvas','shell']).optional(),
+    bandWorkingPercent:z.number().min(0).max(100).optional(),
+    bandReductionPercent:z.number().min(0).max(50).optional(),
+    bandLengthMm:z.number().min(180).max(2500).optional(),
+    bandSpanMm:z.number().min(180).max(3000).optional(),
+    cuffThicknessMm: z.number().positive().max(6).optional(),
     collar:z.enum(['rib','woven','corduroy']).optional(),
     lining:z.enum(['silk','cotton','synthetic']).optional(),
     window:windowSchema.extend({cx:length,cy:length,bagWidthMm:length,dropMm:length}).optional(),
+    zipperTopstitchMm:z.number().min(2).max(12).optional(),
+    staystitch:z.boolean().optional(),
+    backPleat:z.object({intakeMm:z.number().min(12).max(80),anchorMm:length}).strict().optional(),
     handMm:length.optional(),
     measuredHand:z.boolean().optional(),
     sleeveOpeningMm:length.optional(),
-    pocket: z.object({left: length, top: length, width: length, height: length}).strict().optional(),
+    pocket: z.object({left: length, top: length, width: length, height: length,
+      tackMm:z.number().min(5).max(18).optional(),
+      slant:z.object({upperMm:length,dropMm:length}).strict().optional(),
+      backing:z.object({fabric:z.enum(['poplin','silk','linen','cotton','woven']),gapMm:length}).strict().optional(),
+    }).strict().optional(),
   }).strict().optional(),
 }).strict();
 

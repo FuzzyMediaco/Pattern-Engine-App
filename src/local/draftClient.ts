@@ -1,4 +1,3 @@
-import DraftWorker from './drafting.worker?worker';
 import type { UniversalPatternBundle } from '../types/pattern';
 import type { DraftJob } from './draftJob';
 
@@ -9,7 +8,7 @@ function draftInWorker(job: DraftJob, signal: AbortSignal): Promise<UniversalPat
     signal.throwIfAborted();
     let worker: Worker;
     try {
-      worker = new DraftWorker();
+      worker = new Worker(new URL('./drafting.worker.ts', import.meta.url), {type:'module'});
     } catch {
       reject(new WorkerUnavailable());
       return;

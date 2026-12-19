@@ -1,3 +1,4 @@
+import {leadService} from './leadService';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { waistPlan } from './trouserWaist';
@@ -76,6 +77,54 @@ export function spatialModel(spec:ConfirmedDraftSpec, study:Study) {
   let pose:(p:number,station?:number,selected?:number)=>void=()=>{};
   let eye=new T.Vector3(.22,.32,1);
   let top=new T.Vector3(0,0,1);
+  if(study.kind==='extension'){
+    const {top:a,bottom:b,R,diameter,spacing,sleeveTop,sleeveLength:h,sleeveRadius:r}=leadService(spec)!;
+    const [first,last,channel,lead]=groups;
+    const ends=[a,b];
+    const width=Math.max(a.slotW,b.slotW,2*r+32)+52;
+    panel(root,'#ddc9af',0,0,-2,width,spacing+Math.max(a.slotH,b.slotH)+46,
+      ends.map(({y,slotW,slotH})=>[0,y,slotW,slotH]));
+    for(const [i,{y,width:w,height,length,slotW,slotH}] of ends.entries()){
+      panel(root,ink.flax,0,y,-1,slotW+28,slotH+28,[[0,0,slotW,slotH]]);
+      for(const sign of [-1,1]){
+        running(root,-slotW/2-2,y+sign*(slotH/2+2),.45,slotW+4);
+        running(root,sign*(slotW/2+2),y-slotH/2-2,.45,slotH+4,true);
+      }
+      const g=groups[i];
+      box(g,i?ink.wine:ink.charcoal,0,0,length*.1,w,height,length*.8,1);
+      box(g,'#b4a9a3',0,0,-length*.4,w*.8,height*.82,length*.2,.6);
+    }
+    const path:T.Vector3[]=[];
+    for(const [i,p] of ends.entries()){
+      const sign=i?-1:1;
+      if(!i)path.push(new T.Vector3(0,p.y,-p.wall));
+      for(let j=0;j<=32;j++){
+        const t=Math.PI/64*(i?32-j:j);
+        path.push(new T.Vector3(0,p.y-sign*R*(1-Math.cos(t)),R*Math.sin(t)));
+      }
+      if(i)path.push(new T.Vector3(0,p.y,-p.wall));
+    }
+    put(lead,new T.TubeGeometry(new T.CatmullRomCurve3(path),128,diameter/2,12),ink.brass);
+    // Expose one wall in section. Hinge the lifted cover over the fixed
+    // side and show the full run of tape underneath the release side.
+    const mid=sleeveTop-h/2,cover=new T.Group();
+    channel.add(cover);cover.position.set(-r,mid,R+r);
+    panel(cover,ink.forest,r+2,0,0,2*r+4,h);
+    running(cover,2*r+1,-h/2+3,1.18,h-6,true);
+    box(channel,ink.forest,-r,mid,(R+r)/2,.9,h,R+r);
+    panel(channel,ink.cream,r+8,mid,0,12,h-6);
+    running(channel,r+8,sleeveTop-h+4,1.18,h-8,true,ink.forest);
+    pose=p=>{
+      cover.rotation.y=-Math.min(1,p*2)*2.8;
+      lead.visible=p<.5;
+      for(const [obj,end] of [[first,a],[last,b]] as const){
+        const pos=end.pose(p);
+        obj.position.set(0,pos.y,pos.z);
+        obj.rotation.x=pos.angle;
+      }
+    };
+    eye.set(.94,.18,1);
+  }
   if(study.kind==='waist'){
     const t=stitch.trousers!, w=waistPlan(t);
     const tabs=t.adjuster==='tabs', [strip,button,band]=groups;
@@ -167,7 +216,7 @@ export function spatialModel(spec:ConfirmedDraftSpec, study:Study) {
     const b=carryLayout(spec).bays!, u=stitch.bays!;
     const group=(name:string)=>groups[study.parts.findIndex(t=>t.name===name)];
     const bottle=group('Bottle'), sleeve=group('Sleeve'), foam=group('Insulation');
-    const {depth:d=0,width:w,height:h}=spec.scaleMm;
+    const {depth:d=0,width:w,height:h}=spec.componentDesign?.insertFrame??spec.scaleMm;
     const left=d/2, rear=-b.centerDepth, ox=b.centerX;
     if (b.bottle) {
       const height=u.bottleHeightMm, radius=u.bottleDiameterMm/2;

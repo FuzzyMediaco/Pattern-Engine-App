@@ -1,0 +1,302 @@
+import {Vector3} from 'three';
+import type {PatternPiece,UniversalPatternBundle as Pattern} from '../types/pattern';
+import {placeOpen,registeredCutsMatch} from './placementOpen';
+import {placeClosed,type SewnPanel} from './placementClosed';
+import {surfaceContact} from './surfaceContact';
+import {fabricSwatch,relaxCloth,type Swatch} from '../local/developable/clothRelax';
+
+const tag=(piece:string,copy:number)=>piece+':'+copy;
+const invalid=(reason:string):never=>{throw Error(reason);};
+const layerKinds=['lining','padding','interfacing'];
+
+// Surface-mounted pockets, windows, edge facings and moving closures
+// require their actual cut-outs or hinges. Never strip them to fit a pose.
+export function backingCandidate(pattern:Pattern){
+  const d=pattern.draftSpec?.componentDesign;
+  if(!d||d.freeform||d.bomber||d.fit||d.lofts?.length||d.motion?.length||d.insertFrame||d.patchPocket||
+    d.ornaments?.length||d.embroidery?.length||d.drafting?.shaping?.length||d.drafting?.states?.length||
+    d.features?.some(f=>!layerKinds.includes(f.kind))||pattern.draftSpec?.closures?.length||
+    !d.joins.some(j=>!j.overlay)||!(d.features?.length||d.joins.some(j=>j.overlay))||
+    d.joins.some(j=>j.mode!=='match'||j.a.window||j.b.window||j.zipperMm||j.ratio!==undefined&&j.ratio!==1))return false;
+  if(!d.fill&&(!d.finishes.length||d.panels.some(p=>p.form.kind==='band')))return false;
+  return d.panels.every(p=>['outline','panel','circle','ellipse','band'].includes(p.form.kind));
+}
+
+type Layer={piece:PatternPiece;copy:number;host:string;joins:string[];mm:number;intervals:[number,number][]};
+
+// Overlay A consumes its own perimeter. B remains available for the host
+// seam or finish. Match the authored spans to the actual graph before
+// extracting the host surface. This does not change the saved project.
+function register(pattern:Pattern,swatch:Swatch){
+  const spec=pattern.draftSpec!,d=spec.componentDesign!;
+  const graph=pattern.constructionGraph?.sizes.find(g=>g.size===pattern.baseSize);
+  if(!pattern.validation.passed||!graph||graph.blockers.length||graph.separateItems?.length||
+      !registeredCutsMatch(pattern,true))return;
+  const pieces=new Map(pattern.pieces.map(p=>[p.pieceKey,p]));
+  const children=new Set(d.joins.filter(j=>j.overlay).map(j=>j.a.panel));
+  if(!children.size||d.finishes.some(f=>children.has(f.edge.panel)))return;
+  const hosts=d.panels.filter(p=>!children.has(p.id));
+  const overlays=new Map<string,Layer>(),stacks=new Map<string,Layer[]>();
+  const declared=new Map<string,{host:string;mm:number}>();
+  // Feature-generated flat linings and supports carry an explicit material
+  // thickness. Honour the same defaults used at cutting time and require
+  // each issued backing, even if one was deleted from a loaded graph.
+  for(const feature of d.features??[]){
+    if(feature.kind!=='lining'&&feature.kind!=='interfacing'&&feature.kind!=='padding')return;
+    const targets=hosts.filter(p=>(p.material==='Main'||p.material==='Contrast')&&(!feature.panel||feature.panel===p.id));
+    if(!targets.length)return;
+    for(const host of targets){
+      const id='at-'+feature.kind+'-'+host.id;
+      const paper=pieces.get(id);
+      const thickness=feature.thicknessMm??(feature.kind==='lining'?.3:feature.kind==='padding'?4:.6);
+      if(!paper||!children.has(id)||declared.has(id)||paper.cutQty!==host.quantity||
+        paper.fabricZone!==(feature.kind==='lining'?'Lining':'Interfacing')||
+        Number(paper.materialSpec?.match(/^([\d.]+) mm /)?.[1])!==thickness)return;
+      declared.set(id,{host:host.id,mm:thickness});
+    }
+  }
+  for(const join of graph.joins){
+    const {a,b}=join;
+    if(a.kind!=='rim'||b.kind!=='rim'||join.easeRatio!==1||children.has(b.piece))return;
+    if(!join.overlay){if(children.has(a.piece))return;continue;}
+    if(join.overlay!=='b'||join.orientation!=='same'||a.start!==b.start||a.end!==b.end)return;
+    const piece=pieces.get(a.piece),host=pieces.get(b.piece);
+    if(!piece||!host||a.copy<0||a.copy>=piece.cutQty||b.copy<0||b.copy>=host.cutQty||
+      !!(piece.mirror&&a.copy%2)!==!!(host.mirror&&b.copy%2)||
+      piece.verticesMm.length!==host.verticesMm.length||
+      piece.verticesMm.some((p,i)=>Math.hypot(p.x-host.verticesMm[i].x,p.y-host.verticesMm[i].y)>.0001))return;
+    const feature=declared.get(a.piece);
+    if(feature&&(a.copy!==b.copy||feature.host!==b.piece))return;
+    const key=tag(a.piece,a.copy),target=tag(b.piece,b.copy);
+    const mm=feature?.mm??(piece.fabricZone==='Lining'?.3:piece.fabricZone==='Interfacing'?.6:swatch.thicknessMm);
+    if(!(mm>0&&mm<=20))return;
+    const row=overlays.get(key)??{piece,copy:a.copy,host:target,intervals:[],joins:[],mm};
+    if(row.host!==target)return;
+    row.intervals.push([a.start,a.end]);row.joins.push(join.id);
+    overlays.set(key,row);
+  }
+  for(const piece of pattern.pieces)if(children.has(piece.pieceKey)){
+    for(let copy=0;copy<piece.cutQty;copy++){
+      const row=overlays.get(tag(piece.pieceKey,copy));
+      if(!row)return;
+      let at=0;
+      for(const [start,end] of row.intervals.sort((a,b)=>a[0]-b[0])){
+        if(start!==at||end<=start)return;
+        at=end;
+      }
+      if(at!==piece.verticesMm.length)return;
+      const stack=stacks.get(row.host)??[];
+      stack.push(row);stacks.set(row.host,stack);
+    }
+  }
+  // Stack order follows the sewing declarations, independent of display
+  // order. Reinforcement sits against the shell, with lining innermost.
+  const order=new Map(d.joins.map((j,i)=>[tag(j.a.panel,j.a.copy),i]));
+  for(const stack of stacks.values()){
+    stack.sort((a,b)=>order.get(tag(a.piece.pieceKey,a.copy))!-order.get(tag(b.piece.pieceKey,b.copy))!);
+    if(stack.length>3||stack.slice(0,-1).some(s=>s.piece.fabricZone==='Lining'))return;
+  }
+  const base:Pattern={...pattern,
+    draftSpec:{...spec,componentDesign:{...d,panels:hosts,joins:d.joins.filter(j=>!j.overlay),features:undefined}},
+    pieces:pattern.pieces.filter(p=>!children.has(p.pieceKey)),
+    constructionGraph:{version:1,sizes:[{...graph,joins:graph.joins.filter(j=>!j.overlay)}]}};
+  return {base,stacks};
+}
+
+type Plan=NonNullable<ReturnType<typeof register>>;
+
+function stackMesh(shell:SewnPanel[],count:number,plan:Plan,swatch:Swatch){
+  const panels=shell.slice(),levels=[shell];
+  const source:number[]=[],radii=Array(count).fill(swatch.thicknessMm/2) as number[];
+  const depths=Array(count).fill(0) as number[];
+  let copies=0;
+  const linings=new Map<SewnPanel,Swatch>();
+  const previous=shell.slice();
+  for(let level=1;level<=3;level++){
+    const next:SewnPanel[]=[],stitch=new Map<number,number>();
+    for(const [i,host] of shell.entries()){
+      const layer=plan.stacks.get(tag(host.piece,host.copy))?.[level-1];
+      if(!layer)continue;
+      const {piece,copy,joins,mm}=layer,prior=previous[i];
+      const offsetMm=prior.backing?prior.backing.offsetMm+(prior.backing.thicknessMm+mm)/2:(swatch.thicknessMm+mm)/2;
+      // Registered coincident seam stations on the same depth share the
+      // backing stitch. Unequal ply thickness would require a graded join.
+      const particles=prior.particles.map(id=>{
+        const existing=stitch.get(id);
+        if(existing!==undefined){
+          if(radii[existing]!==mm/2)invalid('A backing changes thickness at a shared stitch.');
+          return existing;
+        }
+        stitch.set(id,radii.length);
+        source.push(id);radii.push(mm/2);depths.push(level);
+        return radii.length-1;
+      });
+      const panel:SewnPanel={...host,particles,piece:piece.pieceKey,copy,seams:joins.slice(),
+        paper:host.paper.map(p=>({...p})),triangles:host.triangles.slice(),
+        grain:{x:piece.grainlineEnd.x-piece.grainlineStart.x,y:piece.grainlineEnd.y-piece.grainlineStart.y},
+        backing:{host:host.piece,hostCopy:host.copy,level,thicknessMm:mm,offsetMm}};
+      if(piece.fabricZone==='Lining')linings.set(panel,fabricSwatch(piece.materialSpec??'',{thicknessMm:mm}));
+      host.seams.push(...joins);
+      previous[i]=panel;panels.push(panel);next.push(panel);copies++;
+    }
+    if(next.length)levels.push(next);
+  }
+  if(copies!==[...plan.stacks.values()].flat().length||!copies||radii.length>15000)
+    invalid('Could not register every backing copy within the cloth mesh budget.');
+  const faces=panels.flatMap(p=>p.triangles.map(i=>3*p.particles[i]));
+  return {panels,levels,source,radii,depths,faces,count,copies,linings};
+}
+type Mesh=ReturnType<typeof stackMesh>;
+
+function inward(points:Vector3[],panels:SewnPanel[]){
+  const center=points.reduce((sum,p)=>sum.add(p),new Vector3()).multiplyScalar(1/points.length);
+  let signed=0,area=0;
+  for(const {triangles:t,particles:ids} of panels)for(let i=0;i<t.length;i+=3){
+    const a=points[ids[t[i]]],b=points[ids[t[i+1]]],c=points[ids[t[i+2]]];
+    const normal=b.clone().sub(a).cross(c.clone().sub(a));
+    area+=normal.length();signed+=normal.dot(a.clone().sub(center));
+  }
+  if(!(Math.abs(signed)>area*.1))invalid('The shell has no reliable inside for a backing.');
+  return signed<0?1:-1;
+}
+
+// Each inner surface is offset from the preceding material midplane.
+// At a fold a simple normalized average cuts through one or both sides.
+// Project onto all incident half-spaces to allow for the turn of cloth.
+function normals(points:Vector3[],panels:SewnPanel[],sign:number){
+  const incident=Array.from({length:points.length},()=>[] as Vector3[]);
+  for(const {triangles:t,particles:ids} of panels)for(let i=0;i<t.length;i+=3){
+    const a=ids[t[i]],b=ids[t[i+1]],c=ids[t[i+2]];
+    const n=points[b].clone().sub(points[a]).cross(points[c].clone().sub(points[a]));
+    if(!(n.lengthSq()>1e-10))invalid('A triangle collapsed under the backing.');
+    n.normalize().multiplyScalar(sign);
+    for(const id of [a,b,c])incident[id].push(n);
+  }
+  return incident;
+}
+function miter(incident:Vector3[]){
+  const v=incident.reduce((sum,n)=>sum.add(n),new Vector3()).normalize();
+  for(let pass=0;pass<80;pass++){
+    let moved=false;
+    for(const n of incident){
+      const short=1-v.dot(n);
+      if(short>1e-6){v.addScaledVector(n,short);moved=true;}
+    }
+    if(!moved)break;
+  }
+  if(!incident.length||v.length()>5||incident.some(n=>v.dot(n)<.999))
+    invalid('A fold leaves too little room for the backing.');
+  return v;
+}
+
+// A perimeter-basted lining can slip over its support under gravity.
+// Work in each cut's material axes, pinning every stitch on the perimeter.
+// At a self-seam the two local paper edges can name the same fixed point.
+function relaxLining(panel:SewnPanel,swatch:Swatch,mesh:Mesh,points:Vector3[],incident:Vector3[][]){
+  const ids=[...new Set(panel.particles)];
+  const local=new Map(ids.map((id,i)=>[id,i]));
+  const particles=panel.particles.map(id=>local.get(id)!);
+  const fixed=new Set(panel.outline.map(i=>particles[i]));
+  const initial=ids.flatMap(i=>points[i].toArray());
+  const {source,count,radii}=mesh;
+  const {position}=relaxCloth(initial,[{...panel,particles}],swatch,{fixed,ticks:5,support(x,k){
+    const id=ids[k/3],from=source[id-count],p=points[from],gap=radii[id]+radii[from];
+    for(const n of incident[from]){
+      const correction=gap-((x[k]-p.x)*n.x+(x[k+1]-p.y)*n.y+(x[k+2]-p.z)*n.z);
+      if(correction>0){
+        x[k]+=n.x*correction;x[k+1]+=n.y*correction;x[k+2]+=n.z*correction;
+      }
+    }
+  }});
+  let travel=0;
+  for(const [i,id] of ids.entries())if(!fixed.has(i)){
+    const p=new Vector3().fromArray(position,3*i);
+    travel=Math.max(travel,p.distanceTo(points[id]));
+    points[id]=p;
+  }
+  return {travel,free:ids.length-fixed.size};
+}
+
+function fit(mesh:Mesh,x:Float32Array,closed:boolean,settle=false){
+  const {count,panels,source,levels,radii,depths,faces}=mesh;
+  const points=Array.from({length:count},(_,i)=>new Vector3().fromArray(x,i*3));
+  const sign=inward(points,levels[0]);
+  let maxLiningTravelMm=0,freeLiningParticles=0;
+  const pinned=new Map<number,Vector3>();
+  for(let level=1;level<levels.length;level++){
+    const incident=normals(points,levels[level-1],sign);
+    for(let i=points.length;depths[i]===level;i++){
+      const from=source[i-count],gap=radii[from]+radii[i];
+      points.push(points[from].clone().addScaledVector(miter(incident[from]),gap));
+    }
+    if(settle)for(const panel of levels[level]){
+      const swatch=mesh.linings.get(panel);
+      if(!swatch)continue;
+      for(const id of panel.particles)if(!pinned.has(id))pinned.set(id,points[id]);
+      const {travel,free}=relaxLining(panel,swatch,mesh,points,incident);
+      maxLiningTravelMm=Math.max(maxLiningTravelMm,travel);
+      freeLiningParticles+=free;
+    }
+  }
+  const position=Float32Array.from(points.flatMap(p=>p.toArray()));
+  if(!position.every(Number.isFinite))invalid('The backing did not settle to a finite shape.');
+  const contact=surfaceContact(position,faces);
+  let layerPenetrationMm=contact.layerPenetration(radii,depths);
+  // At a rounded seam a moving interior edge may graze a remote facet
+  // between particles. Limit free travel toward the registered pose, then
+  // audit every triangle again. Bound the extra BVH work to one retry.
+  if(layerPenetrationMm>.015&&maxLiningTravelMm>0){
+    const fraction=Math.min(.5,.006/layerPenetrationMm);
+    for(const [id,start] of pinned){
+      points[id]=start.clone().lerp(points[id],fraction);
+      points[id].toArray(position,3*id);
+    }
+    maxLiningTravelMm*=fraction;
+    layerPenetrationMm=contact.layerPenetration(radii,depths);
+  }
+  if(!(layerPenetrationMm<=.015))invalid('Layers overlap by '+layerPenetrationMm.toFixed(2)+' mm in this pose.');
+  if(contact.intersections())invalid('The backing crosses another fabric surface.');
+  let rmsStrain=0,maxStrain=0;
+  for(const {paper,triangles:t,particles:ids} of panels){
+    let squared=0;
+    for(let i=0;i<t.length;i+=3){
+      const a=ids[t[i]],b=ids[t[i+1]],c=ids[t[i+2]];
+      const n=points[b].clone().sub(points[a]).cross(points[c].clone().sub(points[a]));
+      if(a>=count){
+        const start=points[source[a-count]];
+        const support=points[source[b-count]].clone().sub(start).cross(points[source[c-count]].clone().sub(start));
+        if(!(n.dot(support)>.25*support.lengthSq()))invalid('The backing turns through its host on a tight fold.');
+      }
+      for(let j=0;j<3;j++){
+        const p=t[i+j],q=t[i+(j+1)%3];
+        const rest=Math.hypot(paper[p].x-paper[q].x,paper[p].y-paper[q].y);
+        const strain=Math.abs(points[ids[p]].distanceTo(points[ids[q]])/rest-1);
+        maxStrain=Math.max(maxStrain,strain);squared+=strain*strain;
+      }
+    }
+    rmsStrain=Math.max(rmsStrain,Math.sqrt(squared/t.length));
+  }
+  if(!(rmsStrain<(closed?.09:.06)&&maxStrain<(closed?.8:.5)))
+    invalid('The layers would need excessive stretching around these folds.');
+  return {position,rmsStrain,maxStrain,layerPenetrationMm,maxLiningTravelMm,freeLiningParticles};
+}
+
+export function placeBacked(pattern:Pattern,swatch:Swatch){
+  const plan=register(pattern,swatch);
+  if(!plan)return invalid('Each backing needs one matching host copy and a complete registered perimeter.');
+  const closed=!!plan.base.draftSpec!.componentDesign!.fill;
+  const pose=closed?placeClosed(plan.base,swatch,true):placeOpen(plan.base,swatch);
+  if(!pose)return invalid('Could not verify a sewn host surface for the backing.');
+  const mesh=stackMesh(pose.panels,pose.rest.length/3,plan,swatch);
+  const start=fit(mesh,pose.rest,closed);
+  const end=fit(mesh,'filled' in pose?pose.filled:pose.draped,closed,true);
+  const layers={copies:mesh.copies,levels:mesh.levels.length-1,particles:mesh.radii.length,
+    maxLiningTravelMm:end.maxLiningTravelMm,freeLiningParticles:end.freeLiningParticles,
+    layerPenetrationMm:Math.max(start.layerPenetrationMm,end.layerPenetrationMm),
+    rmsStrain:Math.max(start.rmsStrain,end.rmsStrain),maxStrain:Math.max(start.maxStrain,end.maxStrain)};
+  const data={panels:mesh.panels,rest:start.position};
+  return 'filled' in pose
+    ?{cushion:{...pose,...data,filled:end.position,metrics:{...pose.metrics,particles:layers.particles}},layers}
+    :{open:{...pose,...data,draped:end.position,metrics:{...pose.metrics,particles:layers.particles}},layers};
+}
+export type LayerMetrics=ReturnType<typeof placeBacked>['layers'];

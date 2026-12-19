@@ -1,0 +1,12 @@
+band1
+pathD 56 PDF x central brow y range 0.0002434624565808008 70.00036349826388 depth 70.0001200358073
+seamAllowancePathD 52 PDF x central brow y range -7.999763488769531 78.00037044948999 depth 86.00013393825952
+band2
+pathD 2858 PDF x central brow y range 0.0002434624565808008 70.00036349826388 depth 70.0001200358073
+seamAllowancePathD 586 PDF x central brow y range -7.999763488769531 78.00037044948999 depth 86.00013393825952
+curve1
+pathD 5482 PDF x max upper,lower 249.36819 287.17096
+seamAllowancePathD 1322 PDF x max upper,lower 255.37206 293.17752
+curve2
+pathD 5874 PDF x max upper,lower 289.3695 287.17099
+seamAllowancePathD 1348 PDF x max upper,lower 295.37575 293.17756

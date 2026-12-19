@@ -1,0 +1,398 @@
+{
+  "limits": [
+    "Development pilots before the sealed evaluation. The studio ran locally with metered external providers. These are selected examples from development, not a success rate.",
+    "A repeated issue for the suit edit is a failure. The original voice export failed the early mirror check. Reinspection with the corrected reader is recorded separately."
+  ],
+  "examples": [
+    {
+      "run": "gpt5",
+      "provider": "openai",
+      "blank": false,
+      "turns": [
+        {
+          "brief": "maxi skirt",
+          "seconds": 9.68,
+          "title": "Maxi skirt",
+          "source": "openai",
+          "state": "issued",
+          "pose": "sewn",
+          "cuts": 6,
+          "steps": 8,
+          "verdict": "consistent",
+          "measured": true,
+          "interrupted": false,
+          "mm": {
+            "length": 990,
+            "sweep": 1936,
+            "firstPanelWidth": 482.24653523068633
+          },
+          "sha256": {
+            "zip": "fffda44aa8c3fc4eeeea8456d40c298d6d3b4dc845f32c397259cd97efcaa6e5",
+            "pdf": "e5655e95e5d99b8e251ad58ada90c1a919b854398b2647ac18df1d1b929386e2",
+            "svg": "649ab53fae2dc344a8d4f77171cde78dbcb0fbd27f68c86a12bf8087c8f74c4a"
+          }
+        },
+        {
+          "brief": "what the heck is that, that\u2019s not a maxi skirt",
+          "seconds": 6.82,
+          "title": "Maxi skirt",
+          "source": "openai",
+          "state": "issued",
+          "pose": "sewn",
+          "cuts": 6,
+          "steps": 8,
+          "verdict": "consistent",
+          "measured": true,
+          "interrupted": false,
+          "mm": {
+            "length": 990,
+            "sweep": 2400.64,
+            "firstPanelWidth": 595.3450910509416
+          },
+          "sha256": {
+            "zip": "90a210041ad16b2d7ab17eeab54a8339b0153527c96da765d7d7b6c205cb1802",
+            "pdf": "3fdeabe4fcbd145258133d34324eee3fd117d803fbe8777bc95bf78bd0bf695b",
+            "svg": "a5b4e3f42716a57334f766b589a5188ecb5c5c9d36b2faf106b222e426305f4d"
+          }
+        },
+        {
+          "brief": "Set my waist-to-hem length at 990 mm and keep it fixed. Give it a lot more flare.",
+          "seconds": 4.03,
+          "title": "Maxi skirt",
+          "source": "editor",
+          "state": "issued",
+          "pose": "sewn",
+          "cuts": 6,
+          "steps": 8,
+          "verdict": "consistent",
+          "measured": true,
+          "interrupted": false,
+          "mm": {
+            "length": 990,
+            "sweep": 2976.794,
+            "firstPanelWidth": 732.4022726501577
+          },
+          "sha256": {
+            "zip": "3856f93f545fd679f5038e13e0ff48cfc1ec62f61dc684b8f70ce8d6ee782531",
+            "pdf": "f2de20297511971828c1046df04a7f1c6649587aa46c0032abd0a73c85cd3683",
+            "svg": "71d6a1638826a0c944819b606ddf7f92fbbbf556c3443cfffb7a15e2c13ed319"
+          }
+        }
+      ]
+    },
+    {
+      "run": "claude5",
+      "provider": "anthropic",
+      "blank": false,
+      "turns": [
+        {
+          "brief": "maxi skirt",
+          "seconds": 12.66,
+          "title": "Maxi skirt",
+          "source": "anthropic",
+          "state": "issued",
+          "pose": "sewn",
+          "cuts": 6,
+          "steps": 8,
+          "verdict": "consistent",
+          "measured": true,
+          "interrupted": false,
+          "mm": {
+            "length": 990,
+            "sweep": 1954,
+            "firstPanelWidth": 486.73023235576505
+          },
+          "sha256": {
+            "zip": "6a263a6ac15e338df60f1f99afa4ce73c03de4342ecf4619d6e51fb863d701f6",
+            "pdf": "2b3cc8305a509bb2b2366fadc76b5921bbc22479f0c899f1b3f982fc7f2861c5",
+            "svg": "4b6e44bfaef62460e35aad7fbdd8378dbaa92c8a8786844e5d861504fc994357"
+          }
+        },
+        {
+          "brief": "what the heck is that, that\u2019s not a maxi skirt",
+          "seconds": 14.2,
+          "title": "Maxi skirt",
+          "source": "anthropic",
+          "state": "issued",
+          "pose": "sewn",
+          "cuts": 6,
+          "steps": 8,
+          "verdict": "consistent",
+          "measured": true,
+          "interrupted": false,
+          "mm": {
+            "length": 990,
+            "sweep": 2422.96,
+            "firstPanelWidth": 600.8506704154003
+          },
+          "sha256": {
+            "zip": "269be848b3e839f9d2e38c7a9e03a3ec506d3b53854249068ac4a25e3f443405",
+            "pdf": "cdfeda35b083eb36f8d22118aac30e7622759669a89138ccfff3c49a3e661b7f",
+            "svg": "b081ca6db82553af0fd7587a8ca0d007cc71ee1f25bf13a993ebcd1d538bf964"
+          }
+        },
+        {
+          "brief": "Set my waist-to-hem length at 990 mm and keep it fixed. Give it a lot more flare.",
+          "seconds": 7.9,
+          "title": "Maxi skirt",
+          "source": "editor",
+          "state": "issued",
+          "pose": "sewn",
+          "cuts": 6,
+          "steps": 8,
+          "verdict": "consistent",
+          "measured": true,
+          "interrupted": false,
+          "mm": {
+            "length": 990,
+            "sweep": 3004.47,
+            "firstPanelWidth": 739.096144544632
+          },
+          "sha256": {
+            "zip": "d47e046a620681cc035ccbd5d0b0d4dc1aefac7ffd908932c780e57d512f2e6d",
+            "pdf": "6463fd446624c4ea2c53cec0646aae8c44181f404e8c19b37500a7f5695a93dc",
+            "svg": "7da28ba01b3f009dcfdf4fd1b44d20f0144bc27c480c530424ca53578cc573df"
+          }
+        }
+      ]
+    },
+    {
+      "run": "trace4",
+      "provider": "openai",
+      "blank": true,
+      "turns": [
+        {
+          "brief": "Make a lined zip case that follows my drawn concave outline. It should have two identical outer faces 240 mm wide by 140 mm tall joined by a 45 mm deep perimeter band, plus a 110 mm zipper opening in a face.",
+          "seconds": 20.31,
+          "title": "Notchline Zip Case",
+          "source": "drawing",
+          "state": "issued",
+          "pose": "sewn",
+          "cuts": 8,
+          "steps": 28,
+          "verdict": "consistent",
+          "measured": true,
+          "interrupted": false,
+          "mm": {
+            "dip": 31.81748696,
+            "perimeterStrip": 772.035759159179,
+            "opening": 110.0,
+            "faceWidth": 240,
+            "faceHeight": 140,
+            "depth": 45
+          },
+          "sha256": {
+            "zip": "7bb86821ca87548744981d28d4d79dba6724022371de856288e55e150ae40c11",
+            "pdf": "e0af6aebe44766d49878edfe1f6a9dec716f9a49c977a94251db091cd8f9f30c",
+            "svg": "bfa8016652adb9d00ac6856de6ded4615b50017423ee3ba845552130b8c3a062"
+          }
+        },
+        {
+          "brief": "Make the middle dip twice as deep while keeping both outer dimensions and the zipper.",
+          "seconds": 10.49,
+          "title": "Notchline Zip Case",
+          "source": "openai",
+          "state": "issued",
+          "pose": "sewn",
+          "cuts": 8,
+          "steps": 28,
+          "verdict": "consistent",
+          "measured": true,
+          "interrupted": false,
+          "mm": {
+            "dip": 63.63497392,
+            "perimeterStrip": 803.6333271501013,
+            "opening": 110.0,
+            "faceWidth": 240,
+            "faceHeight": 140,
+            "depth": 45
+          },
+          "sha256": {
+            "zip": "4e62617c9f36cce9232034ba5c1be7f6c39e34546b79e6ce06e79fd411a7e5bf",
+            "pdf": "2bdb34bb9c7fef8a261203e9400e5ce553bc01207d94d27f4136fb861dd95dcf",
+            "svg": "20407cbb256e4c4cf947d6fb57449b2a8dd208171d63fe8eb59d24f7a3182dcf"
+          }
+        },
+        {
+          "brief": "Keep the lining and update the opening so I have 130 mm of usable zipper travel.",
+          "seconds": 7.71,
+          "title": "Notchline Zip Case",
+          "source": "openai",
+          "state": "issued",
+          "pose": "sewn",
+          "cuts": 8,
+          "steps": 28,
+          "verdict": "consistent",
+          "measured": true,
+          "interrupted": false,
+          "mm": {
+            "dip": 63.63497392,
+            "perimeterStrip": 803.6333271501013,
+            "opening": 130.0,
+            "faceWidth": 240,
+            "faceHeight": 140,
+            "depth": 45
+          },
+          "sha256": {
+            "zip": "d9ed454762555efebdf73d61d14261b1e2d7f9362a758f37493e6428cf01d06a",
+            "pdf": "55e4034d42c5f6af996ddd67b697ddfc8ce2892f31ffda9f00bfe5f8dbe671a4",
+            "svg": "0ffe047fba5431a2e25e940acccd3b5a55b6e12fd374a2c0a760ab0993265870"
+          }
+        }
+      ]
+    },
+    {
+      "run": "claudetrace",
+      "provider": "anthropic",
+      "blank": true,
+      "turns": [
+        {
+          "brief": "Make a lined zip case that follows my drawn concave outline. It should have two identical outer faces 240 mm wide by 140 mm tall joined by a 45 mm deep perimeter band, plus a 110 mm zipper opening in a face.",
+          "seconds": 41.24,
+          "title": "Scoop-Top Lined Zip Case",
+          "source": "drawing",
+          "state": "issued",
+          "pose": "sewn",
+          "cuts": 8,
+          "steps": 28,
+          "verdict": "consistent",
+          "measured": true,
+          "interrupted": false,
+          "mm": {
+            "dip": 31.8,
+            "perimeterStrip": 772.0286648247696,
+            "opening": 110.0,
+            "faceWidth": 240,
+            "faceHeight": 140,
+            "depth": 45
+          },
+          "sha256": {
+            "zip": "ef0fd3ec0fd25d4c40a8badc4ef1e45b72fb43c812c4546ec8d1b935f770cfab",
+            "pdf": "4dffe07f076c9661a2b4e8a3580de1003a2bfa77960d19b681655edae771d422",
+            "svg": "260c4c19b7c1caecbb097784f909e42b4f85efae147add08bd4aba259f5c03eb"
+          }
+        },
+        {
+          "brief": "Make the middle dip twice as deep while keeping both outer dimensions and the zipper.",
+          "seconds": 14.4,
+          "title": "Scoop-Top Lined Zip Case",
+          "source": "anthropic",
+          "state": "issued",
+          "pose": "sewn",
+          "cuts": 8,
+          "steps": 28,
+          "verdict": "consistent",
+          "measured": true,
+          "interrupted": false,
+          "mm": {
+            "dip": 63.6,
+            "perimeterStrip": 803.6057485799857,
+            "opening": 110.0,
+            "faceWidth": 240,
+            "faceHeight": 140,
+            "depth": 45
+          },
+          "sha256": {
+            "zip": "ec6d09c205fb4f3cff5f2382cbe2fdd93445c503e64b96195f1d1ef833b88700",
+            "pdf": "0f682ae0fd398d50cd5cfd20cd2552a093912ace3f8983a77872ea07c50319d7",
+            "svg": "38cde8ae02a150ad65194b4b478f48277ac88d9022251594431ab961b9065836"
+          }
+        },
+        {
+          "brief": "Keep the lining and update the opening so I have 130 mm of usable zipper travel.",
+          "seconds": 7.89,
+          "title": "Scoop-Top Lined Zip Case",
+          "source": "anthropic",
+          "state": "issued",
+          "pose": "sewn",
+          "cuts": 8,
+          "steps": 28,
+          "verdict": "consistent",
+          "measured": true,
+          "interrupted": false,
+          "mm": {
+            "dip": 63.6,
+            "perimeterStrip": 803.6057485799857,
+            "opening": 130.0,
+            "faceWidth": 240,
+            "faceHeight": 140,
+            "depth": 45
+          },
+          "sha256": {
+            "zip": "ba1f6fb164cdfe176045f60659c2d5bb5d4defd3362ee4a19a9eccdc6a15bacd",
+            "pdf": "7481c7958cc92c10911bce5b1561646aa9badd1bb25cb2fd471ceb42a2de9b7a",
+            "svg": "f4d152767cca9fff841417bb1e4b22f96deede1f5f55cb92d857d19d2b63b22a"
+          }
+        }
+      ]
+    },
+    {
+      "run": "spoken",
+      "provider": "openai",
+      "blank": false,
+      "turns": [
+        {
+          "brief": "Synthetic test audio from the existing octopus speech fixture",
+          "seconds": 9.44,
+          "title": "Plum Tide Octopus",
+          "source": "openai",
+          "state": "issued",
+          "pose": "sewn",
+          "cuts": 52,
+          "steps": 145,
+          "verdict": "consistent",
+          "measured": false,
+          "interrupted": false,
+          "sha256": {
+            "zip": "ab01183e6273f2a50b7cd5ff3857c2e5a239a59b3e721c41460bb75f445c5a57",
+            "pdf": "6cde8ef68743341d9201309cedd1b4374625d2cddd145512d0383eb40c40010f",
+            "svg": "1d1271ed84511c3c6287d351edc348f8f05fd0ee5e4d908782a6f4f6a24972f4"
+          }
+        }
+      ]
+    },
+    {
+      "run": "suit4",
+      "provider": "openai",
+      "blank": false,
+      "turns": [
+        {
+          "brief": "make me a sewing pattern for a 3 piece suit",
+          "seconds": 27.12,
+          "title": "Three-piece suit",
+          "source": "openai",
+          "state": "issued",
+          "pose": "sewn",
+          "cuts": 67,
+          "steps": 35,
+          "verdict": "uncertain",
+          "measured": true,
+          "interrupted": false,
+          "sha256": {
+            "zip": "e7b66f65238a2dfe4fc6374e1dd8018597c2b610aed25c5237dd9abb5606204a",
+            "pdf": "d29755d8b4bc913cda8c156a7eeb18a7d549ff53e1423aa8e7a1379e94f4b2a9",
+            "svg": "eb2e171799e726d00fae83b79db5d49813638427aff11cffad04473d1c8cddba"
+          }
+        },
+        {
+          "brief": "Keep the whole suit. Change just the waistcoat fabric to deep blue silk.",
+          "seconds": 8.22,
+          "title": "Three-piece suit",
+          "source": "openai",
+          "state": "issued",
+          "pose": "sewn",
+          "cuts": 67,
+          "steps": 35,
+          "verdict": "uncertain",
+          "measured": true,
+          "interrupted": true,
+          "sha256": {
+            "zip": "2edf3d2d8d4bbf02c5e8553998fc63056ba75fea0704d97c2626f37d0fe24f47",
+            "pdf": "5a1d8d57ff9cc83e5d08b20b76be2fd13a3b8e899cdafcbe1a45651113e48a01",
+            "svg": "eb2e171799e726d00fae83b79db5d49813638427aff11cffad04473d1c8cddba"
+          }
+        }
+      ]
+    }
+  ]
+}

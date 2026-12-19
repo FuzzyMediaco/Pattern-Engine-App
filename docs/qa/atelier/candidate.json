@@ -1,0 +1,556 @@
+{
+  "scope": "Local Chromium. Account and Worker harnesses use fixtures. Separate metered provider pilots are in pilots.json, replays.json blind.json and additional.json. No production write or physical fitting.",
+  "snapshots": [
+    {
+      "revision": "7fc9032151731e8b4592c6fb2c0b19253be50117",
+      "exits": {
+        "build": 0,
+        "lint": 0,
+        "ts-tests": 0,
+        "unitpdf": 0,
+        "web": 0,
+        "account": 0,
+        "providers": 0,
+        "gateway": 0,
+        "worker": 0,
+        "voice": 0,
+        "cloud": 0,
+        "corpus": 0,
+        "online": 0,
+        "atelier": 0,
+        "desktop": 0,
+        "mobile": 0
+      },
+      "tests": 667,
+      "pdfTests": 12,
+      "campaign": {
+        "briefCount": 50,
+        "independentSizeRuns": 68,
+        "counts": {
+          "passed": 50
+        }
+      },
+      "sweep": {
+        "attempts": 2640,
+        "generated": 2640,
+        "passed": 2640,
+        "failed": 0,
+        "unresolved": 0,
+        "unverified": 0,
+        "deterministicRepeats": 66,
+        "repeatMismatches": 0
+      },
+      "campaignExit": 0
+    },
+    {
+      "revision": "169b083a4fe72e655144390d45fb6757126d29cd",
+      "exits": {
+        "build": 0,
+        "lint": 0,
+        "ts-tests": 0,
+        "unitpdf": 0,
+        "web": 0,
+        "account": 0,
+        "providers": 0,
+        "gateway": 0,
+        "worker": 0,
+        "voice": 0,
+        "cloud": 0,
+        "corpus": 0,
+        "online": 0,
+        "atelier": 0,
+        "desktop": 0,
+        "mobile": 0
+      },
+      "tests": 675,
+      "pdfTests": 12,
+      "campaign": {
+        "briefCount": 50,
+        "independentSizeRuns": 68,
+        "counts": {
+          "passed": 50
+        }
+      },
+      "sweep": {
+        "attempts": 2640,
+        "generated": 2640,
+        "passed": 2640,
+        "failed": 0,
+        "unresolved": 0,
+        "unverified": 0,
+        "deterministicRepeats": 66,
+        "repeatMismatches": 0
+      },
+      "campaignExit": 0,
+      "workerBundles": {
+        "public": {
+          "dryRunExit": 0,
+          "size": "Total Upload: 2804.84 KiB / gzip: 604.37 KiB"
+        },
+        "provider": {
+          "dryRunExit": 0,
+          "size": "Total Upload: 2804.84 KiB / gzip: 604.37 KiB"
+        }
+      }
+    },
+    {
+      "revision": "1822b3ff807ad8ee773de6bab8ec01d0d94f5f8b",
+      "exits": {
+        "build": 0,
+        "lint": 0,
+        "ts-tests": 0,
+        "unitpdf": 0,
+        "web": 0,
+        "account": 0,
+        "providers": 0,
+        "gateway": 0,
+        "worker": 0,
+        "voice": 0,
+        "cloud": 0,
+        "corpus": 0,
+        "online": 0,
+        "atelier": 0,
+        "desktop": 0,
+        "mobile": 0
+      },
+      "tests": 677,
+      "pdfTests": 12,
+      "campaign": {
+        "briefCount": 50,
+        "independentSizeRuns": 68,
+        "counts": {
+          "passed": 50
+        }
+      },
+      "sweep": {
+        "attempts": 2640,
+        "generated": 2640,
+        "passed": 2640,
+        "failed": 0,
+        "unresolved": 0,
+        "unverified": 0,
+        "deterministicRepeats": 66,
+        "repeatMismatches": 0
+      },
+      "campaignExit": 0,
+      "workerBundles": {
+        "public": {
+          "dryRunExit": 0,
+          "size": "Total Upload: 2804.84 KiB / gzip: 604.37 KiB"
+        },
+        "provider": {
+          "dryRunExit": 0,
+          "size": "Total Upload: 2804.84 KiB / gzip: 604.37 KiB"
+        }
+      }
+    },
+    {
+      "revision": "371dda4e239d6be13158ed773a78326a9dfdac16",
+      "exits": {
+        "build": 0,
+        "lint": 0,
+        "ts-tests": 0,
+        "unitpdf": 0,
+        "web": 0,
+        "account": 0,
+        "providers": 0,
+        "gateway": 0,
+        "worker": 0,
+        "voice": 0,
+        "cloud": 0,
+        "corpus": 0,
+        "online": 0,
+        "atelier": 0,
+        "desktop": 0,
+        "mobile": 0
+      },
+      "tests": 684,
+      "pdfTests": 12,
+      "campaign": {
+        "briefCount": 50,
+        "independentSizeRuns": 68,
+        "counts": {
+          "passed": 50
+        }
+      },
+      "sweep": {
+        "attempts": 2640,
+        "generated": 2640,
+        "passed": 2640,
+        "failed": 0,
+        "unresolved": 0,
+        "unverified": 0,
+        "deterministicRepeats": 66,
+        "repeatMismatches": 0
+      },
+      "campaignExit": 0,
+      "workerBundles": {
+        "public": {
+          "dryRunExit": 0,
+          "size": "Total Upload: 2805.10 KiB / gzip: 604.47 KiB"
+        },
+        "provider": {
+          "dryRunExit": 0,
+          "size": "Total Upload: 2805.10 KiB / gzip: 604.47 KiB"
+        }
+      }
+    },
+    {
+      "revision": "3369aa1796c5b8baa08b09d85f70a0487b22a8e3",
+      "exits": {
+        "build": 0,
+        "lint": 0,
+        "ts-tests": 0,
+        "unitpdf": 0,
+        "web": 0,
+        "account": 0,
+        "providers": 0,
+        "gateway": 0,
+        "worker": 0,
+        "voice": 0,
+        "cloud": 0,
+        "corpus": 0,
+        "online": 0,
+        "atelier": 0,
+        "desktop": 0,
+        "mobile": 0
+      },
+      "tests": 687,
+      "pdfTests": 12,
+      "campaign": {
+        "briefCount": 50,
+        "independentSizeRuns": 68,
+        "counts": {
+          "passed": 50
+        }
+      },
+      "sweep": {
+        "attempts": 2640,
+        "generated": 2640,
+        "passed": 2640,
+        "failed": 0,
+        "unresolved": 0,
+        "unverified": 0,
+        "deterministicRepeats": 66,
+        "repeatMismatches": 0
+      },
+      "campaignExit": 0,
+      "workerBundles": {
+        "public": {
+          "dryRunExit": 0,
+          "size": "Total Upload: 2806.72 KiB / gzip: 605.00 KiB"
+        },
+        "provider": {
+          "dryRunExit": 0,
+          "size": "Total Upload: 2806.72 KiB / gzip: 605.00 KiB"
+        }
+      }
+    },
+    {
+      "revision": "abd020becd620c0a66b61c6131dea7a1e9c8f378",
+      "exits": {
+        "build": 0,
+        "lint": 0,
+        "ts-tests": 0,
+        "unitpdf": 0,
+        "web": 0,
+        "account": 0,
+        "providers": 0,
+        "gateway": 0,
+        "worker": 0,
+        "voice": 0,
+        "cloud": 0,
+        "corpus": 0,
+        "online": 0,
+        "atelier": 0,
+        "desktop": 0,
+        "mobile": 0
+      },
+      "tests": 691,
+      "pdfTests": 12,
+      "campaign": {
+        "briefCount": 50,
+        "independentSizeRuns": 68,
+        "counts": {
+          "passed": 50
+        }
+      },
+      "sweep": {
+        "attempts": 2640,
+        "generated": 2640,
+        "passed": 2640,
+        "failed": 0,
+        "unresolved": 0,
+        "unverified": 0,
+        "deterministicRepeats": 66,
+        "repeatMismatches": 0
+      },
+      "campaignExit": 0,
+      "workerBundles": {
+        "public": {
+          "dryRunExit": 0,
+          "size": "Total Upload: 2817.96 KiB / gzip: 608.38 KiB"
+        },
+        "provider": {
+          "dryRunExit": 0,
+          "size": "Total Upload: 2817.96 KiB / gzip: 608.38 KiB"
+        }
+      }
+    },
+    {
+      "revision": "9d29123f720ec2e30f3f60acdf299f85f8a00864",
+      "exits": {
+        "build": 0,
+        "lint": 0,
+        "ts-tests": 0,
+        "unitpdf": 0,
+        "web": 0,
+        "account": 0,
+        "providers": 0,
+        "gateway": 0,
+        "worker": 0,
+        "voice": 0,
+        "cloud": 0,
+        "corpus": 0,
+        "online": 0,
+        "atelier": 0,
+        "desktop": 0,
+        "mobile": 0
+      },
+      "tests": 692,
+      "pdfTests": 12,
+      "campaign": {
+        "briefCount": 50,
+        "independentSizeRuns": 68,
+        "counts": {
+          "passed": 50
+        }
+      },
+      "sweep": {
+        "attempts": 2640,
+        "generated": 2640,
+        "passed": 2640,
+        "failed": 0,
+        "unresolved": 0,
+        "unverified": 0,
+        "deterministicRepeats": 66,
+        "repeatMismatches": 0
+      },
+      "campaignExit": 0,
+      "workerBundles": {
+        "public": {
+          "dryRunExit": 0,
+          "size": "Total Upload: 2819.95 KiB / gzip: 609.12 KiB"
+        },
+        "provider": {
+          "dryRunExit": 0,
+          "size": "Total Upload: 2819.95 KiB / gzip: 609.12 KiB"
+        }
+      }
+    },
+    {
+      "revision": "0abeaae20569840047d1a342da925186e46dd5a7",
+      "exits": {
+        "build": 0,
+        "lint": 0,
+        "ts-tests": 0,
+        "unitpdf": 0,
+        "web": 0,
+        "account": 0,
+        "providers": 0,
+        "gateway": 0,
+        "worker": 0,
+        "voice": 0,
+        "cloud": 0,
+        "corpus": 0,
+        "online": 0,
+        "atelier": 0,
+        "desktop": 0,
+        "mobile": 0
+      },
+      "tests": 692,
+      "pdfTests": 12,
+      "campaign": {
+        "briefCount": 50,
+        "independentSizeRuns": 68,
+        "counts": {
+          "passed": 50
+        }
+      },
+      "sweep": {
+        "attempts": 2640,
+        "generated": 2640,
+        "passed": 2640,
+        "failed": 0,
+        "unresolved": 0,
+        "unverified": 0,
+        "deterministicRepeats": 66,
+        "repeatMismatches": 0
+      },
+      "campaignExit": 0,
+      "workerBundles": {
+        "public": {
+          "dryRunExit": 0,
+          "size": "Total Upload: 2819.95 KiB / gzip: 609.12 KiB"
+        },
+        "provider": {
+          "dryRunExit": 0,
+          "size": "Total Upload: 2819.95 KiB / gzip: 609.12 KiB"
+        }
+      }
+    },
+    {
+      "revision": "2d60ddddeec46780c5d79527ef0896a6d358be23",
+      "exits": {
+        "build": 0,
+        "lint": 0,
+        "ts-tests": 0,
+        "unitpdf": 0,
+        "web": 0,
+        "account": 0,
+        "providers": 0,
+        "gateway": 0,
+        "worker": 0,
+        "voice": 0,
+        "cloud": 0,
+        "corpus": 0,
+        "online": 0,
+        "atelier": 0,
+        "desktop": 0,
+        "mobile": 0
+      },
+      "tests": 694,
+      "pdfTests": 12,
+      "campaign": {
+        "briefCount": 50,
+        "independentSizeRuns": 68,
+        "counts": {
+          "passed": 50
+        }
+      },
+      "sweep": {
+        "attempts": 2640,
+        "generated": 2640,
+        "passed": 2640,
+        "failed": 0,
+        "unresolved": 0,
+        "unverified": 0,
+        "deterministicRepeats": 66,
+        "repeatMismatches": 0
+      },
+      "campaignExit": 0,
+      "workerBundles": {
+        "public": {
+          "dryRunExit": 0,
+          "size": "Total Upload: 2821.32 KiB / gzip: 609.51 KiB"
+        },
+        "provider": {
+          "dryRunExit": 0,
+          "size": "Total Upload: 2821.32 KiB / gzip: 609.51 KiB"
+        }
+      }
+    },
+    {
+      "revision": "47b4327efa96e76642e37ecc1cf6103c61b22b88",
+      "exits": {
+        "build": 0,
+        "lint": 0,
+        "ts-tests": 0,
+        "unitpdf": 0,
+        "web": 0,
+        "account": 0,
+        "providers": 0,
+        "gateway": 0,
+        "worker": 0,
+        "voice": 0,
+        "cloud": 0,
+        "corpus": 0,
+        "online": 0,
+        "atelier": 0,
+        "desktop": 0,
+        "mobile": 0
+      },
+      "tests": 696,
+      "pdfTests": 12,
+      "campaign": {
+        "briefCount": 50,
+        "independentSizeRuns": 68,
+        "counts": {
+          "passed": 50
+        }
+      },
+      "sweep": {
+        "attempts": 2640,
+        "generated": 2640,
+        "passed": 2640,
+        "failed": 0,
+        "unresolved": 0,
+        "unverified": 0,
+        "deterministicRepeats": 66,
+        "repeatMismatches": 0
+      },
+      "campaignExit": 0,
+      "workerBundles": {
+        "public": {
+          "dryRunExit": 0,
+          "size": "Total Upload: 2823.42 KiB / gzip: 610.08 KiB"
+        },
+        "provider": {
+          "dryRunExit": 0,
+          "size": "Total Upload: 2823.42 KiB / gzip: 610.08 KiB"
+        }
+      }
+    },
+    {
+      "revision": "042fe1d84d9e639edb3282529d9828db5563ad52",
+      "exits": {
+        "build": 0,
+        "lint": 0,
+        "ts-tests": 0,
+        "unitpdf": 0,
+        "web": 0,
+        "account": 0,
+        "providers": 0,
+        "gateway": 0,
+        "worker": 0,
+        "voice": 0,
+        "cloud": 0,
+        "corpus": 0,
+        "online": 0,
+        "atelier": 0,
+        "desktop": 0,
+        "mobile": 0
+      },
+      "tests": 697,
+      "pdfTests": 12,
+      "campaign": {
+        "briefCount": 50,
+        "independentSizeRuns": 68,
+        "counts": {
+          "passed": 50
+        }
+      },
+      "sweep": {
+        "attempts": 2640,
+        "generated": 2640,
+        "passed": 2640,
+        "failed": 0,
+        "unresolved": 0,
+        "unverified": 0,
+        "deterministicRepeats": 66,
+        "repeatMismatches": 0
+      },
+      "campaignExit": 0,
+      "workerBundles": {
+        "public": {
+          "dryRunExit": 0,
+          "size": "Total Upload: 2823.42 KiB / gzip: 610.08 KiB"
+        },
+        "provider": {
+          "dryRunExit": 0,
+          "size": "Total Upload: 2823.42 KiB / gzip: 610.08 KiB"
+        }
+      }
+    }
+  ]
+}

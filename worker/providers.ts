@@ -111,7 +111,7 @@ export async function callExternalModel<T>(calls: ExternalCalls, schema: z.ZodTy
   images: VisionImage[], maximum: number): Promise<T> {
   const {provider,key,signal} = calls;
   const model = externalModels[provider];
-  const {wire,decode} = providerSchema(schema,provider);
+  const {wire,decode,locations} = providerSchema(schema,provider);
   const body = JSON.stringify(payload(provider,prompt,images,wire,maximum));
   if (!key || signal?.aborted) throw Error('External provider unavailable.');
   const settle = await calls.reserve(model,maximum);
@@ -136,17 +136,27 @@ export async function callExternalModel<T>(calls: ExternalCalls, schema: z.ZodTy
   const result = readEnvelope(provider,await response.json());
   if (result.input !== undefined && result.output !== undefined) await settle(result.input,result.output);
   let decoded: unknown;
-  if (result.done) {
-    try { decoded = decode(JSON.parse(result.text)); } catch { /* A refusal or truncation is not a plan. */ }
+  let invalidProgram=false;
+  if(result.done) {
+    let outer:unknown;
+    try {
+      outer=JSON.parse(result.text);
+      decoded=decode(outer);
+    } catch(error) {
+      // A complete outer turn can have a malformed string-encoded tool.
+      // Use the existing single, separately metered schema repair for this
+      // specific case. Never pass raw provider text or parser details back.
+      invalidProgram=error instanceof SyntaxError && typeof outer==='object' &&
+        !!outer && Object.hasOwn(outer,'concept');
+    }
   }
   const checked = validateModelOutput(schema,decoded);
   calls.observe({model,resolvedModel:result.model,inputTokens:result.input,outputTokens:result.output},checked.success);
   if (!checked.success) {
+    if(invalidProgram)
+      throw new ConstructionResponseError(['concept.tool (encode one complete JSON object with balanced brackets and no trailing commas)']);
     if (result.done && decoded !== undefined) {
-      // Give a retry only field paths and validation codes, never untrusted
-      // free-form text from a rejected response.
-      const locations = checked.error.issues.slice(0,5).map(issue=>issue.path.join('.') + ' (' + issue.code + ')');
-      throw new ConstructionResponseError(locations);
+      throw new ConstructionResponseError(locations(checked.error,decoded));
     }
     throw new ShapeError('The provider returned an incomplete or invalid design.');
   }

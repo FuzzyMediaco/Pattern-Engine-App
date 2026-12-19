@@ -11,6 +11,8 @@ the real provider parsers and budget checks, without testing live model quality.
 import argparse
 import base64
 import hashlib
+import io
+import wave
 import importlib
 import json
 import os
@@ -48,6 +50,9 @@ def run(bridge, browser, out, mobile, repair):
         req = route.request
         if not req.url.startswith(origin + "/"):
             errors.append("Unexpected external load")
+            return route.abort()
+        if req.url.endswith("/api/design/transcribe"):
+            errors.append("Audio sent without the explicit second click")
             return route.abort()
         headers = {k: v for k, v in req.all_headers().items()
                    if k not in ("host", "content-length", "accept-encoding") and not k.startswith(":")}
@@ -148,6 +153,24 @@ def run(bridge, browser, out, mobile, repair):
         page.locator('button[title="Designer and units"]').first.click()
         click("Claude" if mobile else "OpenAI")
         page.keyboard.press("Escape")
+        if mobile:
+            # Press before typing. Hiding the home sample on button focus
+            # used to move this control away from the release position.
+            click("Voice input")
+            target = io.BytesIO()
+            with wave.open(target, "wb") as audio:
+                audio.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+                audio.writeframes(bytes(32000))
+            page.get_by_label("Choose voice recording").set_input_files({
+                "name": "local.wav", "mimeType": "audio/wav", "buffer": target.getvalue()})
+            expect(page.get_by_role("button", name="Send clip to OpenAI")).to_be_visible()
+            snap("voice-consent")
+            click("Close voice input")
+            assert not messages
+            expect(page.get_by_role("textbox", name="Project description")).to_have_value("")
+            click("Draw outline")
+            expect(page.locator(".atc-board")).to_be_visible()
+            page.keyboard.press("Escape")
         first = send("Make a jade oval cushion with an amber gusset.")
         assert first["context"]["methods"] == []
         snap("create")

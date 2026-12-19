@@ -20,7 +20,7 @@ function fair(ring: Vector2[], faces: number[][]) {
         const a = face[j],
           b = face[(j + 1) % 3],
           c = face[(j + 2) % 3];
-        const key = Math.min(a, b) * 512 + Math.max(a, b),
+        const key = Math.min(a, b) * ring.length + Math.max(a, b),
           other = edge.get(key);
         if (!other) {
           edge.set(key, {face: i, point: c});
@@ -52,6 +52,9 @@ function fair(ring: Vector2[], faces: number[][]) {
  * vertices. A single midpoint belongs to both faces of each refined edge. */
 function panel(ring: Vector2[], lift: number): PinPanel {
   const rimCount = ring.length;
+  // Keep enough room for interior loads on dense curves. Edge keys use
+  // the current vertex count as their stride while each map is populated.
+  const limit=Math.max(280,rimCount+150);
   const source = ring.slice();
   const faces = ShapeUtils.triangulateShape(source, []);
   const area = Math.abs(ShapeUtils.area(ring));
@@ -82,7 +85,7 @@ function panel(ring: Vector2[], lift: number): PinPanel {
   }
   fair(ring, faces);
   const size = Math.max(10, Math.sqrt(area) / 6);
-  for (let pass = 0; pass < 5 && ring.length < 280; pass++) {
+  for (let pass = 0; pass < 5 && ring.length < limit; pass++) {
     const leaders = new Map<number, [number, number, number]>();
     for (const [i, j, k] of faces) {
       for (const [a, b] of [
@@ -92,11 +95,11 @@ function panel(ring: Vector2[], lift: number): PinPanel {
       ]) {
         const d = ring[a].distanceTo(ring[b]);
         if (d <= size || (a < rimCount && b < rimCount && [1, rimCount - 1].includes(Math.abs(a - b)))) continue;
-        leaders.set(Math.min(a, b) * 512 + Math.max(a, b), [a, b, d]);
+        leaders.set(Math.min(a, b) * ring.length + Math.max(a, b), [a, b, d]);
       }
     }
     for (const [u, v] of [...leaders.values()].sort((a, b) => b[2] - a[2])) {
-      if (ring.length >= 280) break;
+      if (ring.length >= limit) break;
       const middle = ring[u].clone().lerp(ring[v], 0.5);
       // Skip only prospective interior vertices. Closely spaced folds can
       // put adjacent midpoints a fraction of a mm apart, making artificial
@@ -123,6 +126,10 @@ function panel(ring: Vector2[], lift: number): PinPanel {
     rimCount,
     triangles: Uint16Array.from(faces.flat()),
   };
+}
+
+export function triangulateCut(points:Point2D[]){
+  return panel(points.map(p=>new Vector2(p.x,p.y)),0);
 }
 
 // Worker messages contain plain coordinates, never projects or image data.

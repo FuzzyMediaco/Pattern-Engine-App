@@ -1,3 +1,6 @@
+import {jacketFinish} from './jacketFinish';
+import {applyPatchRequest} from './patchRequest';
+import {bomberBodyText,sizeBomber} from './bomberFit';
 import {change} from '../stitch/changes';
 import {styleShift} from './localVariation';
 import { buildCloudSpec } from '../ai/compile';
@@ -39,11 +42,7 @@ export function localGarment(style:GarmentPlan['style'], text:string, color:stri
   if(!parsedBody.success)throw Error('Please check the '+parsedBody.error.issues[0].path.join(' ')+' measurement and units. These blocks use adult body measurements.');
   const garmentMeasuredFields=[...new Set([...(previous?.garmentMeasuredFields??[]),...Object.keys(measured) as (keyof GarmentMeasurements)[]])];
   const bomber=style==='bomber';
-  // A relative edit to the pocket opening must never shorten the jacket.
-  const bodyRequest=bomber ? parsed.split(/[,;!?]|\band\b/i).filter(part=>
-    !/\b(?:pocket|window|opening|zipper)\b/i.test(part) ||
-    /\b(?:jacket|garment|shoulder to hem)\s+(?:length|shorter|longer)\b/i.test(part)
-  ).join(' ') : parsed;
+  const bodyRequest=bomber?bomberBodyText(parsed):parsed;
   const givenLength=namedLength(bodyRequest,'shoulder to hem|(?:jacket |garment |dress |finished )length|(?<!arm )(?<!sleeve )length|long',units);
   const relative=/\b(?:longer|lengthen|extend)\b/i.test(bodyRequest)?1:/\b(?:shorter|shorten|cropped)\b/i.test(bodyRequest)?-1:0;
   const changedLength=old?change(bodyRequest,'(?:jacket|coat|dress|garment|body|hem)(?: length)?|length|it',old.lengthMm,units):undefined;
@@ -62,17 +61,25 @@ export function localGarment(style:GarmentPlan['style'], text:string, color:stri
   const fuller=/\b(?:more flare|fuller|broader|wider|more volume)\b/i.test(bodyRequest);
   const narrower=/\b(?:less flare|narrower|less volume)\b/i.test(bodyRequest);
   const sweep=namedLength(text,'hem sweep|hem circumference',units);
-  const hemSweepMm=sweep??Math.ceil(Math.max(bomber?naturalSweep:body.hip+hipEaseMm+130,
+  const retainSweep=bomber&&old&&!fuller&&!narrower&&!direction&&
+    body.hip===(previous?.garmentMeasurements??blocks[block]).hip&&
+    body.waist===(previous?.garmentMeasurements??blocks[block]).waist&&
+    hipEaseMm===old.hipEaseMm&&waistEaseMm===old.waistEaseMm;
+  const hemSweepMm=sweep??(retainSweep?old.hemSweepMm:Math.ceil(Math.max(bomber?naturalSweep:body.hip+hipEaseMm+130,
     fuller?(old?.hemSweepMm??naturalSweep)*1.15:narrower?(old?.hemSweepMm??naturalSweep)*.84:
-      direction?naturalSweep*(1+(bomber?.1:.22)*direction):old?.hemSweepMm??naturalSweep));
+      direction?naturalSweep*(1+(bomber?.1:.22)*direction):old?.hemSweepMm??naturalSweep)));
   const shape:GarmentPlan={kind:'garment',style,block,lengthMm,bustEaseMm,waistEaseMm,hipEaseMm,hemSweepMm};
   if(bomber) {
     shape.lining=/\b(?:unlined|no lining|without (?:a |the )?lining)\b/i.test(text)?'unlined':/\blined?\b/i.test(text)?'full':old?.lining??'full';
-    shape.pockets=/\b(?:without|no|remove)(?: (?:the|any|patch))* pockets?\b/i.test(text)?'none':/\bpockets?\b/i.test(text)?'patch':old?.pockets??'patch';
+    // An edit to the lining pocket does not create new exterior pieces.
+    const outside=/\b(?:patch|outside|exterior|hand|front) pockets?\b|\b(?:add|give me|include) (?:a |two |both )?pockets?\b/i.test(text);
+    shape.pockets=/\b(?:without|no|remove)(?: (?:the|any|patch))* pockets?\b/i.test(text)?'none':outside?'patch':old?.pockets??'patch';
     shape.collarHeightMm=namedLength(text,'collar height',units)??(direction?Math.round(37+10*direction):old?.collarHeightMm??38);
     shape.cuffDepthMm=namedLength(text,'cuff depth',units)??(direction?Math.round(63+15*direction):old?.cuffDepthMm??62);
     shape.waistbandDepthMm=namedLength(text,'waistband depth',units)??(direction?Math.round(60-16*direction):old?.waistbandDepthMm??60);
-    if(old?.ribStretchPercent) shape.ribStretchPercent=old.ribStretchPercent;
+    applyPatchRequest(shape,text,old);
+    jacketFinish(shape,body,text,units,old);
+    sizeBomber(shape,body,old,text,units,locks.height,undefined,prior?.componentDesign?.bomber);
   } else {
     shape.paneling=/\bgored\b/i.test(text)?'gored':old?.paneling??'princess';
     shape.necklineDropMm=namedLength(text,'neckline drop',units)??(direction?Math.round(38+13*direction):old?.necklineDropMm??38);
@@ -85,11 +92,13 @@ export function localGarment(style:GarmentPlan['style'], text:string, color:stri
       if(prev&&!variation&&!high&&!length&&!measured.shoulderToWaist) shape.overskirt={...prev};
     }
   }
-  const shellText=bomber?text.replace(/\b(?:cotton|satin|linen|canvas|twill) (?:lining|lined|interior|collar)\b/gi,''):text;
+  const shellText=bomber?text
+    .replace(/\b(?:cotton|satin|linen|canvas|twill) (?:lining|lined|interior|collar|(?:for (?:the )?)?(?:waistband )?(?:end )?tabs?)\b/gi,'')
+    .replace(/\btabs? (?:in |of |from )canvas\b/gi,''):text;
   const material=bomber && /\bcanvas\b/i.test(shellText)?'canvas':shellText.toLowerCase().match(/\b(?:linen|twill|wool|denim|taffeta|satin|cotton)\b/)?.[0] as Proposal['material']|undefined;
   const width=(body.bust+bustEaseMm)/Math.PI;
   return buildCloudSpec({version:1,proposal:{version:1,name:bomber?'Bomber jacket':shape.overskirt?'Alpine bridal gown':'Bridal slip dress',
-    material:material??plan?.material??(bomber?'twill':'satin'),color,shape,dimensions:{width,height:lengthMm,depth:width*.82}},
+    material:material??plan?.material??(bomber?'twill':'satin'),color,shape,dimensions:{width,height:shape.lengthMm,depth:width*.82}},
     grounding:{observations:[],uncertainties:['Check the sample block on the wearer before cutting the final fabric.']},
     ...(garmentMeasuredFields.length>0&&{garmentMeasurements:body,garmentMeasuredFields}),locks},units,'prompt',prior);
 }

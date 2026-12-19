@@ -12,7 +12,23 @@ export function carrier(text:string){
  return match(subject)??match(text);
 }
 export const unsupportedCarrier=/\b(?:arm[- ]?band|sling|vest|duff(?:el|le)|wallet|jacket|parka|chair|ottoman|awning|table|harness|belt|apron|trousers?|pants|bike frame)\b/i;
-export const mountedPort=(s:string)=>/\b(?:panel[- ]?mount(?:ed)?|bulkhead|permanent(?:ly)? wired|fixed (?:electrical )?socket|sewn[- ]?(?:in )?(?:usb[- ]?c )?(?:port|socket)|two (?:usb[- ]?c )?ports?)\b/i.test(s)&&!/(?:instead|use|accept|choose) (?:a )?removable (?:usb[- ]?c )?(?:lead|cable|pass)/i.test(s);
+export const twoEndedCable=(s:string)=>/\b(?:lead|cable|usb[- ]?c)\b/i.test(s)&&
+ /\b(?:(?:two|both|2|pair of) (?:[\w-]+ ){0,3}(?:ports?|exits?|openings?)|between .{0,35}ports|two[- ]ended|extension (?:lead|cable))\b/i.test(s);
+const textilePassage=(s:string)=>twoEndedCable(s)&&/\b(?:removable|detachable|unplug|wash(?:ing)?|extension|textile|pass[- ]through)\b/i.test(s);
+const acceptsPassage=(s:string)=>/\b(?:instead (?:use )?|(?:use|accept|choose) (?=[^.!?]*\binstead\b))(?:a )?removable (?:usb[- ]?c )?(?:lead|cable|pass)/i.test(s);
+export const mountedPort=(s:string)=>!acceptsPassage(s)&&(/\b(?:panel[- ]?mount(?:ed)?|bulkhead|permanent(?:ly)? wired|(?:fixed|rigid|integrated|built[- ]in|sewn(?:[- ]?in)?) (?:electrical |usb[- ]?c )?(?:ports?|sockets?)|(?:usb[- ]?c |electrical )sockets?)\b/i.test(s)||
+ /\btwo (?:usb[- ]?c )?ports?\b/i.test(s)&&!textilePassage(s));
+export function hasCableRun(spec:Spec){
+ const model=spec.componentDesign;
+ if(!model?.motion)return false;
+ const ports=model.motion.filter(m=>m.kind==='leadPort'&&m.apertureMm&&m.hardwareMm&&m.hardwareDepthMm&&
+   m.checks?.length===5&&m.checks.every(c=>c.clearanceMm>=0));
+ return model.motion.some(m=>m.kind==='cable'&&m.apertureMm&&m.overlapMm&&m.anchorMm)&&
+   !!model.features?.some(f=>f.kind==='cableRun'&&ports.some(a=>a.panel===f.panel&&
+     (!f.copy||a.copy===f.copy-1)&&a.hardwareDepthMm===f.plugLengthMm&&
+     ports.some(b=>b.panel===a.panel&&b.copy===a.copy&&b.axis[0]===a.axis[0]&&
+       b.hardwareDepthMm===f.returnLengthMm&&Math.abs(b.axis[1]-a.axis[1]-f.portSpacingMm)<.01)));
+}
 export const portHelp='That socket needs its mounting template and clearance for both plugs. I can draft a faced opening with a removable USB-C cable and a battery sleeve. Say “use a removable cable” with your bag type to choose that option.';
 export function carriedSize(text:string){
  // Plug and cell dimensions are unrelated to exterior dimensions.
@@ -28,12 +44,15 @@ export function mechanismGap(spec:Spec,text:string){
   if(/\b(?:no elastic|non[- ]elastic|without elastic|side tabs?)\b/i.test(text)&&p.trousers.adjuster!=='tabs')missing.push('a fully woven tab and pleat mechanism');
   if(missing.length)return {available:'adjustable trousers with plain hems',missing};
  }
- if(!(p?.route||p?.bays||spec.cloudDesign?.proposal.shape.kind==='bag'))return;
+ const run=hasCableRun(spec);
+ if(mountedPort(text))return {available:'a removable lead through fabric openings',missing:['the socket mounting template and connector clearances']};
+ if(twoEndedCable(text)&&!run&&!/\b(?:omit|without|remove) (?:the )?(?:extension|cable|lead)\b/i.test(text))
+   return {available:'a measured removable extension',missing:['two reinforced ports and a releasable cable sleeve']};
+ if(!(run||p?.route||p?.bays||spec.cloudDesign?.proposal.shape.kind==='bag'))return;
  const target=carrier(text);
  const missing:string[]=[];
  if(target&&spec.constructionId!==target&&/^(?:(?:please )?(?:make|build|design|sew|draft|create) |an? )/i.test(text))missing.push('the requested '+target+' body');
- if(mountedPort(text))missing.push('the socket mounting template and connector clearances');
- if(routeWanted.test(text)&&!p?.route&&!/remove|without|omit/i.test(text))missing.push('a serviceable cable path and exit');
+ if(routeWanted.test(text)&&!p?.route&&!run&&!/remove|without|omit/i.test(text))missing.push('a serviceable cable path and exit');
  const wanted=insertRequest(text);
  if(wanted.bottle&&!hasBottle(p?.bays))missing.push('a sized bottle sleeve');
  if(wanted.wipes&&!hasWipes(p?.bays))missing.push('a refill pocket and dispensing window');

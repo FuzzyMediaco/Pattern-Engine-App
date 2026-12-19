@@ -45,6 +45,13 @@ function setBody(t:TrouserPlan,request:string,units:UnitSystem){
  }
 }
 export function resolvePlan(host:Host,request:string,units:UnitSystem,prior?:StitchPlan,actions:Actions=[],manual?:StitchPlan){
+ const surface={trouser:'waist',jacket:'panel',bag:'cavity'} as const;
+ return resolveInterface(surface[host],request,units,prior,actions,manual,host);
+}
+
+/** The catalog and a custom program use the same bounded deltas. The
+ * caller must still prove that a suitable physical interface exists. */
+export function resolveInterface(surface:'waist'|'panel'|'cavity',request:string,units:UnitSystem,prior?:StitchPlan,actions:Actions=[],manual?:StitchPlan,catalogHost?:Host){
  if(manual)return stitchSchema.parse(manual);
  const p=prior?structuredClone(prior):emptyPlan();
  const clauses=request.split(/[,;!?]|\b(?:and|but|while)\b/i);
@@ -57,11 +64,14 @@ export function resolvePlan(host:Host,request:string,units:UnitSystem,prior?:Sti
  if(new Set(actions.map(a=>a.op)).size!==actions.length)throw Error('Choose one value for each adjustment.');
  for(const a of actions){
   if((numbers as readonly string[]).includes(a.op)!==(a.mm!==null))throw Error('Supply a number only for a dimension.');
-  const target=/(?:window|collar|lining)|zipLength/i.test(a.op)?'jacket':
-   /(?:bottle|bay|divider|wipe|cable|grip|battery|insulation|plug|bend)/i.test(a.op)?'bag':'trouser';
-  if(host!==target)throw Error('This adjustment needs a '+target+' construction.');
+  const target=/(?:window|collar|lining)|zipLength/i.test(a.op)?'panel':
+   /(?:bottle|bay|divider|wipe|cable|grip|battery|insulation|plug|bend)/i.test(a.op)?'cavity':'waist';
+  if(surface!==target){
+   const block={waist:'trouser',panel:'jacket',cavity:'bag'}[target];
+   throw Error(catalogHost?'This adjustment needs a '+block+' construction.':'This adjustment needs a measured '+target+' attachment.');
+  }
  }
- if(host==='trouser'){
+ if(surface==='waist'){
   let t=p.trousers??sampleTrousers();
   let position=t.position;
   if(!p.trousers&&!/under|pregnan|maternity|bump/i.test(request))position='natural';
@@ -101,7 +111,7 @@ export function resolvePlan(host:Host,request:string,units:UnitSystem,prior?:Sti
    t.travel=Math.round(slots*2*t.pitch*1000)/1000;
   }
   p.trousers=t;
- }else if(host==='jacket'){
+ }else if(surface==='panel'){
   if(has('zip-window')||interiorZip.test(request)||has('windowWidth'))p.window??=windowDefault();
   if(has('remove-window')||/\b(?:without|remove|omit|no) (?:the |an? )?(?:inside |inner |interior )?(?:zip(?:per)?[ -])?pocket/i.test(request))p.window=null;
   if(has('silk-lining')||/silk (?:lining|lined|interior)/i.test(request))p.lining='silk';
@@ -111,19 +121,34 @@ export function resolvePlan(host:Host,request:string,units:UnitSystem,prior?:Sti
   if(has('rib-collar')||/rib(?:bed)? collar/i.test(request))p.collar='rib';
   if(p.window){
    const w=p.window;
-   const pocket=targetText(/\b(?:pocket|window|opening|inside zip)\b/i);
+   // A lining opening left for turning has no relation to the installed
+   // zipper window. Isolate those clauses before computing relative edits.
+   const pocketRequest=request.split(/[,;!?]|\.(?=\s|$)|\b(?:and|but|while)\b/i).filter(part=>
+      !/\b(?:turning|side seam|lining opening|sleeve lining|lining sleeve|opening (?:in|on|from) (?:the )?(?:left |right )?(?:sleeve|lining))\b/i.test(part)||
+      /\b(?:pocket|window|inside zip)\b/i.test(part)).join(', ');
+   const pocket=pocketRequest.split(', ').filter(part=>/\b(?:pocket|window|opening|inside zip)\b/i.test(part)).join(' ');
    if(prior?.window&&/\b(?:unchanged|same|keep|preserve|fixed|leave)\b/i.test(pocket)&&!/\b(?:shorten|widen|reduce|narrow|shorter|larger)\b/i.test(pocket)){
     return stitchSchema.parse(p);
    }
    const sign=/shorter|narrower|smaller|shrink|shorten|narrow\b/i.test(pocket)?-1:/longer|wider|enlarge|lengthen|widen/i.test(pocket)?1:0;
-   const relative=prior?.window && sign && /pocket|window|opening/i.test(request)&&!/(?:\bto\s+\d)/i.test(request);
+   const relative=prior?.window && sign && /pocket|window|opening/i.test(pocketRequest)&&!/(?:\bto\s+\d)/i.test(pocketRequest);
    w.widthMm=relative?Math.round((prior!.window!.widthMm+sign*(editAmount(pocket,units)??12.7))*1000)/1000:
-    namedLength(request,'(?:pocket|window|opening) width|pocket opening',units)??val('windowWidth')??w.widthMm;
+    namedLength(pocketRequest,'(?:pocket|window|opening) width|pocket opening',units)??val('windowWidth')??w.widthMm;
    w.heightMm=val('windowHeight')??w.heightMm;
-   const preserve=!!prior?.window&&/\b(?:opening|window|pocket)\b/i.test(request)&&!/(?:replace|new|different|longer|shorter) (?:the )?(?:pocket )?zip(?:per)?\b|zipper length/i.test(request);
+   const preserve=!!prior?.window&&/\b(?:opening|window|pocket)\b/i.test(pocketRequest)&&!/(?:replace|new|different|longer|shorter) (?:the )?(?:pocket )?zip(?:per)?\b|zipper length/i.test(pocketRequest);
    if(preserve)w.heightMm=prior!.window!.heightMm;
-   w.zipMm=namedLength(request,'inside zipper length|pocket zipper length',units)??(preserve?undefined:val('zipLength'))??w.zipMm;
-   if((preserve||!has('zipLength'))&&!/zipper length/i.test(request)&&(w.zipMm<w.widthMm+6||w.zipMm>w.widthMm+50))w.zipMm=Math.ceil((w.widthMm+15)/5)*5;
+   const specifiedZip=namedLength(pocketRequest,'inside zipper length|pocket zipper length',units);
+   w.zipMm=specifiedZip??(preserve?undefined:val('zipLength'))??w.zipMm;
+   // A zipper length describes the hardware. A model can accidentally
+   // repeat that number as its proposed aperture. On a new opening only,
+   // reserve stop clearance without changing either confirmed dimension.
+   if(specifiedZip!==undefined&&!prior?.window&&!manual&&
+      !/\b(?:window|opening)\b[^,;.]{0,28}\d|\d[^,;.]{0,21}\b(?:window|opening)\b|pocket width/i.test(pocket)&&
+      (w.zipMm<w.widthMm+6||w.zipMm>w.widthMm+50)){
+     const min=Math.max(80,w.zipMm-50),max=Math.min(220,w.zipMm-6);
+     if(min<=max)w.widthMm=Math.round(Math.max(min,Math.min(max,w.zipMm-16))*1000)/1000;
+   }
+   if((preserve||!has('zipLength'))&&!/zipper length/i.test(pocketRequest)&&(w.zipMm<w.widthMm+6||w.zipMm>w.widthMm+50))w.zipMm=Math.ceil((w.widthMm+15)/5)*5;
   }
  }else{
   if(has('cable-left')||has('cable-right')||routeWanted.test(request))p.route??=routeDefault();

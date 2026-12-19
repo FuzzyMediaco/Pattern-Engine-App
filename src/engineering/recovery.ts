@@ -1,0 +1,49 @@
+import type {Order} from '../atelier/session';
+
+// A service retry is the same billable request. An explicit maker decision
+// to ask for a different construction begins a new, separately metered job.
+// Keep these separate even if the user has not changed the text.
+const recovery={
+ schema:['I couldn’t read a complete pattern from the designer.', 'The last proposal could not be decoded. Use one compact, complete construction. Omit unnecessary fields and alternatives. Check every handle before responding.'],
+ access:['I couldn’t find enough room to open or turn this design.', 'Replan how each component opens, turns and closes. Derive a usable access path from the material and hardware.'],
+ joining:['Some pieces still wouldn’t sew together cleanly.', 'Plan a new seam network. Name mating edges before defining copies, derive dimensions from the walked partner and finish the entire free perimeter.'],
+ fit:['I couldn’t make those proportions work together.', 'Keep confirmed dimensions fixed. Rework the ease or placement of the seams rather than rescaling the entire design.'],
+ shape:['I couldn’t get a clean cutting outline for every piece.', 'Preserve the intended silhouette. Try another way of developing it, leaving space between bends for the allowance.'],
+ general:['I couldn’t verify all the pieces of this design.', 'Plan a different way to build the same object. Retain every required function and confirmed measurement.'],
+} as const;
+type Cause=keyof typeof recovery;
+export function constructionCause(issue:string):Cause{
+ if(/turning|turn through|closure|zipper|opening|access|hardware|lap bank/i.test(issue))return 'access';
+ if(/seam|join|edge|connect|paired|copy|detached|panel\.|gather/i.test(issue))return 'joining';
+ if(/offset|outline|boundar|corner|curve|cross|intersect/i.test(issue))return 'shape';
+ if(/dimension|circumference|size|ease|clearance|waist|hip|rise|height/i.test(issue))return 'fit';
+ return 'general';
+}
+export class ConstructionHold extends Error{
+ constructor(readonly causeId:Cause,prior:boolean){
+  super(recovery[causeId][0]+(prior?' Your saved version is unchanged.':' I kept your request.'));
+  this.name='ConstructionHold';
+ }
+}
+export function replanDirection(id:Cause){return recovery[id][1]}
+export function retryOrder(order:Order,error:unknown):Order{
+ return error instanceof ConstructionHold&&order.provider&&!order.edit?
+   {...order,id:undefined,replan:error.causeId}:order;
+}
+
+// Carry only an explicitly relative text follow-up from an unissued draft.
+// Never silently re-share a photo, outline, another project's saved history
+// or a request that the maker sent to a different provider.
+export function recoverFollowup(next:Order,held?:Order):Order{
+  if(!held?.replan||held.provider!==next.provider||held.prior?.id!==next.prior?.id||
+      held.units!==next.units||held.edit||next.edit||held.entry.photos.length||next.entry.photos.length||
+      held.entry.sketch||next.entry.sketch||held.entry.sharePriorWith||next.entry.sharePriorWith||
+      held.prior?.atelier?.privateContour||held.prior?.atelier?.source==='drawing')return next;
+  const current=next.entry.text.trim(),previous=held.entry.text.trim();
+  if(!previous||!current||/\b(new (?:project|design|item)|start over|from scratch)\b/i.test(current))return next;
+  if(current===previous)return {...next,replan:held.replan};
+  if(!/^(?:please\s+)?(?:(?:try|do)(?: it| that)? again|another way|yes|fix (?:it|that)|just do it|keep (?:it|the|that)|make (?:it|that|the same)|change (?:it|the)|but |can you instead)\b/i.test(current))return next;
+  const text=previous+'\nRevision to that request — '+current;
+  if(text.length>1500)return next;
+  return {...next,entry:{...next.entry,text},replan:held.replan};
+}

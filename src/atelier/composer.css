@@ -107,6 +107,7 @@
 @media (prefers-reduced-motion:no-preference) {
   .atc .atc-sheet[open] { animation: atc-paper-in .16s ease-out; }
 }
+.atc .atc-sheet .atc-trace:disabled { opacity: .5; cursor: default; }
 .atc .atc-source { margin: 10px 7px 0 0; }
 .atc .atc-source[aria-pressed=true] { outline: 2px solid #a04161; outline-offset: 2px; }
 .atc .atc-board {
@@ -142,3 +143,5 @@
   .atc,.atc .studio-icon { transition: none; }
   .atc .atc-send:active:enabled, .atc .atc-send:hover:enabled { transform: none; }
 }
+
+.atc-angle {display:block;max-width:80px;min-height:31px;margin-top:4px;background:var(--at-bg);color:var(--at-text);font-size:12px;padding:0 4px;border-radius:9px;text-transform:capitalize}

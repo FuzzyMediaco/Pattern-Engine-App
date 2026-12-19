@@ -1,3 +1,4 @@
+import {suggestTrace,views,type ViewLabel} from '../engineering/reference';
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { ArrowUp, Camera, Check, Crop, LoaderCircle, Mic, Paperclip, Pencil, Square, Trash2, Undo2, X } from 'lucide-react';
 import { providerNames, resizeReference, transcribeVoiceClip } from '../ai/client';
@@ -9,9 +10,13 @@ import { hasCrossingBoundary } from '../local/offsetBoundaries';
 import './composer.css';
 
 type Point = [number, number];
-type Sketch = { points: Point[], smooth: boolean };
-export type ComposerEntry = { text: string, photos: VisionImage[], sketch?: Point[], aspect?: number, smooth?: boolean };
+type Sketch = { points: Point[], smooth: boolean, reference?: number };
+export type ComposerEntry = { sharePriorWith?:'openai'|'anthropic',text: string, photos: VisionImage[], views?: ViewLabel[], shareTrace?:boolean, sketch?: Point[], aspect?: number, smooth?: boolean };
+// Keep a local tracing underlay only as long as its originating form is
+// recoverable. It is never added to an Order, transcript or retry journal.
+const underlays=new WeakMap<ComposerEntry,{photos:VisionImage[],angles:ViewLabel[],drawing:Sketch}>();
 type Props = {
+  privateContour?:boolean;
   onSubmit: (entry: ComposerEntry) => void;
   busy: boolean;
   onCancel: () => void;
@@ -103,7 +108,20 @@ function SketchSheet({ current, images, onClose, onUse }: {
 }) {
   const [points, setPoints] = useState<Point[]>(current?.points ?? []);
   const [smooth, setSmooth] = useState(current?.smooth ?? false);
-  const [reference, setReference] = useState(0);
+  const [reference, setReference] = useState(current?.reference??0);
+  const source=images[reference];
+  const [estimate,setEstimate]=useState<{source:VisionImage;points?:Point[]}>();
+  useEffect(()=>{
+    if(!source)return;
+    let active=true;
+    void suggestTrace(source).then(raw=>{
+      if(!active)return;
+      const points=raw&&simplify(raw);
+      if(points)normalize(points);
+      setEstimate({source,points});
+    }).catch(()=>{if(active)setEstimate({source})});
+    return ()=>{active=false};
+  },[source]);
   const [error, setError] = useState('');
   const [cursor, setCursor] = useState<Point>();
   const drag = useRef<{id:number, move:number, start:Point[], path:Point[], rect:DOMRect} | null>(null);
@@ -116,7 +134,7 @@ function SketchSheet({ current, images, onClose, onUse }: {
   const close = (path: Point[]) => path.length>3 && distance(path[0],path.at(-1)!)<12 ? path.slice(0,-1) : path;
   function apply() {
     const contour=close(points);
-    try { normalize(contour); onUse({points:contour,smooth}); }
+    try { normalize(contour); onUse({points:contour,smooth,reference}); }
     catch (e) { setError((e as Error).message); }
   }
   return <StudioSheet title={images.length ? 'Trace your shape' : 'Draw your shape'} onClose={onClose}
@@ -130,9 +148,16 @@ function SketchSheet({ current, images, onClose, onUse }: {
     <p id="atc-draw-help">Draw the perimeter or tap each corner. The last point joins the first. Drag a point to refine it.</p>
     {images.length>1 && <div className="atc-row">{images.map((image,i)=>
       <button type="button" className="atc-source" key={i} aria-pressed={reference===i}
-        aria-label={'Trace photo '+(i+1)} onClick={()=>setReference(i)}>
+        aria-label={'Trace photo '+(i+1)} onClick={()=>{setReference(i);setError('')}}>
         <img alt="" src={imageSrc(image)}/>
       </button>)}</div>}
+    {source&&<button type="button" className="atc-trace"
+      disabled={points.length>0||estimate?.source!==source}
+      onClick={()=>{
+        if(!estimate?.points){setError('The edge is unclear. Crop to one complete shape or trace it by hand.');return}
+        setError('');setPoints(estimate.points);
+      }}>Suggest outline on device</button>}
+    {error && <p role="alert">{error}</p>}
     <svg className="atc-board" viewBox="0 0 500 500" role="application" tabIndex={0}
       aria-label="Outline editor. Arrow keys move the cursor, Space adds a point and Backspace removes one."
       aria-describedby="atc-draw-help"
@@ -187,29 +212,32 @@ function SketchSheet({ current, images, onClose, onUse }: {
     </svg>
     <label className="atc-option"><input type="checkbox" checked={smooth} onChange={e=>setSmooth(e.target.checked)}/> Smooth the corners</label>
     <p>Use this outline directly as a pattern. Add a width or height in your message to set its scale.</p>
-    {error && <p role="alert">{error}</p>}
   </StudioSheet>;
 }
 
-export function Composer({ onSubmit, busy, onCancel, provider, voice, compact, initial='', resume, placeholder }: Props) {
+export function Composer({ privateContour,onSubmit, busy, onCancel, provider, voice, compact, initial='', resume, placeholder }: Props) {
   const [text,setText]=useState(initial);
+  const [angles,setAngles]=useState<ViewLabel[]>([]);
   const [photos,setPhotos]=useState<VisionImage[]>([]);
   const [sketch,setSketch]=useState<Sketch>();
   const [dialog,setDialog]=useState<'draw'|'voice'|number>();
+  const [sharePrior,permitPrior]=useState<Props['provider']>(null);
   const [approved,setApproved]=useState<Props['provider']>(null);
   const [loading,setLoading]=useState(false);
   const [issue,setIssue]=useState('');
   const picker=useRef<HTMLInputElement>(null), camera=useRef<HTMLInputElement>(null), field=useRef<HTMLTextAreaElement>(null);
   const hasPhotos=photos.length>0 && !sketch;
   const waiting=loading || busy;
-  useEffect(()=>{setApproved(null);},[photos,provider,sketch]);
+  useEffect(()=>{setApproved(null);permitPrior(null);},[photos,provider,sketch]);
   useEffect(()=>{if(!voice && dialog==='voice') setDialog(undefined);},[voice,dialog]);
   useEffect(()=>{setText(initial.slice(0,limit));},[initial]);
   // Restore attempted work if validation or the network interrupts a turn.
   // New submissions still require explicit photo consent.
   useEffect(()=>{
     if(!resume)return;
-    setText(resume.text);setPhotos(resume.photos);setApproved(null);
+    const local=underlays.get(resume);
+    setText(resume.text);setPhotos(local?.photos??resume.photos);setAngles(local?.angles??resume.views??[]);setApproved(null);
+    if(local){setSketch(local.drawing);return;}
     const aspect=resume.aspect??1;
     const w=440*Math.min(1,aspect),h=440*Math.min(1,1/aspect);
     setSketch(resume.sketch?{smooth:!!resume.smooth,points:resume.sketch.map(([x,y])=>[250+w*(x-.5),250+h*(y-.5)])}:undefined);
@@ -250,9 +278,11 @@ export function Composer({ onSubmit, busy, onCancel, provider, voice, compact, i
       setIssue(provider?'Allow photo sharing or trace the outline here.':'Trace the outline or remove the photo to continue.');
       return;
     }
-    onSubmit({text:text.trim(),photos:sketch ? [] : photos,
-      ...(sketch && {...normalize(sketch.points),smooth:sketch.smooth})});
-    setText('');setSketch(undefined);setPhotos([]);setIssue('');
+    const entry:ComposerEntry={...(privateContour&&provider&&sharePrior===provider&&{sharePriorWith:provider}),text:text.trim(),photos:sketch ? [] : photos,views:sketch?[]:photos.map((_,i)=>angles[i]??views[0]),
+      ...(sketch && {shareTrace:!!provider&&approved===provider,...normalize(sketch.points),smooth:sketch.smooth})};
+    if(sketch)underlays.set(entry,{photos,angles,drawing:sketch});
+    permitPrior(null);onSubmit(entry);
+    setText('');setSketch(undefined);setPhotos([]);setAngles([]);setIssue('');
     field.current?.blur();
   }
   const close=()=>setDialog(undefined);
@@ -275,15 +305,25 @@ export function Composer({ onSubmit, busy, onCancel, provider, voice, compact, i
         <button type="button" className="atc-thumb" disabled={waiting} title="Crop photo" aria-label={'Crop photo '+(i+1)} onClick={()=>setDialog(i)}>
           <img alt="" src={imageSrc(photo)}/><Crop size={14}/>
         </button>
-        <IconButton label={'Remove photo '+(i+1)} tip="off" disabled={waiting} onClick={()=>{setPhotos(photos.filter((_,j)=>j!==i));setIssue('');}}><X/></IconButton>
+        <select className="atc-angle" aria-label={'View for photo '+(i+1)} value={angles[i]??views[0]} onChange={event=>{
+          const view=event.target.value as ViewLabel;
+          setAngles(photos.map((_,k)=>k===i?view:angles[k]??views[0]));
+        }}>{views.map(v=><option key={v} value={v}>{v===views[0]?'Angle':v}</option>)}</select>
+        <IconButton label={'Remove photo '+(i+1)} tip="off" disabled={waiting} onClick={()=>{setAngles(photos.map((_,k)=>angles[k]??views[0]).filter((_,j)=>j!==i));setPhotos(photos.filter((_,j)=>j!==i));setIssue('');}}><X/></IconButton>
       </div>)}
-      {sketch ? <span>Outline ready{photos.length>0?' · photo stays here':''}</span>
+      {sketch ? <><span>Outline ready{photos.length>0?' · photo stays here':''}</span>
+        {provider&&<label className="atc-option"><input type="checkbox" checked={approved===provider} onChange={e=>setApproved(e.target.checked?provider:null)}/>Share drawn contour with {providerNames[provider]} for custom construction</label>}</>
         : provider && <label className="atc-option">
           <input type="checkbox" checked={approved===provider} onChange={e=>{setApproved(e.target.checked?provider:null);setIssue('');}}/>
           Share {photos.length===1?'photo':'photos'} with {providerNames[provider]}
         </label>}
       {!sketch && <button type="button" className="atc-trace" disabled={waiting} onClick={()=>setDialog('draw')}>Trace locally</button>}
     </div>}
+    {privateContour&&provider&&<label className="atc-option">
+      <input type="checkbox" checked={sharePrior===provider} disabled={waiting}
+        onChange={e=>permitPrior(e.target.checked?provider:null)}/>
+      Share this private outline with {providerNames[provider]} for one message
+    </label>}
     <textarea ref={field} rows={1} value={text} maxLength={limit} autoComplete="off" aria-label="Project description"
       enterKeyHint="send" placeholder={placeholder ?? (compact?'Describe a change…':'What would you like to sew?')}
       onPaste={e=>{if(e.clipboardData.files.length){e.preventDefault();void add(Array.from(e.clipboardData.files));}}}

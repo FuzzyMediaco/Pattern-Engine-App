@@ -33,7 +33,7 @@ if (live) {
   if (workspace) bindings.ANTHROPIC_WORKSPACE_ID=workspace;
 }
 
-let calls=0;
+let calls=0,invalid=false;
 let billed=0;
 async function inference(request) {
   const url=new URL(request.url);
@@ -50,7 +50,7 @@ async function inference(request) {
     if (raw.error) console.log('Upstream failure',provider,resp.status,raw.error.code,raw.error.type);
     return Response.json(raw,{status:resp.status});
   }
-  const text=JSON.stringify({action:'create',message:'A tapered body with a stepped crown.',observed:[],inferred:[],concept:{
+  const text=invalid?JSON.stringify({action:'create',concept:{}}):JSON.stringify({action:'create',message:'A tapered body with a stepped crown.',observed:[],inferred:[],concept:{
     title:'Lighthouse',material:'fleece',color:'#995445',width:245,height:500,depth:80,
     tool:{method:'outline',build:'gusset',smooth:false,details:[],contour:[[0,1],[.25,.28],[.12,.28],[.12,.15],[.5,0],[.88,.15],[.88,.28],[.75,.28],[1,1]]}
   }});
@@ -107,6 +107,28 @@ try {
       current=reply.turn.concept;
       history.push('Maker '+brief,'Designer '+reply.turn.message);
     }
+  }
+  if(!live){
+    const failedDraft=query('openai','A measured cloth object');
+    failedDraft.state.billingKey=crypto.randomUUID();
+    const before=calls;
+    invalid=true;
+    const failure=await call(endpoint,failedDraft,session);
+    const rejected=await failure.json();
+    assert.equal(failure.status,502);
+    assert.equal(rejected.code,'incomplete-construction');
+    assert.equal(calls,before+2,'One original call plus a bounded repair');
+    invalid=false;
+    const replay=await call(endpoint,failedDraft,session);
+    assert.equal(replay.status,502);
+    assert.deepEqual(await replay.json(),rejected);
+    assert.equal(calls,before+2,'No extra provider call for a completed failure');
+    failedDraft.state.feedback='Try another construction retaining all dimensions.';
+    assert.equal((await call(endpoint,failedDraft,session)).status,409);
+    assert.equal(calls,before+2);
+    failedDraft.state.billingKey=crypto.randomUUID();
+    assert.equal((await call(endpoint,failedDraft,session)).status,200);
+    assert.equal(calls,before+3);
   }
   console.log({calls,estimatedMicroUSD:live?billed:0,failed});
   assert.equal(failed.length,0);

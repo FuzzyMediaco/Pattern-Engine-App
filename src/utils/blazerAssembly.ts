@@ -104,6 +104,8 @@ function placements(pattern:UniversalPatternBundle,worn:boolean) {
   if(front.catalogDrawing) {
     try { roll=catalogAnnotation(front,['fabric','help'],1); } catch { /* Older projects may omit the printed roll line. */ }
   }
+  const rollSeam=refs('Left lapel roll basting')?.a;
+  if((!roll||roll.length<2)&&rollSeam?.kind==='line')roll=rollSeam.points;
   const frontMap=(p:Point2D, layer=0, fold=true)=>{
     let {x,y}=p, raised=0;
     // Fold the cloth to the outside about the printed lapel roll line.
@@ -259,7 +261,7 @@ function placements(pattern:UniversalPatternBundle,worn:boolean) {
         const topArc=topWidth*(1-atCuff)+(topFinish?.arc??topWidth)*atCuff;
         const underArc=underWidthHere*(1-atCuff)+(underFinish?.arc??underWidthHere)*atCuff;
         const ventX=finish?.foldX(sewnY)??Infinity, ventTurn=p.x>ventX;
-        const r=(topArc+underArc)/(2*Math.PI)-(lining?2:0)-(turned||ventTurn?1.5:0);
+        const r=(topArc+underArc)/(2*Math.PI)-(lining?3:0)-(turned||ventTurn?1.5:0);
         const span=spanAt(host,clamp(sewnY,hostBox.top+.001,cuff-.001));
         const fraction=clamp(((ventTurn?2*ventX-p.x:p.x)-span[0])/(Math.min(span[1],ventX)-span[0]||1),0,1);
         const around=fraction*(isTop?topArc:-underArc)/(topArc+underArc)*2*Math.PI;
@@ -278,7 +280,7 @@ function placements(pattern:UniversalPatternBundle,worn:boolean) {
       // below the upper arm. Hem, forearm seams and elbow retain their pose.
       const gap=Math.max(0,p.y-capY);
       const blend=Math.exp(-gap/Math.max(30,sleeveLength*.09));
-      target.y-=gap;
+      target.y-=gap+(lining?2.5:0);
       return regular.lerp(target,blend);
     });
   }
@@ -294,7 +296,17 @@ function placements(pattern:UniversalPatternBundle,worn:boolean) {
         -Math.cos(angle)*radius*.70);
     });
   }
-  if (worn) fitBlazerCollar(pattern.pieces,joins,maps);
+  if (worn) {
+    // A unilateral lapel edit creates an independent right cut. Its neck
+    // still registers to the same continuous collar as the left side.
+    for(const base of ['Front','Front Facing']){
+      const map=maps.get(base);
+      if(map&&get(base+' right'))maps.set(base+' right',p=>{
+        const q=map(p);q.x=-q.x;return q;
+      });
+    }
+    fitBlazerCollar(pattern.pieces,joins,maps);
+  }
   const patch=refs('Patch 1 attachment 0'), pocket=get('Pocket'), pocketLining=get('Pocket Lining');
   if(patch && pocket && pocketLining) {
     const placement=end(patch.b,front),bb=bounds(pocket),liningBox=bounds(pocketLining);
@@ -376,8 +388,24 @@ export function blazerStitches(pattern:UniversalPatternBundle,piece:PatternPiece
  * attachment landmarks. This approximate pose does not predict cloth drape. */
 export function blazerAssembly(pattern:UniversalPatternBundle,piece:PatternPiece,unit:number,pose:GarmentPoseInput='relaxed') {
   if(pattern.draftSpec?.constructionId!=='jaeger' || !piece.verticesMm?.length) return;
-  const position=surfaces(pattern,pose)?.get(piece.name);
+  const right=/^Front(?: Facing| canvas)? right$/.test(piece.name);
+  const position=surfaces(pattern,pose)?.get(right?piece.name.slice(0,-6):piece.name);
   if(!position) return;
+  const {geometry,seamLineGeometry}=mappedCloth(piece,position,unit,pose);
+  const bb=bounds(piece);
+  const instances:FabricPose[]=Array.from({length:piece.cutQty},(_,index)=>({
+    // The two inner welts form the two lips of one pocket on the left facing.
+    position:new THREE.Vector3(0,piece.name==='Inner Pocket Welt' && index===1 ? -(bb.bottom-bb.top)*unit : 0,
+      piece.name==='Front' && index===0 ? 2.5*unit : 0),
+    rotation:new THREE.Euler(),mirrorX:right||piece.mirror&&piece.name!=='Inner Pocket Welt'&&index%2===1,
+    explode:new THREE.Vector3(!right&&index%2===0?.14:-.14,.02,piece.fabricZone==='Main'?.12:-.12),
+  }));
+  return {geometry,seamLineGeometry,instances,scale:new THREE.Vector3(1,1,1)};
+}
+
+/** Project horizontal strips clipped to the issued stitch contour. Each
+ * vertex retains its original millimetre coordinates for sewing playback. */
+export function mappedCloth(piece:PatternPiece,position:MapPoint,unit:number,pose:GarmentPoseInput){
   const points=piece.verticesMm, bb=bounds(piece);
   const geometry=new THREE.BufferGeometry();
   const vertices:number[]=[],uv:number[]=[];
@@ -388,7 +416,11 @@ export function blazerAssembly(pattern:UniversalPatternBundle,piece:PatternPiece
   // Tessellate horizontal strips in the actual cutting-plane coordinates.
   // Include every local extremum to preserve lapel notches and vent corners.
   const heights=new Set([bb.top,bb.bottom]);
-  for(let y=bb.top+16;y<bb.bottom;y+=16) heights.add(y);
+  // Keep a common column count on either side of each horizontal row.
+  // Otherwise the more finely split side can project through its neighbour.
+  const spacing=piece.name.includes('Collar')?5:16;
+  const columns=Math.max(1,Math.ceil((bb.right-bb.left)/spacing));
+  for(let y=bb.top+spacing;y<bb.bottom;y+=spacing) heights.add(y);
   points.forEach((p,i)=>{
     const a=points[(i+points.length-1)%points.length],b=points[(i+1)%points.length];
     if((a.y-p.y)*(b.y-p.y)>=0) heights.add(p.y);
@@ -409,7 +441,7 @@ export function blazerAssembly(pattern:UniversalPatternBundle,piece:PatternPiece
     const lower=intervals(low+(mid-low)*1e-5),upper=intervals(high-(high-mid)*1e-5);
     if(lower.length!==upper.length) continue;
     for(let i=0;i+1<lower.length;i+=2) {
-      const cols=Math.max(1,Math.ceil(Math.max(lower[i+1]-lower[i],upper[i+1]-upper[i])/16));
+      const cols=lower.length===2?columns:Math.max(1,Math.ceil(Math.max(lower[i+1]-lower[i],upper[i+1]-upper[i])/spacing));
       const interp=(a:number[],t:number)=>a[i]+(a[i+1]-a[i])*t;
       for(let col=0;col<cols;col++){
         const first=col/cols,next=(col+1)/cols;
@@ -420,9 +452,10 @@ export function blazerAssembly(pattern:UniversalPatternBundle,piece:PatternPiece
     }
   }
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  geometry.setAttribute('stitchMm',new THREE.Float32BufferAttribute(uv.map(v=>v*120),2));
   geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.computeVertexNormals();
-  if (isRelaxedPose(pose) && ['Front','Side','Back','Topsleeve','Undersleeve','Pocket'].includes(piece.name)) {
-    // Adjacent drafting strips can use different column counts. Take the
+  if (isRelaxedPose(pose) && ['Front','Front right','Side','Back','Topsleeve','Undersleeve','Pocket','Pointed front','Shaped back'].includes(piece.name)) {
+    // Take the
     // tangent on the same continuous cloth surface, preserving the lapel roll
     // and cuff folds instead of shading each tessellation strip as a facet.
     const normals=geometry.getAttribute('normal'),normalCache=new Map<string,THREE.Vector3>();
@@ -440,12 +473,5 @@ export function blazerAssembly(pattern:UniversalPatternBundle,piece:PatternPiece
     }
   }
   const seamLineGeometry=new THREE.BufferGeometry().setFromPoints([...points,points[0]].map(p=>position(p).multiplyScalar(unit)));
-  const instances:FabricPose[]=Array.from({length:piece.cutQty},(_,index)=>({
-    // The two inner welts form the two lips of one pocket on the left facing.
-    position:new THREE.Vector3(0,piece.name==='Inner Pocket Welt' && index===1 ? -(bb.bottom-bb.top)*unit : 0,
-      piece.name==='Front' && index===0 ? 2.5*unit : 0),
-    rotation:new THREE.Euler(),mirrorX:piece.mirror&&piece.name!=='Inner Pocket Welt'&&index%2===1,
-    explode:new THREE.Vector3(index%2===0?.14:-.14,.02,piece.fabricZone==='Main'?.12:-.12),
-  }));
-  return {geometry,seamLineGeometry,instances,scale:new THREE.Vector3(1,1,1)};
+  return {geometry,seamLineGeometry};
 }

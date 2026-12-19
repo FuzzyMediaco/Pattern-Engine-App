@@ -6,6 +6,7 @@ actual clipping stack and registered back together through the printed tile fram
 Requires: python -m pip install -r scripts/requirements-pdf-qa.txt
 """
 import argparse
+import hashlib
 import json
 import math
 import re
@@ -321,7 +322,144 @@ def raster_bounds(pdf, selected):
     return result,float(np.median(line_widths))
 
 
-def measure_project(project, svg, pdf):
+def matching_pair(a, b):
+    """Shared paper allows distinct names and seam IDs, never different cuts or transfers."""
+    def mark_key(mark):
+        label = mark.get('label','')
+        if mark.get('kind') in ('notch','placement') and re.fullmatch(r'S\d+[ab]?( [AB])?',label):
+            return dict(mark,label=re.sub(r'^S\d+[ab]?', 'S', label))
+        return mark
+
+    def equal(x, y):
+        if isinstance(x, dict) and isinstance(y, dict):
+            x, y = mark_key(x), mark_key(y)
+            return x.keys()==y.keys() and all(equal(x[k],y[k]) for k in x)
+        if isinstance(x, list) and isinstance(y, list):
+            return len(x)==len(y) and all(equal(p,q) for p,q in zip(x,y))
+        if isinstance(x,(float,int)) and isinstance(y,(float,int)):
+            return abs(x-y)<=1e-6
+        return x==y
+
+    def printed(piece):
+        return {k:v for k,v in piece.items() if k not in ('name','pieceKey','assembly3D')}
+
+    return (a['cutQty']==1 and not a.get('mirror') and not a.get('cutOnFold') and
+            not a.get('catalogDrawing') and equal(printed(a),printed(b)))
+
+
+def registered_text(doc, painted):
+    """Reassemble actual characters from inside the measured tile borders.
+    A copy key may straddle sheets. Deduplicate glyphs printed in a 5 mm overlap.
+    """
+    rows = {}
+    frames = {r[6]:(r[7],r[8]) for r in painted}
+    for index,(shift,frame) in frames.items():
+        page = doc[index]
+        clip = fitz.Rect(*frame)/MM
+        raw = page.get_text('rawdict',clip=clip,flags=fitz.TEXTFLAGS_RAWDICT & ~fitz.TEXT_PRESERVE_IMAGES)
+        for block in raw['blocks']:
+            for line in block.get('lines',[]):
+                for span in line['spans']:
+                    for glyph in span['chars']:
+                        x,y = np.array(glyph['origin'])*MM+shift
+                        rows.setdefault(round(float(y),2),[]).append((float(x),glyph['c']))
+    return rows
+
+
+def copy_key_present(rows, number, x, y, members):
+    expected = [f'Shared {number} · Cut 2 · Use marks before / after slash']
+    expected += [f"{i}. {p['name']} · {p['pieceKey']}" for i,p in enumerate(members,1)]
+
+    def read(baseline):
+        chars = sorted(c for level,row in rows.items() if abs(level-baseline)<.05 for c in row)
+        result = ''
+        prev = -math.inf
+        for left,c in chars:
+            if left<x-.05 or left-prev<.05:
+                continue
+            if not result and left>x+.05:
+                return ''
+            result += c
+            prev = left
+        return result
+
+    # The copy key is printed below this template, left-aligned with its origin.
+    bottom = y+members[0]['heightMm']
+    return any(bottom < base < bottom+max(40,bottom-y) and
+               all(read(base+5*i).startswith(text) for i,text in enumerate(expected))
+               for base in rows)
+
+
+def kit_placements(project, manifest, svg, pdf, doc, placements, painted):
+    """Check a kit's board without assuming the editable SVG shares its layout.
+    Only replace the positions, never the project contours or the measured PDF ink.
+    """
+    issue = manifest['issue']
+    saved = (project.get('atelier') or {}).get('record') or {}
+    if (manifest['version']!=2 or not issue or saved.get('issue',issue)!=issue or
+            ET.parse(svg).getroot().get('data-issue')!=issue or
+            any('Issue '+issue not in page.get_text() for page in doc)):
+        raise ValueError('Project, kit, SVG or printed issue differs.')
+    for source,prefix in ((pdf,'03-pattern-'),(svg,'04-vector-')):
+        entries = [f for f in manifest['files'] if f['path'].startswith(prefix)]
+        if len(entries)!=1 or hashlib.sha256(source.read_bytes()).hexdigest()!=entries[0]['sha256']:
+            raise ValueError(f'Kit hash mismatch for {source.name}.')
+    paired = manifest['pairedPrint']
+    if not isinstance(paired,bool) or (' / paired' if paired else ' / separate') not in doc[0].get_text():
+        raise ValueError('PDF template setting differs from the kit.')
+    pieces = {q['pieceKey']:q for q in project['pieces']}
+    if set(pieces)!=set(placements) or len(pieces)!=len(project['pieces']):
+        raise ValueError('SVG and draft piece inventories differ.')
+    board = manifest['board']
+    tiles = {t['code']:t for t in board['tiles']}
+    if len(tiles)!=len(board['tiles']) or set(tiles)!={m[2]+m[3] for p in doc if (m:=TILE.search(p.get_text()))}:
+        raise ValueError('Printed sheets differ from the kit tile map.')
+    for rec in painted:
+        tile = tiles[rec[5]]
+        if not np.allclose(rec[7]+rec[8][:2],[tile['left'],tile['top']],atol=.01,rtol=0):
+            raise ValueError('The registered PDF tile and the kit origin differ.')
+    result,masters = {},{}
+    origins = set()
+    pairs = 0
+    rows = None
+    for number,template in enumerate(board['templates'],1):
+        origin = np.array([template['x'],template['y']],dtype=float)
+        parts = template['parts']
+        if (not np.isfinite(origin).all() or tuple(origin) in origins or
+                not 1<=len(parts)<=(2 if paired else 1) or template['id']!=parts[0]['id']):
+            raise ValueError('Invalid or repeated paper template.')
+        origins.add(tuple(origin))
+        for part in parts:
+            key = part['id']
+            q = pieces.get(key)
+            if (not q or key in result or q['cutQty']!=part['count'] or
+                    any(bool(q.get(a))!=bool(part.get(b)) for a,b in
+                        [('mirror','mirror'),('cutOnFold','fold'),('flipForLayout','flipForLayout')])):
+                raise ValueError(f'Incorrect template inventory or orientation for {key}.')
+            xy,group = placements[key]
+            if not paired and not np.allclose(xy,origin,atol=.01,rtol=0):
+                raise ValueError(f'Separate print and SVG disagree on the position of {key}.')
+            if (group.get('data-cut-qty')!=str(q['cutQty']) or
+                    not paint_for(group,q['seamAllowancePathD'] or q['pathD'])):
+                raise ValueError(f'Standalone SVG quantity or cutting path differs for {key}.')
+            masters[key] = template['id']
+            result[key] = (origin,group)
+        if len(parts)==2:
+            pair = [pieces[part['id']] for part in parts]
+            if not matching_pair(*pair):
+                raise ValueError(f"Different shapes or transfers share template {template['id']}.")
+            if rows is None:
+                rows = registered_text(doc,painted)
+            if not copy_key_present(rows,number,*origin,pair):
+                raise ValueError(f"Missing printed copy key for shared template {template['id']}.")
+            pairs += 1
+    if set(result)!=set(pieces):
+        raise ValueError('The board omits a project piece.')
+    return result,masters,dict(issue=issue,templates=len(origins),sharedTemplates=pairs,
+                               physicalCuts=sum(q['cutQty'] for q in pieces.values()))
+
+
+def measure_project(project, svg, pdf, manifest=None):
     issues = []
     project = json.loads(project.read_text())
     placements = part_positions(svg)
@@ -329,8 +467,20 @@ def measure_project(project, svg, pdf):
         calibration = measure_calibration(doc[0])
         painted = emitted_paths(doc, issues)
         page_count = len(doc)
+        if manifest is not None:
+            try:
+                placements,masters,board = kit_placements(project,manifest,svg,pdf,doc,placements,painted)
+            except (ValueError,KeyError,TypeError,IndexError) as exc:
+                return dict(passed=False,method=METHOD,pageCount=page_count,calibration=calibration,
+                            pieces=[],issues=[*issues,'Kit registration failed: '+str(exc)])
     with fitz.open(pdf) as raster_document:
-        return finish_measurement(project, placements, painted, raster_document, calibration, page_count, issues)
+        result = finish_measurement(project, placements, painted, raster_document, calibration, page_count, issues)
+    if manifest is not None:
+        result['board'] = board
+        for piece in result['pieces']:
+            piece['paperTemplate'] = masters[piece['pieceKey']]
+        result['method'] += ' Registered the PDF at verified kit origins. Shared masters checked against both member outlines, transfer geometry and printed copy keys.'
+    return result
 
 
 def finish_measurement(project, placements, painted, raster_document, calibration, page_count, issues):
@@ -421,9 +571,10 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ('pdf','svg','project','output'):
         parser.add_argument('--'+key, type=Path, required=True)
+    parser.add_argument('--manifest', type=Path, help='Extracted kit manifest.json, required for shared PDF masters')
     args = parser.parse_args()
     try:
-        report = measure_project(args.project,args.svg,args.pdf)
+        report = measure_project(args.project,args.svg,args.pdf,json.loads(args.manifest.read_bytes()) if args.manifest else None)
     except (OSError,ValueError,KeyError,IndexError,TypeError,ArithmeticError) as exc:
         report = dict(passed=False,method=METHOD,calibration=[],pieces=[],issues=[str(exc)])
     args.output.write_text(json.dumps(report, indent=2, allow_nan=False)+'\n')

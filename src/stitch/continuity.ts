@@ -16,8 +16,8 @@ export function portableProject(p: Pattern, w: LibraryWorkspace) {
     throw Error(
       'The physical work record is unavailable. Restore browser storage before exporting your project.',
     );
-  const { checked, inspected, cursor } = loadLessons(p, w);
-  const work = journeySchema.parse({ version: 1, pieces: physical(p, w), checked, inspected, cursor });
+  const { checked, inspected, cursor, watch } = loadLessons(p, w);
+  const work = journeySchema.parse({ version: 1, pieces: physical(p, w), checked, inspected, cursor, watch });
   return { ...p, work };
 }
 
@@ -33,11 +33,12 @@ export function resumeImported(p: Pattern, w: LibraryWorkspace) {
     previous.checked.length ||
     previous.inspected.length ||
     previous.index > 0 ||
+    previous.watch ||
     !restorePhysical(p, w, record.pieces)
   )
     return false;
   const valid = resolveLessons(lessons(p), record.cursor, record.checked, record.inspected);
-  return saveLessons(p, w, valid);
+  return saveLessons(p, w, { ...valid, watch: record.watch });
 }
 export function workReview(p: Pattern, w: LibraryWorkspace) {
   if (progressUnavailable(p, w))
@@ -76,7 +77,9 @@ const advice: Record<PocketState, string> = {
 export const liningQuestion =
   'Did you cut only the left lining panel, mark the box, stitch it, or cut the slit too? A slit cannot shrink. I’ve kept your pattern as it is.';
 const replacement = (text: string) =>
-  /\b(?:(?:replacement|fresh|new) (?:left |front |silk )*lining|re-?cut (?:the |a |this |my )?(?:left |silk |front )*lining)\b/i.test(text) &&
+  /\b(?:(?:replacement|fresh|new) (?:left |front |silk )*lining|re-?cut (?:the |a |this |my )?(?:left |silk |front )*lining)\b/i.test(
+    text,
+  ) &&
   !/\b(?:no|never|avoid|without|don['’]?t|do not|can['’]?t)\b.{0,32}\b(?:re-?cut|replacement|new|fresh)/i.test(
     text,
   );
@@ -143,7 +146,12 @@ export function pocketAdvice(
     );
   const entry = liningStatus(p, w);
   const stored = windowState(p, w) ?? (entry?.stage === 'marked' ? 'marked' : undefined);
-  if (!report && !panelCut && (replacement(s) || /\b(?:outside|outer|exterior|patch|hand) pockets?\b/.test(s))) return;
+  if (
+    !report &&
+    !panelCut &&
+    (replacement(s) || /\b(?:outside|outer|exterior|patch|hand) pockets?\b/.test(s))
+  )
+    return;
   if (!report && !panelCut && !(edit && topic && stored)) return;
   if (stored === 'slit' && report && report !== 'slit' && entry?.opening === 'slit')
     return {

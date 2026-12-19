@@ -1,7 +1,8 @@
+import { constructionRequest, onlyWorkOrder, workOrderSpec } from '../stitch/workOrder';
 import {extraPocket,carrier,unsupportedCarrier,carriedSize,portHelp,mountedPort} from '../stitch/requirements';
 import {resolvePlan,routeWanted,bayWanted,isActivity,novice,trouserSpec,isTailored,pants} from '../stitch/actions';
 import {construct,conceptOf} from './construct';
-import {styleShift} from './localVariation';
+import {numericRevision,styleShift} from './localVariation';
 import bodies from '../../docs/qa/campaign-bodies.json';
 import {buildCloudSpec} from '../ai/compile';
 import {savedDesignSchema,type Proposal} from '../ai/protocol';
@@ -12,6 +13,7 @@ import {buildIntakeSpec, matchConstruction} from '../local/intake';
 import {dimensionsInText, lengthMm, namedLength, projectLength} from '../local/intakeDimensions';
 import {getRecipeInfo} from '../local/recipeInfo';
 import type {ConfirmedDraftSpec, UnitSystem} from '../types/pattern';
+import {measuredWearable,wearableKind,officeTrousers,resolveTrousers} from './wearables';
 import {localGarment} from './localGarment';
 import {localSurface} from './localSurface';
 
@@ -21,7 +23,7 @@ const swatches:Record<string,string>={
 };
 const defaults:Record<string,string>={
   radial:'#ED8148',paired:'#86AC68',pillow:'#AC7082',bomber:'#985434','bridal-slip':'#F4E8D6',teagan:'#5D7A8B',
-  tote:'#87A28A',backpack:'#406566',pouch:'#CC835D',skirt:'#B06956',
+  tote:'#87A28A',backpack:'#406566',pouch:'#CC835D',skirt:'#B06956','measured-skirt':'#B06956',tailoring:'#334760',
 };
 const colorWords=new RegExp('\\b('+Object.keys(swatches).join('|')+
   '|navy blue|forest green|royal blue|hot pink|sky blue|black|white|gr[ae]y|plum|pink|purple|lavender|lilac|red|yellow|green|blue|navy|teal|turquoise|cream|beige|coral|burgundy|maroon|tan|gold|silver|olive|magenta|charcoal|mint|mauve|mustard)\\b','i');
@@ -34,6 +36,8 @@ export function classify(text:string) {
   if (/\b(?:turtle|tortoise)\b/i.test(text)) return 'paired';
   if (/\baxolotl\b/i.test(text)) return 'axolotl';
   if (/\bfitted rounded cover\b/i.test(text)) return 'cover';
+  const wearable=wearableKind(text);
+  if(wearable)return wearable;
   if (/\bbomber\b/i.test(text)) return 'bomber';
   if (/\b(?:(?:wedding|bridal|slip|evening) (?:dress|gown)|bridal slip|wedding gown)\b/i.test(text)||
     /\b(?:dress|gown)\b/i.test(text)&&/\b(?:eiffel|rocky|mountain|alpine)\b/i.test(text)) return 'bridal-slip';
@@ -192,6 +196,12 @@ function foundation(id:string,text:string,units:UnitSystem,prior:ConfirmedDraftS
  * Unknown constructions are refused so that a previous project is never passed
  * off as a newly invented object. */
 export function localDesign(text:string, prior?:ConfirmedDraftSpec, units:UnitSystem='in', variant=0):ConfirmedDraftSpec {
+  text=numericRevision(text);
+  if(prior && !variant && onlyWorkOrder(text))return workOrderSpec(prior,text,prior);
+  return workOrderSpec(localDraft(constructionRequest(text),prior,units,variant),text,prior);
+}
+
+function localDraft(text:string, prior:ConfirmedDraftSpec|undefined, units:UnitSystem, variant:number):ConfirmedDraftSpec {
   const request=text.trim().replaceAll('’',"'");
   if (!request&&!prior) throw Error('Describe a project, such as a lined tote or a T-shirt.');
   const isBag=routeWanted.test(request)||bayWanted.test(request);
@@ -202,10 +212,13 @@ export function localDesign(text:string, prior?:ConfirmedDraftSpec, units:UnitSy
     /^(?:add|remove|move|use|change|replac|shift|increase|decrease|shorten|make (?:it|the|this)|split|raise|lower|give it|widen|thicker)\b/i.test(request);
   if(mountedPort(request))throw Error(portHelp);
   if(isBag&&(!carry&&!previousBag||!carry&&unsupportedCarrier.test(request)))throw Error('Choose the carrier for this insert. I can measure a tote, backpack or boxed pouch. I won’t change another object into a bag.');
-  const selected=revision?previousBag:isBag?carry??previousBag:classify(request);
-  if(isTailored(request)||prior?.stitch?.trousers&&(!selected||pants.test(request))){
+  const found=revision?previousBag:isBag?carry??previousBag:classify(request);
+  const editingSuit=prior?.constructionId==='tailoring'&&(!found||found==='paco'||found==='jaeger'||found==='bomber'&&/\b(?:no|not|instead of|without) (?:a )?bomber/i.test(request))&&
+    !/\b(?:new project|start over|instead make|switch to)\b/i.test(request);
+  const selected=editingSuit?'tailoring':found;
+  if(selected!=='tailoring'&&(isTailored(request)||officeTrousers(request)||prior?.stitch?.trousers&&(!selected||pants.test(request)))){
     const base=prior?.stitch?.trousers?prior:undefined;
-    return trouserSpec(resolvePlan('trouser',request,units,base?.stitch),units,request,base);
+    return trouserSpec(resolveTrousers(request,units,base?.stitch),units,request,base);
   }
   if(isBag||prior?.stitch&&(prior.stitch.bays||prior.stitch.route)&&(!selected||selected===prior.constructionId)){
     const base=prior?.cloudDesign?.proposal.shape.kind==='bag'&&(!selected||selected===prior.constructionId)?prior:undefined;
@@ -240,7 +253,8 @@ export function localDesign(text:string, prior?:ConfirmedDraftSpec, units:UnitSy
   const swatch=colorWords.exec(request)?.[0].toLowerCase();
   const color=request.match(/#[a-f0-9]{6}\b/i)?.[0]??(swatch?swatches[swatch]??resolvePrimaryColorHex(swatch):
     prior?.primaryColor?resolvePrimaryColorHex(prior.primaryColor):defaults[kind]??'#A37883');
-  const spec=kind==='paired'||kind==='radial'?localSurface(kind,request,color,units,prior,variation):
+  const spec=kind==='measured-skirt'||kind==='tailoring'?measuredWearable(kind,request,color,units,prior,variation):
+    kind==='paired'||kind==='radial'?localSurface(kind,request,color,units,prior,variation):
     kind==='bomber'||kind==='bridal-slip'?localGarment(kind,request,color,units,prior,variation):
     kind==='pillow'?filled(request,color,units,prior,variation):
     foundation(kind,request,units,prior,variation,color);
@@ -248,6 +262,6 @@ export function localDesign(text:string, prior?:ConfirmedDraftSpec, units:UnitSy
     const plan=resolvePlan('jacket',request,units,prior?.stitch);
     if(isActivity(plan))spec.stitch=plan;else delete spec.stitch;
   }
-  return {...spec,primaryColor:color,proficiencyLevel:novice.test(request)?1:prior?.proficiencyLevel??spec.proficiencyLevel??4,
+  return {...spec,primaryColor:kind==='tailoring'?spec.primaryColor:color,proficiencyLevel:novice.test(request)?1:prior?.proficiencyLevel??spec.proficiencyLevel??4,
     options:{...spec.options,atelierKind:kind,atelierVariant:variation||index}};
 }

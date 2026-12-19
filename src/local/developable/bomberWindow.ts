@@ -45,6 +45,22 @@ export function declareWindow(g:GraphBuilder,w:WindowPlacement) {
     }
   }
   g.opening('Inside zipper window',[line(ids.lining,0,[pt(cx-width/2,cy),pt(cx+width/2,cy)])],width,titles[4]);
+  // The hardware goes in after turning. Both layers are still open
+  // and flat here. A 2 mm outboard edgestitch leaves at least 1 mm
+  // before either hard stop under the window's minimum clearance.
+  const zipperSeam=(id:string,path:ReturnType<typeof rectangle>,insertion:string)=>{
+    const onBag=path.map(q=>pt(q.x-cx+b/2,q.y-cy+bagInsetMm));
+    g.join(id,line(ids.lining,0,path),line(ids.bag,0,onBag),titles[4],
+      {orientation:'same',overlay:'both',insertion,toleranceMm:.05});
+  };
+  zipperSeam('Window edgestitch',rectangle(cx,cy,width+4,height+4),
+    'With a zipper foot, sew 2 mm around the turned opening. Keep the slider clear.');
+  for(const [i,sign] of [-1,1].entries()){
+    const end=cx+sign*(width/2+1);
+    const wraps=Array.from({length:5},(_,j)=>pt(end+(j-2)*.25,cy+(j%2?1:-1)*(height/2+1)));
+    zipperSeam('Window hand bar tack '+(i+1),wraps,
+      'Hand tack across the nylon coil at this end, clear of the hard stop. Test the full opening.');
+  }
   g.dimension('Pocket fold length',b,[{ref:line(ids.bag,0,[pt(0,d),pt(b,d)])}],'exact','Fold up after zipper');
   const edges=sampleGeometry(bag.geometry!).ranges;
   function edge(key:string){

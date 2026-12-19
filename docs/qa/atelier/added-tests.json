@@ -1,0 +1,218 @@
+[
+  {
+    "row": 4,
+    "step": "01",
+    "test": "Fit from limited information",
+    "status": "Pass",
+    "evidence": "Three 48R-only requests produced a provisional bomber, tailored jacket and lined bomber with a zipper pocket. Each asked for chest circumference and recorded no confirmed body field. Replies of 48 inches, 120 cm and 1219 mm changed the cut, confirmed only the chest and prompted for waist. The tailored block change explicitly identifies the other dimensions as sample values.",
+    "remaining": "Known local scenarios. Retail labels cannot establish wearer fit. No physical fitting was conducted.",
+    "scope": "Signed-in local Chromium, generated projects and exported files. The specific snapshots and boundaries are recorded in review.md."
+  },
+  {
+    "row": 5,
+    "step": "01",
+    "test": "No accessory handoff",
+    "status": "Pass",
+    "evidence": "Replaying the full novice prompt in scripts/stitch-browser.py produced two concealed slotted elastic runs with seven paired settings from 960 to 1080 mm and 1130 mm fully released. No body values were confirmed. The guide keeps both exits open. The local response requests band, seat and inseam.",
+    "remaining": "Digital sample only. The wearer and elastic were not tested.",
+    "scope": "Prior 1e9936d assessment retained with historical artifacts. Related deterministic tests were repeated at 5ffdcc0. The earlier measurement or browser session is identified in review.md."
+  },
+  {
+    "row": 6,
+    "step": "02",
+    "test": "Choice independence",
+    "status": "Partial",
+    "evidence": "The signed-in local issue X3UY1-DE7JH contains 16 templates, 24 cuts, 116 join records and eight openings. It has a canvas shell, outer and inner corduroy collars, silk lining, measured knit cuffs and band, two poplin-backed slanted patches, a single inside zipper window, a bag, support and separate pocket and front zippers.",
+    "remaining": "The exact material and mechanism combination has no paired provider archive in this review. No model calls were made.",
+    "scope": "Signed-in local Chromium, generated projects and exported files. The specific snapshots and boundaries are recorded in review.md."
+  },
+  {
+    "row": 7,
+    "step": "03",
+    "test": "Positive update",
+    "status": "Pass",
+    "evidence": "Both SVG boxes measured 146.05 then 133.35 mm. The shortened Letter reconstruction reads 133.3499 and 133.3502 mm. The guide, stop marks, five clip paths and practice match. The 170 mm coil is retained. The revised lesson traces the new 285.75 mm perimeter.",
+    "remaining": "Digital extraction only.",
+    "scope": "Prior 1e9936d assessment retained with historical artifacts. Related deterministic tests were repeated at 5ffdcc0. The earlier measurement or browser session is identified in review.md."
+  },
+  {
+    "row": 8,
+    "step": "03",
+    "test": "Negative update",
+    "status": "Pass",
+    "evidence": "Copied the old bag marks into the revised project. Both the matching-box and registration checks blocked it. The old SVG still exported and restoring the matching marks allowed the revised SVG. The focused stale-transfer test rejects SVG, practice, guide, ZIP and three PDF sizes.",
+    "remaining": "Local in-memory edit and export test. No signed-in recovery is implied.",
+    "scope": "Prior 1e9936d assessment retained with historical artifacts. Related deterministic tests were repeated at 5ffdcc0. The earlier measurement or browser session is identified in review.md."
+  },
+  {
+    "row": 9,
+    "step": "03",
+    "test": "False positive control",
+    "status": "Pass",
+    "evidence": "For a requested ⅜ inch inset on XCAS4-XEBTQ the front and facing each walk 9.525 mm along the seam and 9.019 mm along the projected outer cut, independently measured. Both front collar rails and both facing rails shortened by 9.525 mm. The four back rails retained their sewn lengths. Printed stops land on tiles G1 and E7. The regression covers increasing the setback, removing it and restoring the original collar.",
+    "remaining": "Measured from downloaded SVG and PDF geometry. Some nearby leader labels are crowded. No physical fitting or proof of every automatic repair path.",
+    "scope": "Signed-in local Chromium, generated projects and exported files. The specific snapshots and boundaries are recorded in review.md."
+  },
+  {
+    "row": 10,
+    "step": "04",
+    "test": "Fitting correction",
+    "status": "Pass",
+    "evidence": "Initially a sleeve-only request wrongly grew the jacket body by 35 mm. Retest with bomberFit passed both “Lengthen only the sleeves by 25 mm” and “Sleeve length 565 mm” after two JSON reopens. Shell and lining each grew from 478 to 503 mm with revised marks, unchanged cap curves and unchanged cuff. The 600 mm body stayed fixed.",
+    "remaining": "Local sample fixture. The original miss is retained in the first review.",
+    "scope": "Prior 1e9936d assessment retained with historical artifacts. Related deterministic tests were repeated at 5ffdcc0. The earlier measurement or browser session is identified in review.md."
+  },
+  {
+    "row": 11,
+    "step": "05",
+    "test": "Swatch input",
+    "status": "Pass",
+    "evidence": "At 50% stretch and 15% recovery the material was rejected with a 142.5 mm released length for a 100 mm swatch. The 15% tested reliable stretch, 100% recovery and 3 mm thickness control issued. Four versions of a 50% tested stretch specification now retain 50%, including wording that fell back to 40% at the first snapshot.",
+    "remaining": "Recovery and thickness checks are digital. A maker must still verify the cloth on a physical swatch.",
+    "scope": "Signed-in local Chromium, generated projects and exported files. The specific snapshots and boundaries are recorded in review.md."
+  },
+  {
+    "row": 12,
+    "step": "06",
+    "test": "Check every roll",
+    "status": "Pass",
+    "evidence": "Extended the folded half-collar fixture in stitchSizing with two generated zipper facings in the same Fusible group. Width 508 mm was rejected with a 601 mm usable-width minimum. Width 635 mm placed E and both facings, quoting 650 mm length at 3% shrinkage.",
+    "remaining": "Synthetic 11.825-inch half-collar and generated facings. The original Alder cloth was not physically nested.",
+    "scope": "Prior 1e9936d assessment retained with historical artifacts. Related deterministic tests were repeated at 5ffdcc0. The earlier measurement or browser session is identified in review.md."
+  },
+  {
+    "row": 13,
+    "step": "06",
+    "test": "Route removal",
+    "status": "Pass",
+    "evidence": "The generated lead step follows lining closure and calls for unplugging, opening the fasteners, withdrawing the lead and removing the battery. A 16 to 22 mm plug grew the slot from 24 to 30 mm. A separate two-port fixture passed independent sweeps, including rejection of a blocked turn.",
+    "remaining": "Digital clearances and directed removal only. No physical wash or electrical safety test.",
+    "scope": "Prior 1e9936d assessment retained with historical artifacts. Related deterministic tests were repeated at 5ffdcc0. The earlier measurement or browser session is identified in review.md."
+  },
+  {
+    "row": 14,
+    "step": "06",
+    "test": "Loaded volume",
+    "status": "Pass",
+    "evidence": "A 420 × 430 × 185 mm organizer kept its outer dimensions as the insulation increased from 5 to 7 mm. The bottle bore stayed 84 mm, outer diameter grew 94 to 98 mm, the divider shifted 4 mm and the wipe slot stayed 108 mm. Export checks cleared. Tests reject a shallow bag or missing fasteners.",
+    "remaining": "Digital headroom and opening checks only. No load, thermal or hardware test.",
+    "scope": "Prior 1e9936d assessment retained with historical artifacts. Related deterministic tests were repeated at 5ffdcc0. The earlier measurement or browser session is identified in review.md."
+  },
+  {
+    "row": 15,
+    "step": "07",
+    "test": "Measured edit after cut",
+    "status": "Pass",
+    "evidence": "The slit record survives shortening, undo and redo. The affected lining copy is marked replace for 146.05 to 133.35 mm. The other copy is kept. A new zipper alone does not authorize shortening the existing slit.",
+    "remaining": "Local saved-progress fixture.",
+    "scope": "Prior 1e9936d assessment retained with historical artifacts. Related deterministic tests were repeated at 5ffdcc0. The earlier measurement or browser session is identified in review.md."
+  },
+  {
+    "row": 16,
+    "step": "07",
+    "test": "Reusable parts",
+    "status": "Pass",
+    "evidence": "In the signed-in editor, the same instruction shortened the left inside window from 146.05 to 133.35 mm and moved the exterior patches to steps 5–8, before the interior pocket at 10–15. Only the front lining marks, zipper bag marks and support changed. Cuff 2 stayed sewn and kept. The bag was flagged for rechecking. Undo kept both and redo and reopening restored the recheck. The downloaded guide matched all 37 steps. Both unsafe swaps were refused.",
+    "remaining": "A further 5 mm reduction retained the 199 × 124 mm cuff, work and order. Other garment combinations and physical assembly are outside this check.",
+    "scope": "Direct local browser retest on a working-source snapshot with saved file hashes. The earlier failure and independent manual study were retained."
+  },
+  {
+    "row": 17,
+    "step": "08",
+    "test": "Teach from J",
+    "status": "Pass",
+    "evidence": "Selecting the folded zipper bag at final inspection 507 revealed six Letter tiles and links to the work. Cut this copy opened action 74. Previewing the clip at 103 was allowed. Guided completion required support, box sewing and inspection of both faces and all stitch lines. Reload returned to 102 with three completed steps.",
+    "remaining": "The selected copy is the generated equivalent of J. The maker confirms inspection. No camera detected actual stitches.",
+    "scope": "Signed-in local Chromium, generated projects and exported files. The specific snapshots and boundaries are recorded in review.md."
+  },
+  {
+    "row": 18,
+    "step": "08",
+    "test": "Register an asymmetric curve",
+    "status": "Pass",
+    "evidence": "The shoulder station is 11.911 mm from the arc midpoint of the asymmetric cap. Both sleeve templates put the crown at the actual front and rear cap intersection. The single front and double back marks register at 72 and 72/68 mm from the underarm. Lower intervals differ by less than 0.001 mm. The upper front carries 13 mm ease and the back 2 mm. Twenty printed collar, crown and pitch strokes matched their SVG positions.",
+    "remaining": "Vector station precision and painted cut bounds were measured separately. No fit, printer or textile performance claim.",
+    "scope": "Signed-in local Chromium, generated projects and exported files. The specific snapshots and boundaries are recorded in review.md."
+  },
+  {
+    "row": 19,
+    "step": "08",
+    "test": "Protect both openings",
+    "status": "Pass",
+    "evidence": "The earlier single-layer patch failed. The revised slanted pair uses separate mirrored poplin backings. Training protects the turn gap at 90, turns at 124, then closes it before front attachment. Crossing the permanent diagonal fails on copies one and two at 142 and 163. The tests verify four attachment edges.",
+    "remaining": "Generated equivalent of D. This addresses pocket construction only.",
+    "scope": "Prior 1e9936d assessment retained with historical artifacts. Related deterministic tests were repeated at 5ffdcc0. The earlier measurement or browser session is identified in review.md."
+  },
+  {
+    "row": 20,
+    "step": "08",
+    "test": "Weak device",
+    "status": "Pass",
+    "evidence": "At 375 × 740 with touch, WebGL disabled and reduced motion active, action 102 showed a 311.15 mm match, orientation, warning and progress. The diagram at 103 identified the wearer’s left, the right face and a 0.75 mm clip limit. The lesson restored after reload. No page errors or horizontal overflow were detected in the measured workspace.",
+    "remaining": "Emulated phone. The diagram abbreviates the bag name. The full name is available in the instructions.",
+    "scope": "Signed-in local Chromium, generated projects and exported files. The specific snapshots and boundaries are recorded in review.md."
+  },
+  {
+    "row": 21,
+    "step": "09",
+    "test": "Selective issue",
+    "status": "Pass",
+    "evidence": "With the actual saved browser editions, planReprint selected 18 of 62 current Letter tiles after the left window changed. Moving the board through the earlier collar and sleeve edit required all 62 current tiles. The earlier 14-of-53 figure belongs to a different layout.",
+    "remaining": "Local comparison of two board transitions. No physical reassembly.",
+    "scope": "Measured saved issue data and the actual replacement planner, including its separate registration regression."
+  },
+  {
+    "row": 22,
+    "step": "09",
+    "test": "Practice",
+    "status": "Pass",
+    "evidence": "The signed-in exported practice sheet for the revised study contains a 133.35 × 9.525 mm box, 157.35 × 33.525 mm support, 25.4 mm test square and 100 mm ruler. It names three layers, the zipper foot and stops, clipping precautions, and flat corners with intact stitches.",
+    "remaining": "The sheet belongs to the independently reordered study. Real-world print scale and handling remain untested.",
+    "scope": "Signed-in local Chromium, generated projects and exported files. The specific snapshots and boundaries are recorded in review.md."
+  },
+  {
+    "row": 23,
+    "step": "09",
+    "test": "Share a kit",
+    "status": "Pass",
+    "evidence": "The default kit held six files and one current issue. All four index paths, CRCs, hashes and byte counts matched. All 20 PDF pages carried YUOIB-6HNSV with no embedded image or attachment. No private note, project ID, watch cursor or account marker appeared. The mapped guide fragment required sign-in and a matching project in the current account. Missing, malformed, unrelated, stale and altered inputs were distinguished. Three earlier bomber guides exposed fitting values. Re-exporting saved XCAS4-XEBTQ and issuing revision GZ2D1-74P9H each passed the same personal-text check across all six files and 118 PDF pages. The private projects retained the original values.",
+    "remaining": "Synthetic traced outline, private note and body measurements in local Chromium. Older downloads still contain their original content and need re-export. The canonical host was never contacted. An issue code locates an authorized local project and does not grant access.",
+    "scope": "Signed-in local Chromium, generated projects and exported files. The specific snapshots and boundaries are recorded in review.md."
+  },
+  {
+    "row": 24,
+    "step": "10",
+    "test": "Overshirt arithmetic",
+    "status": "Pass",
+    "evidence": "closedSpan returned 48 inches for 24 + 12.5 + 12.5 less 1 inch. A second valid case returned 52.5 inches for 26 + 14 + 14 less 1.5 inches.",
+    "remaining": "Arithmetic only.",
+    "scope": "Prior 1e9936d assessment retained with historical artifacts. Related deterministic tests were repeated at 5ffdcc0. The earlier measurement or browser session is identified in review.md."
+  },
+  {
+    "row": 25,
+    "step": "10",
+    "test": "Boxed pouch arithmetic",
+    "status": "Pass",
+    "evidence": "The boxed-pouch test reads both actual 11 × 7 inch cutting bounds, 10 inch top seam, 1 inch half-depth and reconstructs the requested 8 × 2 × 5 inch volume.",
+    "remaining": "Digital method check only.",
+    "scope": "Prior 1e9936d assessment retained with historical artifacts. Related deterministic tests were repeated at 5ffdcc0. The earlier measurement or browser session is identified in review.md."
+  },
+  {
+    "row": 26,
+    "step": "10",
+    "test": "Bolster arithmetic",
+    "status": "Pass",
+    "evidence": "The test checks all four wall intervals against π × 6 / 4 inches and separately checks the 7 inch cutting diameter. The seam is 18.84956 inches and each quarter is 4.71239 inches.",
+    "remaining": "Digital method check only.",
+    "scope": "Prior 1e9936d assessment retained with historical artifacts. Related deterministic tests were repeated at 5ffdcc0. The earlier measurement or browser session is identified in review.md."
+  },
+  {
+    "row": 27,
+    "step": "10",
+    "test": "Cross-system restore",
+    "status": "Partial",
+    "evidence": "Two isolated browser profiles in UTC and Asia/Kathmandu exercised save, 300 to 330 mm revision, undo, redo, JSON transfer, reload, account switching and duplicate import. The geometry, project record, front copy cut status, first checked step, action 18 of 86 and 0.35 s offset matched. Four revised kit downloads were byte-identical. All three cut contours passed on the second profile’s 12-page Letter pattern, with maximum ink extent error 0.075 mm.",
+    "remaining": "Two browser contexts on a single machine. A separate physical device, real print and the required release checks for the current site, deployed Workers, GitHub and Relay Code remain unverified.",
+    "scope": "Signed-in local Chromium, generated projects and exported files. The specific snapshots and boundaries are recorded in review.md."
+  }
+]

@@ -1,3 +1,4 @@
+import {leadService} from '../stitch/leadService';
 import {lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState} from 'react';
 import {Layers, Minus, Plus, RotateCcw, SlidersHorizontal} from 'lucide-react';
 import {IconButton, StudioSheet} from '../components/StudioControls';
@@ -12,6 +13,20 @@ const Stage=lazy(()=>import('./MechanismStage').catch(()=>({default:()=><></>}))
 
 function Sketch({spec,study,value,station,selected}:{selected:number;spec:ConfirmedDraftSpec;study:Study;value:number;station:number}){
   const s=spec.stitch!, p=value/study.max;
+  if(study.kind==='extension'){
+    const {top:a,bottom:b,R,spacing,sleeveRadius:r,sleeveTop,sleeveLength,diameter}=leadService(spec)!;
+    const w=Math.max(a.length,b.length)+12,h=spacing/2+Math.max(a.slotH,b.slotH)/2+20;
+    return <svg viewBox={[-w,-h,2*w+R,2*h].join(' ')}>
+      <path d={'M0 '+(-h)+'V'+(-a.y-a.slotH/2)+' M0 '+(-a.y+a.slotH/2)+'V'+(-b.y-b.slotH/2)+' M0 '+(-b.y+b.slotH/2)+'V'+h} stroke={ink.flax} strokeWidth="4"/>
+      {p<.5&&<path d={'M'+(-a.wall)+' '+(-a.y)+' H0 A'+R+' '+R+' 0 0 1 '+R+' '+(-a.y+R)+' V'+(-b.y-R)+' A'+R+' '+R+' 0 0 1 0 '+(-b.y)+' H'+(-b.wall)} fill="none" stroke={ink.brass} strokeWidth={diameter}/>}
+      <rect x={R+r} y={-sleeveTop} height={sleeveLength} width={2} fill={ink.forest} opacity={Math.max(.1,1-p*2)}/>
+      {[a,b].map((end,i)=>{
+        const {y,z,angle}=end.pose(p);
+        return <rect key={i} x={-end.length/2} y={-end.height/2} width={end.length} height={end.height} rx="1"
+          fill={i?ink.wine:ink.charcoal} transform={'translate('+z+' '+(-y)+') rotate('+angle*180/Math.PI+')'}/>;
+      })}
+    </svg>;
+  }
   if(study.kind==='waist'){
     const w=waistPlan(s.trousers!), tabs=s.trousers!.adjuster==='tabs', h=w.depth;
     const first=tabs?w.anchor+w.button-w.take:w.button, depth=tabs?w.tabWidth:w.elasticWidth;
@@ -42,10 +57,11 @@ function Sketch({spec,study,value,station,selected}:{selected:number;spec:Confir
   }
   if(study.kind==='bays'){
     const b=carryLayout(spec).bays!, u=s.bays!;
-    const left=(spec.scaleMm.depth??0)/2, span=spec.scaleMm.width;
+    const frame=spec.componentDesign?.insertFrame??spec.scaleMm;
+    const left=(frame.depth??0)/2, span=frame.width;
     const height=Math.max(b.bottle?u.bottleHeightMm+b.foam+b.sleeveH:0,b.wipes?2*b.wipeH+18:0,u.divider?2*b.dividerH+6:0);
     const move=study.lift!(selected).name;
-    const y=b.wipeY-spec.scaleMm.height;
+    const y=b.wipeY-frame.height;
     return <svg viewBox={[-10,-height-10,span+20,height+20].join(' ')}>
       <rect x="0" y={-height/2} width={span} height={height/2} fill="#d4c2b0"/>
       {b.bottle&&<g transform={'translate('+(b.centerX-left)+' 0)'}>

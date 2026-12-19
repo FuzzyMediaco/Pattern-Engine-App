@@ -3,6 +3,8 @@
  * No account, browser, inference, user data or internet access. Only the brief
  * and then the revision reach localDesign. The proof annotations are withheld.
  */
+import {pathToFileURL} from 'node:url';
+import {resolve} from 'node:path';
 import {readFileSync,writeFileSync,renameSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {performance} from 'node:perf_hooks';
@@ -164,7 +166,7 @@ function save(){
   limits:'Export check clear only means there was no current software blocker. No PDF, SVG, resemblance, physical, usability or full requirement approval is implied. No cases counted as verified designs.',
   codes,retained:summary(rows.slice(0,200)),heldout:summary(rows.slice(200)),issues,
  };
- const path=new URL('device.json',dir),tmp=new URL('device.json.partial',dir);
+ const path=process.env.TRANSFER_OUT?pathToFileURL(resolve(process.env.TRANSFER_OUT)):new URL('device.json',dir),tmp=new URL(path.href+'.partial');
  writeFileSync(tmp,JSON.stringify(header,null,2).slice(0,-2)+',\n  "cases":[\n'+rows.map(row=>JSON.stringify(row)).join(',\n')+'\n  ]\n}\n');
  renameSync(tmp,path);
 }

@@ -1,3 +1,5 @@
+import {modelCall} from '../engineering/patches';
+import {recordSchema,turnKind} from '../engineering/project';
 import {programTool} from '../engineering/programSchema';
 import {feature} from '../stitch/assurance';
 import {actionsSchema} from '../stitch/actions';
@@ -40,7 +42,7 @@ const bag=z.object({method:z.literal('carry'),style:z.enum(['tote','backpack','p
   closure:z.enum(['zipper','drawstring','open']),lining:z.boolean(),pocket:z.boolean(),
   strapLength:mm.max(1450),strapWidth:mm.max(75)}).strict();
 const foundation=z.object({method:z.literal('block'),
-  style:z.enum(['teagan','simon','hugo','sven','paco','sandy','tailored']),
+  style:z.enum(['teagan','simon','hugo','sven','paco','sandy','tailored','measured-skirt','tailoring']),
   block:z.enum(['A','B']),easePercent:z.number().min(0).max(35),lengthBonusPercent:z.number().min(-20).max(100)
 }).strict();
 const surround=z.object({method:z.literal('wrap'),outline:z.enum(['ellipse','rounded','polygon']),
@@ -64,8 +66,11 @@ export const turnSchema=z.object({
   message:z.string().trim().min(1).max(510),
   observed:z.array(z.string().trim().max(160)).max(5),
   inferred:z.array(z.string().trim().max(160)).max(5),
-  concept:conceptSchema.nullable(),
+  options:z.array(z.string().min(2).max(6400)).min(1).max(2).nullish(),
+  concept:conceptSchema.nullable(),calls:z.array(modelCall).min(1).max(16).nullish(),
 }).strict();
+// Separate identity lets the provider adapter omit all catalog tools.
+export const blankTurnSchema=turnSchema.clone();
 export const visualSchema=z.object({
   verdict:z.enum(['consistent','revise','uncertain']), note:z.string().min(1).max(320),
   correction:z.string().max(390),
@@ -88,6 +93,9 @@ export const workNotes=contextSchema.extend({
   checks:z.array(z.string().max(150)).max(12),reviewer:z.string().max(96).optional()
 });
 export const designState=z.object({
+  intent:turnKind.optional(),billingKey:z.uuid().optional(),blind:z.boolean().optional(),
+  sketch:z.object({contour:z.array(pt).min(3).max(44),aspect:z.number().min(.01).max(100),smooth:z.boolean()}).strict().optional(),
+  comparison:z.string().max(2400).optional(),inspection:z.string().max(3400).optional(),
   engineering:z.literal(1).optional(),methodTicket:z.uuid().optional(),methodOrigin:conceptSchema.optional(),
   program:stitchSchema.optional(),
   version:z.literal(1), brief:z.string().max(1500), current:conceptSchema.optional(),locks:lockSchema,
@@ -98,8 +106,9 @@ export const designState=z.object({
 export type DesignState=z.infer<typeof designState>;
 
 export const revisionSchema=z.object({
-  engineering:workNotes.optional(),
+  engineering:workNotes.optional(),record:recordSchema.optional(),
   version:z.union([z.literal(1),z.literal(2)]),features:z.array(feature).max(9).optional(),project:z.uuid(),parent:z.string().max(180).optional(),
+  privateContour:z.boolean().optional(),
   source:z.enum(['openai','anthropic','device','drawing','editor']),model:z.string().max(120).optional(),
   turns:z.array(z.object({by:z.enum(['maker','studio']),text:z.string().max(1500)})).max(30),
   current:conceptSchema.optional(),locks:lockSchema,observations:z.array(z.string().max(160)).max(8),

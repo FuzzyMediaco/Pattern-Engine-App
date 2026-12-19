@@ -1,3 +1,4 @@
+import {DesignJobs} from './designJobs';
 import { SolutionLibrary, type MethodHint } from './solutionLibrary';
 import type { Concept } from '../src/atelier/contract';
 import type {TrialTransfer} from './trialTransfer';
@@ -17,6 +18,9 @@ export class InferenceBudget extends DurableObject {
   private get sql() { return this.ctx.storage.sql; }
 
   private readonly methods: SolutionLibrary;
+  private readonly jobs:DesignJobs;
+  claimDesign(key:string,payload:string){return this.jobs.claim(key,payload)}
+  finishDesign(key:string,payload:string,value:string){this.jobs.settle(key,payload,value)}
 
   constructor(ctx: DurableObjectState, env: Cloudflare.Env) {
     super(ctx, env);
@@ -31,6 +35,7 @@ export class InferenceBudget extends DurableObject {
     )`);
     this.sql.exec('CREATE INDEX IF NOT EXISTS external_trial_opened ON external_trial_calls(opened)');
     initializeAccounts(this.sql);
+    this.jobs=new DesignJobs(this.sql);
     this.methods = new SolutionLibrary(ctx.storage);
   }
 

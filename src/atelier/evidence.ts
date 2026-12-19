@@ -1,3 +1,6 @@
+import {featureClauses} from './featureClauses';
+import {requestedPatch} from './patchRequest';
+import {wearableKind,skirtLengthNames,skirtLengthText,skirtText} from './wearables';
 import {unsupportedTechnique} from '../stitch/assurance';
 import {mechanismGap,extraPocketText} from '../stitch/requirements';
 import type {Concept,Locks} from './contract';
@@ -9,6 +12,10 @@ import {namedLength} from '../local/intakeDimensions';
 export function constructionLocks({tool}:Concept,request:string,units:UnitSystem,old:Locks) {
   const locks={...old};
   const plain=request.replace(/\b(?:roughly|around|about|approximately|at least)\s+\d[^,.;]*/gi,'');
+  if(tool.method==='block'&&tool.style==='measured-skirt'){
+    const length=namedLength(skirtLengthText(skirtText(plain)),skirtLengthNames,units);
+    if(length!==undefined)locks.height=length;
+  }
   if(tool.method==='outline'){
     const depth=namedLength(plain,'(?:gusset|sidewall)(?: depth| width)?',units);
     if(depth!==undefined)locks.depth=depth;
@@ -27,11 +34,51 @@ const zipPocket=/\b(?:(?:zip(?:per(?:ed)?)?|zip[- ]closed|zipped|welt|hidden)(?:
 // An opening zipper cannot also close a patch pocket. Compare the maker's
 // brief and the designer's promises with the actual construction.
 export function missingConstruction(spec:ConfirmedDraftSpec,description:string){
-  const missingMechanism=mechanismGap(spec,description)??unsupportedTechnique(spec,description);
+  const requested=requestedPatch(description);
+  if(!requested.remove&&(requested.slanted||requested.backing)&&/\b(?:patch(?:es)?|bomber)\b/i.test(description)){
+    const patch=spec.componentDesign?.bomber?.pocket;
+    const missing:string[]=[];
+    if(requested.slanted&&!patch?.slant)missing.push('a diagonal patch pocket opening');
+    if(requested.backing&&(!patch?.backing||requested.backing!=='woven'&&patch.backing.fabric!==requested.backing))
+      missing.push('matching patch backings in '+requested.backing);
+    if(missing.length)return {missing,available:'turned patch pockets on a fitted bomber'};
+  }
+  const wearable=wearableKind(description);
+  const suit=spec.constructionId==='tailoring', skirt=spec.constructionId==='measured-skirt';
+  // A jacket or trouser block by itself cannot fulfill a multiple-item brief.
+  const trio=/\b(?:three|3)[ -]?(?:piece|pc)\b/i.test(description)&&/\bsuit\b/i.test(description);
+  if(trio&&(!suit||!spec.options?.jacket||!spec.options?.waistcoat||!spec.options?.trousers))
+    return {missing:['a tailored jacket, waistcoat and trousers on one measurement profile'],available:'the measured tailoring block'};
+  const duo=/\b(?:two|2)[ -]?(?:piece|pc)\b/i.test(description)&&/\bsuit\b/i.test(description);
+  if(duo&&(!suit||!spec.options?.jacket||!spec.options?.trousers))
+    return {missing:['a suit jacket and trousers drafted together'],available:'the measured tailoring block'};
+  if(suit){
+    const promised=description.replace(/\b(?:no|not|without|omit|remove|avoid) (?:an? |the )?(?:double[- ]breasted|zip(?:per)? fly|zippered pockets?|trouser pockets?)\b/gi,'');
+    const missing=[];
+    if(/\b(?:double[- ]breasted|peak(?:ed)? lapels?|shawl (?:collar|lapel)|double vents?|side vents?)\b/i.test(promised))
+      missing.push('the requested jacket cut');
+    if(/\b(?:zip(?:per)? fly|fly front|trouser pockets?|pants pockets?|pockets? (?:in|on) (?:the )?(?:trousers|pants))\b/i.test(promised))
+      missing.push('the trouser opening or pockets');
+    if(/\b(?:zip(?:ped|per(?:ed)?)? pockets?|zip[- ]up)\b/i.test(promised))missing.push('zipper placement and tapes');
+    if(missing.length)return {missing,available:'single-breasted tailoring with a centre vent, working jacket pockets and side-tab trousers'};
+  }
+  if(wearable==='tailoring'&&/\b(?:suit jacket|tailored jacket|blazer)\b/i.test(description)&&
+     !(suit&&spec.options?.jacket||spec.constructionId==='jaeger'))
+    return {missing:['a shaped suit jacket with lapel facings, sleeves and canvas'],available:'a measured tailored jacket'};
+  if(wearable==='measured-skirt'&&!skirt&&/\b(?:mini|maxi|midi)\b/i.test(description)&&spec.constructionId!=='components')
+    return {missing:['the requested skirt hem landmark'],available:'a skirt measured from the waist'};
+  if(skirt&&/\b(?:tiered|pleated|pockets?|elastic|drawstring|gathered|button placket)\b/i.test(description.replace(/\b(?:no|without|omit|remove) (?:any |the )?\w+\b/gi,'')))
+    return {missing:['the additional skirt shaping or fastening details'],available:'a flared skirt with a fitted waistband and concealed zipper'};
+  const intent=featureClauses(description);
+  const custom=spec.options?.atelierKind==='program'&&spec.componentDesign;
+  if(intent.excludeLining&&custom&&custom.panels.some(p=>p.material==='Lining'&&
+    custom.joins.some(j=>j.overlay&&j.a.panel===p.id)))
+    return {missing:['an unlined construction'],available:'a design with an attached lining'};
+  const missingMechanism=mechanismGap(spec,description)??unsupportedTechnique(spec,intent.text);
   if(missingMechanism)return missingMechanism;
   const s=spec.cloudDesign?.proposal.shape;
   if(!s||s.kind!=='bag'&&s.kind!=='garment')return;
-  const text=description.replace(/\b(?:no|without|omit|remove)(?: a| any| the)? (?:extra )?(?:padding|insulation|lining|pockets?|sling|zipper|straps?)\b/gi,'');
+  const text=intent.text.replace(/\b(?:no|without|omit|remove)(?: a| any| the)? (?:extra )?(?:padding|insulation|lining|pockets?|sling|zipper|straps?)\b/gi,'');
   const missing=[];
   if(zipPocket.test(text)&&!spec.stitch?.window)missing.push('a pocket with its own opening finish');
   if(s.kind==='bag'){
@@ -51,12 +98,51 @@ export function missingConstruction(spec:ConfirmedDraftSpec,description:string){
 // internal candidates, whereas the maker last saw the committed revision.
 export function correctedChange(before:ConfirmedDraftSpec|undefined,after:ConfirmedDraftSpec|undefined,units:UnitSystem) {
   const a=before?.cloudDesign?.proposal,b=after?.cloudDesign?.proposal;
-  if(!a || !b)return;
+
   const length=(value:number)=>Number((value/(units==='in'?25.4:units==='cm'?10:1)).toFixed(2))+' '+units;
   const delta=(name:string,x?:number,y?:number)=>x!==undefined&&y!==undefined&&Math.abs(x-y)>.1?
     name+' from '+length(x)+' to '+length(y):'';
   const differences:string[]=[];
-  if(a.shape.kind==='surface' && b.shape.kind==='surface'){
+  if(before&&after&&before.constructionId===after.constructionId&&
+      (after.constructionId==='measured-skirt'||after.constructionId==='tailoring')){
+    if(after.constructionId==='measured-skirt')differences.push(delta('waist to hem',before.scaleMm.height,after.scaleMm.height));
+    const resizedSample=before.baseSize!==after.baseSize&&after.constructionId==='tailoring';
+    const measured=new Set(String(after.options?.confirmedFields??'').split(','));
+    for(const [key,name] of [['waist','body waist'],['hip','full hip'],['hips','full hip'],['chest','chest'],['seat','seat'],['inseam','inseam']])
+      if(!resizedSample||measured.has(key))
+        differences.push(delta(name,before.measurements?.[key],after.measurements?.[key]));
+    for(const [key,name] of [['hemSweepMm','hem sweep'],['openingMm','zipper travel'],['leftLapelMm','left lapel extension'],
+      ['rightLapelMm','right lapel extension'],['vestEaseMm','waistcoat chest ease'],['vestWaistEaseMm','waistcoat waist ease'],
+      ['trouserHemMm','leg opening'],['trouserTravelMm','trouser adjustment'],['trouserPitchMm','tab hole spacing'],
+      ['trouserEaseMm','trouser seat ease'],['bandDepthMm','band depth'],['hipEaseMm','hip ease'],['waistEaseMm','waist ease']])
+      differences.push(delta(name,Number(before.options?.[key]),Number(after.options?.[key])));
+    for(const [key,name] of [['waistEase','jacket waist ease'],['chestEase','jacket chest ease'],['hipsEase','jacket hip ease'],['lengthBonus','jacket length bonus']]){
+      const x=before.options?.[key],y=after.options?.[key];
+      if(x!==undefined&&y!==undefined&&x!==y)differences.push(name+' from '+x+'% to '+y+'%');
+    }
+    for(const item of ['jacket','waistcoat','trousers']){
+      if(before.options?.[item]!==after.options?.[item])differences.push('the garment list to '+(after.options?.[item]?'include':'omit')+' the '+item);
+      const cloth=(spec:ConfirmedDraftSpec)=>[spec.options?.[item+'Shade'],spec.options?.[item+'Fabric']??spec.fabricType].filter(Boolean).join(' ');
+      const x=cloth(before),y=cloth(after);
+      if(x!==y&&after.options?.[item])differences.push(item+' fabric from '+x+' to '+y);
+    }
+    if(before.options?.buttons!==after.options?.buttons)differences.push('the jacket button count from '+before.options?.buttons+' to '+after.options?.buttons);
+    if(differences.some(Boolean)){
+      const lapel=['leftLapelMm','rightLapelMm'].some(k=>before.options?.[k]!==after.options?.[k]);
+      const keepLength=after.constructionId==='measured-skirt'&&before.scaleMm.height===after.scaleMm.height&&after.options?.lengthConfirmed;
+      const changedWaist=before.options?.waistEase!==after.options?.waistEase&&after.options?.waistcoat;
+      const sameVest=before.options?.waistcoat&&after.options?.waistcoat&&
+        ['vestEaseMm','vestWaistEaseMm'].every(k=>before.options?.[k]===after.options?.[k])&&
+        Object.keys(before.measurements??{}).every(k=>before.measurements?.[k]===after.measurements?.[k]);
+      const vest=sameVest?' The waistcoat keeps its original cut.':'';
+      const note=resizedSample?' I switched the other sample dimensions to '+after.baseSize+'.':
+        lapel?' The front, facing and canvas now meet along the revised lapel edge.'+vest:
+        changedWaist?' I shaped the jacket waist to fit over the waistcoat.'+vest:
+        keepLength?' Waist to hem stays at '+length(after.scaleMm.height)+'.':'';
+      return 'I changed '+new Intl.ListFormat('en').format(differences.filter(Boolean).slice(0,3))+'.'+note;
+    }
+  }else if(!a||!b)return;
+  else if(a.shape.kind==='surface' && b.shape.kind==='surface'){
     const uniform=(values:(number|undefined)[])=>values.every(n=>n===values[0])?values[0]:undefined;
     const old=a.shape.limbs,now=b.shape.limbs;
     if(old.length===now.length && old.length){
@@ -73,4 +159,21 @@ export function correctedChange(before:ConfirmedDraftSpec|undefined,after:Confir
   }
   const edits=differences.filter(Boolean);
   if(edits.length)return 'I changed '+new Intl.ListFormat('en').format(edits.slice(0,3))+'.';
+}
+
+// Pocket hardware is longer than the opening it serves. The planner
+// writes before fitting. Quote the issued dimensions in both the review
+// evidence and the conversation, even if the fit changed on the first try.
+export function windowReport(spec:ConfirmedDraftSpec|undefined,change?:string){
+  const hardware=spec?.stitch?.window;
+  if(!spec||!hardware)return;
+  const features=spec.componentDesign?.features?.filter(f=>f.kind==='window')??[];
+  if(features.length>1)return;
+  const {widthMm,zipMm}=hardware;
+  const length=(n:number)=>spec.unitSystem==='in'?Number((n/25.4).toFixed(3))+' in':
+    spec.unitSystem==='cm'?Number((n/10).toFixed(3))+' cm':Number(n.toFixed(3))+' mm';
+  const lead=change??('I drafted '+spec.objectName+'.');
+  const tip=spec.cloudDesign?.proposal.shape.kind==='garment'?' Check the fit with a sample first.':'';
+  return lead+' The pocket takes a '+length(zipMm)+' zipper. The opening is '+length(widthMm)+
+    ' so the stops sit beyond the ends. Practice the opening on a scrap before cutting into the fabric.'+tip;
 }

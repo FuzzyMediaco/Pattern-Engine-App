@@ -1,0 +1,429 @@
+{
+  "scope": "Development only. Independent file checks on the three OpenAI designer turns without retrieval. The Claude trial stopped on the original request. Later compiler replay uses the earlier recorded concept and includes no fresh inference, preliminary edits or new file issuance. The gallery uses the regenerated guides. The original trial file hashes are kept for comparison. The updatedGuide block measures a newly issued kit from the same specification with corrected directions.",
+  "openai": [
+    {
+      "turn": 1,
+      "revision": "2d60ddd",
+      "sha256": "35e9ae19f6dd29831cc4e2c35a9a96de608584a869ac33f049ff27b591a27e2d",
+      "baseMm": 228,
+      "wallSeamWidthMm": 143.25662500369455,
+      "wallHeightMm": 150,
+      "wallCount": 5,
+      "joins": 10,
+      "steps": 16,
+      "binding": [
+        "800 mm including ends"
+      ],
+      "printMethod": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline. Registered the PDF at verified kit origins. Shared masters checked against both member outlines, transfer geometry and printed copy keys.",
+      "pages": 6,
+      "cuts": [
+        {
+          "name": "base",
+          "widthMm": 244.002,
+          "heightMm": 244.002,
+          "passed": true,
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "maxOutlineDistanceMm": 0.122
+        },
+        {
+          "name": "wall",
+          "widthMm": 159.257,
+          "heightMm": 158.0,
+          "passed": true,
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "maxOutlineDistanceMm": 0.125
+        }
+      ],
+      "updatedGuide": {
+        "revision": "042fe1d",
+        "sameStitchAndCutPaths": true,
+        "sameJoins": true,
+        "guide": {
+          "pages": 17,
+          "steps": 16
+        },
+        "sha256": "0dd99e173470836050f1de0301047820937df06774133380709bcd4bc80ad515",
+        "formats": {
+          "letter": {
+            "pages": 6,
+            "tiles": 5,
+            "cuts": 2,
+            "calibration": [
+              {
+                "targetMm": 100.0,
+                "widthMm": 100.0,
+                "heightMm": 99.995,
+                "passed": true
+              },
+              {
+                "targetMm": 101.6,
+                "widthMm": 101.592,
+                "heightMm": 101.594,
+                "passed": true
+              }
+            ],
+            "maxInkErrorMm": 0.025,
+            "maxSpanErrorMm": 0.0,
+            "maxContourDistanceMm": 0.125,
+            "transfers": 20,
+            "maxErrorMm": 0.0834
+          },
+          "a4": {
+            "pages": 6,
+            "tiles": 5,
+            "cuts": 2,
+            "calibration": [
+              {
+                "targetMm": 100.0,
+                "widthMm": 100.0,
+                "heightMm": 100.0,
+                "passed": true
+              },
+              {
+                "targetMm": 101.6,
+                "widthMm": 101.592,
+                "heightMm": 101.598,
+                "passed": true
+              }
+            ],
+            "maxInkErrorMm": 0.007,
+            "maxSpanErrorMm": 0.0,
+            "maxContourDistanceMm": 0.125,
+            "transfers": 20,
+            "maxErrorMm": 0.0835
+          },
+          "a0": {
+            "pages": 1,
+            "tiles": 1,
+            "cuts": 2,
+            "calibration": [
+              {
+                "targetMm": 100.0,
+                "widthMm": 100.0,
+                "heightMm": 100.0,
+                "passed": true
+              },
+              {
+                "targetMm": 101.6,
+                "widthMm": 101.592,
+                "heightMm": 101.593,
+                "passed": true
+              }
+            ],
+            "maxInkErrorMm": 0.007,
+            "maxSpanErrorMm": 0.0,
+            "maxContourDistanceMm": 0.125,
+            "transfers": 20,
+            "maxErrorMm": 0.0833
+          }
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "revision": "2d60ddd",
+      "sha256": "2d4380302e618247a6ad0a94820d48bb416c6a44c4243f3846206e27c42e9340",
+      "baseMm": 267,
+      "wallSeamWidthMm": 167.76104770169496,
+      "wallHeightMm": 150,
+      "wallCount": 5,
+      "joins": 10,
+      "steps": 16,
+      "binding": [
+        "950 mm including ends"
+      ],
+      "printMethod": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline. Registered the PDF at verified kit origins. Shared masters checked against both member outlines, transfer geometry and printed copy keys.",
+      "pages": 7,
+      "cuts": [
+        {
+          "name": "base",
+          "widthMm": 283.002,
+          "heightMm": 283.002,
+          "passed": true,
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "maxOutlineDistanceMm": 0.123
+        },
+        {
+          "name": "wall",
+          "widthMm": 183.761,
+          "heightMm": 158.0,
+          "passed": true,
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "maxOutlineDistanceMm": 0.125
+        }
+      ],
+      "updatedGuide": {
+        "revision": "042fe1d",
+        "sameStitchAndCutPaths": true,
+        "sameJoins": true,
+        "guide": {
+          "pages": 17,
+          "steps": 16
+        },
+        "sha256": "fb5fbcdbefa1e6e15db1eb48f0e51c01b53f35bb73e36d2e5a6d52cf0e471656",
+        "formats": {
+          "letter": {
+            "pages": 7,
+            "tiles": 6,
+            "cuts": 2,
+            "calibration": [
+              {
+                "targetMm": 100.0,
+                "widthMm": 100.0,
+                "heightMm": 99.995,
+                "passed": true
+              },
+              {
+                "targetMm": 101.6,
+                "widthMm": 101.592,
+                "heightMm": 101.594,
+                "passed": true
+              }
+            ],
+            "maxInkErrorMm": 0.025,
+            "maxSpanErrorMm": 0.0,
+            "maxContourDistanceMm": 0.125,
+            "transfers": 20,
+            "maxErrorMm": 0.0836
+          },
+          "a4": {
+            "pages": 7,
+            "tiles": 6,
+            "cuts": 2,
+            "calibration": [
+              {
+                "targetMm": 100.0,
+                "widthMm": 100.0,
+                "heightMm": 100.0,
+                "passed": true
+              },
+              {
+                "targetMm": 101.6,
+                "widthMm": 101.592,
+                "heightMm": 101.598,
+                "passed": true
+              }
+            ],
+            "maxInkErrorMm": 0.011,
+            "maxSpanErrorMm": 0.0,
+            "maxContourDistanceMm": 0.125,
+            "transfers": 20,
+            "maxErrorMm": 0.0836
+          },
+          "a0": {
+            "pages": 1,
+            "tiles": 1,
+            "cuts": 2,
+            "calibration": [
+              {
+                "targetMm": 100.0,
+                "widthMm": 100.0,
+                "heightMm": 100.0,
+                "passed": true
+              },
+              {
+                "targetMm": 101.6,
+                "widthMm": 101.592,
+                "heightMm": 101.593,
+                "passed": true
+              }
+            ],
+            "maxInkErrorMm": 0.011,
+            "maxSpanErrorMm": 0.0,
+            "maxContourDistanceMm": 0.125,
+            "transfers": 20,
+            "maxErrorMm": 0.084
+          }
+        }
+      }
+    },
+    {
+      "turn": 3,
+      "revision": "2d60ddd",
+      "sha256": "2d17ff6c752121c827cc48ada43223cfa98147730a11f2ab57a085c076f8a808",
+      "baseMm": 267,
+      "wallSeamWidthMm": 167.76104770169496,
+      "wallHeightMm": 150,
+      "wallCount": 5,
+      "joins": 10,
+      "steps": 16,
+      "binding": [],
+      "printMethod": "Rendered cover at 8 pixels/mm for calibration. Reassembled clipped, painted PDF vector stroke centerlines in physical millimetres using measured registration frames. Rasterized each occupied cutting-pen region at 8 pixels/mm and combined actual painted pixel bounds in registered sheet coordinates. Compared each cutting contour to its independently evaluated project SVG path. Dashed strokes are measured along their underlying centerline. Registered the PDF at verified kit origins. Shared masters checked against both member outlines, transfer geometry and printed copy keys.",
+      "pages": 7,
+      "cuts": [
+        {
+          "name": "base",
+          "widthMm": 283.002,
+          "heightMm": 283.002,
+          "passed": true,
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "maxOutlineDistanceMm": 0.123
+        },
+        {
+          "name": "wall",
+          "widthMm": 183.761,
+          "heightMm": 173.0,
+          "passed": true,
+          "vectorPassed": true,
+          "rasterPassed": true,
+          "maxOutlineDistanceMm": 0.125
+        }
+      ],
+      "updatedGuide": {
+        "revision": "042fe1d",
+        "sameStitchAndCutPaths": true,
+        "sameJoins": true,
+        "guide": {
+          "pages": 17,
+          "steps": 16
+        },
+        "sha256": "855c961ea9003515c1d3de3708e1aa345b2b112c2770ebf77048341bf72e1aa4",
+        "formats": {
+          "letter": {
+            "pages": 7,
+            "tiles": 6,
+            "cuts": 2,
+            "calibration": [
+              {
+                "targetMm": 100.0,
+                "widthMm": 100.0,
+                "heightMm": 99.995,
+                "passed": true
+              },
+              {
+                "targetMm": 101.6,
+                "widthMm": 101.592,
+                "heightMm": 101.594,
+                "passed": true
+              }
+            ],
+            "maxInkErrorMm": 0.025,
+            "maxSpanErrorMm": 0.0,
+            "maxContourDistanceMm": 0.125,
+            "transfers": 20,
+            "maxErrorMm": 0.0836
+          },
+          "a4": {
+            "pages": 7,
+            "tiles": 6,
+            "cuts": 2,
+            "calibration": [
+              {
+                "targetMm": 100.0,
+                "widthMm": 100.0,
+                "heightMm": 100.0,
+                "passed": true
+              },
+              {
+                "targetMm": 101.6,
+                "widthMm": 101.592,
+                "heightMm": 101.598,
+                "passed": true
+              }
+            ],
+            "maxInkErrorMm": 0.011,
+            "maxSpanErrorMm": 0.0,
+            "maxContourDistanceMm": 0.125,
+            "transfers": 20,
+            "maxErrorMm": 0.0836
+          },
+          "a0": {
+            "pages": 1,
+            "tiles": 1,
+            "cuts": 2,
+            "calibration": [
+              {
+                "targetMm": 100.0,
+                "widthMm": 100.0,
+                "heightMm": 100.0,
+                "passed": true
+              },
+              {
+                "targetMm": 101.6,
+                "widthMm": 101.592,
+                "heightMm": 101.593,
+                "passed": true
+              }
+            ],
+            "maxInkErrorMm": 0.011,
+            "maxSpanErrorMm": 0.0,
+            "maxContourDistanceMm": 0.125,
+            "transfers": 20,
+            "maxErrorMm": 0.084
+          }
+        }
+      }
+    }
+  ],
+  "claude": {
+    "before": {
+      "revision": "2d60ddd",
+      "purpose": "Unscored, local compiler replay of the original Claude proposal. No new inference or conversation.",
+      "changes": [],
+      "joinOrder": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "cuts": [
+        [
+          "base",
+          1,
+          228,
+          228
+        ],
+        [
+          "wall",
+          5,
+          143.26,
+          150
+        ]
+      ],
+      "checks": [],
+      "coverage": [],
+      "placement": "unavailable",
+      "cause": "A sewn pose is unavailable for these cuts."
+    },
+    "after": {
+      "revision": "47b4327",
+      "purpose": "Unscored, local compiler replay of the original Claude proposal. No new inference or conversation.",
+      "changes": [
+        "Reversed the bottom walk on wall to follow the joined corners of the adjacent panels."
+      ],
+      "joinOrder": [
+        1,
+        5,
+        4,
+        3,
+        2
+      ],
+      "cuts": [
+        [
+          "base",
+          1,
+          228,
+          228
+        ],
+        [
+          "wall",
+          5,
+          143.26,
+          150
+        ]
+      ],
+      "checks": [],
+      "coverage": [],
+      "placement": "sewn",
+      "cause": "Estimated cloth pose supported at the free rim.",
+      "intersections": 0,
+      "strain": 0.00869674564000544
+    }
+  }
+}

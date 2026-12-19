@@ -188,3 +188,304 @@
     margin-top: 4px;
   }
 }
+
+/* The canvas and the controls share the current project column, even with
+   the conversation or the on-screen keyboard open. */
+.at-make .ls-screen {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #f3ece4;
+}
+.at-make .ls-screen:not([data-lines]) {
+  height: clamp(210px, min(37dvh, 39cqi), 420px);
+}
+.at-make .ls-screen canvas {
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+.at-make .ls-screen canvas:active {
+  cursor: grabbing;
+}
+.at-make .ls-screen .ls-note {
+  color: #453340;
+  padding: 0 12px;
+  margin: 0;
+}
+.at-make .ls-screen .ls-note .mk-text {
+  color: #813456;
+}
+.at-make .ls-counter {
+  margin-top: 10px;
+}
+.at-make .ls-camera,
+.at-make .ls-links,
+.at-make .ls-options,
+.at-make .ls-clock {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.at-make .ls-camera {
+  margin: 6px 0;
+}
+.at-make .ls-camera .studio-icon {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+}
+.at-make .ls-camera select {
+  flex: 1;
+  max-width: 210px;
+  margin-right: auto;
+  padding-left: 8px;
+}
+.at-make .ls-player :is(button, label, select, input) {
+  cursor: pointer;
+}
+.at-make .ls-player :is(button, select):disabled {
+  cursor: default;
+}
+.at-make .ls-clock {
+  gap: 14px;
+}
+.at-make .ls-clock .mk-caption {
+  white-space: nowrap;
+}
+.at-make .ls-clock input {
+  min-width: 0;
+}
+.at-make .ls-story {
+  background: var(--mk-tint);
+  color: var(--at-text);
+  padding: 10px 13px;
+  border-left: 3px solid var(--at-accent);
+  border-radius: 2px 10px 10px 2px;
+  font-size: 0.91rem;
+  line-height: 1.44;
+}
+.at-make .ls-story strong {
+  color: var(--at-accent);
+  margin-right: 8px;
+}
+.at-make .ls-warning {
+  display: block;
+  margin-top: 3px;
+  font-weight: 630;
+}
+.at-make .ls-player .ls-controls {
+  margin-bottom: 8px;
+  justify-content: space-between;
+  gap: 2px;
+}
+.at-make .ls-controls select {
+  font-size: 0.84rem;
+  padding: 2px;
+  width: 68px;
+}
+.at-make .ls-options {
+  justify-content: space-between;
+  font-size: 0.82rem;
+  flex-wrap: wrap;
+}
+.at-make .ls-options label,
+.at-make .ls-exercise .ls-links label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.at-make .ls-options input,
+.at-make .ls-exercise .ls-links input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--at-accent);
+}
+.at-make .ls-links {
+  gap: 2px 15px;
+  flex-wrap: wrap;
+}
+.at-make .ls-meter {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.at-make .ls-meter select {
+  width: 103px;
+}
+.at-make .ls-parts {
+  padding: 12px 0;
+  border-top: 1px solid var(--at-line);
+}
+.at-make .ls-parts > strong {
+  display: block;
+  margin-bottom: 4px;
+}
+.at-make .ls-inspect,
+.at-make .ls-feedback {
+  margin: 6px 0 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--mk-tint);
+}
+.at-make .ls-inspect p {
+  font-size: 0.84rem;
+  margin: 4px 0;
+}
+.at-make .mk-instructions .ls-lock {
+  padding: 12px;
+  margin: 0 0 16px;
+  font-size: 0.88rem;
+}
+.at-make .mk-instructions .ls-lock p {
+  margin: 0;
+}
+.at-make .mk-instructions details .mk-text {
+  line-height: 1.45;
+}
+.at-make .mk-instructions .ls-tools {
+  margin: 0 0 10px;
+}
+.at-make :is(.ls-links, .ls-camera, .ls-parts) [aria-pressed='true'] {
+  background: var(--mk-tint);
+  color: var(--at-accent);
+}
+.at-make .ls-exercise {
+  width: min(95vw, 600px);
+}
+.at-make .ls-mat {
+  width: 100%;
+  height: clamp(146px, 24dvh, 255px);
+  background: #f3ece4;
+  touch-action: none;
+  border-radius: 12px;
+  margin: 10px auto;
+  cursor: grab;
+}
+.at-make .ls-exercise .ls-numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 5px 10px;
+}
+.at-make .ls-exercise .ls-numbers label {
+  font-size: 0.8rem;
+}
+.at-make .ls-exercise .ls-numbers input {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--at-line);
+  border-radius: 10px;
+  font-size: 16px;
+  padding: 6px 8px;
+  background: var(--at-paper);
+}
+.at-make .ls-exercise .mk-row {
+  position: sticky;
+  bottom: 0;
+  background: var(--at-paper);
+  padding-block: 8px;
+}
+.at-make .ls-exercise .ls-links {
+  justify-content: space-between;
+}
+.at-make .mk-sew :is(.ls-player, .ls-mat):focus-visible {
+  outline: 2px solid var(--at-accent);
+  outline-offset: 3px;
+}
+@container maker (max-width:840px) {
+  .at-make .mk-sew .mk-columns {
+    gap: 16px;
+  }
+}
+@container maker (max-width:690px) {
+  .at-make .mk-sew {
+    padding-top: 6px;
+  }
+  .at-make .ls-counter {
+    margin-top: 4px;
+  }
+  .at-make .ls-screen:not([data-lines]) {
+    height: clamp(175px, min(62cqi, 27dvh), 350px);
+  }
+  .at-make .ls-camera {
+    gap: 1px;
+  }
+  .at-make .mk-sew .mk-navigate {
+    position: static;
+    box-shadow: none;
+  }
+  .at-make .ls-story {
+    font-size: 0.88rem;
+  }
+  .at-make .ls-exercise {
+    width: 100%;
+  }
+}
+@container maker (max-width:370px) {
+  .at-make .ls-controls {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .at-make .ls-player .ls-controls .studio-icon {
+    width: 40px;
+    min-width: 40px;
+  }
+  .at-make .ls-controls select {
+    width: 58px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .at-make .mk-sew * {
+    transition: none !important;
+  }
+}
+.at-make .ls-player .ls-controls .studio-icon[data-tone='primary'] {
+  background: #933858;
+  color: white;
+}
+.at-make .ls-player .ls-controls .studio-icon[data-tone='primary']:hover {
+  background: #763249;
+}
+.at-make .ls-player .ls-screen canvas[hidden] {
+  display: none;
+}
+.at-make .ls-player .ls-fine summary {
+  font-size: 0.8rem;
+  color: var(--at-soft);
+}
+
+.at-make .ls-measures {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 12px;
+  border: 1px solid var(--at-line);
+  border-radius: 12px;
+  min-width: 0;
+}
+.at-make .ls-measures :is(strong, legend, output) {
+  color: var(--at-accent);
+  font-weight: 620;
+}
+.at-make .ls-measures label {
+  display: grid;
+  flex: 1;
+  gap: 5px;
+  min-width: 0;
+}
+.at-make .ls-measures input {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+}
+.at-make .ls-measures button {
+  text-align: left;
+  padding: 5px;
+  white-space: normal;
+  justify-content: start;
+}
+.at-make .ls-measures button[aria-current] {
+  background: var(--mk-tint);
+}

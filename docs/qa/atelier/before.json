@@ -1,0 +1,77 @@
+{
+  "commit": "6819bcfb6619c14b186b49d0a7d4c406f32be9b1",
+  "node": "v24.22.3",
+  "context": "Local TypeScript functions and synthetic data only. No AI inference, fit test or live-site traffic.",
+  "skirts": [
+    {
+      "text": "mini skirt",
+      "firstPieceHeightMm": 564,
+      "outlineSha256": "977815d483255a9361c64fad5d9da146e5002f22e128659660fdcabc6cad41e1",
+      "blockers": []
+    },
+    {
+      "text": "maxi skirt",
+      "firstPieceHeightMm": 564,
+      "outlineSha256": "977815d483255a9361c64fad5d9da146e5002f22e128659660fdcabc6cad41e1",
+      "blockers": []
+    },
+    {
+      "text": "a circle maxi skirt",
+      "firstPieceHeightMm": 564,
+      "outlineSha256": "977815d483255a9361c64fad5d9da146e5002f22e128659660fdcabc6cad41e1",
+      "blockers": []
+    }
+  ],
+  "custom": [
+    {
+      "dipMm": 0,
+      "bounds": [
+        [
+          240,
+          140,
+          2
+        ]
+      ],
+      "outlineSha256": "d22a5488c716a2ec35b1430fe32ac0ef03b5f9df83fde9d013edf755d809d8da",
+      "joinCount": 23,
+      "blockers": [],
+      "additionalLining": {
+        "schemaAccepted": true,
+        "constructorStatus": "Represent all features on the custom panels or use a compatible base for the extra operations."
+      }
+    },
+    {
+      "dipMm": 32,
+      "bounds": [
+        [
+          240,
+          140,
+          2
+        ]
+      ],
+      "outlineSha256": "822748ad395f7399372b2eb86f2edbc60ea49a9c823f580f60e925f3ec0a74c8",
+      "joinCount": 23,
+      "blockers": [],
+      "additionalLining": {
+        "schemaAccepted": true,
+        "constructorStatus": "Represent all features on the custom panels or use a compatible base for the extra operations."
+      }
+    }
+  ],
+  "changes": [
+    {
+      "prompt": "Make a different design but keep the overall dimensions",
+      "result": "This variation differs too little. Change panel proportions, dimensions or cut inventory substantially."
+    },
+    {
+      "prompt": "Reshape the top edge",
+      "result": "accepted"
+    }
+  ],
+  "sameGeometry": false,
+  "independentReference": {
+    "method": "Midpoint integration of the ideal cosine edge. This measures an analytic reference, not a printed file.",
+    "straightMm": 170,
+    "curvedMm": 184.00761299145248
+  }
+}

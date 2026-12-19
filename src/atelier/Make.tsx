@@ -4,10 +4,10 @@ import { useStudioAccount } from '../components/AccountGate';
 import { PrintStatus } from '../components/PrintStatus';
 import { SeamWalk } from '../components/SeamWalk';
 import { Sew } from './LessonStudio';
-import { MakerPanel } from './MakerPanel';
+import { MakerPanel, usePrintScope } from './MakerPanel';
 import { IconButton } from '../components/StudioControls';
 import { libraryWorkspace } from '../local/library';
-import { planCuttingLayout } from '../local/materialLayout';
+import { alternateStock, machineSetup, materialList, notionList, practiceList, readKitSettings, saveKitSettings, stockRows, type KitSettings } from '../stitch/shopping';
 import { guideIdentity, loadGuideProgress } from '../local/sewingGuide';
 import { instructionAtLevel } from '../local/skillGuide';
 import type { PaperFormat, PatternPiece, UniversalPatternBundle as Pattern } from '../types/pattern';
@@ -31,6 +31,8 @@ import './Lesson.css';
 
 export type MakeMode = 'pattern' | 'materials' | 'sew' | 'print';
 type MakeProps = {
+  autoPlay?: boolean;
+  onNavigate?: (mode: 'pattern' | 'materials' | 'print') => void;
   pattern: Pattern;
   mode: MakeMode;
   selected: string | null;
@@ -43,6 +45,7 @@ type Shared = MakeProps & {
   storageKey: string | null;
   blockers: string[];
 };
+type PaperProps = Shared & { settings: KitSettings; update: (changes: Partial<KitSettings>) => void };
 const defaults = { multiSize: false, showSeamAllowance: true };
 const count = (n: number, noun: string) => n + ' ' + noun + (n === 1 ? '' : noun === 'notch' ? 'es' : 's');
 const mm = (n: number) => Number(n.toFixed(1)) + ' mm';
@@ -57,6 +60,7 @@ const pieceLabel = (p: PatternPiece) =>
   p.cutQty +
   (p.cutOnFold ? ' on fold' : '') +
   (p.mirror ? ' mirrored' : '') +
+  (p.flipForLayout ? ' · flip paper' : '') +
   ' · ' +
   (p.materialGroup || p.fabricZone);
 
@@ -93,6 +97,12 @@ export function Make(props: MakeProps) {
 
 function Workshop(props: Shared) {
   const { mode, pattern, storageKey, blockers } = props;
+  const [settings, setSettings] = useState(() => readKitSettings(pattern, props.workspace));
+  const update = (changes: Partial<KitSettings>) => {
+    const next = { ...settings, ...changes };
+    saveKitSettings(pattern, props.workspace, next);
+    setSettings(next);
+  };
   const levelKey = storageKey && storageKey + '.level';
   const [level, setLevel] = useState(() => {
     const stored = Number(read(levelKey));
@@ -114,7 +124,7 @@ function Workshop(props: Shared) {
       {blockers.length > 0 && mode !== 'print' && <PrintStatus pattern={pattern} blockers={blockers} />}
       {mode === 'pattern' && <Inspect {...props} />}
       {mode === 'materials' && (
-        <Supplies key={JSON.stringify([pattern.techPack.materials, pattern.techPack.notions])} {...props} />
+        <Supplies key={JSON.stringify([pattern.techPack.materials, pattern.techPack.notions])} {...props} settings={settings} update={update} />
       )}
       {mode === 'sew' && (
         <Sew
@@ -126,7 +136,7 @@ function Workshop(props: Shared) {
           }}
         />
       )}
-      {mode === 'print' && <Print {...props} pattern={edition} />}
+      {mode === 'print' && <Print {...props} pattern={edition} settings={settings} update={update} />}
     </div>
   );
 }
@@ -455,26 +465,25 @@ function Inspect({ pattern, selected, onSelect, onView3D }: Shared) {
   );
 }
 
-function Supplies({ pattern, selected, onSelect, storageKey, onView3D, workspace }: Shared) {
-  const { materials, notions, cuttingInstructions } = pattern.techPack;
-  const width = Number(pattern.draftSpec?.options?.fabricWidthMm ?? 1400);
-  const layouts = useMemo(() => planCuttingLayout(pattern.pieces, width), [pattern, width]);
-  const items = [...materials, ...notions];
+function Supplies({ pattern, selected, onSelect, storageKey, onView3D, workspace, blockers, settings, update }: PaperProps) {
+  const { cuttingInstructions } = pattern.techPack;
+  const layouts = useMemo(() => stockRows(pattern,settings.stock), [pattern, settings.stock]);
+  const items = [...materialList(layouts), ...notionList(pattern)];
   const key = storageKey && storageKey + '.supplies';
   const signature = JSON.stringify(items);
-  const [packed, setPacked] = useState<number[]>(() => {
+  const [gathered, setGathered] = useState<string[]>(() => {
     const state = read(key);
     try {
-      return state && JSON.parse(state)?.signature === signature
-        ? loadGuideProgress(state, items.length).completed
-        : [];
+      const before = state ? JSON.parse(JSON.parse(state).signature) : [];
+      return loadGuideProgress(state, before.length).completed.map(i => JSON.stringify(before[i]));
     } catch {
       return [];
     }
   });
+  const packed = items.flatMap((item,i) => gathered.includes(JSON.stringify(item)) ? [i] : []);
   function toggle(id: number) {
     const completed = packed.includes(id) ? packed.filter((i) => i !== id) : [...packed, id];
-    setPacked(completed);
+    setGathered(completed.map(i => JSON.stringify(items[i])));
     write(key, { index: 0, completed, signature });
   }
   return (
@@ -483,12 +492,12 @@ function Supplies({ pattern, selected, onSelect, storageKey, onView3D, workspace
         {packed.length} of {items.length} gathered
       </div>
       <h2>Shopping list</h2>
-      <MakerPanel pattern={pattern} workspace={workspace} />
+      <MakerPanel pattern={pattern} workspace={workspace} settings={settings} update={update} blocked={!!blockers.length} />
       <div className="mk-columns">
         <section>
           {items.map(({ item, spec, quantity }, i) => (
             <label className="mk-check" key={i}>
-              <input type="checkbox" checked={packed.includes(i)} onChange={() => toggle(i)} />
+              <input type="checkbox" checked={packed.includes(i)} disabled={layouts[i]?.ok===false} onChange={() => toggle(i)} />
               <span>
                 <strong>{item}</strong>
                 <span>{spec}</span>
@@ -496,7 +505,15 @@ function Supplies({ pattern, selected, onSelect, storageKey, onView3D, workspace
               <span>{quantity}</span>
             </label>
           ))}
-          <p className="mk-footnote">Allow extra for shrinkage, matching prints and test seams.</p>
+          <p className="mk-footnote">Lengths include practice cloth and {settings.stock.shrink}% length shrinkage. Allow extra for a fitting sample.</p>
+          <details>
+            <summary>Practice cuts and machine setup</summary>
+            {layouts.filter(r=>r.practice.length).map(row=><div key={row.zone}>
+              <strong>{row.zone} · Reserve the last {mm(row.practiceMm)}</strong>
+              <ul>{practiceList(row).map(text=><li key={text}>{text}</li>)}</ul>
+            </div>)}
+            <ul>{machineSetup(pattern).map(text=><li key={text}>{text}</li>)}</ul>
+          </details>
           <details>
             <summary>Cutting instructions</summary>
             <ol>
@@ -509,17 +526,18 @@ function Supplies({ pattern, selected, onSelect, storageKey, onView3D, workspace
         <section>
           <h3>Cutting layout</h3>
           <p className="mk-footnote">
-            Open fabric · {mm(width)} usable width.
+            Lay the fabric open with the grain along its length.
             {pattern.pieces.some((piece) => piece.cutOnFold) &&
               ' A lighter half shows fabric reserved for a fold.'}
           </p>
-          {layouts.map(({ zone, lengthMm, placements }) => (
+          {layouts.map(({ zone, width, lengthMm, placements, problem, scrapAreaMm2, cutAreaMm2 }) => (
             <figure key={zone} className="mk-layout">
               <figcaption>
-                {zone} · {count(placements.length, 'cut')} · {mm(lengthMm)} long
+                {zone}{!problem && <> · {count(placements.length, 'cut')} · {mm(width)} wide × {mm(lengthMm)} long
+                  <br/>{(cutAreaMm2 / 1e6).toFixed(3)} m² in cuts · {(scrapAreaMm2 / 1e6).toFixed(3)} m² offcuts including practice waste</>}
               </figcaption>
-              {placements.some((p) => p.bounds.right > width + 0.01) ? (
-                <p role="alert">This cut exceeds the fabric width. Choose wider fabric before buying.</p>
+              {problem ? (
+                <p role="alert">{problem}</p>
               ) : (
                 <svg viewBox={`-4 -4 ${width + 8} ${lengthMm + 8}`} aria-label={zone + ' fabric layout'}>
                   <rect
@@ -579,13 +597,20 @@ function Supplies({ pattern, selected, onSelect, storageKey, onView3D, workspace
   );
 }
 
-function Print({ pattern, blockers, workspace }: Shared) {
-  const [format, setFormat] = useState<PaperFormat | 'svg'>('letter');
-  const [multiSize, setMultiSize] = useState(false);
+function Print({ pattern, blockers, workspace, settings, update }: PaperProps) {
+  const begin=usePrintScope(pattern,settings);
+  const [svg, setSvg] = useState(false);
+  const {paper,multiSize,stock,reuseTemplates:reuse}=settings;
+  const format:PaperFormat|'svg' = svg ? 'svg' : paper;
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
-  const [reuse, setReuse] = useState(true);
+  const problems = useMemo(() => {
+    const base=stockRows(pattern,stock).flatMap(r=>r.ok?[]:[r.zone+' · '+r.problem]);
+    if(multiSize&&!blockers.length)for(const {size,rows} of alternateStock(pattern,stock))
+      for(const row of rows)if(!row.ok)base.push(size+' · '+row.zone+' · '+row.problem);
+    return base;
+  },[pattern,stock,multiSize,blockers]);
   const paired = useMemo(() => reusablePaperTemplates(pattern.pieces), [pattern]);
   const mayReuse = format !== 'svg' && paired.length < pattern.pieces.length;
   const reuseTemplates = mayReuse && reuse;
@@ -604,7 +629,7 @@ function Print({ pattern, blockers, workspace }: Shared) {
         : { ...patternPageMap(packed, format, headerWidth), ...paperTileLayout(format) },
     [packed, format, headerWidth],
   );
-  const disabled = !!busy || !!blockers.length;
+  const disabled = !!busy || !!blockers.length || !!problems.length;
   const hasGrades = pattern.pieces.some((p) =>
     p.gradedContours.some((g) => g.sizeLabel !== pattern.baseSize),
   );
@@ -614,15 +639,15 @@ function Print({ pattern, blockers, workspace }: Shared) {
     setStatus('');
     setBusy(type);
     try {
-      const options = { ...defaults, multiSize, reuseTemplates };
-      if (type === 'guide') await exportTechPackPdf(pattern);
+      const options = { ...defaults, multiSize, reuseTemplates, stock };
+      if (type === 'guide') await exportTechPackPdf(pattern,stock,true,multiSize,begin());
       else if (format === 'svg') {
         const name = pattern.title
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, '-')
           .slice(0, 50);
         downloadTextFile((name || 'pattern') + '.svg', buildStandaloneSvg(pattern, options), 'image/svg+xml');
-      } else await exportPatternPdf(pattern, format, options);
+      } else await exportPatternPdf(pattern, format, options,begin());
       setStatus(type === 'guide' ? 'Guide download started.' : 'Pattern download started.');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Unable to prepare this file.');
@@ -644,8 +669,9 @@ function Print({ pattern, blockers, workspace }: Shared) {
         pattern={pattern}
         workspace={workspace}
         format={format}
-        multiSize={multiSize}
-        reuseTemplates={reuseTemplates}
+        settings={settings}
+        update={update}
+        blocked={disabled}
       />
       <div className="mk-columns">
         <Sheet packed={packed} header={header} map={map} multiSize={multiSize} />
@@ -656,7 +682,9 @@ function Print({ pattern, blockers, workspace }: Shared) {
               value={format}
               disabled={!!busy}
               onChange={(e) => {
-                setFormat(e.target.value as typeof format);
+                const next=e.target.value as typeof format;
+                setSvg(next==='svg');
+                if(next!=='svg')update({paper:next});
                 setStatus('');
                 setError('');
               }}
@@ -675,7 +703,7 @@ function Print({ pattern, blockers, workspace }: Shared) {
                   checked={reuse}
                   disabled={!!busy}
                   onChange={(e) => {
-                    setReuse(e.target.checked);
+                    update({reuseTemplates:e.target.checked});
                     setStatus('');
                   }}
                 />{' '}
@@ -696,7 +724,7 @@ function Print({ pattern, blockers, workspace }: Shared) {
                 checked={multiSize}
                 disabled={!!busy}
                 onChange={(e) => {
-                  setMultiSize(e.target.checked);
+                  update({multiSize:e.target.checked});
                   setStatus('');
                 }}
               />{' '}
@@ -712,7 +740,7 @@ function Print({ pattern, blockers, workspace }: Shared) {
             Print at 100%. Check the 100 mm and 4 in squares.{' '}
             {map && map.occupied.size > 1 && 'Overlap the sheets by 5 mm at the crosses.'}
           </p>
-          <PrintStatus pattern={pattern} blockers={blockers} />
+          <PrintStatus pattern={pattern} blockers={[...blockers,...problems]} />
           <button className="mk-primary" disabled={disabled} onClick={() => void save('pattern')}>
             <Download size={17} />
             {busy === 'pattern'

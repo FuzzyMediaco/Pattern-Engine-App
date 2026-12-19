@@ -1,0 +1,387 @@
+{
+  "scope": "Unscored local development sessions with real providers. Runs on 3369aa1 precede the distinct hardware aperture correction. Runs on abd020b use that change. The last Claude jacket run and both initial container runs use 9d29123 with indexed seam pairs and separate material shades. The next pair of container runs use 2d60ddd with list exclusions and compound registration marks. The jacket runs repeat the same prompt. The new container runs use no catalog or retrieval and ask to resize a circular base from 228 to 267 mm, then change its rim finish from binding to a 15 mm turn. All amounts already included in the local meter. A file check measures the export, not adherence to the request.",
+  "sessions": [
+    {
+      "revision": "3369aa1",
+      "provider": "anthropic",
+      "blank": false,
+      "scenario": "Original Alder jacket description",
+      "plannedTurns": 1,
+      "turns": [
+        {
+          "seconds": 51.09,
+          "state": "no issued project"
+        }
+      ],
+      "calls": 4,
+      "settledMicroUSD": 166510,
+      "heldMicroUSD": 0,
+      "responses": [
+        {
+          "stage": "atelier",
+          "schemaOk": true,
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "stage": "atelier",
+          "schemaOk": true,
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "stage": "atelier",
+          "schemaOk": true,
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "stage": "atelier",
+          "schemaOk": true,
+          "model": "claude-sonnet-5-5"
+        }
+      ]
+    },
+    {
+      "revision": "3369aa1",
+      "provider": "openai",
+      "blank": false,
+      "scenario": "Original Alder jacket description",
+      "plannedTurns": 1,
+      "turns": [
+        {
+          "seconds": 44.9,
+          "state": "no issued project"
+        }
+      ],
+      "calls": 2,
+      "settledMicroUSD": 74074,
+      "heldMicroUSD": 0,
+      "responses": [
+        {
+          "stage": "atelier",
+          "schemaOk": false,
+          "model": "gpt-6.2-sol"
+        },
+        {
+          "stage": "atelier",
+          "schemaOk": false,
+          "model": "gpt-6.2-sol"
+        }
+      ]
+    },
+    {
+      "revision": "abd020b",
+      "provider": "anthropic",
+      "blank": false,
+      "scenario": "Original Alder jacket description",
+      "plannedTurns": 1,
+      "turns": [
+        {
+          "seconds": 54.84,
+          "state": "working",
+          "verdict": "revise",
+          "cuts": 26,
+          "steps": 37,
+          "pose": "sewn",
+          "geometry": "593d89e0251f613996454e5083856f6050c8202a44f7af16660f722d572fd99b"
+        }
+      ],
+      "calls": 7,
+      "settledMicroUSD": 203376,
+      "heldMicroUSD": 0,
+      "responses": [
+        {
+          "stage": "atelier",
+          "schemaOk": true,
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "stage": "atelier",
+          "schemaOk": true,
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "stage": "atelier",
+          "schemaOk": true,
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "stage": "atelier",
+          "schemaOk": true,
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "stage": "atelier",
+          "schemaOk": true,
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "stage": "atelier",
+          "schemaOk": false,
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "stage": "atelier",
+          "schemaOk": true,
+          "model": "claude-sonnet-5-5"
+        }
+      ]
+    },
+    {
+      "revision": "abd020b",
+      "provider": "openai",
+      "blank": false,
+      "scenario": "Original Alder jacket description",
+      "plannedTurns": 1,
+      "turns": [
+        {
+          "seconds": 54.74,
+          "state": "no issued project"
+        }
+      ],
+      "calls": 2,
+      "settledMicroUSD": 81444,
+      "heldMicroUSD": 0,
+      "responses": [
+        {
+          "stage": "atelier",
+          "schemaOk": false,
+          "model": "gpt-6.2-sol"
+        },
+        {
+          "stage": "atelier",
+          "schemaOk": false,
+          "model": "gpt-6.2-sol"
+        }
+      ]
+    },
+    {
+      "revision": "9d29123",
+      "provider": "anthropic",
+      "blank": false,
+      "scenario": "Original Alder jacket description",
+      "plannedTurns": 1,
+      "turns": [
+        {
+          "seconds": 19.92,
+          "state": "issued",
+          "verdict": "consistent",
+          "cuts": 26,
+          "steps": 37,
+          "pose": "sewn",
+          "measured": true,
+          "geometry": "c59a2033535132402f29ae8e278ab4244b69f417d2b72a4df96c797db104c35a",
+          "issues": [],
+          "pages": 65
+        }
+      ],
+      "calls": 2,
+      "settledMicroUSD": 49722,
+      "heldMicroUSD": 0,
+      "responses": [
+        {
+          "stage": "atelier",
+          "schemaOk": true,
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "stage": "atelier",
+          "schemaOk": true,
+          "model": "claude-sonnet-5-5"
+        }
+      ]
+    },
+    {
+      "revision": "9d29123",
+      "provider": "anthropic",
+      "blank": true,
+      "scenario": "New five-panel container",
+      "plannedTurns": 3,
+      "turns": [
+        {
+          "seconds": 30.63,
+          "state": "no issued project"
+        }
+      ],
+      "calls": 4,
+      "settledMicroUSD": 102182,
+      "heldMicroUSD": 0,
+      "responses": [
+        {
+          "stage": "atelier",
+          "schemaOk": true,
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "stage": "atelier",
+          "schemaOk": true,
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "stage": "atelier",
+          "schemaOk": true,
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "stage": "atelier",
+          "schemaOk": true,
+          "model": "claude-sonnet-5-5"
+        }
+      ]
+    },
+    {
+      "revision": "9d29123",
+      "provider": "openai",
+      "blank": true,
+      "scenario": "New five-panel container",
+      "plannedTurns": 3,
+      "turns": [
+        {
+          "seconds": 27.66,
+          "state": "no issued project"
+        }
+      ],
+      "calls": 4,
+      "settledMicroUSD": 64228,
+      "heldMicroUSD": 0,
+      "responses": [
+        {
+          "stage": "atelier",
+          "schemaOk": true,
+          "model": "gpt-6.2-sol"
+        },
+        {
+          "stage": "atelier",
+          "schemaOk": true,
+          "model": "gpt-6.2-sol"
+        },
+        {
+          "stage": "atelier",
+          "schemaOk": true,
+          "model": "gpt-6.2-sol"
+        },
+        {
+          "stage": "atelier",
+          "schemaOk": true,
+          "model": "gpt-6.2-sol"
+        }
+      ]
+    },
+    {
+      "revision": "2d60ddd",
+      "provider": "anthropic",
+      "blank": true,
+      "scenario": "New five-panel container",
+      "plannedTurns": 3,
+      "turns": [
+        {
+          "seconds": 23.18,
+          "state": "working",
+          "verdict": "revise",
+          "cuts": 6,
+          "steps": 16,
+          "pose": "unavailable",
+          "geometry": "d7ccdc2e3793d0fe6154d8051f1a90e7f2c19d1876409a1a4b49a687a6092760"
+        }
+      ],
+      "calls": 3,
+      "settledMicroUSD": 76090,
+      "heldMicroUSD": 0,
+      "responses": [
+        {
+          "stage": "atelier",
+          "schemaOk": true,
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "stage": "atelier",
+          "schemaOk": true,
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "stage": "atelier",
+          "schemaOk": true,
+          "model": "claude-sonnet-5-5"
+        }
+      ]
+    },
+    {
+      "revision": "2d60ddd",
+      "provider": "openai",
+      "blank": true,
+      "scenario": "New five-panel container",
+      "plannedTurns": 3,
+      "turns": [
+        {
+          "seconds": 13.83,
+          "state": "issued",
+          "verdict": "consistent",
+          "cuts": 6,
+          "steps": 16,
+          "pose": "sewn",
+          "measured": true,
+          "geometry": "bb514d75cf066181571b509e30d450d2c2beec6a0cf2f5d661d3523c4c482ae8",
+          "issues": [],
+          "pages": 6
+        },
+        {
+          "seconds": 10.18,
+          "state": "issued",
+          "verdict": "consistent",
+          "cuts": 6,
+          "steps": 16,
+          "pose": "sewn",
+          "measured": true,
+          "geometry": "7adcbbb0fbce21e9a1907058c5af546774de0de98ed1fbd11025817c2743a072",
+          "issues": [],
+          "pages": 7
+        },
+        {
+          "seconds": 10.59,
+          "state": "issued",
+          "verdict": "consistent",
+          "cuts": 6,
+          "steps": 16,
+          "pose": "sewn",
+          "measured": true,
+          "geometry": "0e6c7640733926f3ca5d79dac46a8581c4f3de3e5e0e3cbedf75b65702740e44",
+          "issues": [],
+          "pages": 7
+        }
+      ],
+      "calls": 6,
+      "settledMicroUSD": 58548,
+      "heldMicroUSD": 0,
+      "responses": [
+        {
+          "stage": "atelier",
+          "schemaOk": true,
+          "model": "gpt-6.2-sol"
+        },
+        {
+          "stage": "atelier",
+          "schemaOk": true,
+          "model": "gpt-6.2-sol"
+        },
+        {
+          "stage": "atelier",
+          "schemaOk": true,
+          "model": "gpt-6.2-sol"
+        },
+        {
+          "stage": "atelier",
+          "schemaOk": true,
+          "model": "gpt-6.2-sol"
+        },
+        {
+          "stage": "atelier",
+          "schemaOk": true,
+          "model": "gpt-6.2-sol"
+        },
+        {
+          "stage": "atelier",
+          "schemaOk": true,
+          "model": "gpt-6.2-sol"
+        }
+      ]
+    }
+  ]
+}

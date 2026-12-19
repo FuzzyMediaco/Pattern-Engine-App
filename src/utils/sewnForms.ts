@@ -4,7 +4,8 @@ import {catalogStitches} from './catalogAssembly';
 import {blazerStitches} from './blazerAssembly';
 import {enclosureStitches} from './composedAssembly';
 import {garmentStitches} from './garmentAssembly';
-import type {GarmentPoseInput} from './garmentPose';
+import {tailoredCut,type GarmentPoseInput} from './garmentPose';
+import {waistcoatStitches} from './waistcoatAssembly';
 import { stuffedLoftPoint } from '../local/developable/stuffedLoft';
 import { embroideryOnLoft } from '../local/developable/embroidery';
 import * as THREE from 'three';
@@ -204,7 +205,8 @@ function bag(pattern: UniversalPatternBundle, piece: PatternPiece, unit: number)
         const a = Math.asin(Math.sign(x) * Math.min(1, Math.abs((2 * x) / (w * 0.94)) ** (1 / 0.55)));
         return vec(x, y, shell(a / Math.PI + 0.5, y / h).z + d * 0.02);
       },
-      [current],
+      key==='patch-pocket' && piece.cutQty===2
+        ? [current,pose(0,0,-Math.min(.8*unit,d*.01),0,vec(0,.16,.2))] : [current],
     );
   }
   if (key === 'casing') {
@@ -249,6 +251,9 @@ export function sewnDetails(
   unit: number,
   pose:GarmentPoseInput = 'relaxed',
 ): THREE.BufferGeometry[] {
+  const item=tailoredCut(pattern,piece);
+  if(item)return sewnDetails(item.bundle,item.cut,unit,pose);
+  if(pattern.draftSpec?.constructionId==='waistcoat')return waistcoatStitches(pattern,piece,unit,pose);
   if(pattern.draftSpec?.componentDesign?.freeform)return contourThreads(pattern,piece,unit);
   const stitches = catalogStitches(pattern,piece,unit);
   if (stitches) return stitches;

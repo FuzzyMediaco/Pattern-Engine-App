@@ -1,8 +1,24 @@
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useState, useLayoutEffect, useRef } from 'react';
 import type { ConstructionJoin, Point2D, UniversalPatternBundle as Pattern } from '../types/pattern';
 import { seamWalk } from '../local/sewingGuide';
 import { windowPractice } from '../stitch/jacketWindow';
 import { pocketWindow } from '../stitch/lesson';
+
+import * as T from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { ZoomIn, ZoomOut, RotateCcw, Layers } from 'lucide-react';
+import { IconButton } from '../components/StudioControls';
+import { actionNames, copyId, copyName, type Copy, type Timeline } from '../stitch/timeline';
+import { actionPose, type Frame } from '../stitch/playback';
+import { cornerStudy, cuffJunction, tabJunction } from './LessonJunctions';
+import { cuffStage, tabMachineStage, tabStage } from './LessonLayers';
+import type { WatchBookmark } from '../stitch/record';
+import { assemblyStage, disposeStage, v, type Stage } from './LessonRig';
+import { ringStage, ladderStage } from './LessonFinishes';
+import { fusingStage, gradingStage, turningEdgeStage } from './LessonEdges';
+import { crossingStage, turnStage } from './LessonAccess';
+import { machineStage } from './MachineStage';
+import { paperStage, paperPlan, layoutStage, workStage, swatchStage, adjustmentStage } from './Worktable';
 
 const points = (line: Point2D[]) => line.map((p) => p.x + ',' + p.y).join(' ');
 const mm = (n: number) => Number(n.toFixed(3)) + ' mm';
@@ -505,5 +521,669 @@ export function ClipScene({ lesson, t }: { lesson: import('../stitch/lesson').Le
       </svg>
       <div className="ls-note">Clip each faced opening separately. Stop short of every corner stitch.</div>
     </>
+  );
+}
+
+type CameraState = NonNullable<WatchBookmark['camera']>;
+type Shot = 'work' | 'over' | 'under' | 'assembly' | 'lines';
+type SceneProps = {
+  pattern: Pattern;
+  timeline: Timeline;
+  paper: ReturnType<typeof paperPlan>;
+  frame: Frame;
+  adjustmentMm?: number;
+  playing: boolean;
+  selected?: Copy;
+  pause: () => void;
+  pick: (c: Copy) => void;
+  recall: () => CameraState | undefined;
+  remember: (view?: CameraState) => void;
+};
+function diagram({ pattern, timeline, frame, paper }: SceneProps) {
+  const { action: a, progress } = frame;
+  const lesson = timeline.list[a.lessonIndex];
+  const spec = pocketWindow(pattern);
+  if (a.join && !a.fused) return <JoinScene key={a.id} pattern={pattern} join={a.join} t={progress} />;
+  if (lesson?.windowIndex >= 0 && spec)
+    return (
+      <WindowScene
+        key={a.id}
+        spec={spec}
+        stage={lesson.windowIndex}
+        placement={pattern.draftSpec?.componentDesign?.bomber?.window}
+        t={progress}
+      />
+    );
+  if (a.kind === 'clip' && lesson) return <ClipScene lesson={lesson} t={progress} />;
+  if (a.kind === 'calibrate')
+    return (
+      <svg
+        className="ls-graphic"
+        viewBox="0 0 240 140"
+        role="img"
+        aria-label="Check the two printed scale squares"
+      >
+        <g stroke="#903652" strokeWidth=".6" fill="none">
+          <rect x="10" y="10" width="100" height="100" />
+          <rect x="128" y="10" width="101.6" height="101.6" />
+        </g>
+        <g fontSize="9" textAnchor="middle" fill="#453240">
+          <text x="60" y="65">
+            100 mm
+          </text>
+          <text x="179" y="65">
+            4 inches
+          </text>
+          <text x="120" y="128">
+            Measure the printed copy at 100%
+          </text>
+        </g>
+      </svg>
+    );
+  if (!a.copies.length) {
+    const { w, h, rows, cols, tiles, overlap } = paper;
+    return (
+      <svg
+        className="ls-graphic"
+        viewBox={'0 0 ' + cols * w + ' ' + rows * h}
+        role="img"
+        aria-label="Printed tile positions"
+      >
+        {tiles.map(({ x, y, code }) => (
+          <g key={code} transform={'translate(' + x + ' ' + y + ')'}>
+            <rect width={w - overlap} height={h - overlap} stroke="#94345a" strokeWidth={2} fill="#fffbf2" />
+            <text x={w / 2} y={h / 2} fontSize={w * 0.25} textAnchor="middle" fill="#533640">
+              {code}
+            </text>
+          </g>
+        ))}
+      </svg>
+    );
+  }
+  const layout = a.kind === 'layout' ? timeline.layouts[a.layoutIndex!] : undefined;
+  const piece = a.copies[0].piece;
+  const margin = pattern.seamAllowanceMm + 10;
+  return (
+    <svg
+      className="ls-graphic"
+      role="img"
+      aria-label={'Measured outline · ' + copyName(a.copies[0])}
+      viewBox={[
+        -margin,
+        -margin,
+        (layout?.width ?? piece.widthMm) + 2 * margin,
+        (layout?.lengthMm ?? piece.heightMm) + 2 * margin,
+      ].join(' ')}
+    >
+      {layout ? (
+        layout.placements.map((c) => (
+          <path
+            key={copyId(c)}
+            transform={'matrix(' + c.transform.join(' ') + ')'}
+            d={c.piece.seamAllowancePathD}
+            stroke="#723456"
+            strokeWidth={2}
+            fill="#b7d3ca"
+          />
+        ))
+      ) : (
+        <g
+          transform={
+            a.copies[0].copy % 2 && piece.mirror
+              ? 'translate(' + piece.widthMm + ' 0) scale(-1 1)'
+              : undefined
+          }
+        >
+          <path d={piece.seamAllowancePathD} stroke="#20574a" fill="#bad5c7" />
+          <path d={piece.pathD} stroke="#20574a" strokeDasharray="3 3" fill="none" />
+          {a.fused
+            ? a.paths[0].map((p, i, stations) => (
+                <rect
+                  key={i}
+                  x={p.x - 19}
+                  y={p.y - 28}
+                  width={38}
+                  height={56}
+                  rx={5}
+                  fill="#653b30"
+                  opacity={i < Math.floor(stations.length * clamp((progress - 0.26) / 0.65)) ? 0.46 : 0.09}
+                />
+              ))
+            : a.paths.map((path, i) => (
+                <polyline
+                  key={i}
+                  points={points(
+                    traced(path, i < frame.toolIndex ? 1 : i === frame.toolIndex ? frame.travel : 0),
+                  )}
+                  stroke="#932650"
+                  strokeWidth="3"
+                  vectorEffect="non-scaling-stroke"
+                  fill="none"
+                />
+              ))}
+        </g>
+      )}
+    </svg>
+  );
+}
+
+// Keep one WebGL context for the whole course. Stage geometry changes only
+// at action boundaries or when the maker swaps the view. Paused poses render
+// on demand, including during orbit, resize and context recovery.
+const isMachine = (a: Frame['action']) => a.kind === 'sew' || a.kind === 'baste';
+export function buildLessonStage(
+  pattern: Pattern,
+  timeline: Timeline,
+  paper: ReturnType<typeof paperPlan>,
+  a: Frame['action'],
+  shot: Shot = 'work',
+  adjustmentMm = 0,
+): Stage {
+  if (a.kind === 'nest' || a.kind === 'fit') return assemblyStage(pattern, false, a);
+  if (shot === 'assembly' || a.kind === 'finish') return assemblyStage(pattern, a.kind !== 'finish');
+  if (['calibrate', 'trim', 'tape', 'trace', 'paperCut'].includes(a.kind))
+    return paperStage(timeline, a, paper);
+  if (a.kind === 'layout') return layoutStage(pattern, timeline, a);
+  if (a.access) return turnStage(pattern, a);
+  if (a.kind === 'fuse') return fusingStage(pattern, a);
+  if (a.grade) return gradingStage(pattern, a);
+  if (a.kind === 'roll') return turningEdgeStage(pattern, a);
+  if (a.crossing && a.stitches) return crossingStage(pattern, a, shot === 'under');
+  if (a.loop) return ringStage(pattern, a);
+  if (a.ladder && a.stitches) return ladderStage(pattern, a);
+  if (a.kind === 'adjust') return adjustmentStage(a, adjustmentMm);
+  if (a.kind === 'swatch') return swatchStage(pattern, a);
+  const cuff = cuffJunction(timeline, a);
+  if (cuff && a.kind !== 'sew') return cuffStage(pattern, a, cuff);
+  const tab = tabJunction(timeline, a);
+  if (tab)
+    return a.kind === 'sew' ? tabMachineStage(pattern, a, tab, shot === 'under') : tabStage(pattern, a, tab);
+  if (isMachine(a) && a.stitches) return machineStage(pattern, a, shot === 'under');
+  return workStage(pattern, a);
+}
+export function LessonScene(props: SceneProps) {
+  const { frame, pattern, timeline, paper, selected, pause, recall, remember } = props;
+  const a = frame.action;
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const cuff = useMemo(() => cuffJunction(timeline, a), [timeline, a]);
+  const tab = useMemo(() => tabJunction(timeline, a), [timeline, a]);
+  const rehearsal = useMemo(() => {
+    const hit = cornerStudy(timeline, a);
+    if (!hit) return;
+    const practice = {
+      ...a,
+      kind: 'sew' as const,
+      face: 'wrong side' as const,
+      tools: hit.tools,
+      paths: [hit.first, hit.second],
+      stitches: hit.stitches,
+      duration: hit.stitches.duration,
+      temporary: true,
+      after: a.before,
+    };
+    return { practice, degrees: hit.degrees };
+  }, [timeline, a]);
+  const [ringId, follow] = useState('');
+  const [studyId, study] = useState('');
+  const [timer, setTimer] = useState(0);
+  const [running, run] = useState(false);
+  const drill = studyId === a.id && !props.playing ? rehearsal : undefined;
+  const lessonPose = drill ? actionPose(drill.practice, timer) : frame;
+  useLayoutEffect(() => {
+    if (!drill) {
+      study('');
+      run(false);
+      return;
+    }
+    if (!running) return;
+    let prior = performance.now(),
+      id = 0,
+      time = timer;
+    const tick = (now: number) => {
+      time = Math.min(drill.practice.duration, time + Math.min(0.09, (now - prior) * 0.001));
+      setTimer(time);
+      prior = now;
+      if (time < drill.practice.duration) id = requestAnimationFrame(tick);
+      else run(false);
+    };
+    id = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(id);
+  }, [drill, running]);
+  const callbacks = useRef(props);
+  callbacks.current = props;
+  const api = useRef<{
+    set: (s: Stage, shot: Shot, view?: CameraState) => void;
+    pose: (frame: Frame, peel: boolean, selected?: Copy) => void;
+    zoom: (factor: number) => void;
+    clear: () => void;
+    save: () => void;
+  } | null>(null);
+  const [view, change] = useState(() => {
+    const restored = recall();
+    return {
+      action: a.id,
+      shot: (restored?.shot ?? (restored?.under ? 'under' : 'work')) as Shot,
+      peel: !!restored?.peel,
+      reset: 0,
+    };
+  });
+  const same = view.action === a.id;
+  const shot = same ? view.shot : 'work';
+  const peel = same && view.peel;
+  const around = ringId === a.id && shot === 'work' && a.kind === 'sew' ? cuff : undefined;
+  useLayoutEffect(() => {
+    if (!around) follow('');
+  }, [around]);
+  const [unavailable, fail] = useState('');
+  const [broken, skip] = useState('');
+  const [retry, refresh] = useState(0);
+
+  const error = unavailable || a.incomplete || (broken === a.id ? 'Motion unavailable for this action.' : '');
+  const lines = shot === 'lines' || !!error;
+  const active = useRef({ shot, peel });
+  active.current = { shot, peel };
+
+  useLayoutEffect(() => {
+    const el = canvas.current!;
+    let renderer: T.WebGLRenderer;
+    const lost = (e?: Event) => {
+      e?.preventDefault();
+      callbacks.current.pause();
+      fail('3D unavailable. The measured diagram and controls still work.');
+    };
+    try {
+      const context = el.getContext('webgl2', { antialias: true, alpha: true });
+      if (!context) {
+        lost();
+        return;
+      }
+      renderer = new T.WebGLRenderer({ canvas: el, context, antialias: true, alpha: true });
+    } catch {
+      lost();
+      return;
+    }
+    const detail = Math.min(1.5, devicePixelRatio || 1);
+    renderer.setPixelRatio(detail);
+    let prior = 0,
+      slowFrames = 0;
+    renderer.setClearColor(0xf3ece4, 1);
+    const scene = new T.Scene(),
+      camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.01, 10000);
+    const controls = new OrbitControls(camera, el);
+    controls.rotateSpeed = 0.73;
+    controls.minZoom = 0.45;
+    controls.maxZoom = 8;
+    const sun = new T.DirectionalLight(0xfff3df, 2);
+    sun.position.set(-0.5, 1, 1.3);
+    const edge = new T.DirectionalLight(0xdae9ff, 1.65);
+    edge.position.set(0.95, 0.45, -0.8);
+    scene.add(sun, edge, new T.HemisphereLight(0xfffdf7, 0xf0d6d0, 1.62));
+    let stage: Stage | undefined,
+      setting = false,
+      visible = true;
+    let targets: T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>[] = [];
+    const clear = () => {
+      if (stage) disposeStage(stage.root);
+      stage = undefined;
+      targets = [];
+    };
+    function render() {
+      if (!stage || !visible || setting || document.hidden || !el.clientWidth || !el.clientHeight) return;
+      // Retain every penetration and landmark. Scale only the drawing buffer
+      // on consistently slow devices and restore full detail for inspection.
+      try {
+        const now = performance.now();
+        const ratio = renderer.getPixelRatio();
+        if (callbacks.current.playing) {
+          slowFrames = prior && now - prior > 57 ? slowFrames + 1 : 0;
+          if (slowFrames >= 4 && ratio > 0.65) {
+            renderer.setPixelRatio(Math.max(0.65, ratio * 0.76));
+            slowFrames = 0;
+          }
+          prior = now;
+        } else {
+          prior = slowFrames = 0;
+          if (ratio !== detail) renderer.setPixelRatio(detail);
+        }
+        renderer.render(scene, camera);
+      } catch {
+        lost();
+      }
+    }
+    function resize() {
+      if (!stage || !el.clientHeight || !el.clientWidth) return;
+      const aspect = el.clientWidth / el.clientHeight;
+      const half = Math.max(stage.width / aspect, stage.height) * 0.5;
+      camera.left = -half * aspect;
+      camera.right = half * aspect;
+      camera.top = half;
+      camera.bottom = -half;
+      camera.updateProjectionMatrix();
+      renderer.setSize(el.clientWidth, el.clientHeight, false);
+      render();
+    }
+    const dimensions = new ResizeObserver(resize);
+    dimensions.observe(el);
+    const visibility = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible) render();
+      else if (!el.hidden) callbacks.current.pause();
+    });
+    visibility.observe(el);
+    function save() {
+      if (setting || !stage) return;
+      if (el.dataset.practice || el.dataset.around) {
+        render();
+        return;
+      }
+      callbacks.current.remember({
+        eye: camera.position.toArray(),
+        at: controls.target.toArray(),
+        zoom: camera.zoom,
+        shot: active.current.shot,
+        under: active.current.shot === 'under',
+        peel: active.current.peel,
+      });
+      render();
+    }
+    const ray = new T.Raycaster();
+    let x = -1000,
+      y = -1000;
+    const stop = () => {
+      run(false);
+      callbacks.current.pause();
+    };
+    function down(e: PointerEvent) {
+      stop();
+      x = e.clientX;
+      y = e.clientY;
+    }
+    function pick(e: PointerEvent) {
+      if (!stage || Math.hypot(e.clientX - x, e.clientY - y) > 5) return;
+      const r = el.getBoundingClientRect();
+      ray.setFromCamera(
+        new T.Vector2((2 * (e.clientX - r.left)) / r.width - 1, 1 - (2 * (e.clientY - r.top)) / r.height),
+        camera,
+      );
+      const hit = ray.intersectObjects(targets, false)[0]?.object;
+      if (hit?.userData.copy) callbacks.current.pick(hit.userData.copy);
+    }
+    controls.addEventListener('start', stop);
+    controls.addEventListener('change', save);
+    el.addEventListener('pointerdown', down, true);
+    el.addEventListener('pointerup', pick);
+    el.addEventListener('webglcontextlost', lost);
+    document.addEventListener('visibilitychange', render);
+    api.current = {
+      clear,
+      save,
+      set(s, shot, view) {
+        clear();
+        stage = s;
+        scene.add(s.root);
+        s.root.traverse((obj) => {
+          if (obj instanceof T.Mesh && obj.userData.copy) targets.push(obj);
+        });
+        const span = Math.max(s.width, s.height);
+        camera.near = span * 0.001;
+        camera.far = span * 16;
+        const eye = shot === 'over' ? v(0, 1, 0.001) : s.eye.clone();
+        if (shot === 'under' && !isMachine(callbacks.current.frame.action)) eye.y = -Math.abs(eye.y);
+        camera.position.copy(
+          eye
+            .normalize()
+            .multiplyScalar(span * 4)
+            .add(s.at),
+        );
+        camera.zoom = view?.zoom ?? 1;
+        controls.target.copy(s.at);
+        if (view) {
+          camera.position.fromArray(view.eye);
+          controls.target.fromArray(view.at);
+        }
+        setting = true;
+        controls.update();
+        resize();
+        setting = false;
+      },
+      pose(frame, peel, selected) {
+        if (!stage) return;
+        stage.update(frame, peel);
+        for (const panel of targets) {
+          const hit = selected && copyId(panel.userData.copy) === copyId(selected);
+          if (hit) panel.material.emissive.set(0x70431d);
+          else if (active.current.shot !== 'assembly' && !['nest', 'fit'].includes(frame.action.kind))
+            panel.material.emissive.set(0x000000);
+        }
+        render();
+      },
+      zoom(factor) {
+        camera.zoom = T.MathUtils.clamp(camera.zoom * factor, 0.45, 8);
+        camera.updateProjectionMatrix();
+        save();
+      },
+    };
+    return () => {
+      dimensions.disconnect();
+      visibility.disconnect();
+      el.removeEventListener('pointerdown', down, true);
+      el.removeEventListener('pointerup', pick);
+      el.removeEventListener('webglcontextlost', lost);
+      document.removeEventListener('visibilitychange', render);
+      controls.removeEventListener('start', stop);
+      controls.removeEventListener('change', save);
+      controls.dispose();
+      clear();
+      renderer.dispose();
+      api.current = null;
+    };
+  }, [retry]);
+
+  useLayoutEffect(() => {
+    const viewer = api.current;
+    if (!viewer || lines) {
+      viewer?.clear();
+      return;
+    }
+    try {
+      const stage = drill
+        ? machineStage(pattern, drill.practice)
+        : around
+          ? cuffStage(pattern, a, around)
+          : buildLessonStage(pattern, timeline, paper, a, shot, props.adjustmentMm);
+      // Selecting a preset clears the bookmark even when playback is paused
+      // and the parent does not repaint. Read its current value at this point.
+      const saved = drill || around ? undefined : callbacks.current.recall();
+      const savedShot = saved?.shot ?? (saved?.under ? 'under' : 'work');
+      viewer.set(stage, shot, savedShot === shot ? saved : undefined);
+      if (shot !== 'work') viewer.save();
+    } catch {
+      skip(a.id);
+      callbacks.current.pause();
+    }
+    return viewer.clear;
+  }, [pattern, timeline, paper, a, lines, shot, view.reset, retry, props.adjustmentMm, drill, around]);
+  useLayoutEffect(() => {
+    if (!lines)
+      api.current?.pose(lessonPose, (!drill && peel) || (shot === 'under' && !isMachine(a)), selected);
+  }, [lessonPose, lines, peel, shot, selected, a, view.reset, retry, props.adjustmentMm, around]);
+
+  function choose(next: Shot) {
+    pause();
+    remember();
+    skip('');
+    change({ action: a.id, shot: next, peel: false, reset: view.reset + 1 });
+  }
+  return (
+    <div className="ls-viewport">
+      <div className="ls-screen" data-lines={lines || undefined}>
+        <canvas
+          key={retry}
+          ref={canvas}
+          role="img"
+          aria-label={actionNames[a.kind] + '. Drag to orbit. Tap fabric to inspect a copy.'}
+          data-action={a.id}
+          data-kind={a.kind}
+          data-needle={lessonPose.machine?.index}
+          data-practice={drill ? 'corner' : undefined}
+          data-around={around ? 'cuff' : undefined}
+          hidden={lines}
+        />
+        {lines && diagram(props)}
+      </div>
+      {error && (
+        <div className="mk-caption" role="status">
+          {error}
+          {unavailable && (
+            <button
+              className="mk-text"
+              onClick={() => {
+                fail('');
+                refresh((n) => n + 1);
+              }}
+            >
+              Retry 3D
+            </button>
+          )}
+        </div>
+      )}
+      {!unavailable && !a.incomplete && !drill && (
+        <div className="ls-camera">
+          <select aria-label="Camera view" value={shot} onChange={(e) => choose(e.target.value as Shot)}>
+            <option value="work">{around ? 'Cuff' : isMachine(a) ? 'Needle' : 'Work view'}</option>
+            <option value="over">Overhead</option>
+            {a.copies.length > 0 && (
+              <option value="under">{isMachine(a) ? 'Hook & bobbin' : 'Underside'}</option>
+            )}
+            {a.copies.length > 0 && !['finish', 'fit', 'nest', 'swatch', 'adjust'].includes(a.kind) && (
+              <option value="assembly">Assembly progress</option>
+            )}
+            <option value="lines">Diagram</option>
+          </select>
+          <IconButton
+            label="Zoom out"
+            disabled={lines}
+            onClick={() => {
+              pause();
+              api.current?.zoom(0.8);
+            }}
+          >
+            <ZoomOut size={17} />
+          </IconButton>
+          <IconButton
+            label="Zoom in"
+            disabled={lines}
+            onClick={() => {
+              pause();
+              api.current?.zoom(1.25);
+            }}
+          >
+            <ZoomIn size={17} />
+          </IconButton>
+          {a.copies.length > 0 && (
+            <IconButton
+              label="Peel layers"
+              disabled={lines}
+              aria-pressed={peel}
+              onClick={() => {
+                pause();
+                active.current.peel = !peel;
+                api.current?.save();
+                change({ ...view, action: a.id, shot, peel: !peel });
+              }}
+            >
+              <Layers size={17} />
+            </IconButton>
+          )}
+          <IconButton label="Reset camera" onClick={() => choose('work')}>
+            <RotateCcw size={16} />
+          </IconButton>
+        </div>
+      )}
+      {!lines && shot === 'work' && cuff && a.kind === 'sew' && (
+        <div className="ls-note">
+          {around && <span>Remove each pin before the needle reaches it.</span>}
+          <button type="button" className="mk-text" onClick={() => follow(around ? '' : a.id)}>
+            {around ? 'Back to needle' : 'Follow stitches around the cuff'}
+          </button>
+        </div>
+      )}
+      {!lines && shot === 'work' && cuff && a.kind !== 'sew' && (
+        <div className="ls-note">
+          {cuff.previousEdge
+            ? 'The outer sleeve is already attached. Bring the lining to the free rib edge.'
+            : 'Match the underarm and cuff seams. Keep the second rib edge clear.'}{' '}
+          Stretch the rib from {mm(cuff.width)} to {mm(cuff.size)}.
+          {cuff.previousEdge &&
+            cuff.sleeve.piece.fabricZone === 'Lining' &&
+            ' The lining is tinted green in this view.'}
+        </div>
+      )}
+      {!lines && shot === 'work' && !drill && tab && a.kind === 'pair' && (
+        <div className="ls-note">
+          Fold the tab at the tape stop, {mm(tab.depth)} below the waistband seam. Bring the facing down over
+          the tape and match the seams.
+        </div>
+      )}
+      {!lines &&
+        shot === 'work' &&
+        rehearsal &&
+        (drill ? (
+          <div className="ls-measures">
+            <strong>Scrap rehearsal · {drill.degrees}° corner</strong>
+            <div role="status">
+              {lessonPose.machine?.pivot
+                ? 'Leave the needle down. Raise the foot, turn around the needle and lower the foot.'
+                : timer >= drill.practice.duration
+                  ? 'Corner complete. Return to the separate seams in your guide.'
+                  : 'Follow the traced front and neck corner on two scraps. The garment seams stay separate.'}
+            </div>
+            <input
+              type="range"
+              aria-label="Corner rehearsal position"
+              min="0"
+              max={drill.practice.duration}
+              step="any"
+              value={timer}
+              onChange={(e) => {
+                run(false);
+                setTimer(+e.target.value);
+              }}
+            />
+            <div className="mk-row">
+              <button
+                type="button"
+                className="mk-text"
+                onClick={() => {
+                  if (timer >= drill.practice.duration) setTimer(0);
+                  run(!running);
+                }}
+              >
+                {running
+                  ? 'Pause rehearsal'
+                  : timer >= drill.practice.duration
+                    ? 'Replay rehearsal'
+                    : 'Play rehearsal'}
+              </button>
+              <button type="button" className="mk-text" onClick={() => study('')}>
+                Back to lesson
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            className="mk-text"
+            type="button"
+            onClick={() => {
+              pause();
+              study(a.id);
+              setTimer(0);
+              run(true);
+            }}
+          >
+            Practice the {rehearsal.degrees}° corner on scraps
+          </button>
+        ))}
+    </div>
   );
 }

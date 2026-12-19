@@ -1,7 +1,9 @@
+import {measureProgram} from '../src/engineering/programCompile';
+import {applyProgramPatch} from '../src/engineering/patches';
 import {repairClass} from './solutionLibrary';
 import {methodCards,matchesReview,programInventory,workshopContext} from './workshop';
 import {atelierPrompt} from './atelier';
-import {turnSchema,visualSchema} from '../src/atelier/contract';
+import {blankTurnSchema,turnSchema,visualSchema} from '../src/atelier/contract';
 import {commercialGateway, forwardProviderRequest, isProductionStudio, productionOrigin, productionProviderStatus, providerOrigin} from './providerGateway';
 import {corpusRoute, corpusErrorResponse, parseCorpusBody} from './corpusRoutes';
 import {assistDecisionSchema, corpusAssistSchema, corpusPrompt, verifyCorpusDecision} from './corpusAssist';
@@ -30,6 +32,7 @@ import { checkBrief, checkRevisionPlausibility, normalizeSectionHeights, reconci
 
 export { InferenceBudget };
 interface Env extends ExternalTrialEnv, CommercialEnv {
+  ATELIER_DISABLE_LEARNING?: string;
   PRIVATE_DESIGN?: Fetcher;
   STUDIO_CUSTOM_ORIGIN?: string;
   STUDIO_REDIRECT_LEGACY?: string;
@@ -261,9 +264,24 @@ export default {
       if(data.stage==='atelier') {
         if (!data.state.brief.trim() && !data.photos.length) throw new RequestError(400,'Describe a project or add a reference.');
         const {state,preview,photos}=data;
-        const {methodTicket,methodOrigin,...design}=state;
+        const {methodTicket,methodOrigin,billingKey,...design}=state;
+        const callId=billingKey?await digest(ticketOwner+'|'+billingKey):undefined;
+        const payload=callId?await digest(JSON.stringify(data)):'';
+        if(callId){
+          const claim=await budget.claimDesign(callId,payload);
+          if(claim.state==='replay'){
+            const replay=JSON.parse(claim.value);
+            return json(replay,replay.code==='incomplete-construction'?502:200);
+          }
+          if(claim.state==='pending')throw new RequestError(409,'That design request has already started. No duplicate charge was made.');
+          if(claim.state==='stale')throw new RequestError(409,'This project has changed. Make a fresh edit from the current revision.');
+        }
+        const complete=async(value:unknown)=>{
+          if(callId)await budget.finishDesign(callId,payload,JSON.stringify(value));
+          return json(value);
+        };
         const prompt=atelierPrompt(design,!!preview,photos.length,provider);
-        const shared=!!(account && !trialAccess && state.engineering);
+        const shared=!!(env.ATELIER_DISABLE_LEARNING!=='true' && account && !trialAccess && state.engineering && !state.blind);
         if(preview){
           if(!state.current||!state.evidence) throw new RequestError(400,'Select the current project for review.');
           const result=await run(models.vision,visualSchema,prompt,[...photos,preview],620);
@@ -272,12 +290,58 @@ export default {
             const accepted=await budget.confirmMethod(ticketOwner,methodTicket,methodOrigin,result.verdict==='consistent').catch(()=>false);
             learned=accepted && result.verdict==='consistent';
           }
-          return json({stage:'atelier',model:modelName(models.vision),check:result,learned});
+          return complete({stage:'atelier',model:modelName(models.vision),check:result,learned});
         }
         const hints=shared?await budget.findMethods(state.brief,state.current?.tool.method).catch(()=>[]):[];
-        const work=state.engineering?await workshopContext(design,hints,request.signal,env.ASSETS):undefined;
+        const work=state.engineering&&!state.blind?await workshopContext(design,hints,request.signal,env.ASSETS):undefined;
         if(work)prompt.system+=work.supplement;
-        const turn=await run(models.complex,turnSchema,prompt,photos,3000);
+        if(state.blind&&(!state.engineering||state.current && (state.current.tool.method!=='program'||state.current.operations?.length)))
+          throw new RequestError(400,'Blank sessions require an independent panel program.');
+        let turn;
+        try {
+          turn=await run(models.complex,state.blind?blankTurnSchema:turnSchema,prompt,photos,3000);
+        } catch(error) {
+          if(!(error instanceof ShapeError))throw error;
+          // Final, schema-rejected replies are terminal. Replay their status
+          // rather than leaving the reservation pending or paying twice.
+          const failure={code:'incomplete-construction',error:'I couldn’t read a complete pattern from the designer. Your request is still available.'};
+          if(callId)await budget.finishDesign(callId,payload,JSON.stringify(failure));
+          return json(failure,502);
+        }
+        if(turn.calls?.length){
+          if(turn.calls.some(c=>c.op==='measure')){
+            const plan=turn.concept??state.current;
+            if(!state.engineering||!plan||plan.tool.method!=='program'||turn.options?.length||
+               !['edit','create','alternative'].includes(turn.action)||state.intent==='question'||
+               (state.blind&&plan.operations?.length)||turn.calls.some(c=>c.op!=='measure'||c.group!=='panels'))
+              return complete({stage:'atelier',repair:'Measure an existing program or a provisional program alone. No simultaneous changes.'});
+            if((['width','height','depth'] as const).some(key=>state.locks[key]!=null&&state.locks[key]!==plan[key]))
+              return complete({stage:'atelier',repair:'Keep all confirmed dimensions in the measured proposal.'});
+            try{
+              const readings=measureProgram(plan.tool,plan,8,plan.material,turn.calls.map(({id,value})=>({id,edge:value})));
+              return complete({stage:'atelier',probe:plan,inspection:JSON.stringify(readings)});
+            }catch(e){
+              return complete({stage:'atelier',repair:'Could not measure these rails. '+
+                (e instanceof Error&&!(e instanceof z.ZodError)?e.message.slice(0,315):'Check the panel IDs and dimensions.')});
+            }
+          }
+          if(!state.engineering||turn.concept||!state.current||state.current.tool.method!=='program'||!['edit','alternative'].includes(turn.action)){
+            return complete({stage:'atelier',model:modelName(models.complex),repair:'A patch requires an active panel program, action edit, and concept null. Otherwise supply a complete concept and calls null.'});
+          }
+          if(turn.calls.some(c=>c.op==='inspect')) {
+            if(turn.calls.length!==1)return complete({stage:'atelier',model:modelName(models.complex),repair:'Inspect separately before changing the program.'});
+            return complete({stage:'atelier',model:modelName(models.complex),inspect:true});
+          }
+          try{
+            turn.concept=applyProgramPatch({source:state.current,locks:state.locks,calls:turn.calls});
+          }catch(err){
+            const detail=err instanceof z.ZodError?err.issues[0]?.path.join('.'):err instanceof SyntaxError?'JSON value':(err as Error).message.slice(0,120);
+            return complete({stage:'atelier',model:modelName(models.complex),repair:'The patch could not apply at '+detail+'. Keep the existing design and correct the invalid operation.'});
+          }
+        }
+        if(state.blind&&turn.concept&&(turn.concept.tool.method!=='program'||turn.concept.operations?.length)){
+          return complete({stage:'atelier',model:modelName(models.complex),repair:'This blank workspace accepts a custom program only. Derive the construction from the brief and measured edges.'});
+        }
         let ticket:string|null=null;
         if(shared && turn.concept && ['create','edit','alternative'].includes(turn.action)){
           try{
@@ -285,7 +349,7 @@ export default {
             ticket=await budget.issueMethod(ticketOwner,state.brief,turn.concept,work?.context.sources.map(r=>r.url)??[],repairClass(state.feedback));
           }catch{/* Let the client repair this draft. No shared library write. */}
         }
-        return json({stage:'atelier',model:modelName(models.complex),turn,context:work?.context,methodTicket:ticket??undefined});
+        return complete({stage:'atelier',model:modelName(models.complex),turn,context:work?.context,methodTicket:ticket??undefined});
       }
       if (data.stage==='guide') {
         const result=await run(models.routine,stepAnswerSchema,{

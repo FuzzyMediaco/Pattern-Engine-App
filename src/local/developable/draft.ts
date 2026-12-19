@@ -1,3 +1,6 @@
+import {walkRange} from './walk';
+import { orderAssemblySteps } from '../../stitch/workOrder';
+import {gapLocation,measureAccess} from './bomberAccess';
 import type { AssemblyStep, ConfirmedDraftSpec, PatternPiece, UniversalPatternBundle } from '../../types/pattern';
 import {suggestUndersideColor} from '../contrastFabric';
 import { blocks } from '../../ai/garmentPlan';
@@ -5,7 +8,7 @@ import { stitchMarksPath } from '../../utils/stitchMarks';
 import { computePolygonAreaSigned } from '../geometryTools';
 import { freeformInstructions } from './freeform';
 import { containsPlacement } from '../surfaceContainment';
-import { GraphBuilder, line, locateRef, measureRef, rim } from '../graphBuilder';
+import { GraphBuilder, line, locateRef, measureRef, rim, traceRef } from '../graphBuilder';
 import { hasCrossingBoundary } from '../offsetBoundaries';
 import { componentDesignSchema, type ComponentPanel, type Design, type Endpoint } from './design';
 import { loftCircumferenceLoss, type Loft } from './loft';
@@ -14,8 +17,12 @@ import {patchPocketPlacement, declarePatchPocket, pocketPrep, pocketAttach} from
 import { embroideryOnLoft } from './embroidery';
 import { type Point, geometryPath, pt, sampleGeometry, translateGeometry } from './geometry';
 import { layerMaterials, layerSteps, declareLayers, princessFinish } from './bridalLayers';
-import { setInBomber } from './bomber';
+import { bomberIds,setInBomber } from './bomber';
+import {zipperFinishStep} from './jacketDetails';
 import { applyBomberMaterials, bomberNotions, bomberPreparation, declareBomber } from './bomberDetails';
+import {replayFeatures} from '../../engineering/layers';
+import type {FeatureWork} from '../../engineering/featureWork';
+import {declareShapes,dressShapes,shapeSteps} from '../../engineering/shaping';
 
 function bounds(points: Point[]) {
   return {
@@ -103,7 +110,8 @@ function makeSurface(p: ComponentPanel, size: string, panels: ComponentPanel[], 
     cutQty: p.quantity, mirror: !!p.mirror, cutOnFold: false,
     fabricZone: p.material, grainlineStart, grainlineEnd, notches: [], darts: dart ? [dart] : [],
     seamEdges: [], sewingNotes: note || 'Transfer the seam identifiers and directional marks before cutting.',
-    gradedContours: [{ sizeLabel: size, dashArray: 'none', strokeColor: '#432A38', points, pathD, geometry, ...(dart && { darts:[dart], marksPathD:stitchMarksPath([], [dart]) }) }],
+    gradedContours: [{ sizeLabel: size, dashArray: 'none', strokeColor: '#432A38', points, pathD, geometry, grainlineStart,grainlineEnd,
+      ...(dart && { darts:[dart], marksPathD:stitchMarksPath([], [dart]) }) }],
   };
   return { piece, ranges };
 }
@@ -118,7 +126,8 @@ function locate(e: Endpoint, surfaces: Map<string, Surface>) {
   const last = e.through ? surface.ranges.get(e.through) : range;
   if (!last || last.start < range.start || last.end < range.end)
     throw Error('The end of a seam run must follow its start on '+surface.piece.name+'.');
-  const complete = rim(e.panel, e.copy, range.start, last.end);
+  const limitsOnPaper=walkRange(e,surface.piece,range.start,last.end);
+  const complete = rim(e.panel, e.copy, limitsOnPaper.start, limitsOnPaper.end);
   if (!e.window) return { ref:complete, piece:surface.piece };
   const size = measureRef(complete,surface.piece);
   const from=e.window.center-e.window.spanMm/size/2, to=e.window.center+e.window.spanMm/size/2;
@@ -139,7 +148,30 @@ function cutLabel(e: Endpoint, p: PatternPiece) {
   return `${p.name}, copy ${e.copy + 1}, ${e.edge}${e.window ? ' '+e.window.part+' the marked branch opening' : ''}`;
 }
 
-function instructions(design: Design, surfaces: Map<string, Surface>, allowance: number, spec:ConfirmedDraftSpec) {
+// Two unjoined rims of a self-seamed strip each need one continuous
+// finish, regardless of how many segments make up each paper curve.
+const rimStep='Finish both open rims';
+function loopTurn(design:Design,surfaces:Map<string,Surface>,spec:ConfirmedDraftSpec){
+  const percent=Number(spec.options?.stretchPercent);
+  const [p]=design.panels,[j]=design.joins;
+  const allowance=design.finishes[0]?.allowanceMm;
+  if(!(percent>0&&percent<=250)||design.panels.length!==1||p.quantity!==1||p.form.kind!=='outline'||
+    design.joins.length!==1||j.overlay||j.mode!=='match'||j.turningGapMm||j.zipperMm||j.orientation!=='opposite'||
+    j.a.window||j.b.window||design.features?.length||design.fill||design.drafting?.shaping?.length||
+    !allowance||allowance<5||allowance>14||design.finishes.length<2||
+    design.finishes.some(f=>f.treatment!=='open'||f.allowanceMm!==allowance))return;
+  const {piece}=surfaces.get(p.id)!;
+  if(piece.widthMm<piece.heightMm||Math.abs(piece.grainlineEnd.x-piece.grainlineStart.x)>.02)return;
+  const sides=[j.a,j.b].map(end=>{
+    const ref=locate(end,surfaces).ref;
+    const positions=traceRef(ref,piece).map(pt=>pt.x);
+    return positions.every(x=>Math.abs(x)<.05)?-1:positions.every(x=>Math.abs(x-piece.widthMm)<.05)?1:0;
+  });
+  if(sides[0]*sides[1]!==-1)return;
+  return {percent,allowance,width:Number(piece.widthMm.toFixed(2))};
+}
+
+function instructions(design: Design, surfaces: Map<string, Surface>, allowance: number, spec:ConfirmedDraftSpec, work?:FeatureWork) {
   const shape=spec.cloudDesign?.proposal.shape;
   const garment=shape?.kind==='garment'?shape:undefined;
   const stuff = design.fill === 'loose-fiber' || design.panels.some((p) => p.form.kind === 'gore');
@@ -150,7 +182,12 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
       piecesUsed: [...new Set(keys)].map((key) => surfaces.get(key)!.piece.name), diagramSvg: '',
     });
   }
-  step('Cut and transfer marks', 'Cut the listed copies on grain. Transfer the seam labels, both ends of each seam and any marked turning gap.', [...surfaces.keys()]);
+  const loop=loopTurn(design,surfaces,spec);
+  const preparation=loop?
+    'Mark 100 mm along the greatest stretch on a scrap. Check that it extends to '+(100+loop.percent)+' mm and springs back. Lay the long direction of the piece along this stretch. Keep the grain arrow parallel to the selvage. Transfer both S1 marks and the dashed lines.':
+    'Cut the listed copies on grain. Transfer the seam labels, both ends of each seam and any marked turning gap.';
+  step('Cut and transfer marks',preparation,[...surfaces.keys()]);
+  work?.steps('before',step);
   if(design.freeform) {
     freeformInstructions(design,allowance,step);
     return steps;
@@ -163,7 +200,7 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
   if (design.bomber) {
     step('Fit the shell before cutting final fabric', (spec.additionalNotes ?? '') +
       ' Baste the set-in sleeves and try the shell over your intended layers. Check movement, wrist reach and waistband comfort.', [...surfaces.keys()]);
-    for (const item of bomberPreparation(design.bomber)) step(item.title,item.text,item.pieces);
+    for (const item of bomberPreparation(design.bomber,allowance)) step(item.title,item.text,item.pieces);
   } else if(garment){
     step('Fit the toile', (spec.additionalNotes ?? '')+' Mark the bust and waist levels on the toile. Baste adjoining panels and the closure, try on over the intended underlayers and check breathing, reaching and sitting. Correct the paper pattern in matched pairs before using the final cloth.',[...surfaces.keys()]);
     if(garment.style==='bomber')step('Prepare the multi-panel bomber', 'Mark the sleeve, shoulder, front and back interfaces. Baste the sleeve and check the distance from the wearer’s shoulder tip over the elbow to the finished wrist before closing the casing. Walk the stand collar around the neckline using the marked joins, starting at one front and ending at the other. Keep the two front ends free. Finish or bind raw seam allowances and fuse stay tape at both center-front zipper allowances.',[...surfaces.keys()]);
@@ -176,19 +213,27 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
       const group = operations.get(title) ?? {pieces:[],text:new Set<string>()};
       group.pieces.push(join.a.panel,join.b.panel);
       if (join.instruction) group.text.add(join.instruction);
-      if (join.turningGapMm) group.text.add('Leave the marked '+join.turningGapMm+' mm gap in the lining sleeve for turning.');
+      if (join.turningGapMm) group.text.add('On the wearer’s '+gapLocation(design.bomber)+
+        ', stop at the first mark and resume at the second. Backstitch at both marks. Leave the '+join.turningGapMm+
+        ' mm opening free. Test the folded bulk on a sample before closing the shell.');
       operations.set(title,group);
     }
     for (const [title,group] of operations) {
-      const ids=design.joins.flatMap((join,i)=>join.operation===title ? ['S'+(i+1)] : []);
+      const ids=design.joins.flatMap((join,i)=>join.operation===title
+        ? join.turningGapMm?['S'+(i+1)+'a','S'+(i+1)+'b']:
+          join.intervals?.map((_,k)=>'S'+(i+1)+'.'+(k+1))??['S'+(i+1)] : []);
       step(title,[...group.text].join(' ') + (ids.length ? ' Match the printed seam IDs '+ids.join(', ')+'.' : ''),group.pieces);
     }
     step('Finish the inside edges',(design.bomber.collar && design.bomber.collar!=='rib'
       ? 'Keep the shaped stand upright. On an unlined jacket, turn under the inside neck allowance and slipstitch it over the neckline seam.'
       : 'Turn the collar ends under and slipstitch them at the neckline.')+' Keep the ends clear of the zipper teeth. Enclose the waistband ends behind the zipper tape. If the jacket is unlined, finish the exposed allowances and secure the turned inner rib edges to the shell seam from the inside.',design.finishes.map(f=>f.edge.panel));
     for (const [i,join] of design.joins.entries()) if (join.turningGapMm) {
-      step('Turn and close S'+(i+1),'Unzip the front. Turn the jacket through the marked sleeve-lining gap. Smooth the front corners, check the lining for twists, and close the turning gap by edgestitching its folded edges.',[join.a.panel,join.b.panel]);
+      step('Turn and close S'+(i+1),'Unzip the front. Turn the jacket a little at a time through the marked '+
+        join.turningGapMm+' mm opening in the wearer’s '+gapLocation(design.bomber)+
+        '. Smooth the corners. Check the lining for twists and test the zipper. Press the allowances inward and close the turning gap by hand with ladder stitch through the folded edges.',[join.a.panel,join.b.panel]);
     }
+    const finish=zipperFinishStep(design.bomber);
+    if(finish)step(finish.title,finish.text,finish.pieces);
     return steps;
   }
   for (const detail of design.embroidery ?? []) {
@@ -202,13 +247,30 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
     step('Sew darts on '+panel.label, 'Transfer both dart legs and the point to the wrong side of each copy. Bring the legs together, stitch from waist to point, and tie off the thread at the point. Press the dart toward the centre. Check the waist edge with the dart folded before binding.', [panel.id]);
   // Raw edges can be finished flat. Hems and binding follow structural assembly.
   for (const [i, f] of design.finishes.entries()) {
-    if (f.treatment === 'hem' || f.treatment === 'bind') continue;
+    if (loop || f.treatment === 'hem' || f.treatment === 'bind') continue;
     const { piece } = locate(f.edge, surfaces);
     const treatment = f.treatment === 'open' ? 'Finish the cut edge and leave it unjoined for access.'
         : 'Secure the cut edge with a finish suitable for the fabric.';
     step('Finish edge ' + (i + 1), cutLabel(f.edge, piece) + '. ' + treatment, [f.edge.panel]);
   }
+  // Keep shell-only work and lining-only work independent, secure the
+  // layers, then open through-slots while all panels are still flat.
+  let stacked=false;
+  let shaped=false;
   for (const [i, j] of design.joins.entries()) {
+    if (!shaped && !j.overlay) {
+      shapeSteps(design,step);
+      shaped=true;
+    }
+    if(!stacked&&!j.overlay){
+      work?.steps('through',step);
+      stacked=true;
+    }
+    if(loop){
+      step('Sew seam S1','Place the short ends right sides together without twisting. Match the S1 marks. Baste on the dashed line '+allowance+' mm in from the cut ends. Check that the '+loop.width+' mm relaxed loop fits before sewing with a narrow zigzag. Open the seam allowances.',[j.a.panel]);
+      step(rimStep,'Work around one open rim at a time. Turn the '+loop.allowance+' mm allowance to the wrong side along the dashed line. Ease the outer curves and clip tight inward curves just short of the fold. Baste, then zigzag close to the raw edge through the folded allowance. Keep the opposite side clear. Repeat around the other rim. Test that both rims stretch and recover.',[j.a.panel]);
+      continue;
+    }
     const a = locate(j.a, surfaces), b = locate(j.b, surfaces);
     const reference = j.turningGapMm ? ` Leave the marked ${j.turningGapMm} mm turning gap unsewn.` : '';
     if (j.instruction) {
@@ -238,10 +300,15 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
     const ends = j.orientation === 'opposite'
       ? 'Match the start of the first edge to the end of the second edge.'
       : 'Match the starts to each other and the ends to each other.';
-    const distribute = j.mode === 'match' ? ''
+    const distribute = j.intervals ? ' Work in order between registration marks. '+
+      j.intervals.map(({ratio},index)=>'Section '+(index+1)+' '+(ratio===1?'matches':
+        j.mode+' the '+(ratio>1?'first':'second')+' edge by '+Number(((Math.max(ratio,1/ratio)-1)*100).toFixed(2))+'%')).join('. ')+'.'
+      : j.mode === 'match' ? ''
       : ` ${j.mode === 'gather' ? 'Gather' : j.mode === 'stretch' ? 'Stretch' : 'Ease'} the appropriate edge evenly between marks. The first seam measures ${measureRef(a.ref, a.piece).toFixed(1)} mm and the second ${measureRef(b.ref, b.piece).toFixed(1)} mm.`;
     step('Sew seam S' + (i + 1), `Place ${cutLabel(j.a, a.piece)} against ${cutLabel(j.b, b.piece)} with right sides together. ${ends}${distribute} Stitch the marked seam using the ${allowance} mm allowance.${reference}`, [j.a.panel, j.b.panel]);
   }
+  if(!stacked)work?.steps('through',step);
+  if (!shaped) shapeSteps(design,step);
   for (const [i, j] of design.joins.entries()) {
     if (!j.turningGapMm) continue;
     step('Turn and close S' + (i + 1), 'Turn through the marked opening. ' +
@@ -252,17 +319,31 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
     if (f.treatment !== 'hem' && (f.treatment !== 'bind' || design.fit)) continue;
     if (garment?.paneling==='princess') continue;
     const { piece } = locate(f.edge,surfaces);
+    const turn=design.drafting?.shaping?.find(s=>s.allowanceMm && s.panel===f.edge.panel &&
+      s.intervals[0].edge===f.edge.edge);
+    if (turn) {
+      step('Finish edge '+(i+1),cutLabel(f.edge,piece)+'. Press the '+turn.allowanceMm+
+        ' mm turn-up to the wrong side. '+(turn.op==='casing'?
+          'Turn under 5 mm at the raw edge. Stitch along the printed casing guide and leave an opening for threading.':
+          'Finish the raw edge and stitch along the printed hem guide.'),[f.edge.panel]);
+      continue;
+    }
     if(!design.bomber && garment?.style==='bomber' && f.treatment==='hem'){
       step('Finish edge '+(i+1),cutLabel(f.edge,piece)+'. Press the full printed casing allowance to the wrong side along the finished edge. Turn 5 mm under at its raw edge. Match the folds across adjacent panels before stitching a continuous waist or wrist casing. Leave access for threading elastic.',[f.edge.panel]);
       continue;
     }
-    step('Finish edge '+(i+1), cutLabel(f.edge,piece)+'. '+(f.treatment==='bind'
-      ? 'Join bias strips as needed, align with the marked opening and sew continuously across adjacent sections. Wrap the cut edge and secure the binding from the wrong side. Enclose the tape ends at a zipper.'
-      : 'Let the garment hang, then check the hem is level. Press the marked allowance to the inside and stitch the hem without stretching it.'),[f.edge.panel]);
+    const hem=f.allowanceMm ? f.allowanceMm+' mm' : 'marked';
+    const finish=f.treatment==='bind'
+      ? 'Start away from a seam. Open one fold of the bias tape and align the raw edges, right sides together. Sew in the crease, continuing across joined sections without cutting the tape. On a closed edge, turn under the starting end and overlap it with the tail. On an open edge, tuck both ends inside. Wrap the tape over the edge and stitch down the other fold.'
+      : (garment?'Let the garment hang, then check the hem is level. ':'')+
+        'Finish the raw edge. Press the '+hem+' allowance to the inside on the fold line. Match the folds where sections meet. Stitch close to the finished inner edge without stretching it.';
+    step('Finish edge '+(i+1),cutLabel(f.edge,piece)+'. '+finish,[f.edge.panel]);
   }
   if(!design.bomber && garment?.style==='bomber')step('Thread the waist and wrist elastic', 'Thread 25 mm elastic into the waist casing and 20 mm elastic into each cuff. Check the waist and wrist lengths on the wearer before trimming. Anchor each waist end securely at the zipper allowance. Overlap cuff ends by 20 mm, secure with a box stitch, distribute fullness evenly and stitch casing openings closed.',[...surfaces.keys()]);
   if (garment?.style==='bridal-slip') layerSteps(garment,allowance,step);
   if (design.fit) step('Bind the stitched waist', 'Press the folded darts and seam allowances toward the centre. Match the waist edges and bind the complete rim with lightweight bias binding. Enclose the cut edge and fold the tape ends away from the zipper teeth, then check that the closure still opens freely.',design.panels.map(p=>p.id));
+  work?.steps('after',step);
+  if(steps.length>300)throw Error('Split the sewing plan into sections of at most 300 steps.');
   return steps;
 }
 
@@ -281,7 +362,7 @@ export function draftComponents(input: ConfirmedDraftSpec) {
   }));
   const fabric = spec.fabricType || 'Medium-weight woven fabric';
   const pieces = [...surfaces.values()].map((surface) => surface.piece);
-  if (design.bomber) applyBomberMaterials(pieces,design.bomber);
+  if (design.bomber) applyBomberMaterials(pieces,design.bomber,fabric);
   if (spec.cloudDesign?.proposal.shape.kind==='garment' && spec.cloudDesign.proposal.shape.overskirt) layerMaterials(pieces);
   const undersideColor=design.undersideColor ?? (spec.intent?.kind==='plush-shell' && pieces.some(p=>p.fabricZone==='Contrast')
     ? suggestUndersideColor(spec.primaryColor) : undefined);
@@ -289,7 +370,10 @@ export function draftComponents(input: ConfirmedDraftSpec) {
     for(const piece of pieces) if(piece.fabricZone==='Contrast')
       piece.materialSpec=fabric+' · underside fabric '+undersideColor;
   }
-  const steps = instructions(design, surfaces, spec.seamAllowanceMm,spec);
+  const work=replayFeatures(design,spec.seamAllowanceMm,{...spec.scaleMm,depth:spec.scaleMm.depth??0});
+  work?.dress(pieces);
+  dressShapes(design,pieces);
+  const steps = orderAssemblySteps(spec, pieces, instructions(design, surfaces, spec.seamAllowanceMm,spec,work));
   const garment=spec.cloudDesign?.proposal.shape;
   const body=garment?.kind==='garment'?(spec.cloudDesign?.garmentMeasurements??blocks[garment.block]):undefined;
   const stuffed = design.fill === 'loose-fiber' || design.panels.some(p => p.form.kind === 'gore');
@@ -303,6 +387,7 @@ export function draftComponents(input: ConfirmedDraftSpec) {
     techPack: {
       fabricSummary: fabric, estimatedYardage: '', materials: [],
       notions: [
+        ...(work?.hardware??[]),
         ...design.joins.filter(j=>j.zipperMm).map(j=>({item:j.zipperStyle==='separating'?'Separating front zipper':'Invisible zipper',spec:'Usable teeth: '+j.zipperMm+' mm',quantity:'1'})),
         ...(garment?.kind==='garment' && garment.overskirt && body ? [{
           item:'Organza waist stay tape',spec:'6 mm wide, non-stretch, matching the overlay',
@@ -329,6 +414,9 @@ export function draftComponents(input: ConfirmedDraftSpec) {
     },
   };
   const declare = (g: GraphBuilder) => {
+    for (const panel of design.drafting?.separate ?? []) g.separateItem(panel);
+    work?.declare(g);
+    declareShapes(design,g);
     if (design.bomber) declareBomber(g,design.bomber);
     else if (garment?.kind==='garment' && body){
       // Both endpoints are existing sewing-line vertices in the actual flat
@@ -388,9 +476,10 @@ export function draftComponents(input: ConfirmedDraftSpec) {
           line(panel.id,copy,[dart.leg2,dart.tip]),step,{orientation:'same',overlay:'both'});
       }
     }
+    const loop=loopTurn(design,surfaces,spec);
     for (const [i, f] of design.finishes.entries()) {
       const { ref } = locate(f.edge, surfaces);
-      g.finish(ref, f.treatment === 'open' ? 'opening' : f.treatment === 'bind' ? 'finish' : f.treatment, 'Edge ' + f.edge.edge, garment?.kind==='garment' && garment.paneling==='princess' ? princessFinish(f) : design.bomber ? 'Finish the inside edges' : f.treatment==='bind' && design.fit ? 'Bind the stitched waist' : 'Finish edge ' + (i + 1), f.allowanceMm);
+      g.finish(ref, f.treatment === 'open' ? 'opening' : f.treatment === 'bind' ? 'finish' : f.treatment, 'Edge ' + f.edge.edge, loop ? rimStep : garment?.kind==='garment' && garment.paneling==='princess' ? princessFinish(f) : design.bomber ? 'Finish the inside edges' : f.treatment==='bind' && design.fit ? 'Bind the stitched waist' : 'Finish edge ' + (i + 1), f.allowanceMm);
     }
     for (const detail of design.embroidery ?? []) {
       const panel = design.panels.find(p=>p.id===detail.panel);
@@ -468,8 +557,28 @@ export function draftComponents(input: ConfirmedDraftSpec) {
         mechanics: j.mode,
         ...(j.zipperMm || j.registerEnds || openingBank(j.a) || openingBank(j.b) ? { registerEnds:true } : {}),
         overlay: j.overlay ? 'b' as const : undefined,
-        insertion: j.mode === 'match' ? undefined : j.mode + ' the longer or shorter edge to the marked intervals.',
+        insertion: design.bomber&&j.overlay&&j.a.panel===bomberIds.facingSupport?j.instruction:
+          j.mode === 'match' ? undefined : j.mode + ' the longer or shorter edge to the marked intervals.',
       };
+      if (j.intervals) {
+        if (j.overlay || j.turningGapMm || j.zipperMm || a.kind!=='rim' || b.kind!=='rim')
+          throw Error('Use registered intervals on a plain joining seam.');
+        const section=(ref:typeof a,from:number,to:number)=>rim(ref.piece,ref.copy,
+          from===0?ref.start:g.index(ref,from),to===1?ref.end:g.index(ref,to));
+        let x=0,y=0;
+        for (const [k,q] of j.intervals.entries()) {
+          if (q.a<x || q.b<y || q.a===x && q.b===y) throw Error('Order the intervals on '+id+'.');
+          const left=section(a,x,q.a),right=j.orientation==='same'?section(b,y,q.b):section(b,1-q.b,1-y);
+          if (q.a===x || q.b===y)
+            g.finish(q.a===x?right:left,'fold','Take-up on '+id,step,spec.seamAllowanceMm);
+          else g.join(id+'.'+(k+1),left,right,step,{...options,registerEnds:true,easeRatio:q.ratio,
+            mechanics:q.ratio===1?'match':j.mode,insertion:q.ratio===1?undefined:options.insertion});
+          x=q.a;
+          y=q.b;
+        }
+        if (x!==1 || y!==1) throw Error('Complete both walks on '+id+'.');
+        continue;
+      }
       if (!j.turningGapMm) {
         g.join(id, a, b, step, options);
         continue;
@@ -483,12 +592,23 @@ export function draftComponents(input: ConfirmedDraftSpec) {
       function slice(ref: typeof a, from: number, to: number) {
         return rim(ref.piece, ref.copy, from === 0 ? ref.start : g.index(ref, from), to === 1 ? ref.end : g.index(ref, to));
       }
-      const paired = (from: number, to: number) =>
-        j.orientation === 'same' ? slice(b, from, to) : slice(b, 1 - to, 1 - from);
-      g.join(id + 'a', slice(a, 0, lo), paired(0, lo), step, options);
-      g.join(id + 'b', slice(a, hi, 1), paired(hi, 1), step, options);
+      // A small allowed difference in total seam walks must not scale
+      // either bank of a measured opening. Split each bank independently.
+      const measured=!!design.drafting && j.registerEnds;
+      const startB=measured ? .5-j.turningGapMm/(2*g.length(b)) : j.orientation==='same'?lo:1-hi;
+      const endB=measured?1-startB:hi;
+      const first=slice(b,0,startB),last=slice(b,endB,1);
+      const anchors=measured?{...options,registerEnds:false}:options;
+      g.join(id + 'a', slice(a, 0, lo), j.orientation==='same'?first:last, step, anchors);
+      g.join(id + 'b', slice(a, hi, 1), j.orientation==='same'?last:first, step, anchors);
       const final = 'Turn and close ' + id, gap = slice(a, lo, hi);
-      g.join(id + ' gap', gap, paired(lo, hi), final, options);
+      const mate=slice(b,startB,endB);
+      if(measured) {
+        g.dimension(id+' turning gap A',j.turningGapMm,[{ref:gap}]);
+        g.dimension(id+' turning gap B',j.turningGapMm,[{ref:mate}]);
+      }
+      if(design.bomber)measureAccess(g,design.bomber,gap,mate,j.turningGapMm);
+      g.join(id + ' gap', gap, mate, final, options);
       g.opening('Turning opening ' + id, [gap], j.turningGapMm, final);
     }
     for (const panel of design.panels) {

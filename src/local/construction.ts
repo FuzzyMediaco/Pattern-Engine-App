@@ -1,3 +1,8 @@
+import {materialShade} from '../engineering/materialShade';
+import { assignActions } from '../stitch/operationBinding';
+import {composeGarments,tailoringSpecs} from './tailoringParts';
+import {draftWaistcoat} from './developable/waistcoat';
+import {draftGoredSkirt} from './developable/goredSkirt';
 import {draftTrousers} from '../stitch/trousers';
 import type {
   AssemblyStep,
@@ -207,6 +212,13 @@ export function updateLocalGuide(
 }
 
 export function draftLocalPattern(input: ConfirmedDraftSpec): UniversalPatternBundle {
+  if(input.constructionId==='tailoring'){
+    const items=tailoringSpecs(input).map(({id,label,spec})=>({id,label,bundle:id==='waistcoat'?draftWaistcoat(spec):draftLocalPattern(spec)}));
+    const combined=composeGarments(input,items);
+    applyGraphDrawings(combined,combined.constructionGraph!.sizes[0]);
+    return updateLocalGuide(finalizeCertification(combined),input.proficiencyLevel??6);
+  }
+  if(input.constructionId==='measured-skirt')return draftGoredSkirt(input);
   if(input.constructionId==='stitch-trousers')return draftTrousers(input);
   const id = input.constructionId;
   if (id === 'components') return draftComponentSizes(input);
@@ -425,10 +437,28 @@ export function certify(
 }
 
 function finalizeCertification(bundle: UniversalPatternBundle) {
+  assignActions(bundle);
+  const options=bundle.draftSpec?.options;
+  if(options?.atelierKind==='program'&&options.fabricWidthBasis==='estimate'&&options.fabricWidthMm===undefined&&
+      bundle.constructionGraph?.sizes.length===1){
+    // The default roll is a shopping assumption. Include the actual
+    // turned edges and on-fold stock before choosing a wider estimate.
+    // Never rotate the grain, resize a cut or overwrite a supplied width.
+    const span=Math.max(...planCuttingLayout(bundle.pieces,1400).flatMap(row=>
+      row.placements.map(({bounds:b})=>b.right-b.left)));
+    const width=[1500,1800,2200,2400,2800,3000].find(w=>w>=span);
+    if(width&&span>1400.001){
+      bundle.draftSpec!.options={...options,fabricWidthMm:width};
+      const brief=bundle.constructionGraph.sizes[0].brief;
+      brief.fabricWidthMm=width;
+      brief.options={...bundle.draftSpec!.options};
+    }
+  }
   const fabricWidth = Number(bundle.draftSpec?.options?.fabricWidthMm ?? 1400);
   bundle.techPack.cuttingLayoutSvg = buildCuttingLayoutSvg(bundle.pieces, fabricWidth);
   const materialDetails = bundle.techPack.materials;
   bundle.techPack.materials = planCuttingLayout(bundle.pieces, fabricWidth).map((row) => {
+    const dye=materialShade(bundle.draftSpec,row.zone);
     const title = row.zone === 'Main' ? 'Main fabric' : row.zone + ' fabric';
     const spec =
       row.placements[0].piece.materialSpec ||
@@ -437,7 +467,7 @@ function finalizeCertification(bundle: UniversalPatternBundle) {
       (row.zone === 'Main' ? bundle.techPack.fabricSummary : row.zone);
     return {
       item: title,
-      spec,
+      spec: dye?spec+' · '+dye.name:spec,
       quantity: `${(Math.ceil(row.lengthMm / 50) * 0.05).toFixed(2)} m × ${mm(fabricWidth)} wide`,
     };
   });

@@ -1,22 +1,29 @@
+import {publicGuideText} from '../stitch/kitPrivacy';
 import { jsPDF } from 'jspdf';
-import { issueCode } from '../stitch/issue';
+import { compactPrintBoard } from './printPacking';
+import { canonicalJson, issueCode, paperFacts } from '../stitch/issue';
+import { alternateStock, machineSetup, materialList, notionList, openingWalks, practiceList, requireStock, type KitStock } from '../stitch/shopping';
+import { constructionTimeline } from '../stitch/timeline';
+import { actionDiagrams } from './guideDrawings';
 import { windowIds } from '../stitch/jacketWindow';
 import { requireExportable } from './exportReadiness';
 import { paperPair, paperLabel, labelRuns, reusablePaperTemplates } from './printTemplates';
 import { techPackLayoutPanels } from './techPackLayout';
-import { copyLabel, guideOperation, seamWalk } from '../local/sewingGuide';
+import { copyLabel, seamWalk } from '../local/sewingGuide';
 import { stitchMarksPath } from './stitchMarks';
 import { loftCircumferenceLoss } from '../local/developable/loft';
 import { safePreviewUrl, sanitizeDiagramSvg } from '../local/librarySvg';
+import { containsPlacement } from '../local/surfaceContainment';
 import type { ConstructionMark, PaperFormat, PatternPiece, Point2D, UniversalPatternBundle } from '../types/pattern';
 
-export type PrintOptions = { multiSize: boolean; showSeamAllowance: boolean; reuseTemplates?: boolean };
+export type PrintOptions = { multiSize: boolean; showSeamAllowance: boolean; reuseTemplates?: boolean; stock?: KitStock };
 type Bounds = { left: number; top: number; right: number; bottom: number };
 interface LayoutSlot {
   piece: PatternPiece;
   x: number;
   y: number;
   bounds: Bounds;
+  tileInset?: number;
 }
 
 const paperMargin = 12;
@@ -65,6 +72,8 @@ function pieceBounds(piece: PatternPiece): Bounds {
   }
   for (const marks of [piece.constructionMarks, ...piece.gradedContours.map(g => g.constructionMarks)])
     marks?.forEach(mark => mark.points.forEach(enclose));
+  for (const g of piece.gradedContours)
+    [g.grainlineStart,g.grainlineEnd,g.foldEdgeStart,g.foldEdgeEnd].forEach(p=>p&&enclose(p));
   piece.notches.forEach(enclose);
   [piece.grainlineStart, piece.grainlineEnd, piece.foldEdgeStart, piece.foldEdgeEnd].forEach(p => p && enclose(p));
   piece.darts.forEach(dart => [dart.leg1, dart.leg2, dart.tip].forEach(enclose));
@@ -72,8 +81,14 @@ function pieceBounds(piece: PatternPiece): Bounds {
   return { left: bounds.left - 6, top: bounds.top - 6, right: bounds.right + 6, bottom: bounds.bottom + 6 };
 }
 
-export function packPatternPieces(pieces: PatternPiece[], maxSheetWidthMm = 806) {
-  const gap=10, clearHeader=133;
+type Rectangle = {piece:PatternPiece; index:number; box:Bounds; width:number; height:number};
+type Layout = {slots:LayoutSlot[]; totalWidthMm:number; totalHeightMm:number};
+const printCache = new WeakMap<PatternPiece,{signature:string;layout:Layout}>();
+const formats=['letter','a4','a0'] as const;
+const printCounts=(plan:Layout)=>formats.map(format=>
+  locatePatternTiles(plan,format,Math.min(plan.totalWidthMm,maximumHeaderWidth)).tiles.length);
+
+export function packPatternPieces(pieces: PatternPiece[], maxSheetWidthMm?:number):Layout {
   // A smaller pocket window can reuse a zipper and pocket bag. Reserve the
   // bag span for its backing to keep nearby pieces in register as the support
   // shrinks. This affects paper packing only, never the actual cutting path.
@@ -85,7 +100,46 @@ export function packPatternPieces(pieces: PatternPiece[], maxSheetWidthMm = 806)
     if (paperPair(piece)) box.bottom += 18; // reserve the transfer key below the actual cut contour
     return {piece,index,box,width:box.right-box.left,height:box.bottom-box.top};
   });
-  type Rectangle = typeof rectangles[number];
+  // Imported artwork reserves the entire SVG viewport. Plain panels include
+  // the sampled cut and transfer points, with 3 mm for arrowheads and ink.
+  // Keep the full original gutter for darts, projecting ticks and pair keys.
+  const padding = rectangles.map(({piece:p})=>p.catalogDrawing ? 2 :
+    p.geometry && !p.notches.length && !p.darts.length && !paperPair(p) ? 3 : 6);
+  const anchor=pieces[0] && (paperPair(pieces[0])?.[0] ?? pieces[0]);
+  // Only geometry affects these origins. Rebind fresh pieces even on a cache
+  // hit, so revised labels and copy-specific marks cannot retain old artwork.
+  const signature=JSON.stringify([maxSheetWidthMm,padding,rectangles.map(r=>r.box)]);
+  const prior=printCache.get(anchor);
+  if (prior?.signature===signature) return {...prior.layout,slots:prior.layout.slots.map((s,i)=>
+    ({...s,piece:pieces[i],bounds:{...s.bounds}}))};
+  let result=originalLayout(rectangles,maxSheetWidthMm??806);
+  if (rectangles.length>=2 && rectangles.length<=96) {
+    const baseline=printCounts(result);
+    const items=rectangles.map(({index,width,height})=>{
+      const inset=6-padding[index];
+      return {index,width:width-2*inset,height:height-2*inset};
+    });
+    const compact=compactPrintBoard(items,formats.map(paperTileLayout),baseline,overlap,maximumHeaderWidth,maxSheetWidthMm);
+    if(compact){
+      const slots=compact.map(({index,left,top,width,height})=>{
+        const {piece,box}=rectangles[index], inset=6-padding[index];
+        return {piece,x:left-box.left-inset,y:top-box.top-inset,tileInset:0,
+          bounds:{left,top,right:left+width,bottom:top+height}};
+      });
+      const plan={slots,totalWidthMm:Math.ceil(Math.max(220,...slots.map(p=>p.bounds.right))+1),
+        totalHeightMm:Math.ceil(Math.max(127,...slots.map(p=>p.bounds.bottom))+1)};
+      const counts=printCounts(plan);
+      if(counts.every((n,i)=>n<=baseline[i]) && counts.some((n,i)=>n<baseline[i]))result=plan;
+    }
+  }
+  if(anchor)printCache.set(anchor,{signature,layout:{...result,slots:result.slots.map(s=>({...s,bounds:{...s.bounds}}))}});
+  return result;
+}
+
+// The previous shelf and skyline layouts remain candidates. They also bound
+// the number of sheets a denser layout is allowed to use on each medium.
+function originalLayout(rectangles:Rectangle[],maxSheetWidthMm:number):Layout {
+  const gap=10, clearHeader=133;
   type Placement = LayoutSlot & { index: number };
   function at(item:Rectangle,x:number,y:number):Placement {
     return {piece:item.piece,index:item.index,x:x-item.box.left,y:y-item.box.top,
@@ -109,8 +163,6 @@ export function packPatternPieces(pieces: PatternPiece[], maxSheetWidthMm = 806)
     return placed;
   }));
   if (rectangles.length<3 || rectangles.length>48) return shelf;
-  const formats=['letter','a4','a0'] as const;
-  const printCounts=(plan:typeof shelf)=>formats.map(format=>locatePatternTiles(plan,format,Math.min(plan.totalWidthMm,maximumHeaderWidth)).tiles.length);
   const baseline=printCounts(shelf);
   let best=shelf;
   const score=(counts:number[],plan:typeof shelf)=>counts[0]+counts[1]+8*counts[2]+
@@ -157,8 +209,14 @@ function locatePatternTiles<T extends LayoutSlot>(layout: {
   const tiles = [];
   for (let row = 0; row < rows; row++) for (let col = 0; col < cols; col++) {
     const left = col * (tileWidth - overlap), top = row * (tileHeight - overlap);
-    const visible = layout.slots.filter(({ bounds }) => bounds.left < left + tileWidth &&
-      bounds.right > left && bounds.top < top + tileHeight && bounds.bottom > top);
+    const visible = layout.slots.filter(({ bounds, piece, tileInset }) => {
+      // A six millimetre packing gutter is not painted. Retain clearance for
+      // ticks/arrowheads; keep full bounds for catalog art and projecting darts.
+      const pad = tileInset ?? (piece.geometry && !piece.notches.length && !piece.darts.length &&
+        !piece.catalogDrawing && !paperPair(piece) ? 3.5 : 0);
+      return bounds.left+pad < left + tileWidth && bounds.right-pad > left &&
+        bounds.top+pad < top + tileHeight && bounds.bottom-pad > top;
+    });
     const hasHeader = top < 126 && left < headerWidth;
     if (hasHeader || visible.length) {
       tiles.push({ code: sheetRowLabel(row) + (col + 1), left, top, hasHeader, visible });
@@ -172,18 +230,29 @@ export function patternPageMap(layout: ReturnType<typeof packPatternPieces>, for
   return { rows, cols, occupied: new Set(tiles.map(tile => tile.code)) };
 }
 
+// A tile entirely inside one large pattern may show no outline. Removing
+// it would leave a hole. Mark these sheets explicitly in the trim margin.
+function interiorTemplate(tile:{left:number;top:number;visible:LayoutSlot[]},w:number,h:number) {
+  if(tile.visible.length!==1)return;
+  const {piece,x,y}=tile.visible[0];
+  const left=tile.left-x,top=tile.top-y;
+  if(left<0||top<0||left+w>piece.widthMm||top+h>piece.heightMm)return;
+  const frame=[{x:left,y:top},{x:left+w,y:top},{x:left+w,y:top+h},{x:left,y:top+h},{x:left,y:top}];
+  return containsPlacement(piece.verticesMm,frame,.01)?piece.pieceKey:undefined;
+}
+
 const isWindow = (mark: ConstructionMark) =>
   mark.kind === 'placement' && mark.points.length === 5 &&
-  /^(Sew box|Exit rectangle [12]|Stabilized exit|Align both openings|Wipe window)$/.test(mark.label);
+  /^(Sew box|Exit rectangle [12]|Stabilized exit|Align both openings|Wipe window|Zip \d+\.\d+ box .+)$/.test(mark.label);
 
 // A facing has no room for a centre label or a leader through the opening.
 // Print the piece name above and the transfer legend below the actual seam.
 function centeredWindow(piece:PatternPiece) {
-  if (piece.geometry || !piece.constructionMarks) return;
+  if (!piece.constructionMarks) return;
   const mark = piece.constructionMarks.find(isWindow);
   if (!mark) return;
   const [a,,b] = mark.points;
-  if (Math.abs(a.x+b.x-piece.widthMm)>.01 || Math.abs(a.y+b.y-piece.heightMm)>.01 || a.y<10) return;
+  if (Math.abs(a.x+b.x-piece.widthMm)>.01 || Math.abs(a.y+b.y-piece.heightMm)>.01 || a.y<7) return;
   return {x:piece.widthMm/2,y:a.y/2-0.4,width:piece.widthMm-6,
     font:Math.min(3.8,a.y/3.5),bottom:b.y,w:b.x-a.x,h:b.y-a.y};
 }
@@ -290,7 +359,10 @@ function constructionMarks(
   // Keep the centre piece name and cutting quantity readable on studio-drafted pieces.
   const centered = centeredWindow(piece);
   const box = centered ?? paperLabel(piece);
-  const fitCaptions = piece.geometry && piece.verticesMm.length <= 160 && marks.length <= 32;
+  // Dense curved profiles still need the same checks against the stitch
+  // line. Bound scan work by the number of marks times the vertex count.
+  const fitCaptions = piece.geometry && marks.length <= 32 &&
+    piece.verticesMm.length * Math.max(1,marks.length) <= 12000;
   if (box) placed.push({left:box.x-box.width/2,right:box.x+box.width/2,top:box.y-5,bottom:box.y+13});
   else if (!piece.catalogDrawing)
     placed.push({
@@ -320,6 +392,7 @@ function constructionMarks(
     placed.push({left:0,right:piece.widthMm,top:y-font-1,bottom:y+(text.length-1)*font*1.3+1});
   }
   const seen = new Set<string>();
+  const painted = new Set<string>();
   for (const mark of marks) {
     if (mark.kind === 'notch' && windows.some(w=>w.label === mark.label)) continue;
     const [a, b] = mark.points;
@@ -340,9 +413,14 @@ function constructionMarks(
       extra = `M ${a.x - dy * 2} ${a.y + dx * 2} L ${a.x + dy * 2} ${a.y - dx * 2}`;
     const dashes = clip(mark.label) ? '0.85 0.75' :
       mark.kind !== 'placement' || isWindow(mark) || mark.label === 'Zip stop' ? '' : '2 1';
-    strokes.push(
-      `<g><title>${xml(mark.label)}</title><path d="${line} ${extra}" fill="none" stroke="${xml(color)}" stroke-width="0.48"${dashes ? ' stroke-dasharray="'+dashes+'"' : ''}/></g>`,
-    );
+    const identity = [line,extra,dashes].join('|');
+    // Keep one transfer record per physical copy even when both copies
+    // share a printed line. Repainting a line can obscure its dashes.
+    const copy = mark.copy === undefined ? '' : ' data-copy="' + (mark.copy + 1) + '"';
+    const stroke = painted.has(identity) ? `<path d="${line} ${extra}" display="none"/>` :
+      `<path d="${line} ${extra}" fill="none" stroke="${xml(color)}" stroke-width="0.48"${dashes ? ' stroke-dasharray="'+dashes+'"' : ''}/>`;
+    strokes.push(`<g${copy}><title>${xml(mark.label)}</title>${stroke}</g>`);
+    painted.add(identity);
     if (!labels) continue;
     if (centered && (clip(mark.label) || isWindow(mark))) continue;
     if (window && mark !== window && isWindow(mark) && JSON.stringify(mark.points)===JSON.stringify(window.points)) continue;
@@ -428,6 +506,20 @@ function constructionMarks(
   return [...strokes, ...leaders, ...captions].join('');
 }
 
+// The cut polygon and stitch curve can use different decimal precision, a
+// different first vertex, or an explicit final edge before Z. A zero-allowance
+// support still has just one physical boundary. Overprinting dashes obscures
+// the cut ink, especially at the narrow point of a facing.
+function sameBoundary(piece:PatternPiece) {
+  if(piece.pathD===piece.seamAllowancePathD)return true;
+  const cut=piece.seamAllowanceVerticesMm, seam=piece.verticesMm;
+  if(!cut?.length || cut.length!==seam.length)return false;
+  const near=(p:Point2D,q:Point2D)=>Math.hypot(p.x-q.x,p.y-q.y)<.001;
+  const start=cut.findIndex(p=>near(p,seam[0]));
+  return start>=0 && [1,-1].some(direction=>
+    seam.every((q,i)=>near(cut[(start+cut.length+direction*i)%cut.length],q)));
+}
+
 export function pieceDrawing(piece: PatternPiece, options: PrintOptions): string {
   if (piece.catalogDrawing?.svg) {
     const drawing = sanitizeDiagramSvg(piece.catalogDrawing.svg);
@@ -450,23 +542,44 @@ export function pieceDrawing(piece: PatternPiece, options: PrintOptions): string
   const path = (d: string, color: string, width: number, dash = 'none') =>
     `<path d="${xml(d)}" stroke="${xml(color)}" stroke-width="${width}" stroke-linejoin="round"${dash !== 'none' ? ` stroke-dasharray="${xml(dash)}"` : ''} fill="none"/>`;
   const result: string[] = [];
+  const grains = new Set<string>();
+  function drawGrain(a:Point2D,b:Point2D,color:string) {
+    const key = [a.x,a.y,b.x,b.y].join(',');
+    if(grains.has(key))return;
+    grains.add(key);
+    result.push(line(a,b,color,.35));
+    const length=Math.hypot(b.x-a.x,b.y-a.y);
+    if(length<=6)return;
+    const dx=(b.x-a.x)/length, dy=(b.y-a.y)/length;
+    for(const [tip,sign] of [[a,1],[b,-1]] as const)
+      for(const side of [-1,1])
+        result.push(line(tip,{x:tip.x+sign*3*dx-side*dy,y:tip.y+sign*3*dy+side*dx},color,.35));
+  }
 
   const graded = options.multiSize && piece.gradedContours.length > 1;
   const narrow = graded ? undefined : stripLegend(piece);
   const exactGrades = graded && piece.gradedContours.every(g => Boolean(g.cutPathD));
-  if (!exactGrades && options.showSeamAllowance && piece.seamAllowancePathD) result.push(path(piece.seamAllowancePathD, cutPen, 0.5));
+  const zero=sameBoundary(piece);
   if (graded) {
     for (const grade of piece.gradedContours) {
       const outline = exactGrades && options.showSeamAllowance ? grade.cutPathD! : grade.pathD;
+      result.push(`<g data-size="${xml(grade.sizeLabel)}">`);
       result.push(path(outline, grade.strokeColor, 0.45, grade.dashArray));
       if (exactGrades && grade.marksPathD) result.push(path(grade.marksPathD, grade.strokeColor, 0.45));
       if (exactGrades && grade.pathD !== piece.pathD) result.push(constructionMarks(grade.constructionMarks, piece, grade.strokeColor, false));
+      if(grade.grainlineStart && grade.grainlineEnd)
+        drawGrain(grade.grainlineStart,grade.grainlineEnd,grade.strokeColor);
+      if(piece.cutOnFold && grade.foldEdgeStart && grade.foldEdgeEnd &&
+        canonicalJson([grade.foldEdgeStart,grade.foldEdgeEnd])!==canonicalJson([piece.foldEdgeStart,piece.foldEdgeEnd]))
+        result.push(line(grade.foldEdgeStart,grade.foldEdgeEnd,grade.strokeColor,.7));
+      result.push('</g>');
     }
-  } else if (!options.showSeamAllowance || (!narrow?.zero && piece.seamAllowancePathD!==piece.pathD)) {
+  } else if (!options.showSeamAllowance || (!narrow?.zero && !zero)) {
     // A zero-allowance layer is cut right on the join. Painting an extra
     // dashed line here also misidentifies alignment ticks as cutting ink.
     result.push(path(piece.pathD, ink, 0.45, options.showSeamAllowance ? '3 2' : 'none'));
   }
+  if (!exactGrades && options.showSeamAllowance && piece.seamAllowancePathD) result.push(path(piece.seamAllowancePathD, cutPen, 0.5));
   if (piece.cutOnFold && piece.foldEdgeStart && piece.foldEdgeEnd) {
     const a = piece.foldEdgeStart, b = piece.foldEdgeEnd;
     result.push(line(a, b, '#B83A4B', 0.7));
@@ -487,24 +600,14 @@ export function pieceDrawing(piece: PatternPiece, options: PrintOptions): string
     if (marks) result.push(path(marks, ink, 0.4));
   }
   result.push(constructionMarks(piece.constructionMarks, piece, accent, !narrow));
-  const a = piece.grainlineStart, b = piece.grainlineEnd;
-  result.push(line(a, b, accent, 0.35));
-  const length = Math.hypot(b.x - a.x, b.y - a.y);
-  if (length > 6) {
-    const dx = (b.x - a.x) / length, dy = (b.y - a.y) / length;
-    for (const [tip, sign] of [[a, 1], [b, -1]] as const) {
-      for (const side of [-1, 1]) {
-        result.push(line(tip, { x: tip.x + sign * 3 * dx - side * dy, y: tip.y + sign * 3 * dy + side * dx }, accent, 0.35));
-      }
-    }
-  }
+  drawGrain(piece.grainlineStart,piece.grainlineEnd,accent);
   if (narrow) return result.join('') + narrow.svg;
   const label = `Cut ${piece.cutQty}${piece.mirror ? ' mirrored' : ''}${piece.cutOnFold ? ' on fold' : ''} · ${piece.materialGroup ?? piece.fabricZone}`;
   const pair = paperPair(piece);
   const centered = centeredWindow(piece);
   const box = centered ?? paperLabel(piece);
   const tx = box?.x ?? piece.widthMm / 2, ty = box?.y ?? piece.heightMm / 2;
-  const detail = options.showSeamAllowance && piece.pathD===piece.seamAllowancePathD
+  const detail = options.showSeamAllowance && zero
     ? 'Cut on join · no extra allowance' : piece.geometry ? `${pair ? '' : piece.pieceKey + ' · '}${piece.widthMm.toFixed(1)} × ${piece.heightMm.toFixed(1)} mm stitch` : '';
   const size = Math.max(1.5, Math.min(centered?.font ?? 4, (box?.width ?? piece.widthMm) * 1.5 / Math.max(piece.name.length, label.length, detail.length)));
   result.push(`<g text-anchor="middle" fill="${ink}" font-family="sans-serif" font-size="${size}">
@@ -567,16 +670,35 @@ function prepareSheet(pattern: UniversalPatternBundle, options: PrintOptions) {
   return { slots, totalWidthMm, totalHeightMm, header, headerWidth, gradedAllowances };
 }
 
+/** Exact origins and neighboring sheets for inspecting and reconstructing a
+ * downloaded board. The SVG always exposes unpaired, editable templates. */
+export function paperManifest(pattern:UniversalPatternBundle,format:PaperFormat,options:PrintOptions) {
+  const layout=packPatternPieces(options.reuseTemplates?reusablePaperTemplates(pattern.pieces):pattern.pieces);
+  const grid=locatePatternTiles(layout,format,Math.min(layout.totalWidthMm,maximumHeaderWidth));
+  const paper=paperTileLayout(format);
+  const tiles=grid.tiles.map(t=>({
+    code:t.code, left:t.left, top:t.top, templates:t.visible.map(v=>v.piece.pieceKey),
+    interiorOf:interiorTemplate(t,paper.tileWidth,paper.tileHeight),
+    neighbors:grid.tiles.filter(q=>q!==t &&
+      ((q.left===t.left&&Math.abs(q.top-t.top)<paper.tileHeight) ||
+       (q.top===t.top&&Math.abs(q.left-t.left)<paper.tileWidth))).map(q=>q.code),
+  }));
+  return { ...paper, overlap, registration:registrationCode(layout,format), tiles, templates:layout.slots.map(({piece,x,y})=>({
+    id:piece.pieceKey,x,y,parts:(paperPair(piece)??[piece]).map(p=>({id:p.pieceKey,count:p.cutQty,mirror:p.mirror,fold:p.cutOnFold,flipForLayout:p.flipForLayout})),
+  })) };
+}
+
 function svg(view: number[], width: string | number, height: string | number, content: string): string {
   return `<svg xmlns="${svgNamespace}" width="${width}" height="${height}" viewBox="${view.join(' ')}" overflow="hidden">${content}</svg>`;
 }
 
 export function buildStandaloneSvg(pattern: UniversalPatternBundle, options: PrintOptions): string {
   requireExportable(pattern);
+  requireStock(pattern,options.stock,options.multiSize);
   const { slots, totalWidthMm: w, totalHeightMm: h, header } = prepareSheet(pattern, { ...options, reuseTemplates: false });
   const drawings = slots.map(({ piece, drawing }) => {
     const metadata = `data-pattern-piece="true" data-piece-key="${xml(piece.pieceKey)}" data-piece-name="${xml(piece.name)}" data-seam-path="${xml(piece.pathD)}" data-cut-qty="${xml(piece.cutQty)}" data-on-fold="${piece.cutOnFold ? 'true' : 'false'}"`;
-    return drawing.replace('<g ', () => `<g ${metadata} `);
+    return drawing.replace('<g ', () => `<g ${metadata} ${piece.flipForLayout?'data-flip-for-layout="true" ':''}`);
   });
   const issue = issueCode(pattern);
   const stamp = `<text x="9" y="66" font-size="3.1" font-family="sans-serif" fill="${ink}">Issue ${issue}</text>`;
@@ -640,9 +762,21 @@ export interface ReprintPlan {
   layout: string;
 }
 
-function paperSettings(format: PaperFormat, options: PrintOptions) {
+// Repacking changes the position of a cut without changing the sewing issue.
+// A short human-readable key on every sheet distinguishes earlier boards.
+// Replacement eligibility still compares exact coordinates and tile contents.
+function registrationCode(layout:Layout,format:PaperFormat) {
+  const source=JSON.stringify([paperTileLayout(format),overlap,layout.totalWidthMm,layout.totalHeightMm,
+    layout.slots.map(({piece,x,y,bounds})=>[piece.pieceKey,x,y,bounds,paperPair(piece)?.map(p=>p.pieceKey)])]);
+  let code=0x811c9dc5;
+  for(let i=0;i<source.length;i++)code=Math.imul(code^source.charCodeAt(i),0x01000193);
+  return (code>>>0).toString(36).toUpperCase().padStart(7,'0');
+}
+
+function paperSettings(format: PaperFormat, options: PrintOptions, layout:Layout) {
   return [format.toUpperCase(), options.multiSize ? 'nested' : 'single',
-    options.showSeamAllowance ? 'cut' : 'seam', options.reuseTemplates ? 'paired' : 'separate'].join(' / ');
+    options.showSeamAllowance ? 'cut' : 'seam', options.reuseTemplates ? 'paired' : 'separate'].join(' / ')+
+    ' · Board '+registrationCode(layout,format);
 }
 
 /** The old print must match the issue and paper settings on the replacement cover.
@@ -652,16 +786,19 @@ function paperSettings(format: PaperFormat, options: PrintOptions) {
 export function planReprint(previous: UniversalPatternBundle, current: UniversalPatternBundle,
   format: PaperFormat, options: PrintOptions): ReprintPlan {
   requireExportable(current);
+  requireStock(current,options.stock,options.multiSize);
   const sheet = prepareSheet(current, options);
   const grid = locatePatternTiles(sheet, format, sheet.headerWidth);
   const codes = grid.tiles.map(t => t.code);
   const base = {
-    previousIssue: issueCode(previous), issue: issueCode(current), layout: paperSettings(format, options),
+    previousIssue: issueCode(previous), issue: issueCode(current), layout: paperSettings(format, options,sheet),
     total: codes.length,
   };
   const all = (reason: string): ReprintPlan => ({ ...base, mode: 'all', codes, reason });
   if (previous.atelier && current.atelier && previous.atelier.project !== current.atelier.project)
     return all('These editions belong to different projects. Print the complete new set.');
+  if(current.atelier?.record?.parentIssue && current.atelier.record.parentIssue!==base.previousIssue)
+    return all('The previous board does not match the recorded parent issue. Print the complete new set.');
   try { requireExportable(previous); }
   catch { return all('The earlier issue cannot be checked. Replace the complete board.'); }
   const old = prepareSheet(previous, options);
@@ -687,19 +824,21 @@ export function planReprint(previous: UniversalPatternBundle, current: Universal
   if (format === 'a0' || changes.length === codes.length)
     return all('Replace the full set including its calibration marks.');
   return { ...base, mode:'some', codes:changes,
-    reason:'Replace the sheets touching each revised template, including overlaps. Keep the rest only if the old issue and paper settings match.' };
+    reason:'Replace all listed sheets, including overlaps. Print the full set if the old issue or board code is missing or different.' };
 }
 
 export async function exportReprintPdf(previous: UniversalPatternBundle, current: UniversalPatternBundle,
-  format: PaperFormat, options: PrintOptions) {
+  format: PaperFormat, options: PrintOptions, signal?:AbortSignal) {
   const plan = planReprint(previous, current, format, options);
   if (plan.mode === 'none') throw new Error(plan.reason);
   const file = await renderPatternPdf(current, format, options, plan.mode === 'some' ? plan : undefined);
+  signal?.throwIfAborted();
   file.pdf.save(file.filename);
 }
 
-export async function exportPatternPdf(pattern: UniversalPatternBundle, format: PaperFormat, options: PrintOptions) {
+export async function exportPatternPdf(pattern: UniversalPatternBundle, format: PaperFormat, options: PrintOptions, signal?:AbortSignal) {
   const file = await renderPatternPdf(pattern, format, options);
+  signal?.throwIfAborted();
   file.pdf.save(file.filename);
 }
 
@@ -709,13 +848,16 @@ export async function buildPatternPdf(pattern: UniversalPatternBundle, format: P
 
 async function renderPatternPdf(pattern: UniversalPatternBundle, format: PaperFormat, options: PrintOptions, patch?: ReprintPlan) {
   requireExportable(pattern);
+  requireStock(pattern,options.stock,options.multiSize);
+  const issue = issueCode(pattern), settings=canonicalJson(options);
+  if(patch&&patch.issue!==issue)throw Error('The reprint belongs to a different issue.');
   const { svg2pdf } = await import('svg2pdf.js');
-  const { slots, totalWidthMm, totalHeightMm, header, headerWidth, gradedAllowances } = prepareSheet(pattern, options);
+  const sheet=prepareSheet(pattern, options);
+  const { slots, totalWidthMm, totalHeightMm, header, headerWidth, gradedAllowances } = sheet;
   const { width, height, margin, tileWidth, tileHeight } = paperTileLayout(format);
   const { rows, cols, tiles: board } = locatePatternTiles({ slots, totalWidthMm, totalHeightMm }, format, headerWidth);
-  const issue = issueCode(pattern);
   const tiles = patch ? board.filter(t => patch.codes.includes(t.code)) : board;
-  const stamp = `Issue ${issue} · ${paperSettings(format, options)}` + (patch ? ' · replaces ' + patch.previousIssue : '');
+  const stamp = `Issue ${issue} · ${paperSettings(format, options,sheet)}` + (patch ? ' · replaces ' + patch.previousIssue : '');
   const occupied = new Set(tiles.map(tile => tile.code));
   const pdf = new jsPDF({ unit: 'mm', format: [width, height], precision: 5, compress: true });
   pdf.setProperties({ title: pattern.title, subject: 'Actual-size sewing pattern', creator: 'Pattern Engine' });
@@ -765,7 +907,7 @@ async function renderPatternPdf(pattern: UniversalPatternBundle, format: PaperFo
       `${paper} · ${cols} × ${rows} tile grid · ${tiles.length} ${tiles.length === 1 ? 'sheet' : 'sheets'}`,
       ...(patch ? [
         `Replacement sheets for issue ${patch.previousIssue}. Blank cells keep the earlier sheets.`,
-        'Only mix sheets if the previous issue and layout match. Otherwise print the entire new board.',
+        'Use only with the same board code and previous issue. Print the full set if either is missing or different.',
       ] : ['Select a numbered tile in the PDF to jump to that sheet. Blank tiles require no paper.']),
       'Print at 100% (actual size). Measure both calibration squares before cutting.',
       'Trim to the dashed page borders, overlap the printed area by 5 mm and align the crosses.',
@@ -824,7 +966,9 @@ async function renderPatternPdf(pattern: UniversalPatternBundle, format: PaperFo
     pdf.setFontSize(8);
     const tileTitle = pdf.splitTextToSize(`${paper}  ${code}  |  ${pattern.title}`, available);
     pdf.text(tileTitle[0] + (tileTitle.length > 1 ? '...' : ''), margin, margin - 4);
-    pdf.text(`Sheet ${index+1} of ${tiles.length}  |  100% actual size · 5 mm overlap`, margin, height - 5);
+    const interior=interiorTemplate({left,top,visible},tileWidth,tileHeight);
+    pdf.text(`Sheet ${index+1} of ${tiles.length}  |  100% actual size · 5 mm overlap`+
+      (interior?'  |  Interior sheet · keep for assembly':''), margin, height - 5);
     if (mapPages.length) {
       const map = 'Tile map';
       const x=width-margin-pdf.getTextWidth(map);
@@ -847,6 +991,8 @@ async function renderPatternPdf(pattern: UniversalPatternBundle, format: PaperFo
     pdf.setFontSize(7);
     pdf.text(stamp, width - margin, margin - 4, { align: 'right' });
   }
+  requireExportable(pattern);
+  if(issue!==issueCode(pattern)||settings!==canonicalJson(options))throw Error('The issue changed while preparing the pattern. Print the current revision.');
   return {pdf, filename:`${slugify(pattern.title)}-${issue}${patch ? '-replacement' : ''}-${format === 'a0' ? 'A0-plotter' : `tiled-${format}`}.pdf`};
 }
 
@@ -855,15 +1001,19 @@ function imageSvgData(url: string) {
   return /;base64/i.test(url.slice(0, comma)) ? atob(url.slice(comma + 1)) : decodeURIComponent(url.slice(comma + 1));
 }
 
-export async function exportTechPackPdf(pattern: UniversalPatternBundle) {
-  const pdf = await buildTechPackPdf(pattern);
+export async function exportTechPackPdf(pattern: UniversalPatternBundle, stock?:KitStock, shareable=false, multiSize=false, signal?:AbortSignal) {
+  const pdf = await buildTechPackPdf(pattern,shareable,stock,undefined,false,multiSize);
+  signal?.throwIfAborted();
   pdf.save(`${slugify(pattern.title)}-${issueCode(pattern)}-tech-pack.pdf`);
 }
 
 /** The shareable issue kit omits the saved preview and body measurement rows.
  * Finished dimensions and actual sewing instructions still belong in the guide. */
-export async function buildTechPackPdf(pattern: UniversalPatternBundle, shareable = false) {
+export async function buildTechPackPdf(pattern: UniversalPatternBundle, shareable = false, stock?:KitStock, stepPages?:number[], measureOnly=false, multiSize=false) {
   requireExportable(pattern);
+  const rows=requireStock(pattern,stock,multiSize), issue=issueCode(pattern);
+  const sizes=multiSize?alternateStock(pattern,stock):[];
+  const snapshot=canonicalJson([stock,pattern.proficiencyLevel,paperFacts(pattern)]);
   const { svg2pdf } = await import('svg2pdf.js');
   const pdf = new jsPDF({ unit: 'mm', format: 'letter', compress: true, precision: 5 });
   pdf.setProperties({ title: `${pattern.title} — Tech Pack`, creator: 'Pattern Engine' });
@@ -873,6 +1023,7 @@ export async function buildTechPackPdf(pattern: UniversalPatternBundle, shareabl
     if (y + height > bottom) { pdf.addPage(); y = 20; }
   }
   function write(text: string, size = 10, bold = false) {
+    if(shareable)text=publicGuideText(text,pattern.draftSpec);
     pdf.setFont('helvetica', bold ? 'bold' : 'normal');
     pdf.setFontSize(size);
     const lineHeight = size * 0.44;
@@ -899,7 +1050,7 @@ export async function buildTechPackPdf(pattern: UniversalPatternBundle, shareabl
     if (!art) return;
     const {root, w, h} = art;
     space(h + 5);
-    await svg2pdf(root, pdf, { x: margin, y, width: w, height: h, loadExternalStyleSheets: false });
+    if(!measureOnly)await svg2pdf(root, pdf, { x: margin, y, width: w, height: h, loadExternalStyleSheets: false });
     y += h + 5;
   }
   const drawDiagram = (svg: string, maxHeight: number) => drawPrepared(prepareDiagram(svg,maxHeight));
@@ -912,6 +1063,11 @@ export async function buildTechPackPdf(pattern: UniversalPatternBundle, shareabl
 
   write(pattern.title, 18, true);
   write(`Technical pack · ${pattern.baseSize} · Seam allowance ${pattern.seamAllowanceMm} mm · Skill ${pattern.proficiencyLevel}/10`);
+  pdf.setTextColor(124,63,91).setFontSize(10);
+  pdf.textWithLink('Open this lesson in Pattern Engine · Sign in on a device with this issue',margin,y,
+    {url:'https://patternengine.app/#sew='+issue});
+  pdf.setTextColor(38,28,36);
+  y+=8;
   const picture = shareable ? undefined : safePreviewUrl(pattern.finishedPreviewImageUrl);
   if (picture?.startsWith('data:image/svg+xml')) {
     await drawDiagram(imageSvgData(picture), 62);
@@ -939,7 +1095,7 @@ export async function buildTechPackPdf(pattern: UniversalPatternBundle, shareabl
   }
   if (design?.fit) {
     heading('Measurements and ease');
-    const sizes = [{ label: pattern.baseSize, design }, ...(pattern.draftSpec?.componentSizes ?? [])];
+    const sizes = [{ label: pattern.baseSize, design }, ...(multiSize?pattern.draftSpec?.componentSizes ?? []:[])];
     for (const size of sizes) {
       const fit = size.design.fit;
       if (!fit || !pattern.availableSizes.includes(size.label)) continue;
@@ -964,26 +1120,47 @@ export async function buildTechPackPdf(pattern: UniversalPatternBundle, shareabl
 
   heading('Materials and notions');
   write(pattern.techPack.fabricSummary);
-  write(`Estimated fabric: ${pattern.techPack.estimatedYardage}`);
-  for (const m of [...pattern.techPack.materials, ...pattern.techPack.notions]) write(`${m.item} · ${m.quantity} · ${m.spec}`);
+  write('Purchase lengths include the practice cuts below. Width is usable after washing. Buy in 5 cm increments. A separate fitting sample needs additional cloth.',9);
+  if(stock?.repeat?.along || stock?.repeat?.across)
+    write('Print repeat in mm · '+stock.repeat.across+' across × '+stock.repeat.along+' along. Register motifs at each layout corner and check curved seams by hand.',9);
+  if(sizes.length) write('Choose one size. Use only its materials and cutting map. Practice and illustrated seam lengths follow size '+pattern.baseSize+'.',9);
+  for(const option of [{size:pattern.baseSize,rows,notions:notionList(pattern)},...sizes]){
+    if(sizes.length)write('Size '+option.size,11,true);
+    for (const m of [...materialList(option.rows), ...option.notions]) write(`${m.item} · ${m.quantity} · ${m.spec}`);
+  }
+  heading('Practice cloth');
+  for(const row of rows.filter(r=>r.practice.length)){
+    write(row.zone+' · Reserve the last '+row.practiceMm+' mm after the final cuts.',10,true);
+    for(const line of practiceList(row))write(line,9);
+  }
+  heading('Machine setup');
+  for(const line of machineSetup(pattern))write(line,9);
   heading('Cutting list');
   for (const piece of pattern.pieces) {
-    write(`${piece.name} — ${piece.catalogDrawing?.cutInstructions || `Cut ${piece.cutQty}${piece.mirror ? ' mirrored' : ''}${piece.cutOnFold ? ' on fold' : ''} · ${piece.materialGroup ?? piece.fabricZone}`}`);
+    write(`${piece.name} — ${piece.catalogDrawing?.cutInstructions || `Cut ${piece.cutQty}${piece.mirror ? ' mirrored' : ''}${piece.cutOnFold ? ' on fold' : ''} · ${piece.materialGroup ?? piece.fabricZone}${piece.flipForLayout?' · flip paper':''}`}`);
     if (piece.sewingNotes) write(piece.sewingNotes, 9);
   }
   for (const note of pattern.techPack.cuttingInstructions) write(note);
-  const maps=techPackLayoutPanels(pattern,width);
+  const maps=[{size:pattern.baseSize,rows},...sizes].flatMap(option=>
+    techPackLayoutPanels(pattern,width,option.rows).map(panel=>({...panel,size:option.size})));
   for(const [i,panel] of maps.entries()){
     pdf.addPage(); y=22;
-    write(`Fabric cutting layout · ${panel.material}`,14,true);
+    write(`Fabric cutting layout · ${panel.material}${sizes.length?" · "+panel.size:""}`,14,true);
     write(`Panel ${i+1} of ${maps.length} · ${panel.span}`,9);
     write('Use the numbered pieces to arrange the fabric. Cut from the full-size pattern sheets.',9);
     await drawDiagram(panel.diagram,125);
     for(const item of panel.key)write(item,9);
   }
-  for (const step of pattern.techPack.assemblySteps) {
+  const timeline=constructionTimeline(pattern,{stock});
+  const openings=openingWalks(pattern);
+  const done=new Set<string>();
+  for (const [index,step] of pattern.techPack.assemblySteps.entries()) {
     const title = `Step ${step.stepNumber}. ${step.title}`;
-    const operation = guideOperation(pattern, step);
+    const lesson=timeline.list[index];
+    if(lesson.requires.some(id=>!done.has(id)))throw Error('Check the prerequisite order before '+title+'.');
+    done.add(lesson.id);
+    const operation=lesson.operation;
+    const actions=timeline.actions.filter(a=>a.lessonIndex===index);
     const notes: string[] = [];
     if (operation.pieces.length) notes.push(operation.pieces.map(copyLabel).join('  /  '));
     else if (step.piecesUsed.length) notes.push(step.piecesUsed.join(', '));
@@ -991,29 +1168,49 @@ export async function buildTechPackPdf(pattern: UniversalPatternBundle, shareabl
       const walk = seamWalk(pattern, join);
       if (!walk) { notes.push(join.id); continue; }
       const {a, b} = walk;
-      const side = (s: typeof a) => s.piece.name + ' #' + s.copy + ' (' + Number(s.length.toFixed(1)) + ' mm)';
+      const side = (s: typeof a) => s.piece.name + ' #' + s.copy + ' (' + Number(s.length.toFixed(3)) + ' mm)';
       if (join.overlay === 'both' && a.piece===b.piece && a.copy===b.copy)
         notes.push(join.id + ' · marked line on ' + side(a));
       else notes.push(join.id + ' · ' + side(a) + ' to ' + side(b) + (join.mechanics && join.mechanics !== 'match' ? ' · '+join.mechanics : ''));
     }
-    const art = step.diagramSvg ? prepareDiagram(step.diagramSvg, 61) : undefined;
+    for(const opening of openings.filter(o=>operation.openings.some(f=>f.label===o.label))) {
+      notes.push(opening.label+' · '+Number(opening.length.toFixed(3))+' mm measured · '+Number(opening.minimumMm.toFixed(3))+' mm minimum');
+    }
+    const warnings=[...new Set(actions.map(a=>a.warning).filter(Boolean))];
+    for(const note of warnings)notes.push('Check · '+note);
+    const panels=actionDiagrams(actions);
+    const figures=(panels.length?panels:[step.diagramSvg]).map(s=>prepareDiagram(s,76));
+    if(figures.some(d=>!d))throw Error('Rebuild the illustration for '+title+' before printing.');
     // Reserve the actual wrapped text and figure, so a step's directions
     // stay with its picture whenever the complete operation fits one page.
     const total = 2 + heightOf(title,13,true) + notes.reduce((sum,text)=>sum+heightOf(text,9),0)
-      + (art ? art.h + 5 : 0) + heightOf(step.instruction,10);
+      + figures.reduce((n,art)=>n+art!.h+5,0) + heightOf(shareable?publicGuideText(step.instruction,pattern.draftSpec):step.instruction,10);
     space(Math.min(total, bottom - 20));
     heading(title);
+    if(stepPages)stepPages[index]=pdf.getCurrentPageInfo().pageNumber;
     for (const note of notes) write(note,9);
-    await drawPrepared(art);
     write(step.instruction);
+    for(const art of figures){
+      if(y+art!.h+5>bottom){pdf.addPage();y=20;write(title+' · continued',10,true);}
+      await drawPrepared(art);
+    }
   }
-  const issue = issueCode(pattern);
+  requireExportable(pattern);
+  if(issue!==issueCode(pattern)||snapshot!==canonicalJson([stock,pattern.proficiencyLevel,paperFacts(pattern)]))throw Error('The issue changed while preparing the guide.');
   const pages = pdf.getNumberOfPages();
   for (let n = 1; n <= pages; n++) {
     pdf.setPage(n); pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8);
     pdf.text(`Pattern Engine · Issue ${issue} · ${n} / ${pages}`, margin, 269);
   }
   return pdf;
+}
+
+/** Measure with the same type, wrapping, figures and placement as the shared
+ * guide. Omitting vector paint here does not change any page break. */
+export async function guideStepPages(pattern:UniversalPatternBundle,stock?:KitStock,multiSize=false) {
+  const pages:number[]=[];
+  await buildTechPackPdf(pattern,true,stock,pages,true,multiSize);
+  return pages;
 }
 
 function slugify(input: string): string {

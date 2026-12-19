@@ -386,7 +386,7 @@ export function finalizeAndValidatePatternPieces(
   };
 }
 
-const COLOR_NAME_MAP: Record<string, string> = {
+export const COLOR_NAME_MAP: Record<string, string> = {
   mauve: '#B48299',
   blush: '#E6BDCB',
   rose: '#C97A94',

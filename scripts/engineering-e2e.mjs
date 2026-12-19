@@ -1,5 +1,5 @@
-// Local contract and privacy test. No live mode, secrets, external requests,
-// database imports or customer sessions. The provider *responses* are fixtures.
+// Default contract and privacy tests use fixtures. Only --atelier-pilot
+// permits the separately metered synthetic session adapter. No production writes.
 //    node --import tsx scripts/engineering-e2e.mjs
 //    npm run build && python scripts/engineering-e2e.py dist
 // The browser runner uses a pipe to this process. No test server is exposed.
@@ -11,7 +11,8 @@ import { build } from 'esbuild';
 import { Miniflare, convertV4MiniflareOptions, Log, LogLevel } from 'miniflare';
 import { DOMParser, DOMImplementation, XMLSerializer } from '@xmldom/xmldom';
 
-const bridge = process.argv[2] === '--bridge';
+const pilot=process.argv[2]==='--atelier-pilot';
+const bridge = pilot||process.argv[2] === '--bridge';
 const repair = bridge && process.argv[4] === '--repair';
 assert(!process.argv.slice(2).length || bridge && process.argv.length === (repair?5:4));
 const dist = resolve(process.argv[3] || 'dist');
@@ -39,7 +40,7 @@ let fixture = 'program';
 let verdict = 'consistent';
 function plan(provider, request) {
   if(fixture==='question')return {action:'answer',message:'Clip diagonally toward the corners.',
-    observed:[],inferred:[],concept:null};
+    observed:[],inferred:[],concept:null,options:null,calls:null};
   const edit = request.includes('thicker by 25');
   const legacy = fixture === 'legacy';
   const title = !bridge && request.includes(secret) ? secret : 'Amber & jade cushion';
@@ -58,18 +59,51 @@ function plan(provider, request) {
   // Optional browser scenario. Leave an open shell, then have the review
   // request greater depth. Only the corrected third plan should be learned.
   const attempt = repair ? calls.filter(c=>!c.review).length : 0;
-  if (fixture === 'invalid-topology' || attempt===1) profile.joins.pop();
+  if (fixture === 'invalid-topology' || fixture==='probe' || attempt===1) profile.joins.pop();
   if (attempt===2) profile.panels[1].material='Main';
   let tool = legacy ? {
     method:'outline',build:'padded',smooth:false,details:[],contour:[[0,.2],[.5,0],[1,.2],[1,1],[0,1]],
   } : profile;
-  if (provider === 'anthropic') tool = JSON.stringify(tool);
-  else if (!legacy) {
-    const { method, ...definition } = tool;
-    tool = {method, definition:JSON.stringify(definition)};
+  const blank=JSON.parse(request).blind===true;
+  if(legacy || fixture==='old-program'){
+    if(provider==='anthropic')tool=JSON.stringify(tool);
+    else if(!legacy){
+      const {method,...definition}=tool;
+      tool={method,definition:JSON.stringify(definition)};
+    }
+  } else {
+    const settings=[{name:'contrastColor',json:JSON.stringify(profile.contrastColor)},
+      {name:'fill',json:JSON.stringify(profile.fill)}];
+    const common={finishes:[],features:[],settings};
+    if(provider==='anthropic')tool={method:'program',encoding:'rows',construction:{...common,
+      panels:profile.panels.map(({id,form,copies=1,...data})=>({id,form,copies,json:JSON.stringify(data)})),
+      joins:profile.joins.map(({a,b,...data})=>({a,b,kind:'match',json:JSON.stringify(data)})),
+    }};
+    else tool={method:'program',construction:{...common,
+      panels:profile.panels.map(({id,form,copies=1,profile=null,size,...data})=>
+        ({id,form,size,profile,points:null,copies,extra:JSON.stringify(data)})),
+      joins:profile.joins.map(({a,b,...params})=>({a,b,kind:'match',notches:[],
+        fields:Object.entries(params).map(([name,value])=>({name,value}))})),
+    }};
   }
   return {action:edit?'edit':'create',message:'A contrast band joins the two curved faces.',observed:[],inferred:[],
-    concept:{title,operations:[],width:407, height:271, depth:edit?105:attempt===2?60:80, material:'cotton', color:'#146759', tool}};
+    options:null,calls:fixture==='probe'?[{op:'measure',group:'panels',id:'surface',value:'all'},
+      {op:'measure',group:'panels',id:'rim',value:'near'}]:null,concept:{title,...(blank?{}:{operations:[]}),width:407,height:271,
+      depth:edit?105:attempt===2?60:80,material:'cotton',color:'#146759',tool}};
+}
+
+// Check the actual strict subset emitted by the adapter. The old-program
+// compatibility test deliberately replays a response in the retired format.
+function matchesWire(node,value){
+  if(node.anyOf)return node.anyOf.some(branch=>matchesWire(branch,value));
+  if(node.enum&&!node.enum.includes(value))return false;
+  if(node.type==='null')return value===null;
+  if(node.type==='array')return Array.isArray(value)&&value.every(item=>matchesWire(node.items,item));
+  if(node.type==='integer')return Number.isInteger(value);
+  if(node.type==='object')return !!value&&typeof value==='object'&&!Array.isArray(value)&&
+    node.required.every(name=>Object.hasOwn(value,name))&&
+    Object.keys(value).every(name=>Object.hasOwn(node.properties,name)&&matchesWire(node.properties[name],value[name]));
+  return Array.isArray(node.type)?node.type.includes(typeof value):typeof value===node.type;
 }
 async function syntheticOutbound(request) {
   const openai = request.url === 'https://api.openai.com/v1/responses';
@@ -101,17 +135,28 @@ async function syntheticOutbound(request) {
     else {
       const concept = schema.properties.concept.anyOf.find(c=>c.type==='object');
       const wire = concept.properties.tool;
-      if (openai && fixture !== 'legacy') {
-        const program = wire.anyOf.find(c=>c.properties.method.enum.includes('program'));
-        assert.equal(program.properties.definition.type,'string');
-      } else if (!openai) assert.equal(wire.type,'string');
+      const program=wire.anyOf?wire.anyOf.find(c=>c.properties?.method?.enum.includes('program')):wire;
+      assert.deepEqual(program.properties.method.enum,['program']);
+      const rows=program.properties.construction;
+      assert.deepEqual(rows.required,['panels','joins','finishes','features','settings']);
+      assert(!program.properties.definition);
+      const panel=rows.properties.panels.items;
+      assert(panel.properties.form.enum.includes('ellipse'));
+      if(openai)assert(panel.properties.size.anyOf.some(choice=>choice.type==='array'));
+      else {
+        assert.deepEqual(program.properties.encoding.enum,['rows']);
+        assert.deepEqual(panel.required,['id','form','copies','json']);
+        assert(!JSON.stringify(rows).includes('"anyOf"'));
+      }
     }
     const prompt = system + '\n' + received;
     calls.push({provider,review,prompt});
     if(repair && review)verdict=calls.filter(c=>c.review).length===1?'revise':'consistent';
-    const text = JSON.stringify(review
+    const reply=review
       ? {verdict,note:'Review fixture.',correction:verdict==='revise'?'Use the requested contrast fabric and increase depth to 80 mm.':''}
-      : plan(provider,received));
+      : plan(provider,received);
+    if(fixture!=='old-program')assert(matchesWire(schema,reply),'Synthetic reply must satisfy the emitted schema.');
+    const text=JSON.stringify(reply);
     const usage={input_tokens:930,output_tokens:210};
     return Response.json(openai ? {model:body.model,status:'completed',usage,
       output:[{type:'message',content:[{type:'output_text',text}]}]} :
@@ -136,11 +181,11 @@ async function assets(request) {
 const compiled = await build({entryPoints:['worker/index.ts'],bundle:true,write:false,format:'esm',
   platform:'browser',external:['cloudflare:workers'],logLevel:'silent'});
 const base={compatibilityDate:'2026-11-27',modules:true,script:compiled.outputFiles[0].text,
-  durableObjects:{AI_BUDGET:{className:'InferenceBudget',useSQLite:true}},outboundService:syntheticOutbound};
+  durableObjects:{AI_BUDGET:{className:'InferenceBudget',useSQLite:true}},outboundService:pilot?await (await import('./atelier-meter.mjs')).liveAdapter():syntheticOutbound};
 const mf=new Miniflare(convertV4MiniflareOptions({log:new Log(LogLevel.NONE),workers:[
   {...base,name:'studio',bindings:{ACCOUNT_REQUIRED:'true',STUDIO_CUSTOM_ORIGIN:origin},
     serviceBindings:{PRIVATE_DESIGN:'private-studio',ASSETS:assets}},
-  {...base,name:'private-studio',bindings:fake,serviceBindings:{ASSETS:assets}},
+  {...base,name:'private-studio',bindings:pilot?{...fake,ATELIER_DISABLE_LEARNING:'true'}:fake,serviceBindings:{ASSETS:assets}},
 ]}));
 const send=(path,data,cookie,from=origin)=>mf.dispatchFetch(origin+path,{method:data===undefined?'GET':'POST',
   headers:{'content-type':'application/json',origin:from,...(cookie&&{cookie})},
@@ -156,6 +201,7 @@ const post=(session,data)=>send('/api/design',data,session);
 async function good(session,data) {
   const response=await post(session,data);
   const result=await response.json();
+  if(failures.length)throw failures[0];
   assert.equal(response.status,200,JSON.stringify(result));
   return result;
 }
@@ -204,6 +250,18 @@ async function apiTests(ownerCookie,memberCookie) {
   assert.equal(before.turn.concept.tool.method,'outline');
   assert(!before.methodTicket);
   console.log('PASS authenticated public/private routing, origin, photo consent, legacy client');
+
+  fixture='old-program';
+  for(const provider of ['openai','anthropic']){
+    const replay=design(provider,brief);
+    replay.state.blind=true;
+    const oldPlan=await good(ownerCookie,replay);
+    assert.equal(oldPlan.turn.concept.tool.method,'program');
+    assert.equal(oldPlan.turn.concept.tool.panels.length,2);
+    assert.equal(oldPlan.turn.concept.tool.joins.length,3);
+    assert(!oldPlan.methodTicket);
+  }
+  console.log('PASS compatibility with prior program responses from both providers');
 
   fixture='question';
   const answer=await good(memberCookie,design('anthropic','How do I sew a double welt pocket? '+secret));
@@ -282,6 +340,47 @@ async function apiTests(ownerCookie,memberCookie) {
   assert(!calls.some(call=>call.prompt.includes(candidate.methodTicket)),'review token sent to external provider');
   assert(!external.some(url=>url.includes(secret)),'brief sent to research endpoint');
   console.log('PASS account isolation, changed inputs, no ticket, uncertain review, duplicate delivery, cross-provider reuse');
+  const blank=structuredClone(query);
+  blank.state.blind=true;
+  blank.state.billingKey=crypto.randomUUID();
+  const paid=calls.length,lookups=external.length;
+  const [one,two]=await Promise.all([post(memberCookie,blank),post(memberCookie,blank)]);
+  assert([200,409].includes(one.status)&&[200,409].includes(two.status));
+  assert([one.status,two.status].includes(200));
+  const expected=await (one.status===200?one:two).json();
+  assert.equal(expected.turn.concept.tool.method,'program');
+  assert(!expected.context&&!expected.methodTicket);
+  assert.equal(external.length,lookups);
+  assert(!calls.at(-1).prompt.includes('REUSABLE METHODS'));
+  assert(!calls.at(-1).prompt.includes('measured-skirt'));
+  assert.deepEqual(await good(memberCookie,blank),expected);
+  const stale=structuredClone(blank);stale.state.brief+=' change length';
+  assert.equal((await post(memberCookie,stale)).status,409);
+  assert.equal(calls.length,paid+1);
+  await good(ownerCookie,blank);
+  assert.equal(calls.length,paid+2);
+  const another=structuredClone(blank);another.state.billingKey=crypto.randomUUID();another.provider='anthropic';
+  assert.equal((await good(memberCookie,another)).turn.concept.tool.method,'program');
+  assert(!calls.at(-1).prompt.includes('measured-skirt'));
+  assert.equal(external.length,lookups);
+  console.log('PASS isolated blank authoring on both providers and account-bound, duplicate-safe billing');
+  fixture='probe';
+  for(const provider of ['openai','anthropic']){
+    const req={...blank,provider,state:{...blank.state,billingKey:crypto.randomUUID()}};
+    const result=await good(memberCookie,req);
+    const measured=JSON.parse(result.inspection);
+    assert.equal(measured.candidate,'measure-only');
+    assert.equal(measured.rails.length,2);
+    assert.equal(measured.rails[0].rawMm,measured.rails[1].finishedMm);
+    assert(measured.rails[0].rawMm>1000);
+    assert(!result.turn&&!result.methodTicket&&!result.context);
+    assert.equal(result.probe.tool.joins.length,2);
+    assert.equal(external.length,lookups);
+    const count=calls.length;
+    assert.deepEqual(await good(memberCookie,req),result);
+    assert.equal(calls.length,count);
+  }
+  console.log('PASS provisional custom curves measured before all joins, no ticket and no duplicate provider call');
   fixture='invalid-topology';
   const bad=await post(ownerCookie,query);
   assert([200,400,409,422,502].includes(bad.status),bad.status);
@@ -311,7 +410,7 @@ async function browserBridge(session){
     assert.equal(url.origin,origin);
     assert(['GET','POST'].includes(req.method));
     const result=await mf.dispatchFetch(url.href,{method:req.method,headers:req.headers,
-      ...(req.method==='POST'?{body:req.body||''}:{})});
+      ...(req.method==='POST'?{body:req.voice&&pilot&&url.pathname==='/api/design/transcribe'?Buffer.from(req.voice,'base64'):(req.body||'')}:{})});
     const headers=Object.fromEntries(result.headers);
     delete headers['content-length'];
     delete headers['transfer-encoding'];

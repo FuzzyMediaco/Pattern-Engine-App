@@ -1,3 +1,7 @@
+import {facingPreparation,turningAccess} from './bomberAccess';
+import {bandPlan,shortenNeck,sleevePlan} from './bomberTrim';
+import {spreadBack} from './backPleat';
+import {ribRecoveryProblem} from '../../stitch/rib';
 import type { GarmentMeasurements, GarmentPlan } from '../../ai/garmentPlan';
 import type { StitchPlan } from '../../stitch/plan';
 import { placeWindow, windowIds } from '../../stitch/jacketWindow';
@@ -8,8 +12,8 @@ import { bodice, edgeLength, outline, setInSleeve, straight } from './setInBlock
 export const bomberIds = {
   front: 'bomber-front', back: 'bomber-back', sleeve: 'bomber-sleeve',
   liningFront: 'bomber-lining-front', liningBack: 'bomber-lining-back', liningSleeve: 'bomber-lining-sleeve',
-  facing: 'bomber-facing', cuff: 'bomber-cuff', collar: 'bomber-collar', band: 'bomber-band',
-  pocket: 'bomber-pocket', undercollar:'bomber-undercollar', collarSupport:'bomber-collar-support',
+  facing: 'bomber-facing', facingSupport:'bomber-facing-support', cuff: 'bomber-cuff', collar: 'bomber-collar', band: 'bomber-band', bandTab:'bomber-band-tab',
+  pocket: 'bomber-pocket', pocketBacking:'bomber-pocket-backing', undercollar:'bomber-undercollar', collarSupport:'bomber-collar-support',
 } as const;
 
 const port = (panel: string, edge: string, copy = 0): Endpoint => ({ panel, edge, copy });
@@ -45,30 +49,51 @@ function shapedStand(rail:Rail, layer:'shell'|'lining', depth:number) {
     straight('end-left',at(0,radius))]);
 }
 
+export const bomberNeckDrop=(shoulder:number)=>limit(shoulder*.172,59,88);
+
 export function setInBomber(plan: GarmentPlan, body: GarmentMeasurements, stitch?:StitchPlan): Design {
   const length = plan.lengthMm, bandDepth = plan.waistbandDepthMm ?? 63, cuffDepth = plan.cuffDepthMm ?? 58;
   const chest = body.bust + plan.bustEaseMm, bodyLength = length - bandDepth;
   const hem = plan.hemSweepMm;
-  if (length > 780 || plan.bustEaseMm < 100 || plan.waistEaseMm < 60)
+  if (length < 450 || length > 780 || plan.bustEaseMm < 100 || plan.waistEaseMm < 60)
     throw Error('This woven bomber needs a jacket length of 450–780 mm and room for layers at the chest and waist.');
   const hipLevel = body.shoulderToWaist + body.waistToHip;
   if (hem < Math.max(body.waist + 35, length >= hipLevel - 25 ? body.hip + plan.hipEaseMm : body.hip - 20) || hem > chest * 1.35)
     throw Error('Choose a hem that leaves room around the wearer at the jacket length.');
   const neckWidth = limit(body.shoulder * .20, 67, 112);
-  const neckDrop = limit(body.shoulder * .172, 59, 88);
+  const neckDrop = bomberNeckDrop(body.shoulder);
   const bicep = body.upperArm + limit(plan.bustEaseMm * .36, 55, 102);
   const underarm = Math.min(bodyLength - 115, Math.max(body.shoulder * .53 + 18, bicep * .54));
   const block = bodice({ halfShoulder: body.shoulder / 2 + 5, neckWidth, neckDrop, shoulderDrop: 23,
     underarm, quarterChest: chest / 4, quarterHem: hem / 4, shellLength: bodyLength });
-  const stretch = plan.ribStretchPercent ?? 40;
+  const recovery=plan.ribRecoveryPercent, thickness=plan.cuffThicknessMm;
+  const recoveryProblem=ribRecoveryProblem(recovery,plan.ribStretchPercent);
+  if(recoveryProblem)throw Error(recoveryProblem);
+  const stretch=plan.ribStretchPercent??40;
+  if(!Number.isFinite(stretch)||stretch<15||stretch>100)throw Error('Use rib knit with 15–100% recoverable stretch and check a swatch.');
+  if(thickness!==undefined&&(!Number.isFinite(thickness)||thickness<=0||thickness>6))
+    throw Error('Enter the uncompressed rib thickness in millimetres, up to 6 mm per layer.');
+  const sleeveLength=plan.sleeveLengthMm??body.arm;
+  if(!Number.isFinite(sleeveLength)||sleeveLength<360||sleeveLength>760)
+    throw Error('Measure sleeve length from the shoulder seam to the finished cuff. Use 360–760 mm for this block.');
   const hand = body.handCircumference ?? body.wrist + 53;
   if (hand <= body.wrist) throw Error('Measure around the knuckles with the thumb tucked in. The hand measurement should exceed the wrist.');
-  const cuff = Math.max(body.wrist + 14, (hand + 10) / (1 + stretch / 100));
+  // On a doubled cuff, allow one layer of radial clearance at the
+  // middle of the two layers. Verify the actual compressed bulk on a loop.
+  const bulk=2*Math.PI*(thickness??0);
+  const cuff = Math.max(body.wrist + 14 + bulk, (hand + 10 + bulk) / (1 + stretch / 100));
   const sleeveOpening = Math.min(Math.max(hand + 6, cuff / .86), cuff * (1 + stretch / 100));
-  const sleeve = setInSleeve(edgeLength(block.front,'armhole') * 1.01, edgeLength(block.back,'armholeRight') * 1.01,
-    bicep, sleeveOpening, body.arm - cuffDepth);
+  const cap=sleevePlan(block,plan);
+  shortenNeck(block,plan.collarSetbackMm);
+  const band=bandPlan(block,plan,body,stretch);
+  const sleeve = setInSleeve(cap.front.cap,cap.back.cap,
+    bicep, sleeveOpening, sleeveLength - cuffDepth);
   const lined = plan.lining !== 'unlined';
   const ids = bomberIds;
+  const access=turningAccess(plan,block.lining,sleeve);
+  const support=facingPreparation(plan.facingInterfacing??'none');
+  const backPleat=lined&&plan.backPleatMm
+    ? {intakeMm:plan.backPleatMm,anchorMm:Math.round(limit(bodyLength*.072,25,45))} : undefined;
   const shaped=stitch?.collar==='woven' || stitch?.collar==='corduroy';
   if (!lined && (stitch?.window || stitch?.lining))
     throw Error('Choose a lined jacket for a lining pocket or a separate lining material.');
@@ -79,9 +104,10 @@ export function setInBomber(plan: GarmentPlan, body: GarmentMeasurements, stitch
   add(ids.back,'Jacket back',block.back,'Main');
   add(ids.sleeve,'Set-in sleeve',sleeve,'Main',2,true);
   add(ids.facing,'Front zipper facing',block.facing,'Main',2,true);
+  if(support)add(ids.facingSupport,'Front facing interfacing',structuredClone(block.facing),'Interfacing',2,true);
   if(lined){
     add(ids.liningFront,'Front lining',block.lining,'Lining',2,true);
-    add(ids.liningBack,'Back lining',block.back,'Lining');
+    add(ids.liningBack,'Back lining',backPleat?spreadBack(block.back,backPleat.intakeMm):block.back,'Lining');
     add(ids.liningSleeve,'Sleeve lining',sleeve,'Lining',2,true);
   }
   const frontNeck = edgeLength(block.front,'neck'), backNeck = edgeLength(block.back,'neckRight');
@@ -103,12 +129,10 @@ export function setInBomber(plan: GarmentPlan, body: GarmentMeasurements, stitch
     add(ids.undercollar,'Shaped inner stand collar',inside,'Contrast');
     add(ids.collarSupport,'Collar interfacing',inside,'Interfacing');
   } else add(ids.collar,'Fold-over rib collar',foldedRib(collarShell,collarInside,collarDepth),'Contrast');
-  const hemQuarter = Math.min(hem / 4,Math.max(body.waist + limit(plan.waistEaseMm * .32,24,65),hem / (1 + stretch / 100)) / 4);
-  const bandShell = ['front0','backRight','backLeft','front1'].map(name=>({name,length:hemQuarter}));
-  const facingHem = edgeLength(block.facing,'hemFacing') * hemQuarter / (hem/4);
-  const bandInside: Rail = [{name:'facing0',length:facingHem},{name:'front0',length:hemQuarter-facingHem},
-    bandShell[1],bandShell[2],{name:'front1',length:hemQuarter-facingHem},{name:'facing1',length:facingHem}];
+  const {outer:bandShell,inner:bandInside}=band;
   add(ids.band,'Fold-over rib waistband',foldedRib(bandShell,bandInside,bandDepth),'Contrast');
+  if(band.tab)add(ids.bandTab,'Woven waistband end tab',
+    foldedRib([{name:'tab',length:band.tab}],band.tabInner,bandDepth),'Main',2,true);
   const cuffs = [{name:'wrist',length:cuff}];
   add(ids.cuff,'Fold-over rib cuff',foldedRib(cuffs,cuffs,cuffDepth),'Contrast',2);
 
@@ -119,8 +143,27 @@ export function setInBomber(plan: GarmentPlan, body: GarmentMeasurements, stitch
     const height = Math.min(width + 18, bodyLength - underarm - 53);
     if(width<94 || height<85) throw Error('This cropped body needs a little more room below the arm for a usable pocket.');
     pocket = {left:(panelWidth-width)/2 + 9,top:bodyLength-height-32,width,height};
-    add(ids.pocket,'Front patch pocket',outline(pt(0,0),[straight('mouth',pt(width,0)),straight('outside',pt(width,height)),
-      straight('bottom',pt(0,height)),straight('inside',pt(0,0))]),'Main',2,true);
+    if(plan.pocketTackMm)pocket.tackMm=plan.pocketTackMm;
+    if(plan.slantedMouth){
+      // Keep room at both ends for reinforcement, then open the diagonal
+      // far enough for half the measured hand girth plus entry ease.
+      const need=Math.max(100,hand/2+12),maximum=width-24;
+      const dropMm=Math.max(height*.55,Math.sqrt(Math.max(0,need**2-maximum**2)));
+      const run=Math.max(width*.63,Math.sqrt(Math.max(0,need**2-dropMm**2)));
+      if(dropMm>height-30||run>maximum+.001)
+        throw Error('The hand needs a longer pocket opening. Increase the available jacket length or width.');
+      pocket.slant={upperMm:width-run,dropMm};
+    }
+    const slant=pocket.slant;
+    const geometry=outline(pt(0,0),[
+      ...(slant?[straight('upper',pt(slant.upperMm,0))]:[]),
+      straight('mouth',pt(width,slant?.dropMm??0)),straight('outside',pt(width,height)),
+      straight('bottom',pt(0,height)),straight('inside',pt(0,0))]);
+    add(ids.pocket,slant?'Slanted front patch pocket':'Front patch pocket',geometry,'Main',2,true);
+    if(plan.patchBacking||slant){
+      pocket.backing={fabric:plan.patchBacking??'poplin',gapMm:Math.round(limit(width*.47,55,80))};
+      add(ids.pocketBacking,'Patch pocket backing',structuredClone(geometry),'Lining',2,true);
+    }
   }
   const window=stitch?.window && placeWindow(stitch.window,{
     width:Math.min(chest,hem)/4-block.lining.start.x, top:underarm, bottom:bodyLength,
@@ -136,10 +179,23 @@ export function setInBomber(plan: GarmentPlan, body: GarmentMeasurements, stitch
       straight('bottom',pt(0,sh)),straight('left',pt(0,0))]),'Interfacing');
   }
   const fullOpening = length-neckDrop;
-  const zipperMm = Math.floor((fullOpening-5)/5)*5;
+  const zipperMm = plan.zipperMm??Math.floor((fullOpening-5)/5)*5;
+  if(!Number.isFinite(zipperMm)||zipperMm<100||fullOpening-zipperMm<5-1e-6||fullOpening-zipperMm>30+1e-6)
+    throw Error('The separating zipper must leave 5–30 mm below the neckline. Check the jacket length and usable zipper length together.');
   design.bomber = {version:1,chestMm:chest,shoulderToHemMm:length,zipperMm,zipperStopInsetMm:fullOpening-zipperMm,
     ...(stitch?.collar && {collar:stitch.collar}),...(stitch?.lining && {lining:stitch.lining}),...(window && {window}),
+    ...(plan.zipperTopstitchMm&&{zipperTopstitchMm:plan.zipperTopstitchMm}),
+    ...(plan.neckStaystitch&&{staystitch:true}),...(backPleat&&{backPleat}),
+    sleeveLengthMm:sleeveLength,...access,
+    ...(support&&{facingInterfacing:plan.facingInterfacing}),
+    ...(plan.collarSetbackMm && {collarSetbackMm:plan.collarSetbackMm}),
+    frontCapEaseMm:cap.front.ease,backCapEaseMm:cap.back.ease,sleevePitchMm:cap.pitch,
+    bandLengthMm:band.rib,bandSpanMm:band.span,bandWorkingPercent:band.required,bandReductionPercent:100*(1-band.ratio),
+    ...(band.tab && {waistTabWidthMm:band.tab,waistTabFabric:plan.waistTabFabric??'shell'}),
     ribStretchPercent:stretch,measuredRibStretch:plan.ribStretchPercent !== undefined,
+    ...(plan.ribStretchPercent!==undefined&&{declaredStretchPercent:plan.ribStretchPercent}),
+    ...(recovery!==undefined&&{ribRecoveryPercent:recovery}),
+    ...(thickness!==undefined&&{cuffThicknessMm:thickness}),
     handMm:hand,measuredHand:body.handCircumference!==undefined,sleeveOpeningMm:sleeveOpening,...(pocket && {pocket})};
   function geometry(id: string) {
     const piece = design.panels.find(candidate=>candidate.id===id)!;
@@ -166,15 +222,32 @@ export function setInBomber(plan: GarmentPlan, body: GarmentMeasurements, stitch
       const side=copy===0?'Right':'Left';
       const orientation=copy===0?'same':'opposite';
       const operation='Set in the '+layer+' sleeves';
-      join(port(front,'armhole',copy),port(arm,'capFront',copy),'Pin the front and back sections of each sleeve cap to their matching armholes. Match the underarm ends and shoulder notch. Ease the cap between the ease marks without pleating.',{mode:'ease',ratio:1/1.01,registerEnds:true,operation});
-      join(port(back,'armhole'+side),port(arm,'capBack',copy),undefined,{mode:'ease',ratio:1/1.01,registerEnds:true,orientation,operation});
+      const instruction='Pin the crown to the shoulder and match the single front and double back marks '+
+        cap.pitch+' mm from the underarm. Sew flat below these marks. Distribute '+cap.front.ease.toFixed(1)+
+        ' mm of front ease and '+cap.back.ease.toFixed(1)+' mm of back ease above them without pleating.';
+      join(port(front,'armhole',copy),port(arm,'capFront',copy),instruction,{
+        mode:cap.front.ease?'ease':'match',ratio:cap.front.ratio,intervals:cap.front.intervals(true),registerEnds:true,operation});
+      join(port(back,'armhole'+side),port(arm,'capBack',copy),undefined,{
+        mode:cap.back.ease?'ease':'match',ratio:cap.back.ratio,intervals:cap.back.intervals(copy===0),registerEnds:true,orientation,operation});
     }
     for(const copy of [0,1]){
       const side=copy===0?'Right':'Left';
       const orientation=copy===0?'same':'opposite';
       const operation='Close the '+layer+' sides and underarms';
-      join(port(front,'side',copy),port(back,'side'+side),'Start at the wrist and sew across the underarm crossing to the hem. Keep the crossing seams aligned on both sides.',{registerEnds:true,orientation,operation});
-      join(port(arm,'underarmFront',copy),port(arm,'underarmBack',copy),undefined,{operation,...(isLining && copy===0 ? {turningGapMm:155} : {})});
+      const opening=isLining&&access&&copy===(access.turningSide==='left'?0:1)?access:undefined;
+      const gap={turningGapMm:opening?.turningGapMm,registerEnds:true};
+      join(port(front,'side',copy),port(back,'side'+side),
+        'Start at the wrist and sew across the underarm crossing to the hem. Keep the crossing seams aligned on both sides.',
+        {registerEnds:true,orientation,operation,...(opening?.turningSeam==='side'?gap:{})});
+      join(port(arm,'underarmFront',copy),port(arm,'underarmBack',copy),undefined,
+        {operation,...(opening?.turningSeam==='sleeve'?gap:{})});
+    }
+  }
+  if(support){
+    for(const copy of [0,1]){
+      for(const edge of geometry(ids.facing).edges)
+        join(port(ids.facingSupport,edge.id,copy),port(ids.facing,edge.id,copy),support.instruction,
+          {orientation:'same',overlay:true,registerEnds:true,operation:support.operation});
     }
   }
   if(shaped){
@@ -236,7 +309,9 @@ export function setInBomber(plan: GarmentPlan, body: GarmentMeasurements, stitch
           continue;
         }
         rib(port(id,layer+'-'+part.name),port(host,hostEdge,copy),layer==='shell'
-          ? 'Match the marked section ends and stretch only the rib edge as you stitch it to the shell.'
+          ? neckline?'Match the marked section ends and stretch only the rib edge as you stitch it to the shell.'
+            : 'Match section ends. Spread the '+band.rib.toFixed(1)+' mm relaxed rib across the '+band.span.toFixed(1)+
+              ' mm shell span ('+band.required.toFixed(1)+'% working stretch). Keep all woven edges flat.'
           : 'Join the other edge of the folded rib to the inside layer. Keep the shell seam out of the stitching.',operation,sameDirection?'same':'opposite');
       }
     }
@@ -244,13 +319,40 @@ export function setInBomber(plan: GarmentPlan, body: GarmentMeasurements, stitch
     attach(innerRail,'lining');
   };
   attachTrim(ids.collar,'neck',collarShell,collarInside,layer=>layer==='shell'?'neck':'neckLining');
+  if(plan.collarSetbackMm){
+    for(const copy of [0,1])join(port(ids.front,'neckLead',copy),port(ids.facing,'neckLead',copy),
+      'Keep each collar end '+plan.collarSetbackMm+' mm from center front. Sew the short front and facing edges together from each stop mark to the zipper seam. Keep the collar clear.',
+      {orientation:'same',registerEnds:true,operation:'Close the collar setbacks'});
+  }
+  if(band.tab){
+    for(const copy of [0,1]){
+      join(port(ids.bandTab,'end-right',copy),port(ids.band,copy?'end-right':'end-left'),
+        'With both folds open, sew each woven tab to its end of the rib, right sides together. Align folds, press seams toward the tabs and refold. Keep the outer ends free for the zipper.',
+        {orientation:copy?'same':'opposite',operation:'Join the woven waistband tabs',registerEnds:true});
+    }
+    for(const copy of [0,1]){
+      join(port(ids.bandTab,'shell-tab',copy),port(ids.front,'hemTab',copy),
+        'Starting at center front, sew each '+band.tab+' mm tab to its front hem. Keep each tab flat and stop at the rib junction.',
+        {operation:'Join the waistband to the shell',registerEnds:true});
+      if(lined){
+        const options={orientation:'same',operation:'Join the waistband to the lining and facings',registerEnds:true} as const;
+        join(port(ids.bandTab,'lining-facing',copy),port(ids.facing,band.partialFacing?'hemTab':'hemFacing',copy),
+          'Sew each inner tab to the marked facing'+(band.intoLining?' and lining':'')+' without stretching.',options);
+        if(band.intoLining)join(port(ids.bandTab,'lining-front',copy),port(ids.liningFront,'hemTab',copy),undefined,options);
+      } else {
+        for(const part of band.tabInner)finish(port(ids.bandTab,'lining-'+part.name,copy),7);
+        if(band.partialFacing)finish(port(ids.facing,'hemTab',copy),10);
+      }
+      finish(port(ids.bandTab,'end-left',copy),10);
+    }
+  }
   attachTrim(ids.band,'hem',bandShell,bandInside,layer=>layer==='shell'?'hem':'hemLining');
   for(const copy of [0,1]){
     join(port(ids.front,'zipper',copy),port(ids.facing,'zipper',copy),
       'Baste one separating zipper tape to this shell front and the corresponding waistband end, teeth in from the cut edge. Sandwich the tape with the facing, then stitch with a zipper foot. Check hem and neckline alignment before sewing the second tape.',{registerEnds:true,orientation:'same',operation:'Install the zipper and close the front facings'});
   }
   for(const end of ['end-left','end-right']){
-    finish(port(ids.band,end),10);
+    if(!band.tab)finish(port(ids.band,end),10);
     if(!shaped) finish(port(ids.collar,end),10);
   }
   if(!lined)for(const copy of [0,1]){

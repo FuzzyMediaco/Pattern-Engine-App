@@ -2,7 +2,7 @@ import type { ConfirmedDraftSpec, PatternPiece, UniversalPatternBundle } from '.
 import { block, ellipse, mm, pt, rect, round, step, type Plan } from '../local/blocks';
 import { GraphBuilder, line, rim, type EdgeRef } from '../local/graphBuilder';
 import { canonicalJson } from './issue';
-import { carryClips, carryLayout } from './carryLayout';
+import { carryClips, carryLayout,type InsertInput } from './carryLayout';
 export { carryLayout } from './carryLayout';
 
 type Layout = ReturnType<typeof carryLayout>;
@@ -15,7 +15,7 @@ const box = (p: string, x: number, y: number, w: number, h: number, c = 0) =>
   line(p, c, [pt(x, y), pt(x + w, y), pt(x + w, y + h), pt(x, y + h), pt(x, y)]);
 const eq = (a: unknown, b: unknown) => canonicalJson(a) === canonicalJson(b);
 const blank = (): Plan => ({ blocks: [], steps: [], notions: [], cutting: [] });
-function writer(plan: Plan, g?: GraphBuilder) {
+function writer(plan: Plan, g?: GraphBuilder,materials?:Map<string,[string,string]>) {
   function panel(
     id: string,
     name: string,
@@ -32,6 +32,7 @@ function writer(plan: Plan, g?: GraphBuilder) {
       p.grainlineEnd.x = 5;
     }
     if (material) {
+      materials?.set(id,material);
       p.sewingNotes = material[1] + '. ' + p.sewingNotes;
       if (g) {
         const piece = g.p(id);
@@ -242,7 +243,7 @@ function wire(r: NonNullable<Layout['route']>, s: Writer) {
 }
 
 type InsertLayout = NonNullable<Layout['bays']>;
-function bottle(b: InsertLayout, s: Writer, spec: ConfirmedDraftSpec) {
+function bottle(b: InsertLayout, s: Writer, spec: InsertInput) {
   const { g, plan, panel, join, finish, mark, stitches, supply } = s;
   const { bore, outer, middle, foam, sleeveH: sh, centerX: cx, rimWidth } = b;
   const H = spec.scaleMm.height;
@@ -285,11 +286,11 @@ function bottle(b: InsertLayout, s: Writer, spec: ConfirmedDraftSpec) {
       body,
       id === core ? { overlay: 'both', insertion: 'Butt edges without overlap.' } : {},
     );
-    g?.join(name + ' base seam', edge(id, 2), rim(base, 0, 0, 128), end, {
+    g?.join(name + ' base seam', edge(id, 2), rim(base, 0, 0, g.n(base)), end, {
       registerEnds: true,
       ...(id === core ? { overlay: 'both' as const, insertion: 'Whipstitch edges together.' } : {}),
     });
-    g?.dimension(name + ' walked circumference', w, [{ ref: rim(base, 0, 0, 128) }]);
+    g?.dimension(name + ' walked circumference', w, [{ ref: rim(base, 0, 0, g.n(base)) }]);
     g?.span(name + ' diameter', base, 'width', d);
   }
   plan.cutting.push(
@@ -455,7 +456,7 @@ function wipePocket(b: InsertLayout, s: Writer) {
   );
 }
 
-function partition(b: InsertLayout, s: Writer, spec: ConfirmedDraftSpec) {
+function partition(b: InsertLayout, s: Writer, spec: InsertInput) {
   const { g, panel, join, finish, mark, stitches, supply } = s;
   const H = spec.scaleMm.height;
   const { dividerX: dx, railW: rw, dividerD: dd, dividerH: dh, wingW: ww, wipeW: wwi } = b;
@@ -554,8 +555,10 @@ function partition(b: InsertLayout, s: Writer, spec: ConfirmedDraftSpec) {
 
 function extensions(spec: ConfirmedDraftSpec, plan: Plan, g?: GraphBuilder) {
   if (!spec.stitch?.route && !spec.stitch?.bays) return;
-  const { route, bays } = carryLayout(spec),
-    s = writer(plan, g);
+  writeInserts(spec,plan,carryLayout(spec),g);
+}
+export function writeInserts(spec:InsertInput,plan:Plan,{route,bays}:Layout,g?:GraphBuilder,materials?:Map<string,[string,string]>){
+  const s = writer(plan, g,materials);
   if (route) wire(route, s);
   if (bays?.bottle) bottle(bays, s, spec);
   if (bays?.wipes) wipePocket(bays, s);
@@ -570,7 +573,9 @@ export function declareCarry(g: GraphBuilder, spec: ConfirmedDraftSpec) {
 
 export function finishCarry(plan: Plan, spec: ConfirmedDraftSpec) {
   if (!spec.stitch?.route && !spec.stitch?.bays) return;
-  const { route, bays } = carryLayout(spec);
+  finishInserts(plan,spec,carryLayout(spec));
+}
+export function finishInserts(plan:Plan,spec:InsertInput,{route,bays}:Layout){
   if (route) {
     step(
       plan,
