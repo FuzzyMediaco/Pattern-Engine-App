@@ -1,3 +1,4 @@
+import {verifyReach} from '../engineering/landmarks';
 import {numericRevision} from './localVariation';
 import {verifiedOrderChange,onlyWorkOrder} from '../stitch/workOrder';
 import {checkRetention} from '../engineering/retention';
@@ -40,6 +41,7 @@ export function fitChanged(a:Pattern,b:Pattern){
 export function assertRevision(prior:Pattern|undefined,next:Pattern,request:string,force=false){
   if(!prior)return;
   request=numericRevision(request);
+  verifyReach(prior,next,request);
   assertSkirtRevision(prior,next,request);
   checkRetention(prior,next,request);
   assertBomberRevision(prior,next,request);

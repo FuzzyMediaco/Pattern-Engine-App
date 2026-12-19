@@ -1,3 +1,4 @@
+import {centerMeasure,resolveCenter,pairDrop,stripPeaks,movePair} from './sectionMeasure';
 import {clothWidths,normalizeFractions} from '../local/intakeDimensions';
 import {completeProposal} from './finishProposal';
 import {checkLapFit} from './fitLimits';
@@ -12,13 +13,15 @@ import {compileProgram,type ProgramTool} from './program';
 
 type Feature=NonNullable<ProgramTool['features']>[number];
 export type ProgramInput=Pick<Inputs,'units'|'source'|'allowance'|'request'|'program'> & {
-  previous?:StitchPlan;stockWidth?:number;level?:number;proposalLocks?:Inputs['locks'];
+  previous?:StitchPlan;stockWidth?:number;sectionHeightMm?:number;previousPeaks?:ReturnType<typeof stripPeaks>;level?:number;proposalLocks?:Inputs['locks'];
 };
 export function programInput(input:Inputs):ProgramInput{
   const {units,source,allowance,request,program,prior}=input;
   const stockWidth=prior?.options?.atelierKind==='program'&&prior.options.fabricWidthBasis!=='estimate'?
     Number(prior.options.fabricWidthMm)||undefined:undefined;
-  return {units,source,allowance,request,program,stockWidth,proposalLocks:input.provider?input.locks:undefined,level:prior?.proficiencyLevel,
+  const sectionHeightMm=Number(prior?.options?.sectionHeightMm)||undefined;
+  const previousPeaks=sectionHeightMm!==undefined&&pairDrop(request,units)?stripPeaks(prior?.componentDesign):undefined;
+  return {units,source,allowance,request,program,stockWidth,sectionHeightMm,previousPeaks,proposalLocks:input.provider?input.locks:undefined,level:prior?.proficiencyLevel,
     previous:prior?.options?.atelierKind==='program'?prior.stitch:undefined};
 }
 
@@ -123,10 +126,30 @@ export function buildProgram(original:Concept,input:ProgramInput){
   if(features.length)c.tool.features=features;
   else delete c.tool.features;
   delete c.operations;
+  const relative=input.previousPeaks&&pairDrop(input.request,input.units);
+  const goal=relative&&input.previousPeaks?input.previousPeaks.left+relative:undefined;
+  if(goal!==undefined&&input.proposalLocks){
+    if(goal<20||goal>1800||input.proposalLocks.height!==undefined&&Math.abs(goal-input.proposalLocks.height)>.1)
+      throw Error('Reconcile the requested change with the confirmed height.');
+    movePair(c.tool,goal,notes);
+    c.height=goal;
+  }
   const {width,height,depth}=c,{units,source,allowance=8}=input;
-  const design=input.proposalLocks?
+  let design=input.proposalLocks?
     completeProposal({...c,tool:c.tool},input.proposalLocks,input.request,allowance,notes):
     compileProgram(c.tool,{width,height,depth},allowance,c.material);
+  const center=centerMeasure(input.request,units);
+  const target=center?.mm??input.sectionHeightMm;
+  if(target!==undefined){
+    const scope=c.tool;
+    design=resolveCenter(scope,design,target,
+      ()=>compileProgram(scope,{width,height,depth},allowance,c.material),notes,!!input.proposalLocks);
+  }
+  if(goal!==undefined&&input.previousPeaks){
+    const result=stripPeaks(design);
+    if(!result||Math.abs(result.width-input.previousPeaks.width)>.2||Math.abs(result.left-goal)>.2||Math.abs(result.right-goal)>.2)
+      throw Error('Adjust both low points by the requested amount without changing the total width.');
+  }
   checkLapFit(design,input.request,input.units);
   const wraps=lapDimensions(design);
   const stitch=programPlan(design.features);
@@ -140,6 +163,7 @@ export function buildProgram(original:Concept,input:ProgramInput){
   const roll:Record<string,number|string>=stockWidth!==undefined?{fabricWidthMm:stockWidth,fabricWidthBasis:'specified'}:
     input.proposalLocks&&!/\b(?:selv[ae]dge|fabric width|cut from my|my (?:cloth|fabric|roll)|only have)\b/i.test(input.request)?
     {fabricWidthBasis:'estimate'}:{};
+  if(target!==undefined)roll.sectionHeightMm=target;
   const spec:ConfirmedDraftSpec={
     constructionId:'components',componentDesign:design,objectName:c.title,category:design.fill?'Plush':'Custom',
     subSilhouette:'Custom sewn assembly',primaryColor:c.color,unitSystem:units,sourceType:source,baseSize:'Custom',

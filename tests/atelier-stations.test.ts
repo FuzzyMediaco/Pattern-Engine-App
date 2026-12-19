@@ -1,0 +1,73 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {DOMImplementation,DOMParser,XMLSerializer} from '@xmldom/xmldom';
+import {construct} from '../src/atelier/construct';
+import type {Concept} from '../src/atelier/contract';
+import {readLocks} from '../src/ai/client';
+import {draftLocalPattern} from '../src/local/construction';
+import {exportBlockers} from '../src/utils/exportReadiness';
+import {assertRevision} from '../src/atelier/revisionChecks';
+import {centerSpan,stripPeaks} from '../src/engineering/sectionMeasure';
+import {placeWindow} from '../src/stitch/jacketWindow';
+import {resolveInterface} from '../src/stitch/actions';
+import type {ConfirmedDraftSpec} from '../src/types/pattern';
+
+Object.assign(globalThis,{DOMImplementation,DOMParser,XMLSerializer,document:{implementation:new DOMImplementation()}});
+function draft(c:Concept,request:string,prior?:ConfirmedDraftSpec){
+  const result=construct(c,{request,prior,source:'prompt',provider:'openai',units:'mm',locks:readLocks(request,prior)});
+  return draftLocalPattern(result.spec);
+}
+const strip:Concept={
+  title:'Joined strip',material:'cotton',color:'#54647d',width:320,height:120,depth:44,
+  tool:{method:'program',panels:[{id:'panel',form:'path',start:[0,0],
+    path:[[320,0],[320,62],[252,120],[194,72],[126,72],[68,120],[0,62],[0,0]].map(([x,y],i)=>
+      ({op:'line',id:'e'+(i+1),to:[x,y]}))}],
+    joins:[{a:'panel.e2',b:'panel.e8'}],
+    finishes:['e1','e3','e4','e5','e6','e7'].map(e=>({edge:'panel.'+e,how:'open'}))},
+};
+test('A local height inside a continuous strip is not an overall height or the end seam',()=>{
+  const request='Make it 63 mm deep at the center.';
+  assert.deepEqual(readLocks(request),{});
+  const before=structuredClone(strip);
+  const p=draft(strip,request);
+  assert.equal(centerSpan(p.pieces[0].verticesMm)?.height,63);
+  const revised=draft(strip,'Lower both points by 22 mm.',p.draftSpec);
+  assert.deepEqual(stripPeaks(revised.draftSpec!.componentDesign),{left:142,right:142,section:63,width:320});
+  assert.deepEqual(stripPeaks(p.draftSpec!.componentDesign),{left:120,right:120,section:63,width:320});
+  assert.deepEqual(strip,before);
+  assert.deepEqual(exportBlockers(revised),[]);
+  revised.draftSpec!.options!.sectionHeightMm=71;
+  assert.ok(exportBlockers(revised).some(x=>/height halfway/i.test(x)));
+});
+test('A local reach edit walks the fitted curve and cannot scale the opposite side',()=>{
+  const curved:Concept={title:'Asymmetric profile',material:'cotton',color:'#54647d',width:240,height:210,depth:60,
+    tool:{method:'outline',build:'gusset',details:[],smooth:true,contour:[[0,0],[.91,0],[.54,.19],[.43,.49],[.55,.82],[1,1],[0,1]]}};
+  const p=draft(curved,'Use this profile.');
+  const request='Extend only the upper point 21 mm to the right. Keep the lower one fixed.';
+  const wrong=draft({...curved,width:261},'Rescale it.');
+  assert.throws(()=>assertRevision(p,wrong,request),/opposite end/);
+  const repaired=draft({...curved,width:261},request,p.draftSpec);
+  const span=(pattern:typeof p,upper:boolean)=>{
+    const pts=pattern.pieces.find(x=>x.pieceKey==='face')!.verticesMm;
+    return Math.max(...pts.filter(v=>upper?v.y<90:v.y>120).map(v=>v.x))-Math.min(...pts.map(v=>v.x));
+  };
+  assert.ok(Math.abs(span(repaired,true)-span(p,true)-21)<.02);
+  assert.ok(Math.abs(span(repaired,false)-span(p,false))<.02);
+  assertRevision(p,repaired,request);
+  assert.deepEqual(exportBlockers(repaired),[]);
+});
+test('A specified zipper has stop clearance unless the user specified conflicting dimensions',()=>{
+  function opening(request:string){
+    return resolveInterface('panel',request,'mm',undefined,[
+      {op:'zip-window',mm:null},{op:'windowWidth',mm:180},{op:'zipLength',mm:200}
+    ]).window!;
+  }
+  const w=opening('inside zipper length 180 mm');
+  assert.equal(w.zipMm,180);
+  assert.equal(w.widthMm,164);
+  const panel={width:300,top:0,bottom:260};
+  assert.equal(placeWindow(w,panel).zipMm,180);
+  const conflict=opening('pocket opening 180 mm, inside zipper length 180 mm');
+  assert.equal(conflict.widthMm,180);
+  assert.throws(()=>placeWindow(conflict,panel),/stops clear/);
+});

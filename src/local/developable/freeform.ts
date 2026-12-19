@@ -25,7 +25,7 @@ const id=(n:number)=>'run'+(n+1);
 
 // Use the traced path itself. Keep sharp corners on architectural traces and use
 // C1 quadratic segments through consecutive midpoints for soft silhouettes.
-function trace(shape:Freeform,width:number,height:number):Geometry {
+export function traceGeometry(shape:Freeform,width:number,height:number):Geometry {
   const path=shape.contour.map(([x,y])=>pt(x*width,y*height));
   for(let i=path.length-1;i>=0;i--) {
     if(distance(path[i],path[(i+1)%path.length])<.001) path.splice(i,1);
@@ -119,7 +119,7 @@ export function freeformSpec(input:Freeform,options:Options):ConfirmedDraftSpec 
     throw Error('Enter a seam-line width and height between 40 and 1,800 mm.');
   if(gusset&&(!Number.isFinite(depth)||depth<15||depth>1000))
     throw Error('Choose a gusset depth between 15 and 1,000 mm.');
-  const front=trace(shape,width,height);
+  const front=traceGeometry(shape,width,height);
   const {points,ranges}=sampleGeometry(front);
   const seam=flat?0:shape.seamMm;
   try{offsetBoundaries(points,points.map(()=>seam));}

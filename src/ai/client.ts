@@ -1,3 +1,4 @@
+import {centerMeasure} from '../engineering/sectionMeasure';
 import { designProviderSchema, type DesignProvider, planReplySchema, guideReplySchema, reviewReplySchema, type Axis, type Context, type DesignRequest, type SavedDesign, type VisionImage } from './protocol';
 import type { ConfirmedDraftSpec, IntakeMessage, UnitSystem } from '../types/pattern';
 import { clothWidths, lengthNumber, lengthQuantity, normalizeFractions } from '../local/intakeDimensions';
@@ -169,6 +170,8 @@ export function readLocks(text: string, previous?: ConfirmedDraftSpec): SavedDes
     Array.from(text.matchAll(pattern),match=>({match,a,axis,q,u}))).sort((left,right)=>left.match.index-right.match.index);
   const jacket=!!previous?.componentDesign?.bomber||/\b(?:bomber|jacket|waistband)\b/i.test(text);
   const stock=clothWidths(text,previous?.unitSystem??'in');
+  const cross=centerMeasure(text,previous?.unitSystem??'in');
+  if(cross)stock.push(cross);
   const observed=new Set<Axis>();
   for (const {match,a,axis,q,u} of found) {
     if (stock.some(s=>match.index<s.to&&match.index+match[0].length>s.from))continue;

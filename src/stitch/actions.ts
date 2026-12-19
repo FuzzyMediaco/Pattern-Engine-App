@@ -137,7 +137,17 @@ export function resolveInterface(surface:'waist'|'panel'|'cavity',request:string
    w.heightMm=val('windowHeight')??w.heightMm;
    const preserve=!!prior?.window&&/\b(?:opening|window|pocket)\b/i.test(pocketRequest)&&!/(?:replace|new|different|longer|shorter) (?:the )?(?:pocket )?zip(?:per)?\b|zipper length/i.test(pocketRequest);
    if(preserve)w.heightMm=prior!.window!.heightMm;
-   w.zipMm=namedLength(pocketRequest,'inside zipper length|pocket zipper length',units)??(preserve?undefined:val('zipLength'))??w.zipMm;
+   const specifiedZip=namedLength(pocketRequest,'inside zipper length|pocket zipper length',units);
+   w.zipMm=specifiedZip??(preserve?undefined:val('zipLength'))??w.zipMm;
+   // A zipper length describes the hardware. A model can accidentally
+   // repeat that number as its proposed aperture. On a new opening only,
+   // reserve stop clearance without changing either confirmed dimension.
+   if(specifiedZip!==undefined&&!prior?.window&&!manual&&
+      !/\b(?:window|opening)\b[^,;.]{0,28}\d|\d[^,;.]{0,21}\b(?:window|opening)\b|pocket width/i.test(pocket)&&
+      (w.zipMm<w.widthMm+6||w.zipMm>w.widthMm+50)){
+     const min=Math.max(80,w.zipMm-50),max=Math.min(220,w.zipMm-6);
+     if(min<=max)w.widthMm=Math.round(Math.max(min,Math.min(max,w.zipMm-16))*1000)/1000;
+   }
    if((preserve||!has('zipLength'))&&!/zipper length/i.test(pocketRequest)&&(w.zipMm<w.widthMm+6||w.zipMm>w.widthMm+50))w.zipMm=Math.ceil((w.widthMm+15)/5)*5;
   }
  }else{

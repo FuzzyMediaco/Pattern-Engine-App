@@ -1,3 +1,4 @@
+import {fitReach} from '../engineering/landmarks';
 import {accessOnly} from './bomberAccess';
 import {applyBomberEdit,type BomberEdit} from './bomberEditor';
 import {trimOnly} from './bomberTrim';
@@ -211,6 +212,7 @@ function compileConcept(original:Concept,input:Inputs) {
     t.lining=true;notes.push('Added lining to support the inside features.');
   }
   if(t.method==='outline'){
+    fitReach(c,input.prior,input.request,input.locks,notes);
     if(input.locks.depth && t.build!=='gusset') throw Error('Use a gusset sidewall for an exact requested thickness.');
     const allowance=input.allowance??6;
     let spec:ConfirmedDraftSpec|undefined;

@@ -1,3 +1,4 @@
+import {verifyCenter} from '../engineering/sectionMeasure';
 import {kitBlockers} from '../stitch/shopping';
 import {projectProblems} from '../engineering/project';
 import {instructionAtLevel} from '../local/skillGuide';
@@ -65,6 +66,8 @@ export function exportBlockers(pattern: UniversalPatternBundle): string[] {
       'This project has no verified construction graph. Re-draft its measurements before printing.',
     ];
   try {
+    try { verifyCenter(pattern); }
+    catch { problems.add('Recheck the specified height halfway across the actual stitch line.'); }
     kitBlockers(pattern).forEach(p=>problems.add(p));
     projectProblems(pattern).forEach(p=>problems.add(p));
     const spec = pattern.draftSpec;
