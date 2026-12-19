@@ -1,0 +1,1363 @@
+{
+  "scope": "Unscored application compiler replay from the synthetic challenge. Only parsed program proposals before the first completed browser turn are included, including repeated repair candidates. No new inference. Replays use the brief text, not reference media. A replay cannot establish resemblance or satisfy a user session.",
+  "interpretation": "preview requires draft, no deterministic export blockers at that stage and a sewn placement status. A missing coverage warning is not positive evidence of feature coverage. No user-facing approval, PDF test, review, or follow-up is implied.",
+  "total": 221,
+  "sessions": 71,
+  "briefs": 46,
+  "frozen": {
+    "revision": "1e9936d",
+    "stoppedAtOrReached": {
+      "compile": 157,
+      "assembly": 49,
+      "verify": 8,
+      "preview": 7
+    },
+    "proposalsWithPose": 7,
+    "poseWithNoCoverageWarning": 6,
+    "sessionsWithAtLeastOnePose": 4,
+    "briefsWithAtLeastOnePose": 3
+  },
+  "later": {
+    "revision": "47b4327efa96e76642e37ecc1cf6103c61b22b88",
+    "stoppedAtOrReached": {
+      "preview": 32,
+      "assembly": 42,
+      "compile": 142,
+      "verify": 5
+    },
+    "proposalsWithPose": 32,
+    "poseWithNoCoverageWarning": 30,
+    "sessionsWithAtLeastOnePose": 16,
+    "briefsWithAtLeastOnePose": 11
+  },
+  "gained": 25,
+  "lost": 0,
+  "rows": [
+    {
+      "key": "U01-normal:3",
+      "frozen": "compile",
+      "later": "preview",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U01-normal:6",
+      "frozen": "compile",
+      "later": "preview",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U02-blank:10",
+      "frozen": "assembly",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U02-blank:13",
+      "frozen": "assembly",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U02-blank:4",
+      "frozen": "compile",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U02-blank:7",
+      "frozen": "assembly",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U02-normal:14",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U02-normal:17",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U03-normal:11",
+      "frozen": "assembly",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U03-normal:14",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U03-normal:4",
+      "frozen": "assembly",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U03-normal:7",
+      "frozen": "assembly",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U05-normal:13",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U05-normal:3",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U05-normal:6",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U05-normal:9",
+      "frozen": "verify",
+      "later": "preview",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U07-normal:10",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U07-normal:13",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U07-normal:4",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U07-normal:7",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U09-blank:12",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U09-blank:3",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U09-blank:9",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U09-normal:12",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U09-normal:3",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U09-normal:6",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U09-normal:9",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U10-blank:4",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U11-blank:10",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U11-blank:13",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U11-blank:4",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U11-blank:7",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U12-blank:3",
+      "frozen": "compile",
+      "later": "assembly",
+      "laterCoverageWarnings": 1
+    },
+    {
+      "key": "U12-blank:6",
+      "frozen": "assembly",
+      "later": "assembly",
+      "laterCoverageWarnings": 1
+    },
+    {
+      "key": "U13-blank:3",
+      "frozen": "compile",
+      "later": "preview",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U13-blank:6",
+      "frozen": "assembly",
+      "later": "preview",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U13-blank:9",
+      "frozen": "assembly",
+      "later": "preview",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U13-normal:12",
+      "frozen": "compile",
+      "later": "preview",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U13-normal:3",
+      "frozen": "compile",
+      "later": "preview",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U13-normal:6",
+      "frozen": "assembly",
+      "later": "preview",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U13-normal:9",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U15-blank:10",
+      "frozen": "verify",
+      "later": "preview",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U15-blank:3",
+      "frozen": "compile",
+      "later": "preview",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U15-normal:13",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U15-normal:3",
+      "frozen": "compile",
+      "later": "preview",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U15-normal:6",
+      "frozen": "assembly",
+      "later": "preview",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U15-normal:9",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U16-blank:10",
+      "frozen": "preview",
+      "later": "preview",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U16-blank:4",
+      "frozen": "preview",
+      "later": "preview",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U16-normal:10",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U17-blank:10",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U17-blank:13",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U17-blank:4",
+      "frozen": "compile",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U17-blank:7",
+      "frozen": "assembly",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U17-normal:10",
+      "frozen": "assembly",
+      "later": "preview",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U17-normal:4",
+      "frozen": "assembly",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U17-normal:7",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U19-blank:3",
+      "frozen": "compile",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U19-blank:6",
+      "frozen": "assembly",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U19-normal:3",
+      "frozen": "compile",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U19-normal:6",
+      "frozen": "compile",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U19-normal:9",
+      "frozen": "assembly",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U21-normal:11",
+      "frozen": "assembly",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U21-normal:4",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U22-normal:10",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U22-normal:13",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U22-normal:16",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U23-blank:11",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U23-blank:4",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U23-normal:12",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U23-normal:3",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U23-normal:6",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U23-normal:9",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U24-blank:3",
+      "frozen": "assembly",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U24-blank:6",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U24-blank:9",
+      "frozen": "assembly",
+      "later": "preview",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U24-normal:11",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U24-normal:3",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U24-normal:7",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U25-normal:3",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U25-normal:9",
+      "frozen": "assembly",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U27-normal:10",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U27-normal:14",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U27-normal:4",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U27-normal:7",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U30-normal:10",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U30-normal:13",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U30-normal:4",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U30-normal:7",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U31-blank:11",
+      "frozen": "assembly",
+      "later": "preview",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U31-blank:5",
+      "frozen": "assembly",
+      "later": "preview",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U31-blank:8",
+      "frozen": "assembly",
+      "later": "preview",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U31-normal:11",
+      "frozen": "assembly",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U31-normal:5",
+      "frozen": "assembly",
+      "later": "preview",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U31-normal:8",
+      "frozen": "assembly",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U33-blank:10",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U33-blank:14",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U33-blank:4",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U33-blank:7",
+      "frozen": "assembly",
+      "later": "assembly",
+      "laterCoverageWarnings": 1
+    },
+    {
+      "key": "U33-normal:12",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U33-normal:3",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U33-normal:6",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U33-normal:9",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U34-normal:6",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U34-normal:9",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U36-blank:4",
+      "frozen": "assembly",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U37-blank:4",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U37-blank:7",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U37-normal:3",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U37-normal:6",
+      "frozen": "assembly",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U38-blank:10",
+      "frozen": "assembly",
+      "later": "assembly",
+      "laterCoverageWarnings": 1
+    },
+    {
+      "key": "U38-blank:13",
+      "frozen": "assembly",
+      "later": "preview",
+      "laterCoverageWarnings": 1
+    },
+    {
+      "key": "U38-blank:3",
+      "frozen": "compile",
+      "later": "assembly",
+      "laterCoverageWarnings": 1
+    },
+    {
+      "key": "U38-blank:7",
+      "frozen": "compile",
+      "later": "assembly",
+      "laterCoverageWarnings": 1
+    },
+    {
+      "key": "U38-normal:13",
+      "frozen": "preview",
+      "later": "preview",
+      "laterCoverageWarnings": 1
+    },
+    {
+      "key": "U38-normal:3",
+      "frozen": "assembly",
+      "later": "assembly",
+      "laterCoverageWarnings": 1
+    },
+    {
+      "key": "U38-normal:6",
+      "frozen": "assembly",
+      "later": "assembly",
+      "laterCoverageWarnings": 1
+    },
+    {
+      "key": "U38-normal:9",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U39-blank:10",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U39-blank:13",
+      "frozen": "verify",
+      "later": "verify",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U39-blank:4",
+      "frozen": "verify",
+      "later": "verify",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U39-blank:7",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U39-normal:12",
+      "frozen": "verify",
+      "later": "verify",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U39-normal:3",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U39-normal:6",
+      "frozen": "verify",
+      "later": "verify",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U39-normal:9",
+      "frozen": "verify",
+      "later": "verify",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U40-blank:13",
+      "frozen": "preview",
+      "later": "preview",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U40-blank:3",
+      "frozen": "compile",
+      "later": "preview",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U40-blank:6",
+      "frozen": "preview",
+      "later": "preview",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U40-normal:12",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U40-normal:15",
+      "frozen": "preview",
+      "later": "preview",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U40-normal:3",
+      "frozen": "preview",
+      "later": "preview",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U41-blank:12",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U41-blank:3",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U41-blank:6",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U41-blank:9",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U41-normal:10",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U41-normal:13",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U41-normal:3",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U41-normal:7",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U42-normal:12",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U42-normal:16",
+      "frozen": "verify",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U43-blank:12",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U43-blank:15",
+      "frozen": "assembly",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U43-blank:5",
+      "frozen": "assembly",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U43-blank:9",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U43-normal:11",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U43-normal:14",
+      "frozen": "assembly",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U43-normal:5",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U43-normal:8",
+      "frozen": "assembly",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U44-blank:12",
+      "frozen": "assembly",
+      "later": "preview",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U44-blank:3",
+      "frozen": "assembly",
+      "later": "preview",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U44-blank:6",
+      "frozen": "assembly",
+      "later": "preview",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U44-blank:9",
+      "frozen": "assembly",
+      "later": "preview",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U45-blank:3",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U45-blank:6",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U45-normal:10",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U45-normal:13",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U45-normal:4",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U45-normal:7",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U46-blank:12",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U46-blank:3",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U46-blank:6",
+      "frozen": "assembly",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U46-blank:9",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U46-normal:11",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U46-normal:14",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U46-normal:4",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U46-normal:7",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U48-blank:4",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U48-normal:10",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U48-normal:13",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U48-normal:3",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U48-normal:6",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U49-blank:3",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U49-blank:6",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U49-blank:9",
+      "frozen": "assembly",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U50-blank:4",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U51-normal:10",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U51-normal:13",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U51-normal:3",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U51-normal:6",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U52-blank:10",
+      "frozen": "assembly",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U52-blank:4",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U52-blank:7",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U52-normal:12",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U52-normal:15",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U52-normal:9",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U53-blank:10",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U53-blank:13",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U53-blank:3",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U53-blank:6",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U53-normal:12",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U53-normal:3",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U53-normal:6",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U53-normal:9",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U54-blank:12",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U54-blank:3",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U54-blank:6",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U54-blank:9",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U54-normal:16",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U54-normal:9",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U55-blank:3",
+      "frozen": "compile",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U55-blank:6",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U55-blank:9",
+      "frozen": "assembly",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U56-blank:3",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U56-blank:6",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U56-blank:9",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U57-blank:4",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U57-blank:7",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U57-normal:12",
+      "frozen": "assembly",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U57-normal:3",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U57-normal:6",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U57-normal:9",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U59-blank:10",
+      "frozen": "compile",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U59-blank:13",
+      "frozen": "assembly",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U59-blank:4",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U59-blank:7",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U59-normal:12",
+      "frozen": "assembly",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U59-normal:3",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U59-normal:6",
+      "frozen": "assembly",
+      "later": "assembly",
+      "laterCoverageWarnings": 0
+    },
+    {
+      "key": "U59-normal:9",
+      "frozen": "compile",
+      "later": "compile",
+      "laterCoverageWarnings": 0
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "commit": "1822b3ff807ad8ee773de6bab8ec01d0d94f5f8b",
+  "commit": "042fe1d84d9e639edb3282529d9828db5563ad52",
   "node": "v24.22.3",
   "context": "Local TypeScript functions and synthetic data only. No AI inference, fit test or live-site traffic.",
   "skirts": [
