@@ -174,3 +174,21 @@ test('front topstitching continues through each folded waistband after the linin
     assert.equal(stitches.length,tabbed?1:2);
   }
 });
+
+test('an unrelated trim edit on a legacy jacket cannot add a pleat, tacks or extra zipper stitching',()=>{
+  const prior=localDesign('A lined bomber with patch pockets');
+  const shape=prior.cloudDesign!.proposal.shape;
+  assert.ok(shape.kind==='garment');
+  delete shape.backPleatMm;delete shape.neckStaystitch;delete shape.pocketTackMm;delete shape.zipperTopstitchMm;
+  const trim=localDesign('Set collar height to 34 mm',prior);
+  const p=draftLocalPattern(trim);
+  assert.equal(data(p).backPleat,undefined);
+  assert.equal(data(p).pocket?.tackMm,undefined);
+  assert.equal(data(p).staystitch,undefined);
+  assert.equal(data(p).zipperTopstitchMm,undefined);
+  near(panel(p,ids.liningBack).widthMm,panel(p,ids.back).widthMm);
+  const changed=draftLocalPattern(localDesign('Add 40 mm back ease pleat',trim));
+  near(data(changed).backPleat!.intakeMm,40);
+  assert.equal(data(changed).pocket?.tackMm,undefined);
+  assert.equal(data(changed).zipperTopstitchMm,undefined);
+});

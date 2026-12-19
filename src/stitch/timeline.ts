@@ -20,6 +20,7 @@ import {
   type Swatch,
   type Adjustment,
 } from './timelineTeaching';
+import {across,boundEdge,connectedLayers,crossingOrder,fuseStations,type Grade,type Crossing} from './timelineFinishing';
 import { actionHash } from './operationBinding';
 
 export type Copy = { piece: PatternPiece; copy: number };
@@ -47,6 +48,9 @@ export const actionNames = {
   hand: 'Hand stitch',
   fold: 'Fold the edge',
   press: 'Press through a cloth',
+  fuse:'Fuse the support',
+  grade:'Grade the allowances',
+  roll:'Turn and roll the edge',
   clip: 'Clip the opening',
   turn: 'Turn through the gap',
   stuff: 'Add filling',
@@ -87,6 +91,10 @@ export type ActionSpec = {
   rolled?: boolean;
   pins?: number[];
   help?: string;
+  access?:{sides:Copy[],length:number,location?:string};
+  fused?:ConstructionJoin[];
+  grade?:Grade;
+  crossing?:Crossing;
 };
 export type ConstructionAction = ActionSpec & {
   id: string;
@@ -194,6 +202,13 @@ function eventsFor(spec: ActionSpec, seconds: number, stitches?: StitchPlan) {
         hint: 'Recheck the sample before cutting.',
       },
     );
+  if(spec.access)events.push({at:seconds*.32,label:'Guide the work',text:'Ease a small bundle through the '+mm(spec.access.length)+' opening. Support the ends with your fingers.',hint:'Stop if it catches. A drawing cannot confirm bulk clearance.'},
+    {at:seconds*.78,label:'Smooth the edges',text:'Draw out the corners without tugging at the seam ends.',hint:'Keep the opening accessible for the fitting.'});
+  if(spec.kind==='fuse')events.push({at:seconds*.28,label:'Set the adhesive',text:'Press through the cloth in overlapping sections. Lift the iron before moving it.',hint:'Follow the adhesive supplier’s time and heat limits.'},{at:seconds*.9,label:'Let it cool',text:'Leave the fused layer flat until cool. Check for bubbles and loose edges.',hint:'Do not stretch the bonded layer.'});
+  if(spec.crossing&&stitches){
+    const index=stitches.marks.findIndex(m=>m>=spec.crossing!.offset);
+    events.push({at:stitches.starts[Math.max(0,index-5)],label:'Cross the underarm',text:'Keep the intersection aligned. Continue directly down the side seam.',hint:'Support the thickness without pulling.'});
+  }
   if (spec.kind === 'nest')
     events.push({
       at: seconds * 0.54,
@@ -224,7 +239,7 @@ function eventsFor(spec: ActionSpec, seconds: number, stitches?: StitchPlan) {
       hint: 'Keep fingers clear until the machine stops.',
     });
   }
-  return events;
+  return events.sort((a,b)=>a.at-b.at);
 }
 
 const durations: Partial<Record<ActionKind, number>> = {
@@ -234,6 +249,7 @@ const durations: Partial<Record<ActionKind, number>> = {
   adjust: 9,
   swatch: 9,
   nest: 7,
+  fuse: 11,grade:6,roll:6,
   tape: 5,
   trace: 4,
   sample: 5,
@@ -281,7 +297,7 @@ export function constructionTimeline(pattern: Pattern, options: TimelineOptions 
     }
     const seconds = stitches
       ? stitches.duration + 1.8
-      : spec.fit
+      : spec.access?10:spec.fit
         ? (spec.fit.length + 1) * 4.5
         : (durations[spec.kind] ?? 4.4);
     const identity =
@@ -310,7 +326,9 @@ export function constructionTimeline(pattern: Pattern, options: TimelineOptions 
       openings = new Set(before.openings);
     if (!spec.incomplete) {
       if (!spec.temporary) for (const c of spec.copies) pieces.set(copyId(c), spec.kind);
-      if (spec.join && !spec.temporary && (stitches || spec.kind === 'press')) joins.add(spec.join.id);
+      if (spec.join && !spec.temporary && stitches) joins.add(spec.join.id);
+      if(spec.crossing&&stitches)joins.add(spec.crossing.from.join.id);
+      if(spec.kind==='fuse')for(const seam of spec.fused??[])joins.add(seam.id);
       if ((spec.kind === 'clip' || spec.kind === 'hardware') && spec.opening)
         openings.add(spec.opening.label);
       if (spec.kind === 'turn' && spec.opening) openings.add(spec.opening.label);
@@ -727,17 +745,29 @@ export function constructionTimeline(pattern: Pattern, options: TimelineOptions 
     }
     const turn = (gap: Edge, sides: Copy[] = [gap.copy], paths: Point[][] = [gap.path]) => {
       const copies = unique(sides);
+      const lining=gap.copy.piece.fabricZone==='Lining'&&!gap.copy.piece.materialGroup&&sides.every(c=>c.piece.fabricZone==='Lining');
+      const connected=lining?connectedLayers(graph,before.joins,gap.copy,pieces):[];
+      const lined=shell.length>0&&shell.every(c=>connected.some(t=>copyId(t)===copyId(c)))&&sides.every(c=>connected.some(t=>copyId(t)===copyId(c)));
+      const length=measurePath(gap.path).total;
+      const issuedOpening=graph?.openings.find((o) => o.label === gap.label);
+      const location=lined?graph?.measures.find(m=>m.comparison==='exact'&&Math.abs(m.targetMm-length)<.05&&
+        /^turning opening on /i.test(m.label)&&m.terms.length===1&&issuedOpening?.refs.some(r=>actionHash(r)===actionHash(m.terms[0].ref)))?.label.replace(/^turning opening on /i,''):undefined;
+      const access=lined?{sides,length,location}:undefined;
       const base = { copies, paths: paths.slice(0, copies.length), opening: gap };
-      const requirement = graph?.openings.find((o) => o.label === gap.label)?.minimumMm ?? 0;
-      const incomplete =
-        measurePath(gap.path).total + 0.01 < requirement ? 'The turning gap is too short.' : undefined;
+      const requirement = issuedOpening?.minimumMm ?? 0;
+      const incomplete = length + 0.01 < requirement ? 'The turning gap is too short.'
+          : access&&paths.some(p=>Math.abs(measurePath(p).total-length)>.05)
+          ? 'The two unsewn edges must match the registered opening.' : undefined;
       insert({
         ...base,
+        copies:access?connected:base.copies,
+        access,
         kind: 'turn',
-        caption: 'Turn the work through ' + gap.label + '. Ease one section through at a time.',
+        caption: access?'Locate the '+mm(length)+' opening in '+(location?'the '+location:copyName(gap.copy))+'. Open the fastenings before turning.':'Turn the work through ' + gap.label + '. Ease one section through at a time.',
+        help:access?'This cutaway shows the connected layers passing through a measured opening. Try the real bundle gently. If it resists, stop and recheck the gap.':undefined,
         incomplete,
       });
-      if (has('press') && copies.length > 1)
+      if (has('press') && copies.length > 1 && !access)
         insert({
           ...base,
           kind: 'press',
@@ -753,6 +783,7 @@ export function constructionTimeline(pattern: Pattern, options: TimelineOptions 
           warning: 'Keep filling clear of the closing seam.',
           incomplete,
         });
+      return access&&!incomplete?connected:undefined;
     };
     if (!joins.length && gaps.length)
       for (const gap of gaps) {
@@ -762,6 +793,7 @@ export function constructionTimeline(pattern: Pattern, options: TimelineOptions 
           copies: [gap.copy],
           paths: [gap.path],
           opening: gap,
+          incomplete:before.openings.has(gap.label)?undefined:'Confirm the measured opening before closing.',
           caption: 'Bring the folded edges together and close the turning gap by hand.',
         });
       }
@@ -873,7 +905,12 @@ export function constructionTimeline(pattern: Pattern, options: TimelineOptions 
         });
       }
     }
-    for (const [jIndex, join] of joins.entries()) {
+    const {order,through:crossings}=has('crossing')?crossingOrder(pattern,joins,actions):{order:joins,through:new Map<string,string>()};
+    const pending=new Map<string,ActionSpec&{join:ConstructionJoin}>();
+    const finishEdge=has('grade-turn')?boundEdge(pattern,joins):undefined;
+    const supports=new Set<string>();
+    for (const [jIndex, join] of order.entries()) {
+      if(supports.has(join.id))continue;
       const walk = seamWalk(pattern, join);
       if (!walk) {
         insert({
@@ -892,6 +929,20 @@ export function constructionTimeline(pattern: Pattern, options: TimelineOptions 
         { piece: b.piece, copy: b.copy - 1 },
       ];
       const paths = [a.path, join.orientation === 'opposite' ? [...b.path].reverse() : b.path];
+      if(/^fuse\b/i.test(join.insertion??'')&&join.overlay){
+        const support=sides.find(c=>c.piece.fabricZone==='Interfacing'&&/fusible/i.test(c.piece.materialSpec??''));
+        const host=sides.find(c=>c!==support);
+        const fused=joins.filter(j=>j.overlay&&/^fuse\b/i.test(j.insertion??'')&&matches(sides[0],j.a)&&matches(sides[1],j.b));
+        fused.forEach(j=>supports.add(j.id));
+        const stations=support?fuseStations(support.piece):[];
+        const sameShape=(p:Point[],q:Point[])=>p.length===q.length&&p.every(({x,y},i)=>Math.hypot(x-q[i].x,y-q[i].y)<.05);
+        const incomplete=!support||!host||!stations.length||!sameShape(support.piece.verticesMm,host.piece.verticesMm)||!sameShape(cuts(support.piece),cuts(host.piece))
+          ?'Verify the shape and adhesive side of this support before applying heat.':undefined;
+        insert({kind:'fuse',join,fused,copies:host&&support?[host,support]:sides,paths:[stations],face:'wrong side',incomplete,reference:fused.map(j=>j.id).join('/'),
+          caption:'Place the adhesive against the wrong side of '+copyName(host??sides[0])+'. Match the cut edges.',
+          warning:'Test a scrap first. Do not sew through the adhesive to apply it.'});
+        continue;
+      }
       const gap = gaps.find(
         (e) =>
           sides.some((c) => copyId(c) === copyId(e.copy)) &&
@@ -900,32 +951,22 @@ export function constructionTimeline(pattern: Pattern, options: TimelineOptions 
             : join.id.includes(' gap') || jIndex === joins.length - 1),
       );
       if (gap) {
-        turn(gap, sides, paths);
-        // A late opening in a true lining can be nested only after the
-        // shell and inner assemblies have both been joined.
-        const attached = new Set(
-          graph?.joins
-            .filter((j) => before.joins.has(j.id))
-            .flatMap((j) => [j.a, j.b].map((r) => r.piece + '/' + r.copy)),
-        );
-        const lined = fit.some((m) =>
-          m.runs.some((r) => r.copy.piece === gap.copy.piece && r.copy.piece.fabricZone === 'Lining'),
-        );
-        if (
-          lined &&
-          shell.length &&
-          shell.every((c) => attached.has(copyId(c))) &&
-          attached.has(copyId(gap.copy))
-        ) {
+        const connected=turn(gap, sides, paths);
+        if(connected){
           insert({
-            kind: 'nest',
-            copies: pieces.filter((c) => attached.has(copyId(c))),
+            kind:'nest',
+            copies:connected,
             paths: [gap.path],
             opening: gap,
             caption: 'Settle the lining inside the shell. Guide each sleeve into the matching side.',
             warning: 'Keep the opening accessible and check the lining hangs freely.',
           });
           fitCheck(i, false);
+          if (has('press'))insert({
+            copies:unique(sides),paths:paths.slice(0,unique(sides).length),opening:gap,kind:'press',
+            caption:'Turn both allowances inside along the marked seam. Press the opening edges flat before closing them.',
+            warning:'Keep the outer fabric clear. Use a press cloth and lift between positions.',
+          });
         }
       }
       if (has('zip') && !join.overlay && !gap && join.a.kind === 'rim' && join.b.kind === 'rim') {
@@ -975,7 +1016,7 @@ export function constructionTimeline(pattern: Pattern, options: TimelineOptions 
         /^hand[- ](stitch|tack|bar)/i.test(join.insertion ?? '') ||
         !!gap ||
         l.windowIndex === 0;
-      const missingGap = !gap && has('turn') && join.id.endsWith(' gap');
+      const missingGap = gap ? !before.openings.has(gap.label) : has('turn') && join.id.endsWith(' gap');
       const pair = {
         copies: sides,
         paths,
@@ -1058,21 +1099,29 @@ export function constructionTimeline(pattern: Pattern, options: TimelineOptions 
       const ladder =
         !!gap &&
         hand &&
-        sides[0].piece === sides[1].piece &&
+        (sides[0].piece === sides[1].piece || sides.every(c=>c.piece.fabricZone==='Lining'&&!c.piece.materialGroup)) &&
         Math.abs(a.length - b.length) < 0.05 &&
         paths.every(
           (p, k) =>
             Math.abs(Math.hypot(p[0].x - p.at(-1)!.x, p[0].y - p.at(-1)!.y) - measurePath(paths[k]).total) <
             0.05,
         );
+      if([...crossings.values()].includes(join.id)){
+        pending.set(join.id,{...pair,kind:'sew',caption:''});
+        continue;
+      }
+      const startId=crossings.get(join.id);
+      const from=startId?pending.get(startId):undefined;
+      const continuous=from?across(from,pair):undefined;
+      if(startId)pending.delete(startId);
       const basting = !hand && /^baste\b/i.test(join.insertion ?? '');
       insert({
         ...pair,
-        kind: hand ? 'hand' : basting ? 'baste' : 'sew',
+        ...continuous,kind: hand ? 'hand' : basting ? 'baste' : 'sew',
         ladder,
         zipFoot: l.windowIndex === 4 || /zipper foot/i.test(join.insertion ?? ''),
         caption:
-          has('zip') && join.insertion && /zipper foot|hand tack/i.test(join.insertion)
+          continuous?'Sew from the first mark to the underarm, then continue to the end of the side section without breaking the thread.':has('zip') && join.insertion && /zipper foot|hand tack/i.test(join.insertion)
             ? join.insertion
             : ladder
               ? 'Ladder stitch the ' +
@@ -1084,7 +1133,8 @@ export function constructionTimeline(pattern: Pattern, options: TimelineOptions 
         warning: hand ? 'Protect your supporting hand with a thimble.' : warning,
       });
       const structural = shellSeams.has(join.id);
-      if ((has('press') || structural) && !gaps.length && !l.inspectFaces)
+      if(from&&(has('press')||structural))insert({...from,kind:'press',rolled:true,caption:'Open the first section over a roll before pressing the side.',warning:'Lift the iron before moving to the next section.'});
+      if ((has('press') || structural) && !gaps.length && !l.inspectFaces&&!finishEdge)
         insert({
           ...pair,
           kind: 'press',
@@ -1108,6 +1158,15 @@ export function constructionTimeline(pattern: Pattern, options: TimelineOptions 
               : undefined;
           fold(sides[0], line, undefined, loop);
         }
+    }
+    if(finishEdge&&joins.every(j=>before.joins.has(j.id))){
+      for(const [part,grade] of finishEdge.graded.entries())insert({
+        kind:'grade',copies:[finishEdge.copies[part]],grade,paths:[grade.trim],face:'wrong side',
+        caption:'Trim '+copyName(finishEdge.copies[part])+' to about '+mm(grade.retained)+' outside the stitching. Bevel the two corners.',
+        warning:'Protect the other layer and every stitch. Leave more width on fabrics that fray.'});
+      insert({kind:'roll',copies:finishEdge.copies,paths:finishEdge.paths,caption:'Turn through the long unsewn edge. Ease both corners out with a blunt point.',
+        warning:'Roll the seam just inside. Keep the open attachment edge flat.'});
+      insert({kind:'press',copies:[finishEdge.copies[0]],paths:[finishEdge.paths[0]],rolled:true,caption:'Press the turned edge through a cloth. Support the pile on a towel.',warning:'Lift between presses. Test heat and pressure first.'});
     }
     if (actions.length === start) {
       const paths = participating.slice(0, 2).map((c) => cuts(c.piece));
@@ -1143,7 +1202,7 @@ export function constructionTimeline(pattern: Pattern, options: TimelineOptions 
       kind: 'press',
       reference: 'final',
       copies: [member],
-      paths: [seam.paths[side]],
+      paths: [seam.crossing?[...seam.crossing.from.paths,...seam.crossing.to.paths][side]:seam.paths[side]],
       rolled: true,
       caption:
         'Final press · ' + copyName(member) + '. Use a clean pressing cloth and lift between positions.',

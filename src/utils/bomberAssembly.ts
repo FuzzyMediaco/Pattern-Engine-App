@@ -232,6 +232,11 @@ function stitchedPanels(pattern: UniversalPatternBundle, mode: GarmentPoseInput)
       case ids.front:return point=>body(point);
       case ids.back:return point=>body(point,true);
       case ids.liningFront:case ids.facing:return point=>body(point,false,true);
+      case ids.facingSupport:return point=>{
+        const support=body(point,false,true);
+        support.z+=1;
+        return support;
+      };
       case ids.liningBack:return liningBack;
       case ids.sleeve:return point=>sleeve(point);
       case ids.liningSleeve:return point=>sleeve(point,true);

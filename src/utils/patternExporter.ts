@@ -1,4 +1,5 @@
 import { jsPDF } from 'jspdf';
+import { compactPrintBoard } from './printPacking';
 import { canonicalJson, issueCode, paperFacts } from '../stitch/issue';
 import { alternateStock, machineSetup, materialList, notionList, openingWalks, practiceList, requireStock, type KitStock } from '../stitch/shopping';
 import { constructionTimeline } from '../stitch/timeline';
@@ -21,6 +22,7 @@ interface LayoutSlot {
   x: number;
   y: number;
   bounds: Bounds;
+  tileInset?: number;
 }
 
 const paperMargin = 12;
@@ -78,8 +80,14 @@ function pieceBounds(piece: PatternPiece): Bounds {
   return { left: bounds.left - 6, top: bounds.top - 6, right: bounds.right + 6, bottom: bounds.bottom + 6 };
 }
 
-export function packPatternPieces(pieces: PatternPiece[], maxSheetWidthMm = 806) {
-  const gap=10, clearHeader=133;
+type Rectangle = {piece:PatternPiece; index:number; box:Bounds; width:number; height:number};
+type Layout = {slots:LayoutSlot[]; totalWidthMm:number; totalHeightMm:number};
+const printCache = new WeakMap<PatternPiece,{signature:string;layout:Layout}>();
+const formats=['letter','a4','a0'] as const;
+const printCounts=(plan:Layout)=>formats.map(format=>
+  locatePatternTiles(plan,format,Math.min(plan.totalWidthMm,maximumHeaderWidth)).tiles.length);
+
+export function packPatternPieces(pieces: PatternPiece[], maxSheetWidthMm?:number):Layout {
   // A smaller pocket window can reuse a zipper and pocket bag. Reserve the
   // bag span for its backing to keep nearby pieces in register as the support
   // shrinks. This affects paper packing only, never the actual cutting path.
@@ -91,7 +99,46 @@ export function packPatternPieces(pieces: PatternPiece[], maxSheetWidthMm = 806)
     if (paperPair(piece)) box.bottom += 18; // reserve the transfer key below the actual cut contour
     return {piece,index,box,width:box.right-box.left,height:box.bottom-box.top};
   });
-  type Rectangle = typeof rectangles[number];
+  // Imported artwork reserves the entire SVG viewport. Plain panels include
+  // the sampled cut and transfer points, with 3 mm for arrowheads and ink.
+  // Keep the full original gutter for darts, projecting ticks and pair keys.
+  const padding = rectangles.map(({piece:p})=>p.catalogDrawing ? 2 :
+    p.geometry && !p.notches.length && !p.darts.length && !paperPair(p) ? 3 : 6);
+  const anchor=pieces[0] && (paperPair(pieces[0])?.[0] ?? pieces[0]);
+  // Only geometry affects these origins. Rebind fresh pieces even on a cache
+  // hit, so revised labels and copy-specific marks cannot retain old artwork.
+  const signature=JSON.stringify([maxSheetWidthMm,padding,rectangles.map(r=>r.box)]);
+  const prior=printCache.get(anchor);
+  if (prior?.signature===signature) return {...prior.layout,slots:prior.layout.slots.map((s,i)=>
+    ({...s,piece:pieces[i],bounds:{...s.bounds}}))};
+  let result=originalLayout(rectangles,maxSheetWidthMm??806);
+  if (rectangles.length>=2 && rectangles.length<=96) {
+    const baseline=printCounts(result);
+    const items=rectangles.map(({index,width,height})=>{
+      const inset=6-padding[index];
+      return {index,width:width-2*inset,height:height-2*inset};
+    });
+    const compact=compactPrintBoard(items,formats.map(paperTileLayout),baseline,overlap,maximumHeaderWidth,maxSheetWidthMm);
+    if(compact){
+      const slots=compact.map(({index,left,top,width,height})=>{
+        const {piece,box}=rectangles[index], inset=6-padding[index];
+        return {piece,x:left-box.left-inset,y:top-box.top-inset,tileInset:0,
+          bounds:{left,top,right:left+width,bottom:top+height}};
+      });
+      const plan={slots,totalWidthMm:Math.ceil(Math.max(220,...slots.map(p=>p.bounds.right))+1),
+        totalHeightMm:Math.ceil(Math.max(127,...slots.map(p=>p.bounds.bottom))+1)};
+      const counts=printCounts(plan);
+      if(counts.every((n,i)=>n<=baseline[i]) && counts.some((n,i)=>n<baseline[i]))result=plan;
+    }
+  }
+  if(anchor)printCache.set(anchor,{signature,layout:{...result,slots:result.slots.map(s=>({...s,bounds:{...s.bounds}}))}});
+  return result;
+}
+
+// The previous shelf and skyline layouts remain candidates. They also bound
+// the number of sheets a denser layout is allowed to use on each medium.
+function originalLayout(rectangles:Rectangle[],maxSheetWidthMm:number):Layout {
+  const gap=10, clearHeader=133;
   type Placement = LayoutSlot & { index: number };
   function at(item:Rectangle,x:number,y:number):Placement {
     return {piece:item.piece,index:item.index,x:x-item.box.left,y:y-item.box.top,
@@ -115,8 +162,6 @@ export function packPatternPieces(pieces: PatternPiece[], maxSheetWidthMm = 806)
     return placed;
   }));
   if (rectangles.length<3 || rectangles.length>48) return shelf;
-  const formats=['letter','a4','a0'] as const;
-  const printCounts=(plan:typeof shelf)=>formats.map(format=>locatePatternTiles(plan,format,Math.min(plan.totalWidthMm,maximumHeaderWidth)).tiles.length);
   const baseline=printCounts(shelf);
   let best=shelf;
   const score=(counts:number[],plan:typeof shelf)=>counts[0]+counts[1]+8*counts[2]+
@@ -163,11 +208,11 @@ function locatePatternTiles<T extends LayoutSlot>(layout: {
   const tiles = [];
   for (let row = 0; row < rows; row++) for (let col = 0; col < cols; col++) {
     const left = col * (tileWidth - overlap), top = row * (tileHeight - overlap);
-    const visible = layout.slots.filter(({ bounds, piece }) => {
+    const visible = layout.slots.filter(({ bounds, piece, tileInset }) => {
       // A six millimetre packing gutter is not painted. Retain clearance for
       // ticks/arrowheads; keep full bounds for catalog art and projecting darts.
-      const pad = piece.geometry && !piece.notches.length && !piece.darts.length &&
-        !piece.catalogDrawing && !paperPair(piece) ? 3.5 : 0;
+      const pad = tileInset ?? (piece.geometry && !piece.notches.length && !piece.darts.length &&
+        !piece.catalogDrawing && !paperPair(piece) ? 3.5 : 0);
       return bounds.left+pad < left + tileWidth && bounds.right-pad > left &&
         bounds.top+pad < top + tileHeight && bounds.bottom-pad > top;
     });
@@ -634,7 +679,7 @@ export function paperManifest(pattern:UniversalPatternBundle,format:PaperFormat,
       ((q.left===t.left&&Math.abs(q.top-t.top)<paper.tileHeight) ||
        (q.top===t.top&&Math.abs(q.left-t.left)<paper.tileWidth))).map(q=>q.code),
   }));
-  return { ...paper, overlap, tiles, templates:layout.slots.map(({piece,x,y})=>({
+  return { ...paper, overlap, registration:registrationCode(layout,format), tiles, templates:layout.slots.map(({piece,x,y})=>({
     id:piece.pieceKey,x,y,parts:(paperPair(piece)??[piece]).map(p=>({id:p.pieceKey,count:p.cutQty,mirror:p.mirror,fold:p.cutOnFold,flipForLayout:p.flipForLayout})),
   })) };
 }
@@ -713,9 +758,21 @@ export interface ReprintPlan {
   layout: string;
 }
 
-function paperSettings(format: PaperFormat, options: PrintOptions) {
+// Repacking changes the position of a cut without changing the sewing issue.
+// A short human-readable key on every sheet distinguishes earlier boards.
+// Replacement eligibility still compares exact coordinates and tile contents.
+function registrationCode(layout:Layout,format:PaperFormat) {
+  const source=JSON.stringify([paperTileLayout(format),overlap,layout.totalWidthMm,layout.totalHeightMm,
+    layout.slots.map(({piece,x,y,bounds})=>[piece.pieceKey,x,y,bounds,paperPair(piece)?.map(p=>p.pieceKey)])]);
+  let code=0x811c9dc5;
+  for(let i=0;i<source.length;i++)code=Math.imul(code^source.charCodeAt(i),0x01000193);
+  return (code>>>0).toString(36).toUpperCase().padStart(7,'0');
+}
+
+function paperSettings(format: PaperFormat, options: PrintOptions, layout:Layout) {
   return [format.toUpperCase(), options.multiSize ? 'nested' : 'single',
-    options.showSeamAllowance ? 'cut' : 'seam', options.reuseTemplates ? 'paired' : 'separate'].join(' / ');
+    options.showSeamAllowance ? 'cut' : 'seam', options.reuseTemplates ? 'paired' : 'separate'].join(' / ')+
+    ' · Board '+registrationCode(layout,format);
 }
 
 /** The old print must match the issue and paper settings on the replacement cover.
@@ -730,7 +787,7 @@ export function planReprint(previous: UniversalPatternBundle, current: Universal
   const grid = locatePatternTiles(sheet, format, sheet.headerWidth);
   const codes = grid.tiles.map(t => t.code);
   const base = {
-    previousIssue: issueCode(previous), issue: issueCode(current), layout: paperSettings(format, options),
+    previousIssue: issueCode(previous), issue: issueCode(current), layout: paperSettings(format, options,sheet),
     total: codes.length,
   };
   const all = (reason: string): ReprintPlan => ({ ...base, mode: 'all', codes, reason });
@@ -763,7 +820,7 @@ export function planReprint(previous: UniversalPatternBundle, current: Universal
   if (format === 'a0' || changes.length === codes.length)
     return all('Replace the full set including its calibration marks.');
   return { ...base, mode:'some', codes:changes,
-    reason:'Replace the sheets touching each revised template, including overlaps. Keep the rest only if the old issue and paper settings match.' };
+    reason:'Replace all listed sheets, including overlaps. Print the full set if the old issue or board code is missing or different.' };
 }
 
 export async function exportReprintPdf(previous: UniversalPatternBundle, current: UniversalPatternBundle,
@@ -791,11 +848,12 @@ async function renderPatternPdf(pattern: UniversalPatternBundle, format: PaperFo
   const issue = issueCode(pattern), settings=canonicalJson(options);
   if(patch&&patch.issue!==issue)throw Error('The reprint belongs to a different issue.');
   const { svg2pdf } = await import('svg2pdf.js');
-  const { slots, totalWidthMm, totalHeightMm, header, headerWidth, gradedAllowances } = prepareSheet(pattern, options);
+  const sheet=prepareSheet(pattern, options);
+  const { slots, totalWidthMm, totalHeightMm, header, headerWidth, gradedAllowances } = sheet;
   const { width, height, margin, tileWidth, tileHeight } = paperTileLayout(format);
   const { rows, cols, tiles: board } = locatePatternTiles({ slots, totalWidthMm, totalHeightMm }, format, headerWidth);
   const tiles = patch ? board.filter(t => patch.codes.includes(t.code)) : board;
-  const stamp = `Issue ${issue} · ${paperSettings(format, options)}` + (patch ? ' · replaces ' + patch.previousIssue : '');
+  const stamp = `Issue ${issue} · ${paperSettings(format, options,sheet)}` + (patch ? ' · replaces ' + patch.previousIssue : '');
   const occupied = new Set(tiles.map(tile => tile.code));
   const pdf = new jsPDF({ unit: 'mm', format: [width, height], precision: 5, compress: true });
   pdf.setProperties({ title: pattern.title, subject: 'Actual-size sewing pattern', creator: 'Pattern Engine' });
@@ -845,7 +903,7 @@ async function renderPatternPdf(pattern: UniversalPatternBundle, format: PaperFo
       `${paper} · ${cols} × ${rows} tile grid · ${tiles.length} ${tiles.length === 1 ? 'sheet' : 'sheets'}`,
       ...(patch ? [
         `Replacement sheets for issue ${patch.previousIssue}. Blank cells keep the earlier sheets.`,
-        'Only mix sheets if the previous issue and layout match. Otherwise print the entire new board.',
+        'Use only with the same board code and previous issue. Print the full set if either is missing or different.',
       ] : ['Select a numbered tile in the PDF to jump to that sheet. Blank tiles require no paper.']),
       'Print at 100% (actual size). Measure both calibration squares before cutting.',
       'Trim to the dashed page borders, overlap the printed area by 5 mm and align the crosses.',

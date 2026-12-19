@@ -61,3 +61,27 @@ export function rankCandidates<T extends Candidate>(rows:T[],request:string,obse
   return distinct.map(row=>({row,metrics:tradeoffs(row.result,request,observations)}))
     .sort((a,b)=>a.metrics.score-b.metrics.score||a.row.index-b.row.index);
 }
+
+// Score orders the work. It cannot overrule an unsolved seam graph. Only
+// prepare the next candidate if the preferred one cannot be assembled.
+// Each discarded result is still measured and reported to the maker's log.
+export async function selectAssembled<T extends Candidate>(
+  ranked:{row:T}[], signal:AbortSignal, note:(reason:string)=>void,
+) {
+  if(!ranked.length)throw Error('Supply a complete panel network before comparing assembly.');
+  const {prepareAssembly,assemblyStatus}=await import('../utils/assemblyPreview');
+  signal.throwIfAborted();
+  let fallback:{row:T;assembly:ReturnType<typeof assemblyStatus>}|undefined;
+  for(const {row} of ranked){
+    await prepareAssembly(row.result,signal);
+    signal.throwIfAborted();
+    const assembly=assemblyStatus(row.result);
+    if(assembly.kind==='sewn'&&!assembly.defects?.length)return {row,assembly};
+    if(ranked.length>1)note('Option '+(row.index+1)+' · '+assembly.reason);
+    if(!fallback||fallback.assembly.kind==='unavailable'&&assembly.kind==='technical')
+      fallback={row,assembly};
+  }
+  // Caller holds the draft pending a sound pose. A technical layout is not
+  // eligible to enter the assembled review path.
+  return fallback!;
+}

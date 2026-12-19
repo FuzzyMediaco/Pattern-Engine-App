@@ -23,14 +23,18 @@ export function jacketFinish(shape:GarmentPlan,body:GarmentMeasurements,text:str
   if(shape.lining==='unlined'&&mentioned(pleat)&&!remove)throw Error('Choose a lined jacket for a back lining pleat.');
   const amount=remove||shape.lining==='unlined'?0:specified??priorEase??defaultEase;
   if(amount!==0&&(amount<12||amount>80))throw Error('Use 12–80 mm total extra width for the back lining pleat, or omit it.');
-  shape.backPleatMm=amount;
-  shape.neckStaystitch=omitted('(?:neck(?:line)? )?stay ?stitch(?:ing)?')?false:
+  // A saved project may predate one or all of these details. Applying a
+  // trim edit must not add a new cut or sewing operation as a side effect.
+  const previous=old?.style==='bomber'?old:undefined;
+  if(!previous||previous.backPleatMm!==undefined||mentioned(pleat))shape.backPleatMm=amount;
+  if(!previous||previous.neckStaystitch!==undefined||mentioned('stay ?stitch(?:ing)?'))
+    shape.neckStaystitch=omitted('(?:neck(?:line)? )?stay ?stitch(?:ing)?')?false:
     mentioned('stay ?stitch(?:ing)?')||old?.neckStaystitch!==false;
   const finish='(?:front |separating )?(?:zipper|zip) top ?stitch(?:ing)?|front (?:edge )?top ?stitch(?:ing)?';
   const offset=omitted(finish)?0:dimension(request,finish,old?.zipperTopstitchMm)??old?.zipperTopstitchMm??6;
   if(offset!==0&&(offset<2||offset>12))throw Error('Topstitch 2–12 mm from the front zipper edge, or omit the stitching.');
-  shape.zipperTopstitchMm=offset;
-  if(shape.pockets!=='none'){
+  if(!previous||previous.zipperTopstitchMm!==undefined||mentioned(finish))shape.zipperTopstitchMm=offset;
+  if(shape.pockets!=='none'&&(!previous||previous.pockets==='none'||previous.pocketTackMm!==undefined||mentioned(bars))){
     // A count of bar tacks is not a length. Keep the default unless the
     // maker supplies a size or a named edit.
     const size=request.replace(/\b\d+\s+(?=(?:pocket )?bar ?tacks\b)/gi,'');

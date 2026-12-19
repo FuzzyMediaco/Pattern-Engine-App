@@ -125,6 +125,10 @@ function panel(ring: Vector2[], lift: number): PinPanel {
   };
 }
 
+export function triangulateCut(points:Point2D[]){
+  return panel(points.map(p=>new Vector2(p.x,p.y)),0);
+}
+
 // Worker messages contain plain coordinates, never projects or image data.
 export function triangulateSeam({lower, upper, fractions, lift}: SeamOutline): SeamRig {
   const vectors = (points: Point2D[]) => points.map((p) => new Vector2(p.x, p.y));

@@ -107,6 +107,7 @@
 @media (prefers-reduced-motion:no-preference) {
   .atc .atc-sheet[open] { animation: atc-paper-in .16s ease-out; }
 }
+.atc .atc-sheet .atc-trace:disabled { opacity: .5; cursor: default; }
 .atc .atc-source { margin: 10px 7px 0 0; }
 .atc .atc-source[aria-pressed=true] { outline: 2px solid #a04161; outline-offset: 2px; }
 .atc .atc-board {

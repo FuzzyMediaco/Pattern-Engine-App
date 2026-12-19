@@ -1,7 +1,9 @@
+import {lapDriver} from '../engineering/lapSurface';
 import {elasticGeometry, type LoopFilm} from '../engineering/loopMesh';
 import {polyhedralAssembly} from '../engineering/polyhedral';
 import {gatheredAssembly} from "../engineering/gatheredSurface";
 import * as THREE from 'three';
+import {closedCandidate} from '../engineering/placementClosed';
 import {placement, sewnRing, sewnCushion, type SewnSurface} from '../engineering/sewnSurface';
 import {checkConstruction, type ConstructionCheck} from '../local/constructionGraph';
 import {layeredAssembly} from '../engineering/layerPlacement';
@@ -300,6 +302,8 @@ function inspectAssembly(pattern:UniversalPatternBundle):AssemblyStatus {
   } else if(copies>1)return fail('topology','This project has no registered seam partners.');
   const {ring,cushion,error}=placement(pattern);
   if(error)return fail('solver',error);
+  if(!cushion&&closedCandidate(pattern))
+    return fail('solver','Could not verify a closed, consistently oriented fabric surface for these seams.');
   const placed=ring?.surfaces??cushion?.panels;
   if(placed){
     const registered=new Set(placed.map(p=>p.piece+':'+p.copy));
@@ -309,6 +313,10 @@ function inspectAssembly(pattern:UniversalPatternBundle):AssemblyStatus {
     }).map(p=>p.name);
     if(missing.length||registered.size!==copies||placed.length!==copies)
       return fail('placement','Each physical cut needs a unique sewn surface.',missing);
+    const metrics=ring?.metrics??cushion!.metrics;
+    if(metrics.intersections>0)return fail('solver','The cloth still crosses itself after the seams are fitted.');
+    if(metrics.penetrationMm>1)return fail('solver','The cloth could not clear the body in the registered pose.');
+    if(metrics.rmsStrain>.09||metrics.maxStrain>.8)return fail('solver','The sewn cuts require excessive stretching in this pose.');
     if(!(ring?.draped??cushion!.filled).every(Number.isFinite))
       return fail('solver','The drape did not settle to a finite shape.');
   }
@@ -586,6 +594,12 @@ function drawAssembly(pattern:UniversalPatternBundle,canvas:HTMLCanvasElement,vi
           point.z-=2*pieceScale;
           zipTrack.push({point,drop:tape.getY(i)});
         }
+      }
+      for(const cap of lapDriver(geometry)?.buttons??[]){
+        const solid=cap.base.toNonIndexed();
+        meshes.push({points:solid.getAttribute('position'),transform:transform.clone().multiply(cap.set(0)),
+          color:new THREE.Color(cap.color),grain,contrast:0});
+        cap.base.dispose();solid.dispose();
       }
       for(const loop of (geometry.userData.elastic??[]) as LoopFilm[]){
         const tape=elasticGeometry(loop.relaxed),solid=tape.toNonIndexed();

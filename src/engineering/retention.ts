@@ -8,7 +8,7 @@ const names:Record<string,string>={
   lining:'lining|liner',interfacing:'interfacing|fusible',padding:'padding|batting',
   facing:'facings?',pocket:'pockets?',zip:'zip(?:per)?s?',window:'welt|window|pocket',
   route:'cable|route|lead',cableRun:'cable|route|lead|ports?',organizer:'organizer|divider|insert',
-  loops:'loops?|keepers?|holders?',placket:'placket',tab:'tabs?|adjuster',fill:'stuffing|fill|padding',
+  wrapClosure:'lap|wrap closure|closure',loops:'loops?|keepers?|holders?',placket:'placket',tab:'tabs?|adjuster',fill:'stuffing|fill|padding',
   hinge:'hinge',button:'buttons?',snap:'snaps?',elastic:'elastic',cord:'cord',buckle:'buckles?',
 };
 function removing(text:string,kind:string){

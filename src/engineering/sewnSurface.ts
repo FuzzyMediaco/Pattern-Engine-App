@@ -305,7 +305,10 @@ export function sewnCushion(pattern:Pattern,piece:PatternPiece,unit:number,pose:
     const points=s.particles.map(i=>new T.Vector3().fromArray(positions,i*3).multiplyScalar(unit));
     const geometry=textileGeometry(piece,s.copy,points,s.paper,s.triangles.slice(),s.seams);
     const seamLineGeometry=new T.BufferGeometry().setFromPoints(s.outline.map(i=>points[i]));
-    const explode=new T.Vector3(s.side*.18,s.side?0:-.22,s.side*.32);
+    if('area' in s)geometry.userData.seamSamplingToleranceMm=.12;
+    const explode='area' in s
+      ?points.reduce((sum,p)=>sum.add(p),new T.Vector3()).normalize().multiplyScalar(.35)
+      :new T.Vector3(s.side*.18,s.side?0:-.22,s.side*.32);
     instances.push({position:new T.Vector3(),rotation:new T.Euler(),explode});
     return {geometry,seamLineGeometry};
   });

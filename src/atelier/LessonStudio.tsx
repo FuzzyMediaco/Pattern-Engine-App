@@ -411,6 +411,42 @@ function startTime(t: Timeline, saved: LessonProgress, selected: string | null) 
   return saved.index > 0 ? (t.actions.find((a) => a.lessonIndex === saved.index)?.start ?? 0) : 0;
 }
 
+function ReachCheck({ temporary, pause }: { temporary?: boolean; pause: () => void }) {
+  const [reach,setReach]=useState(''), [wrist,setWrist]=useState('');
+  const feedback= reach==='pulls'?
+    temporary?'Mark where the sample pulls. Check the shoulder seams and try more ease there before cutting.':'Check for a twisted sleeve or tight lining. Keep the opening accessible and try again.'
+    : wrist==='short'||wrist==='long' ?
+    temporary?'Mark the desired length with both elbows bent. Measure the change on the sample and try it on both paper pieces.':'Compare both wrist positions and check that the lining hangs freely before closing.'
+    : reach&&wrist?'You reported free movement and the intended length. Have a helper check the back hem as you sit.'
+    :'These observations stay in this exercise. They do not change the draft.';
+  return (
+    <details onToggle={e=>{if(e.currentTarget.open)pause()}}>
+      <summary>Try it on and check movement</summary>
+      <p>Wear the intended layers, including straps or suspenders if worn. Sit, reach across your body and bend both elbows.</p>
+      <div className="mk-row">
+        <label>
+          Seated reach
+          <select value={reach} onFocus={pause} onChange={e=>setReach(e.target.value)}>
+            <option value="">Check reach</option>
+            <option value="free">Moves freely</option>
+            <option value="pulls">Pulls</option>
+          </select>
+        </label>
+        <label>
+          Sleeve length
+          <select value={wrist} onFocus={pause} onChange={e=>setWrist(e.target.value)}>
+            <option value="">Check wrist</option>
+            <option value="short">Too short</option>
+            <option value="long">Too long</option>
+            <option value="fits">As intended</option>
+          </select>
+        </label>
+      </div>
+      <output aria-live="polite">{feedback}</output>
+    </details>
+  );
+}
+
 function StretchCheck({ target }: { target: Swatch }) {
   const [stretched, extend] = useState(''),
     [released, release] = useState('');
@@ -521,7 +557,7 @@ function Course({
   const exercise =
     !!a.tools[0]?.total &&
     !a.incomplete &&
-    !(a.kind === 'sew' && a.copies.length === 1) &&
+    !a.crossing&&!(a.kind === 'sew' && a.copies.length === 1) &&
     ['pair', 'pin', 'fold', 'clip', 'hand', 'sew'].includes(a.kind);
   const save = useCallback(() => {
     const action = actionAt(timeline, position.current);
@@ -796,6 +832,9 @@ function Course({
           )}
           {a.fit && (
             <div className="ls-measures">
+              {a.fit.some(m=>/chest|bust/i.test(m.label))&&a.fit.some(m=>/sleeve/i.test(m.label))&&(
+                <ReachCheck key={a.id} temporary={a.temporary} pause={pause} />
+              )}
               <strong>Check finished measurements</strong>
               {a.fit.map((m, i) => (
                 <button

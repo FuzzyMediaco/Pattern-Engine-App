@@ -2,6 +2,7 @@ import type {ConstructionJoin, ConstructionRef, PatternPiece, Point2D as Point, 
 import {traceRef,measureRef} from '../local/graphBuilder';
 import {relaxCloth, fabricSwatch, type ClothPanel} from '../local/developable/clothRelax';
 import {triangulateSeam} from '../local/developable/clothMesh';
+import {closedCandidate,placeClosed} from './placementClosed';
 import {bodyContact, bodyLandmarks, bodySection, fitStudy} from './mannequin';
 
 type Rim = Extract<ConstructionRef, {kind:'rim'}>;
@@ -167,7 +168,7 @@ function traverse(pattern:Pattern) {
   return {order,depth,bands,waist,closure};
 }
 
-export function cushionCandidate(pattern:Pattern) {
+function pairedCandidate(pattern:Pattern) {
   const design=pattern.draftSpec?.componentDesign;
   if(!design||design.freeform||design.fill!=='loose-fiber'||!design.joins.some(j=>j.turningGapMm))return false;
   const band=design.panels.find(p=>p.form.kind==='band');
@@ -175,6 +176,9 @@ export function cushionCandidate(pattern:Pattern) {
     design.panels.reduce((n,p)=>n+p.quantity,0)===(band?3:2);
 }
 
+export function cushionCandidate(pattern:Pattern) {
+  return pairedCandidate(pattern)||closedCandidate(pattern);
+}
 export function placementCandidate(pattern:Pattern) {
   const spec=pattern.draftSpec,design=spec?.componentDesign;
   return cushionCandidate(pattern)||spec?.constructionId==='measured-skirt' ||
@@ -385,8 +389,8 @@ type Rail = {from:number;to:number;curve:ReturnType<typeof walked>;skin:Skin};
 /** Walk both strip edges through the actual registrations, including the
  * final ladder-stitch interval. The far skin can be a second copy or a
  * separate reflected pattern. Do not infer a closure from coincident rims. */
-export function placeCushion(pattern:Pattern){
-  if(!cushionCandidate(pattern)||!pattern.validation.passed)return;
+function pairedCushion(pattern:Pattern){
+  if(!pairedCandidate(pattern)||!pattern.validation.passed)return;
   const graph=pattern.constructionGraph?.sizes.find(g=>g.size===pattern.baseSize);
   if(!graph||graph.blockers.length||graph.finishes.some(f=>f.kind==='opening'))return;
   const design=pattern.draftSpec!.componentDesign!;
@@ -530,5 +534,10 @@ export function placeCushion(pattern:Pattern){
   const result=relaxCloth(initial,panels,swatchOf(pattern),{fixed:new Set(),stuffed:true,ticks:28});
   if(!result.metrics.pressure)throw Error('Check the closed edges before applying fill.');
   return {panels,rest:Float32Array.from(initial),filled:Float32Array.from(result.position),metrics:result.metrics};
+}
+export function placeCushion(pattern:Pattern){
+  const original=pairedCushion(pattern);
+  if(original)return original;
+  return placeClosed(pattern,swatchOf(pattern));
 }
 export type CushionPlacement=NonNullable<ReturnType<typeof placeCushion>>;

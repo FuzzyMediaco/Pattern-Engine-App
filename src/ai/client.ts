@@ -118,7 +118,7 @@ const endpointPairs: [Axis, string, string][] = [
   ['width', 'left(?:\\s+(?:side|edge))?', 'right(?:\\s+(?:side|edge))?'],
   ['depth', 'front(?:\\s+(?:side|edge))?', 'back(?:\\s+(?:side|edge))?'],
 ];
-const endpointQuantity = '(' + lengthQuantity + ')\\s*-?\\s*(millimeters?\\b|mm\\b|centimeters?\\b|cm\\b|inches\\b|inch\\b|in\\b|[”″"])';
+const endpointQuantity = '(' + lengthQuantity + ')\\s*-?\\s*(millimet(?:er|re)s?\\b|mm\\b|centimet(?:er|re)s?\\b|cm\\b|inches\\b|inch\\b|in\\b|[”″"])';
 const axisLabel = '(height|tall|high|width|wide|depth|deep)';
 const determiner = '(?:(?:the|its)\\s+)?';
 const endpointExpressions = endpointPairs.flatMap(([axis, from, to]) => {
@@ -130,6 +130,22 @@ const endpointExpressions = endpointPairs.flatMap(([axis, from, to]) => {
     {pattern: new RegExp('\\b' + span + '\\s*(?:(?:measures?|is|of)\\s+|[:=]\\s*)?' + endpointQuantity, 'gi'), axis, q: 1, u: 2},
   ];
 });
+
+// A size directly modifying a stuffed figure describes its height, as in
+// “a twelve-inch stuffed animal”. Do not interpret a fabric width, component
+// measurement, size range or unlabelled photograph as a scale.
+const figureSize = new RegExp('\\b'+endpointQuantity+
+  '(?=[ -]+(?:(?:round|soft|plush|stuffed|cuddly|baby)[ -]+){0,3}'+
+  '(?:octopus|turtle|tortoise|doll|teddy(?: bear)?|soft toy|plush(?:ie| toy)?|stuffed (?:toy|animal)|figure|sculpture)'+
+  '(?=\\s*(?:$|[.,;!?]|(?:with|made|from|in|using|and|that|wearing|for|like|based|as)\\b)))','i');
+
+function lockedMm(quantity:string,unit:string,axis:Axis){
+  const scale=/^(mm|milli)/i.test(unit)?1:/^(cm|centi)/i.test(unit)?10:25.4;
+  const mm=Math.round(lengthNumber(quantity)*scale*1000)/1000;
+  if(!Number.isFinite(mm))throw Error('Check the fraction for the '+axis+'. The denominator must be greater than zero.');
+  if(mm<20||mm>1800)throw Error('The confirmed '+axis+' must be between 20 and 1,800 mm for the supported cloud shapes.');
+  return mm;
+}
 
 // Only explicit physical quantities can lock or override a dimension. An
 // image or the model's own text cannot create confirmed measurements.
@@ -158,12 +174,16 @@ export function readLocks(text: string, previous?: ConfirmedDraftSpec): SavedDes
     const prefix=text.slice(0,match.index).split(/[.!?;\n]/).at(-1)??'';
     if(observed.has(key)&&!/\b(?:overall|entire|whole|total|instead|actually)\b/i.test(prefix)&&
       !/^\s*(?:overall|in total)\b/i.test(suffix))continue;
-    const scale = /^(mm|milli)/i.test(match[u]) ? 1 : /^(cm|centi)/i.test(match[u]) ? 10 : 25.4;
-    const mm = Math.round(lengthNumber(match[q])*scale*1000)/1000;
-    if (!Number.isFinite(mm)) throw Error('Check the fraction for the ' + key + '. The denominator must be greater than zero.');
-    if (mm < 20 || mm > 1800) throw Error('The confirmed ' + key + ' must be between 20 and 1,800 mm for the supported cloud shapes.');
-    locks[key] = mm;
+    locks[key]=lockedMm(match[q],match[u],key);
     observed.add(key);
+  }
+  const figure=!observed.has('height')&&figureSize.exec(text);
+  if(figure){
+    // Only a direct request can set this shorthand. “Clothes for a 12-inch
+    // doll” and “The photo shows a 12-inch toy” are contextual descriptions.
+    const prefix=text.slice(0,figure.index).trim();
+    if(/^(?:(?:please|now|next|i want(?: to)?|make|create|start(?: with)?|sew|design|draft|me|a|an|the|round|soft|stuffed|plush|baby|small|large|new)\b[, ]*)*$/i.test(prefix))
+      locks.height=lockedMm(figure[1],figure[2],'height');
   }
   return locks;
 }

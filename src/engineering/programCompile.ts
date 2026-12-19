@@ -1,3 +1,5 @@
+import {sector} from './wrapClosure';
+import {DraftConstraint,type Reading} from './diagnostic';
 import {
   componentDesignSchema,
   type ComponentForm,
@@ -46,6 +48,9 @@ function form(p: Panel, number: Value): ComponentForm {
       throw Error(p.id + ' needs ' + n + (n !== m ? ' or ' + m : '') + ' size fields for its ' + p.form + '.');
   };
   switch (p.form) {
+    case 'sector':
+      check(3);
+      return sector(args[0],args[1],args[2]).form;
     case 'rect':
       check(2, 3);
       return { kind: 'panel', width: args[0], height: args[1], corner: args[2] ?? 0 };
@@ -161,6 +166,10 @@ function register(piece: ComponentPanel, prior: ComponentPanel[], budget: { vert
 function spans(table: Table, name: string): Span[] {
   const group = table.aliases.get(name);
   if (group) return group;
+  // A square-cornered rectangle follows the same clockwise order as a
+  // four-line custom path. Existing saved interval inventories stay exact.
+  if(/^e[1-4]$/.test(name)&&table.piece.form.kind==='panel'&&!table.piece.form.corner&&table.edges.length===4)
+    return [table.edges[Number(name[1])-1]];
   const [from, to] = name.split(':');
   if (!to) throw Error('Unknown edge ' + name + ' on ' + table.piece.id + '. Available edges are ' + [...table.aliases.keys()].join(', ') + '.');
   const a = table.edges.findIndex((s) => s.edge === (table.aliases.get(from)?.[0].edge ?? from)),
@@ -402,12 +411,26 @@ export function compileProgram(
     if (Math.abs(c.residual)>c.tolerance+1e-8) throw Error('Recheck constraint '+c.id+' on the complete assembly.');
   });
 
+  const mm3=(n:number)=>Number(n.toFixed(3));
+  const reading=(handle:string,parts:Span[]):Reading=>({
+    handle,rawMm:mm3(length(parts)),finishedMm:mm3(folded(parts))
+  });
+  const describe=(r:Rail)=>reading(label(r),r.parts);
+  const available=(t:Table)=>[...t.aliases.entries()].slice(0,14).map(([edge,parts])=>
+    reading(t.piece.id+'.'+edge,parts));
   function rails(handle: string, expandNext = false) {
     const [id, key, tail] = handle.split('.');
     const table = lookup(id),
       name = tail ?? key,
       count = table.piece.quantity;
-    const parts = spans(table, name);
+    let parts:Span[];
+    try{parts=spans(table,name)}
+    catch(e){
+      throw new DraftConstraint((e as Error).message,{
+        operation:'register',constraint:'handle',piece:id,rails:available(table),unit:'count',
+        choices:['Use a resolved edge handle on this panel.', 'Split a boundary where only an interval is needed.']
+      });
+    }
     if (!tail && count !== 1) throw Error('Give ' + id + ' a copy number (1–' + count + ') or * for every copy.');
     if (tail && key === 'next' && !expandNext) throw Error('Use next only with a matching * on the first edge.');
     const indices = !tail
@@ -428,7 +451,10 @@ export function compileProgram(
   function claim(r: Rail) {
     for (const part of r.parts) {
       const k = r.id + '.' + (r.copy + 1) + '.' + part.edge;
-      if (claims.has(k)) throw Error(k + ' was used twice. Split the edge or remove a duplicate join.');
+      if (claims.has(k)) throw new DraftConstraint(k + ' was used twice. Split the edge or remove a duplicate join.',{
+        operation:'claim',constraint:'duplicate',piece:r.id,rails:[reading(k,[part])],unit:'count',
+        actual:2,expected:1,choices:['Remove the overlapping claim.','Name two disjoint subedges and register each once.']
+      });
       claims.add(k);
     }
   }
@@ -444,7 +470,10 @@ export function compileProgram(
     const left = rails(sew.a),
       right = rails(sew.b, sew.a.includes('.*.'));
     if (left.length !== right.length)
-      throw Error('Paired seam ' + (index + 1) + ' requires one partner for each physical copy.');
+      throw new DraftConstraint('Paired seam ' + (index + 1) + ' requires one partner for each physical copy.',{
+        operation:'join',index,constraint:'paired-copies',piece:left[0].id,unit:'count',actual:left.length,expected:right.length,
+        rails:[describe(left[0]),describe(right[0])],choices:['Match each physical copy exactly once. Specify copy numbers when using partial runs.']
+      });
     const kind = sew.kind ?? 'match',
       overlay = kind === 'overlay',
       mode = overlay ? 'match' : kind;
@@ -475,7 +504,7 @@ export function compileProgram(
       if (takeUp && (foldA&&foldB || kind!=='match' || special || sew.notches))
         throw Error('Join one folded edge at a time to an unshaped mate using its automatic registration marks.');
       if (Math.abs((foldA?folded(a.parts):l) - (foldB?folded(b.parts):r) * ratio) > (sew.toleranceMm ?? 1) + 1e-6)
-        throw Error(
+        throw new DraftConstraint(
           label(a) +
             ' measures ' +
             mm(l) +
@@ -484,6 +513,10 @@ export function compileProgram(
             ' measures ' +
             mm(r) +
             '. Recalculate the matching edge with walk() or state the intended ratio.',
+          {operation:'join',index,constraint:'length',piece:a.id,rails:[describe(a),describe(b)],unit:'mm',
+           actual:mm3(folded(a.parts)),expected:mm3(folded(b.parts)*ratio),tolerance:sew.toleranceMm??1,
+           choices:['Drive the dependent side from walk() or folded() of its mate.',
+             'If fullness is part of the brief, declare a measured gather. Keep the locked seams.']},
         );
       const orientation =
         sew.orientation ??
@@ -610,7 +643,10 @@ export function compileProgram(
           const zip = n(sew.zip!,'mm');
           if (zip < 100 || zip > 900) throw Error('Use an invisible zipper between 100 and 900 mm long.');
           if (Math.max(Math.abs(l - zip), Math.abs(r - zip)) > 1)
-            throw Error('Use a zipper fitted to the ' + mm(l) + ' seam on ' + label(a) + '.');
+            throw new DraftConstraint('Use a zipper fitted to the ' + mm(l) + ' seam on ' + label(a) + '.',{
+              operation:'access',index,constraint:'zip-length',piece:a.id,unit:'mm',actual:mm3(zip),expected:mm3(l),
+              rails:[describe(a),describe(b)],choices:['Split both seam rails at the zipper stops.','Use a measured faced zip opening on a clear host.']
+            });
           stitch({
             ...base,
             a: end(a),
@@ -684,7 +720,7 @@ export function compileProgram(
     for (const index of copies(p.quantity)) {
       const unused = table.edges.filter((e) => !claims.has(p.id + '.' + (index + 1) + '.' + e.edge));
       if (unused.length)
-        throw Error(
+        throw new DraftConstraint(
           'Join or finish ' +
             p.id +
             ' copy ' +
@@ -692,6 +728,9 @@ export function compileProgram(
             ' along ' +
             unused.map((e) => e.edge).join(', ') +
             '.',
+          {operation:'finish',constraint:'free-edge',piece:p.id,unit:'count',actual:unused.length,expected:0,
+           rails:unused.slice(0,14).map(e=>reading(p.id+'.'+(index+1)+'.'+e.edge,[e])),
+           choices:['Join every unclaimed structural edge to its matching part.', 'Finish a perimeter only if intentionally open.']},
         );
     }
   }

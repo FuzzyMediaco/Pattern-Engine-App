@@ -1,3 +1,4 @@
+import {accessOnly} from './bomberAccess';
 import {applyBomberEdit,type BomberEdit} from './bomberEditor';
 import {trimOnly} from './bomberTrim';
 import {jacketFinish} from './jacketFinish';
@@ -155,7 +156,7 @@ function form(c:Concept,input:Inputs,notes:string[]):Proposal['shape'] {
 function compileConcept(original:Concept,input:Inputs) {
   const keepFit=input.provider&&input.prior?.stitch?.window&&/\b(?:opening|pocket|window)\b/i.test(input.request)
     &&/\b(?:only|just|alone|keep (?:the |my )?(?:jacket )?fit)\b/i.test(input.request);
-  const trim=!!input.prior?.componentDesign?.bomber&&(sleeveOnly(input.request)||trimOnly(input.request));
+  const trim=!!input.prior?.componentDesign?.bomber&&(sleeveOnly(input.request)||trimOnly(input.request)||accessOnly(input.request));
   const previousConcept=keepFit||trim?conceptOf(input.prior):undefined;
   const c=conceptSchema.parse(trim&&previousConcept?previousConcept:previousConcept&&original.tool.method==='fitted'&&previousConcept.tool.method==='fitted'
     ?{...previousConcept,operations:original.operations}:original);

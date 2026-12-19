@@ -1,4 +1,4 @@
-import {views,type ViewLabel} from '../engineering/reference';
+import {suggestTrace,views,type ViewLabel} from '../engineering/reference';
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { ArrowUp, Camera, Check, Crop, LoaderCircle, Mic, Paperclip, Pencil, Square, Trash2, Undo2, X } from 'lucide-react';
 import { providerNames, resizeReference, transcribeVoiceClip } from '../ai/client';
@@ -10,7 +10,7 @@ import { hasCrossingBoundary } from '../local/offsetBoundaries';
 import './composer.css';
 
 type Point = [number, number];
-type Sketch = { points: Point[], smooth: boolean };
+type Sketch = { points: Point[], smooth: boolean, reference?: number };
 export type ComposerEntry = { sharePriorWith?:'openai'|'anthropic',text: string, photos: VisionImage[], views?: ViewLabel[], shareTrace?:boolean, sketch?: Point[], aspect?: number, smooth?: boolean };
 // Keep a local tracing underlay only as long as its originating form is
 // recoverable. It is never added to an Order, transcript or retry journal.
@@ -108,7 +108,20 @@ function SketchSheet({ current, images, onClose, onUse }: {
 }) {
   const [points, setPoints] = useState<Point[]>(current?.points ?? []);
   const [smooth, setSmooth] = useState(current?.smooth ?? false);
-  const [reference, setReference] = useState(0);
+  const [reference, setReference] = useState(current?.reference??0);
+  const source=images[reference];
+  const [estimate,setEstimate]=useState<{source:VisionImage;points?:Point[]}>();
+  useEffect(()=>{
+    if(!source)return;
+    let active=true;
+    void suggestTrace(source).then(raw=>{
+      if(!active)return;
+      const points=raw&&simplify(raw);
+      if(points)normalize(points);
+      setEstimate({source,points});
+    }).catch(()=>{if(active)setEstimate({source})});
+    return ()=>{active=false};
+  },[source]);
   const [error, setError] = useState('');
   const [cursor, setCursor] = useState<Point>();
   const drag = useRef<{id:number, move:number, start:Point[], path:Point[], rect:DOMRect} | null>(null);
@@ -121,7 +134,7 @@ function SketchSheet({ current, images, onClose, onUse }: {
   const close = (path: Point[]) => path.length>3 && distance(path[0],path.at(-1)!)<12 ? path.slice(0,-1) : path;
   function apply() {
     const contour=close(points);
-    try { normalize(contour); onUse({points:contour,smooth}); }
+    try { normalize(contour); onUse({points:contour,smooth,reference}); }
     catch (e) { setError((e as Error).message); }
   }
   return <StudioSheet title={images.length ? 'Trace your shape' : 'Draw your shape'} onClose={onClose}
@@ -135,9 +148,16 @@ function SketchSheet({ current, images, onClose, onUse }: {
     <p id="atc-draw-help">Draw the perimeter or tap each corner. The last point joins the first. Drag a point to refine it.</p>
     {images.length>1 && <div className="atc-row">{images.map((image,i)=>
       <button type="button" className="atc-source" key={i} aria-pressed={reference===i}
-        aria-label={'Trace photo '+(i+1)} onClick={()=>setReference(i)}>
+        aria-label={'Trace photo '+(i+1)} onClick={()=>{setReference(i);setError('')}}>
         <img alt="" src={imageSrc(image)}/>
       </button>)}</div>}
+    {source&&<button type="button" className="atc-trace"
+      disabled={points.length>0||estimate?.source!==source}
+      onClick={()=>{
+        if(!estimate?.points){setError('The edge is unclear. Crop to one complete shape or trace it by hand.');return}
+        setError('');setPoints(estimate.points);
+      }}>Suggest outline on device</button>}
+    {error && <p role="alert">{error}</p>}
     <svg className="atc-board" viewBox="0 0 500 500" role="application" tabIndex={0}
       aria-label="Outline editor. Arrow keys move the cursor, Space adds a point and Backspace removes one."
       aria-describedby="atc-draw-help"
@@ -192,7 +212,6 @@ function SketchSheet({ current, images, onClose, onUse }: {
     </svg>
     <label className="atc-option"><input type="checkbox" checked={smooth} onChange={e=>setSmooth(e.target.checked)}/> Smooth the corners</label>
     <p>Use this outline directly as a pattern. Add a width or height in your message to set its scale.</p>
-    {error && <p role="alert">{error}</p>}
   </StudioSheet>;
 }
 

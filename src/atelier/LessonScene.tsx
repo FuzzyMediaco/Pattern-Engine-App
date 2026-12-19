@@ -13,6 +13,8 @@ import type { Frame } from '../stitch/playback';
 import type { WatchBookmark } from '../stitch/record';
 import { assemblyStage, disposeStage, v, type Stage } from './LessonRig';
 import { ringStage, ladderStage } from './LessonFinishes';
+import {fusingStage,gradingStage,turningEdgeStage} from './LessonEdges';
+import {crossingStage,turnStage} from './LessonAccess';
 import { machineStage } from './MachineStage';
 import { paperStage, paperPlan, layoutStage, workStage, swatchStage, adjustmentStage } from './Worktable';
 
@@ -539,7 +541,7 @@ function diagram({ pattern, timeline, frame, paper }: SceneProps) {
   const { action: a, progress } = frame;
   const lesson = timeline.list[a.lessonIndex];
   const spec = pocketWindow(pattern);
-  if (a.join) return <JoinScene key={a.id} pattern={pattern} join={a.join} t={progress} />;
+  if (a.join && !a.fused) return <JoinScene key={a.id} pattern={pattern} join={a.join} t={progress} />;
   if (lesson?.windowIndex >= 0 && spec)
     return (
       <WindowScene
@@ -632,7 +634,7 @@ function diagram({ pattern, timeline, frame, paper }: SceneProps) {
         >
           <path d={piece.seamAllowancePathD} stroke="#20574a" fill="#bad5c7" />
           <path d={piece.pathD} stroke="#20574a" strokeDasharray="3 3" fill="none" />
-          {a.paths.map((path, i) => (
+          {a.fused?a.paths[0].map((p,i,stations)=><rect key={i} x={p.x-19} y={p.y-28} width={38} height={56} rx={5} fill="#653b30" opacity={i<Math.floor(stations.length*clamp((progress-.26)/.65))?.46:.09} />):a.paths.map((path, i) => (
             <polyline
               key={i}
               points={points(
@@ -667,6 +669,11 @@ export function buildLessonStage(
   if (['calibrate', 'trim', 'tape', 'trace', 'paperCut'].includes(a.kind))
     return paperStage(timeline, a, paper);
   if (a.kind === 'layout') return layoutStage(pattern, timeline, a);
+  if(a.access)return turnStage(pattern,a);
+  if(a.kind==='fuse')return fusingStage(pattern,a);
+  if(a.grade)return gradingStage(pattern,a);
+  if(a.kind==='roll')return turningEdgeStage(pattern,a);
+  if(a.crossing&&a.stitches)return crossingStage(pattern,a,shot==='under');
   if (a.loop) return ringStage(pattern, a);
   if (a.ladder && a.stitches) return ladderStage(pattern, a);
   if (a.kind === 'adjust') return adjustmentStage(a, adjustmentMm);

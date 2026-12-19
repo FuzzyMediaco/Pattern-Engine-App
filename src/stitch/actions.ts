@@ -121,19 +121,24 @@ export function resolveInterface(surface:'waist'|'panel'|'cavity',request:string
   if(has('rib-collar')||/rib(?:bed)? collar/i.test(request))p.collar='rib';
   if(p.window){
    const w=p.window;
-   const pocket=targetText(/\b(?:pocket|window|opening|inside zip)\b/i);
+   // A lining opening left for turning has no relation to the installed
+   // zipper window. Isolate those clauses before computing relative edits.
+   const pocketRequest=request.split(/[,;!?]|\.(?=\s|$)|\b(?:and|but|while)\b/i).filter(part=>
+      !/\b(?:turning|side seam|lining opening|sleeve lining|lining sleeve|opening (?:in|on|from) (?:the )?(?:left |right )?(?:sleeve|lining))\b/i.test(part)||
+      /\b(?:pocket|window|inside zip)\b/i.test(part)).join(', ');
+   const pocket=pocketRequest.split(', ').filter(part=>/\b(?:pocket|window|opening|inside zip)\b/i.test(part)).join(' ');
    if(prior?.window&&/\b(?:unchanged|same|keep|preserve|fixed|leave)\b/i.test(pocket)&&!/\b(?:shorten|widen|reduce|narrow|shorter|larger)\b/i.test(pocket)){
     return stitchSchema.parse(p);
    }
    const sign=/shorter|narrower|smaller|shrink|shorten|narrow\b/i.test(pocket)?-1:/longer|wider|enlarge|lengthen|widen/i.test(pocket)?1:0;
-   const relative=prior?.window && sign && /pocket|window|opening/i.test(request)&&!/(?:\bto\s+\d)/i.test(request);
+   const relative=prior?.window && sign && /pocket|window|opening/i.test(pocketRequest)&&!/(?:\bto\s+\d)/i.test(pocketRequest);
    w.widthMm=relative?Math.round((prior!.window!.widthMm+sign*(editAmount(pocket,units)??12.7))*1000)/1000:
-    namedLength(request,'(?:pocket|window|opening) width|pocket opening',units)??val('windowWidth')??w.widthMm;
+    namedLength(pocketRequest,'(?:pocket|window|opening) width|pocket opening',units)??val('windowWidth')??w.widthMm;
    w.heightMm=val('windowHeight')??w.heightMm;
-   const preserve=!!prior?.window&&/\b(?:opening|window|pocket)\b/i.test(request)&&!/(?:replace|new|different|longer|shorter) (?:the )?(?:pocket )?zip(?:per)?\b|zipper length/i.test(request);
+   const preserve=!!prior?.window&&/\b(?:opening|window|pocket)\b/i.test(pocketRequest)&&!/(?:replace|new|different|longer|shorter) (?:the )?(?:pocket )?zip(?:per)?\b|zipper length/i.test(pocketRequest);
    if(preserve)w.heightMm=prior!.window!.heightMm;
-   w.zipMm=namedLength(request,'inside zipper length|pocket zipper length',units)??(preserve?undefined:val('zipLength'))??w.zipMm;
-   if((preserve||!has('zipLength'))&&!/zipper length/i.test(request)&&(w.zipMm<w.widthMm+6||w.zipMm>w.widthMm+50))w.zipMm=Math.ceil((w.widthMm+15)/5)*5;
+   w.zipMm=namedLength(pocketRequest,'inside zipper length|pocket zipper length',units)??(preserve?undefined:val('zipLength'))??w.zipMm;
+   if((preserve||!has('zipLength'))&&!/zipper length/i.test(pocketRequest)&&(w.zipMm<w.widthMm+6||w.zipMm>w.widthMm+50))w.zipMm=Math.ceil((w.widthMm+15)/5)*5;
   }
  }else{
   if(has('cable-left')||has('cable-right')||routeWanted.test(request))p.route??=routeDefault();

@@ -139,9 +139,14 @@
  .at-example footer {padding-top:0}
  .at-example footer .studio-icon {height:38px;width:38px}
  .at-example-view .assembly-scrub {display:none}
- .at-start:has(:is(.at-thread,.at-pending,.at-error,.atc:focus-within)) {display:flex;flex-direction:column;justify-content:safe center;align-items:stretch}
- .at-start:has(:is(.at-thread,.at-pending,.at-error,.atc:focus-within)) .at-example {display:none}
- .at-start:has(:is(.at-thread,.at-pending,.at-error,.atc:focus-within)) h1 {margin-bottom:18px}
+ /* Changing layout on button focus can move the trace button between
+    pointerdown and click. Collapse for actual content or the soft keyboard. */
+ .at-start:has(.at-thread,.at-pending,.at-error,.atc-tray,.atc textarea:not(:placeholder-shown)),
+ [data-studio-keyboard] .at-start {
+   display:flex;flex-direction:column;justify-content:safe center;align-items:stretch;
+   & .at-example {display:none}
+   & h1 {margin-bottom:18px}
+ }
  .at-start .at-thread {max-height:45vh;flex:auto;min-height:82px}
  .at-mast:has(.at-heading) .at-brand {display:none}
  .at-heading {justify-content:start;font-size:14px}

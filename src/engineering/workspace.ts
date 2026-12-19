@@ -122,7 +122,7 @@ export function buildProgram(original:Concept,input:ProgramInput){
   const stitch=programPlan(design.features);
   const closures=new Set<string>();
   if(design.joins.some(j=>j.zipperMm)||design.features?.some(f=>f.kind==='zip'||f.kind==='window'))closures.add('Zipper');
-  for(const f of design.features??[])if(f.kind==='tab'||f.kind==='placket')closures.add(f.fastener);
+  for(const f of design.features??[])if(f.kind==='tab'||f.kind==='placket'||f.kind==='wrapClosure')closures.add(f.fastener);
   const spec:ConfirmedDraftSpec={
     constructionId:'components',componentDesign:design,objectName:c.title,category:design.fill?'Plush':'Custom',
     subSilhouette:'Custom sewn assembly',primaryColor:c.color,unitSystem:units,sourceType:source,baseSize:'Custom',

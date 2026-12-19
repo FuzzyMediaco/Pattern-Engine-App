@@ -43,7 +43,7 @@ export function unsupportedTechnique(spec:ConfirmedDraftSpec,description:string)
  const support=program?.joins.some(j=>j.overlay&&program.panels.some(p=>p.id===j.a.panel&&p.material==='Interfacing'));
  const hinge=checked('hinge')&&operations.some(f=>f.kind==='zip'&&f.hingeMm)&&checked('zip');
  const fastening=(kind:'button'|'snap'|'buckle'|'elastic'|'cord')=>
-   operations.some(f=>(f.kind==='tab'||f.kind==='placket')&&f.fastener===kind&&checked(f.kind==='tab'?kind:'placket'));
+   operations.some(f=>(f.kind==='tab'||f.kind==='placket'||f.kind==='wrapClosure')&&f.fastener===kind&&checked(f.kind==='tab'?kind:f.kind==='wrapClosure'?'lap':'placket'));
  const casing=program?.drafting?.shaping?.some(s=>s.op==='casing')||fastening('cord')||fastening('elastic');
  if(/\b(?:boned|boning)\b/i.test(text)||/\b(?:stiffened|stiffeners?)\b/i.test(text)&&!support)
    pending.push('shaped support and reinforcement');

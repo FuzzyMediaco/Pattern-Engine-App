@@ -11,7 +11,14 @@ function key(workspace:Order['workspace']){return 'atelier:active:'+ (workspace?
 // No uploaded files, consent, generated images, secrets or model responses in
 // the recovery journal. The parent is always reopened from the user's library.
 export function rememberJob(order:Order){
-  if(!order.provider||order.entry.sharePriorWith||order.prior?.atelier?.privateContour||order.prior?.atelier?.source==='drawing'||order.carry?.length||order.edit||order.entry.photos.length||order.entry.sketch||!order.id||order.workspace===null)return;
+  if(order.workspace===null)return;
+  if(!order.provider||!order.id||order.entry.sharePriorWith||order.prior?.atelier?.privateContour||
+      order.prior?.atelier?.source==='drawing'||order.carry||order.edit||order.entry.photos.length||order.entry.sketch){
+    // The newest turn supersedes an older recoverable job even if this one
+    // cannot be journalled safely. Never offer to resume stale user text.
+    forgetJob(order.workspace);
+    return;
+  }
   try {
     sessionStorage.setItem(key(order.workspace),JSON.stringify({id:order.id,at:Date.now(),provider:order.provider,units:order.units,
       prior:order.prior?.id,selected:order.selected,text:order.entry.text,turns:order.turns}));
@@ -30,7 +37,7 @@ export function interruptedJob(workspace:Order['workspace'],items:Pattern[]):Ord
     const raw=sessionStorage.getItem(key(workspace));if(!raw)return;
     const j=resumeSchema.parse(JSON.parse(raw));
     const prior=items.find(x=>x.id===j.prior);
-    if((!!j.prior&&!prior)||Date.now()-j.at>20*60_000||Date.now()<j.at||items.some(p=>p.atelier?.record?.request===j.id)){
+    if((!!j.prior&&!prior)||prior?.atelier?.privateContour||prior?.atelier?.source==='drawing'||Date.now()-j.at>20*60_000||Date.now()<j.at||items.some(p=>p.atelier?.record?.request===j.id)){
       forgetJob(workspace,j.id);return;
     }
     return {id:j.id,selected:j.selected,entry:{text:j.text,photos:[]},turns:j.turns,prior,units:j.units,provider:j.provider,workspace};

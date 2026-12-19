@@ -1,3 +1,4 @@
+import {lapDriver} from '../engineering/lapSurface';
 import {elasticGeometry, type LoopFilm} from '../engineering/loopMesh';
 import './assemblyAtelier.css';
 import {SeamRehearsal} from './SeamRehearsal';
@@ -158,9 +159,12 @@ const ReadyViewer: React.FC<Object3DViewerProps & {status:AssemblyStatus}> = ({
   const windows=pattern.draftSpec?.componentDesign?.motion?.filter(m=>m.kind==='zip'||m.kind==='pocket'&&m.apertureMm)??[];
   const hosts=[...new Set(windows.map(w=>w.panel+':'+w.copy))];
   const hostWindows=windows.filter(w=>w.panel+':'+w.copy===hosts[access]);
-  const openable=travel?'Back zipper':status.openings?(hostWindows[0]?.kind==='pocket'?'Pocket':'Zipper'):'';
+  const wrap=pattern.draftSpec?.componentDesign?.features?.find(f=>f.kind==='wrapClosure');
+  const lap=wrap&&status.kind==='sewn'&&pattern.draftSpec?.componentDesign?.features?.every(f=>
+    ['wrapClosure','interfacing','padding','lining'].includes(f.kind));
+  const openable=lap?'Overlap':travel?'Back zipper':status.openings?(hostWindows[0]?.kind==='pocket'?'Pocket':'Zipper'):'';
   const mm=(n:number)=>Math.round(n*10)/10+' mm';
-  const openingLabel=travel?mm(opening*travel):hostWindows.map(w=>mm(opening*w.maxMm)).join(' · ');
+  const openingLabel=lap?Math.round(100*opening)+'%':travel?mm(opening*travel):hostWindows.map(w=>mm(opening*w.maxMm)).join(' · ');
   function inspectOpening(index:number) {
     const target=windows.find(w=>w.panel+':'+w.copy===hosts[index]);
     const inside=pattern.pieces.find(p=>p.pieceKey===target?.panel)?.fabricZone==='Lining';
@@ -438,6 +442,7 @@ const ReadyViewer: React.FC<Object3DViewerProps & {status:AssemblyStatus}> = ({
       const pieceInstances: PieceInstanceEntry[] = [];
       const sourceByKey=new Map(pattern.pieces.map(piece=>[piece.pieceKey,piece]));
       const interactiveMeshes: THREE.Mesh[] = [];
+      const bankDrivers:((v:number)=>void)[]=[];
       const tapes:{mesh:THREE.Mesh;empty:THREE.BufferGeometry;full:THREE.BufferGeometry}[]=[];
       const hardware: {host:number;zip:ReturnType<typeof createOpenings>}[]=[];
       const cutaway=new THREE.Plane(new THREE.Vector3(0,0,-1),0);
@@ -544,6 +549,18 @@ const ReadyViewer: React.FC<Object3DViewerProps & {status:AssemblyStatus}> = ({
             }
           }
 
+          const driver=lapDriver(geometry);
+          if(driver){
+            bankDrivers.push(driver.apply);
+            for(const cap of driver.buttons){
+              const material=new THREE.MeshStandardMaterial({color:cap.color,roughness:.38,metalness:.46});
+              const part=new THREE.Mesh(cap.base,material);
+              part.matrixAutoUpdate=false;part.matrix.copy(cap.set(0));part.userData.detail=true;
+              part.castShadow=true;mesh.add(part);
+              bankDrivers.push(value=>{part.matrix.copy(cap.set(value));part.matrixWorldNeedsUpdate=true});
+              disposableMats.push(material);disposableGeos.push(cap.base);
+            }
+          }
           for(const film of (geometry.userData.elastic??[]) as LoopFilm[]) {
             const empty=elasticGeometry(film.relaxed),full=elasticGeometry(film.loaded);
             const rib=new THREE.MeshStandardMaterial({color:'#d6bca3',roughness:.81,side:THREE.DoubleSide});
@@ -767,6 +784,7 @@ const ReadyViewer: React.FC<Object3DViewerProps & {status:AssemblyStatus}> = ({
           lastShadowPose=drawingState;
           lastShadowExplode=expVal;
         }
+        for(const update of bankDrivers)update(opening);
         for(const tape of tapes)tape.mesh.geometry=loaded?tape.full:tape.empty;
         if(lastOpen!==opening||lastView!==view)for(const {host,zip} of hardware)zip.set(host===access?opening:0);
         lastOpen=opening;

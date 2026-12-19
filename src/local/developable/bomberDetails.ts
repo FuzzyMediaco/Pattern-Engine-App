@@ -1,3 +1,4 @@
+import {facingPreparation} from './bomberAccess';
 import {declareRegistration} from './bomberRegistration';
 import {declareJacketDetails,neckAndPleatSteps,reinforcementSteps} from './jacketDetails';
 import {backingCloth,declareTurnedPatch,turnedPatchSteps} from './turnedPatch';
@@ -68,6 +69,12 @@ export function applyBomberMaterials(pieces: PatternPiece[], bomber: Bomber, she
       piece.materialGroup='Organza';
       piece.materialSpec='Lightweight sew-in organza support';
       piece.sewingNotes='Center on the wrong side of left front lining. Trim excess margin outside the basting.';
+    } else if(piece.pieceKey===ids.facingSupport){
+      const prep=facingPreparation(bomber.facingInterfacing??'none');
+      if(!prep)throw Error('Select the interfacing method for both facing supports.');
+      piece.materialGroup='Facing interfacing';
+      piece.materialSpec=prep.material;
+      piece.sewingNotes=prep.note;
     } else if(piece.pieceKey===ids.collarSupport){
       piece.materialGroup='Collar interfacing';
       piece.materialSpec='Lightweight woven sew-in interfacing';

@@ -35,6 +35,8 @@ export function operationBinding(step: AssemblyStep, graph?: ConstructionSize) {
   );
   cue('turn', /\b(turn (\w+ ){0,5}(through|right side out)|pull (\w+ ){0,5}through to the wrong side)/i);
   cue('stuff', /\b(stuff(?:ing)?|add filling|fill (the )?(body|head|limb)|polyfill|fibrefill)\b/i);
+  cue('grade-turn', /\bgrade\b[^.]{0,90}\bturn\b/i);
+  cue('crossing', /\bwrist\b[^.]{0,120}\bunderarm\b[^.]{0,90}\bhem\b/i);
   cue('press', /\b(press|iron)\b/i);
   cue('fold', /\bfold\b/i);
   cue('zip', /\b(zipper|zip|coil)\b/i);

@@ -118,7 +118,7 @@ export default function Atelier(){
   const navigate=(value:View)=>{play(false);setMode(value)};
   const [turns,talk]=useState<Revision['turns']>([]);
   const [error,warn]=useState(''), [status,progress]=useState('');
-  const carry=useRef<{provider:Order['provider'];parent?:string;observations:string[]}|undefined>(undefined);
+  const carry=useRef<{provider:Order['provider'];parent?:string;data:NonNullable<Order['carry']>}|undefined>(undefined);
   const [retry,setRetry]=useState<Order>();
   const [resume,restore]=useState<ComposerEntry>();
   const currentOrder=useRef<Order|undefined>(undefined);
@@ -218,7 +218,8 @@ export default function Atelier(){
       const result=await design({...order,workspace},job.signal,value=>{if(running.current===job)progress(value)});
       job.signal.throwIfAborted();
       forgetJob(workspace,order.id);
-      carry.current=result.carry?.length?{provider:order.provider,parent:result.fresh?undefined:item?.id,observations:result.carry}:undefined;
+      carry.current=result.carry&&(result.carry.observations.length||Object.keys(result.carry.locks).length)
+        ?{provider:order.provider,parent:result.fresh?undefined:item?.id,data:result.carry}:undefined;
       if(result.working){
         const w=result.working;
         keep(w);
@@ -266,8 +267,8 @@ export default function Atelier(){
       return;
     }
     const pending=carry.current;
-    const observations=pending&&pending.provider===provider&&pending.parent===item?.id&&!edit?pending.observations:undefined;
-    void run({entry,prior:item,selected:selected??undefined,turns,provider,edit,units,carry:observations});
+    const context=pending&&pending.provider===provider&&pending.parent===item?.id&&!edit?pending.data:undefined;
+    void run({entry,prior:item,selected:selected??undefined,turns,provider,edit,units,carry:context});
   };
   function cancel(){
     const job=currentOrder.current;

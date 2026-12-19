@@ -1,3 +1,4 @@
+import {readDiagnostic} from './diagnostic';
 import {conceptSchema,type Concept} from '../atelier/contract';
 import {construct,type Inputs} from '../atelier/construct';
 import {programInput,type buildProgram} from './workspace';

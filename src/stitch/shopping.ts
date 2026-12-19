@@ -1,3 +1,4 @@
+import {bomberAccessProblems} from '../local/developable/bomberChecks';
 import {ribRecoveryProblem} from './rib';
 import { materialGroup, planCuttingLayout, transformPoint, type PrintRepeat } from '../local/materialLayout';
 import { measureRef } from '../local/graphBuilder';
@@ -182,6 +183,7 @@ export function kitBlockers(p:Pattern):string[] {
     if(design.bomber){
       const b=design.bomber,shape=spec?.cloudDesign?.proposal.shape;
       const plan=shape?.kind==='garment'&&shape.style==='bomber'?shape:undefined;
+      problems.push(...bomberAccessProblems(p,plan));
       const recovery=ribRecoveryProblem(b.ribRecoveryPercent,b.declaredStretchPercent)??
         ribRecoveryProblem(plan?.ribRecoveryPercent,plan?.ribStretchPercent);
       if(recovery)problems.push(recovery);

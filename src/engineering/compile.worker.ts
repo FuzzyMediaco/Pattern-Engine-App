@@ -1,3 +1,4 @@
+import {DraftConstraint} from './diagnostic';
 import {buildProgram} from './workspace';
 
 // Single request. The host owns the deadline and terminates this worker
@@ -6,6 +7,6 @@ self.onmessage=({data}:MessageEvent)=>{
   try {
     self.postMessage(buildProgram(data.concept,data));
   }catch(e){
-    self.postMessage({error:e instanceof Error?e.message.slice(0,420):'Check the panel program.'});
+    self.postMessage({report:e instanceof DraftConstraint?e.report:undefined,error:e instanceof Error?e.message.slice(0,420):'Check the panel program.'});
   }
 };

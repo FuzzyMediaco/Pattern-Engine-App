@@ -1,3 +1,4 @@
+import {sizeBomberAccess,turnClause} from './bomberAccess';
 import type {Design} from '../local/developable/design';
 import {sizeBomberTrim} from './bomberTrim';
 import type {GarmentMeasurements,GarmentPlan} from '../ai/garmentPlan';
@@ -16,12 +17,12 @@ const normal=(text:string)=>cleanLength(text).replace(/([a-z])-(?=[a-z])/gi,'$1 
 
 // A sleeve, pocket or zipper measurement never doubles as shoulder to hem.
 export function bomberBodyText(text:string){
-  return clauses(text).filter(part=>!(/\b(?:pockets?|window|opening|zip(?:per)?|cuffs?|sleeves?|arm length|ribbing|collar|tabs?|waistband)\b/i.test(part)||
+  return clauses(text).filter((part,i,all)=>!(turnClause(part,all[i-1])||/\b(?:pockets?|window|opening|turning|gap|facings?|zip(?:per)?|cuffs?|sleeves?|arm length|ribbing|collar|tabs?|waistband)\b/i.test(part)||
     /\bshoulder to wrist\b/i.test(part))||bodyClause.test(part)).join(', ');
 }
 
 function sleeveTarget(request:string,units:UnitSystem,current:number){
-  const text=clauses(normal(request)).filter(part=>sleeveWord.test(part)&&!/\b(?:cap|pitch|notch|balance)\b/i.test(part)).join(', ');
+  const text=clauses(normal(request)).filter(part=>sleeveWord.test(part)&&!/\b(?:cap|pitch|notch|balance|gap|opening|turning|lining seam)\b/i.test(part)).join(', ');
   if(!text)return;
   const amount=change(text,sleeveNames,current,units)??namedLength(text,sleeveNames,units);
   if(amount!==undefined)return amount;
@@ -69,6 +70,7 @@ export function sizeBomber(shape:GarmentPlan,body:GarmentMeasurements,old:Garmen
     if(supplied!==undefined)shape[key]=supplied;
   }
   sizeBomberTrim(shape,old,text,units,prior);
+  sizeBomberAccess(shape,old,text,units,prior);
   const target=sleeveTarget(text,units,old?.sleeveLengthMm??body.arm);
   const sleeve=target??(measuredArm!==undefined||/\b(?:arm length|shoulder to wrist)\b/i.test(text)?undefined:old?.sleeveLengthMm);
   if(sleeve!==undefined)shape.sleeveLengthMm=sleeve;

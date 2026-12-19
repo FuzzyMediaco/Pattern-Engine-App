@@ -1,3 +1,4 @@
+import {lapSurface} from './lapSurface';
 import * as T from 'three';
 import {loopRibbon} from './loopMesh';
 import {traceRef} from '../local/graphBuilder';
@@ -158,6 +159,8 @@ const sorted=(v:number[])=>v.sort((a,b)=>a-b).filter((n,i,a)=>!i||n-a[i-1]>.0000
  * A complete rectangle is removed in every through-layer, never in a
  * different physical copy of the same paper pattern. */
 export function layeredAssembly(pattern:Pattern,piece:PatternPiece,unit:number):SewnSurface|undefined {
+  const wrapped=lapSurface(pattern,piece,unit);
+  if(wrapped)return wrapped;
   if(!plans.has(pattern))plans.set(pattern,registration(pattern));
   const plan=plans.get(pattern);
   if(!plan)return;

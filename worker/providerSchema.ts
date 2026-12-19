@@ -1,13 +1,14 @@
 import {blankTurnSchema,turnSchema, conceptSchema,wireTool} from '../src/atelier/contract';
+import {programTool} from '../src/engineering/programSchema';
 import { z } from 'zod';
 import {intakeDecisionSchema} from '../src/ai/protocol';
 import {packedIntakeSchema,unpackIntake} from './intakeWire';
 
 type JsonSchema = {
   type?: string; description?: string; enum?: unknown[]; const?: unknown;
-  properties?: Record<string,JsonSchema>; required?: string[]; additionalProperties?: boolean;
+  properties?: Record<string,JsonSchema>; required?: string[]; additionalProperties?: boolean | JsonSchema;
   prefixItems?: JsonSchema[]; items?: JsonSchema | boolean; anyOf?: JsonSchema[]; oneOf?: JsonSchema[];
-  minimum?: number; maximum?: number; minLength?: number; maxLength?: number;
+  minimum?: number; maximum?: number; exclusiveMinimum?: number; exclusiveMaximum?: number; minLength?: number; maxLength?: number;
   minItems?: number; maxItems?: number; pattern?: string;
 };
 
@@ -54,63 +55,170 @@ export function providerSchema<T>(schema: z.ZodType<T>, provider: 'openai' | 'an
     if (description) result.description = description;
     return result;
   }
-  return {wire:convert(source), decode:(value:unknown)=>{
-    const normalized=decodeResponse(value,source,provider==='anthropic');
-    if (atelier) {
-      const proposal=(normalized as {concept?:{tool?:unknown}})?.concept;
-      if (proposal && typeof proposal.tool==='string' && proposal.tool.length<=6500) proposal.tool=JSON.parse(proposal.tool);
-    }
-    if(designer){
-      const proposal=(normalized as {concept?:{tool?:{method?:unknown,definition?:unknown}}})?.concept;
-      const t=proposal?.tool;
-      if(proposal&&t?.method==='program'&&typeof t.definition==='string'&&t.definition.length<=6400&&Object.keys(t).length===2){
-        const definition:unknown=JSON.parse(t.definition);
-        if(definition && typeof definition==='object' && !Array.isArray(definition) &&
-           (!('method' in definition)||definition.method==='program'))proposal.tool={...definition,method:'program'};
+  return {wire:convert(source),
+    locations:(error:z.ZodError, value:unknown)=>repairLocations(source,error,value,
+      designer ? (blank ? programShape() : toolShape()) : undefined),
+    decode:(value:unknown)=>{
+      const normalized=decodeResponse(value,source,provider==='anthropic');
+      if (atelier) {
+        const proposal=(normalized as {concept?:{tool?:unknown}})?.concept;
+        if (proposal && typeof proposal.tool==='string' && proposal.tool.length<=6500) proposal.tool=JSON.parse(proposal.tool);
       }
-    }
-    return packed?unpackIntake(normalized):normalized;
-  }};
+      if(designer){
+        const proposal=(normalized as {concept?:{tool?:{method?:unknown,definition?:unknown}}})?.concept;
+        const t=proposal?.tool;
+        if(proposal&&t?.method==='program'&&typeof t.definition==='string'&&t.definition.length<=6400&&Object.keys(t).length===2){
+          const definition:unknown=JSON.parse(t.definition);
+          if(definition && typeof definition==='object' && !Array.isArray(definition) &&
+             (!('method' in definition)||definition.method==='program'))proposal.tool={...definition,method:'program'};
+        }
+        // The wire grammar only sees an encoded string. Walk the *expanded*
+        // schema too, before the original strict local validator runs.
+        if(proposal?.tool?.method==='program')
+          proposal.tool=decodeResponse(proposal.tool,programShape(),atelier,true) as typeof proposal.tool;
+      }
+      return packed?unpackIntake(normalized):normalized;
+    },
+  };
 }
 
-function decodeResponse(value: unknown, schema: JsonSchema, anthropic: boolean): unknown {
-  // Claude's documented structured-output exception permits case changes in a
-  // string enum. Recover only an unambiguous declared member, never open text.
+// Keep the large local grammar out of provider payloads and generate it at
+// most once per worker, only for turns that need it.
+let programJson: JsonSchema | undefined, toolJson: JsonSchema | undefined;
+const programShape=()=>programJson??=z.toJSONSchema(programTool) as JsonSchema;
+const toolShape=()=>toolJson??=z.toJSONSchema(conceptSchema.shape.tool) as JsonSchema;
+
+function alternatives(schema: JsonSchema): JsonSchema[] {
+  const branches=schema.oneOf??schema.anyOf;
+  return branches ? branches.flatMap(alternatives) : [schema];
+}
+function members(node?:JsonSchema) {
+  return node && ('const' in node ? [node.const] : node.enum);
+}
+function canonical(value:unknown,node:JsonSchema,anthropic:boolean) {
+  // Claude permits case changes in string enums. Never rewrite open text.
   if (anthropic && typeof value==='string') {
-    const members = schema.enum ?? ('const' in schema ? [schema.const] : []);
-    const matches = members.filter(item=>typeof item==='string' && item.toLowerCase()===value.toLowerCase());
-    if (matches.length===1) return matches[0];
+    const matches=members(node)?.filter(x=>typeof x==='string' && x.toLowerCase()===value.toLowerCase());
+    if (matches?.length===1) return matches[0];
   }
-  if (schema.oneOf && value && typeof value === 'object') {
-    // A discriminated Zod union can use a single literal or a group of enum
-    // values per branch. Only a field with disjoint choices selects a branch.
-    const fields = value as Record<string,unknown>;
-    const members = (property?:JsonSchema) => property && ('const' in property ? [property.const] : property.enum);
-    const tag=Object.keys(schema.oneOf[0]?.properties??{}).find(key=>{
-      const groups=schema.oneOf!.map(choice=>members(choice.properties?.[key]));
-      if (groups.some(group=>!group?.length)) return false;
-      const all=groups.flat();
-      return new Set(all).size===all.length;
-    });
-    if (tag){
-      const matches=schema.oneOf.filter(choice=>{
-        const property=choice.properties![tag];
-        return members(property)!.includes(decodeResponse(fields[tag],property,anthropic));
-      });
-      if (matches.length===1) return decodeResponse(value,matches[0],anthropic);
-    }
+  return value;
+}
+
+// A nullable object may enclose a discriminated union, including another
+// union of concrete and expression-valued features with the same kind.
+function choices(node:JsonSchema,value:unknown,anthropic=false):JsonSchema[] {
+  const all=alternatives(node).filter(x=>x.type!=='null');
+  if (all.length<2 || !value || typeof value!=='object' || Array.isArray(value)) return all;
+  const fields=value as Record<string,unknown>;
+  const tag=Object.keys(all[0].properties??{}).find(key=>
+    all.every(branch=>members(branch.properties?.[key])?.length));
+  if (!tag || !Object.hasOwn(fields,tag)) return all;
+  const matches=all.filter(branch=>{
+    const prop=branch.properties![tag];
+    return members(prop)!.includes(canonical(fields[tag],prop,anthropic));
+  });
+  return matches.length ? matches : all;
+}
+
+// Empty lists of optional operations express no work. Never drop a tuple,
+// required collection, malformed entry, geometry input or unknown key.
+const optionalLists=new Set(['methods','calls','groups','variables','constraints','states','features','transforms','notches']);
+function decodeResponse(value: unknown, schema: JsonSchema, anthropic: boolean, program=false): unknown {
+  if (schema.anyOf || schema.oneOf) {
+    const branches=choices(schema,value,anthropic);
+    if (branches.length===1) return decodeResponse(value,branches[0],anthropic,program);
+    // Only normalize nulls common to all ambiguous variants. In particular
+    // do not choose between scalar and numeric forms of a zip feature.
+    if (program && branches.length && value && typeof value==='object' && !Array.isArray(value))
+      return Object.fromEntries(Object.entries(value).filter(([key,item])=>item!==null ||
+        !branches.every(b=>b.properties && Object.hasOwn(b.properties,key) && !b.required?.includes(key))));
+    return value;
   }
-  if (Array.isArray(value)) {
+  if (Array.isArray(value) && schema.type==='array') {
     return value.map((item,i)=>decodeResponse(item,schema.prefixItems?.[i] ??
-      (typeof schema.items === 'object' ? schema.items : {}),anthropic));
+      (typeof schema.items === 'object' ? schema.items : {}),anthropic,program));
   }
   if (value && typeof value === 'object' && schema.properties) {
     const required = new Set(schema.required);
     return Object.fromEntries(Object.entries(value).flatMap(([key,item])=>{
       const child = Object.hasOwn(schema.properties!,key) ? schema.properties![key] : undefined;
-      if (child && item === null && !required.has(key)) return [];
-      return [[key,child ? decodeResponse(item,child,anthropic) : item]];
+      if (child && !required.has(key) && (item===null ||
+          (program && optionalLists.has(key) && child.type==='array' && child.minItems===1 &&
+           Array.isArray(item) && item.length===0))) return [];
+      return [[key,child ? decodeResponse(item,child,anthropic,program) : item]];
     }));
   }
-  return value;
+  return canonical(value,schema,anthropic);
+}
+
+function constraints(nodes:JsonSchema[]) {
+  const options=[...new Set(nodes.flatMap(n=>members(n)??[]))];
+  if (options.length && options.every(x=>typeof x==='string' && /^[a-zA-Z0-9_-]{1,40}$/.test(x))) {
+    const list=options.join('|');
+    if(list.length<=140) return 'allowed '+list;
+  }
+  const ranges=nodes.map(n=>{
+    const low=n.minimum??n.minItems??n.minLength;
+    const high=n.maximum??n.maxItems??n.maxLength;
+    const lo=low!==undefined?'>='+low:n.exclusiveMinimum!==undefined?'>'+n.exclusiveMinimum:'';
+    const hi=high!==undefined?'<='+high:n.exclusiveMaximum!==undefined?'<'+n.exclusiveMaximum:'';
+    const unit=n.type==='string'?'characters':n.type==='array'?'items':n.type;
+    return [unit,lo,hi].filter(Boolean).join(' ');
+  });
+  const summary=[...new Set(ranges)].join(' or ');
+  return summary.length<=140 ? summary : '';
+}
+
+// Never copy issue.message, issue.keys or record keys from rejected content.
+// Only a declared field or an actual array index can enter a retry prompt.
+function repairLocations(source:JsonSchema,error:z.ZodError,value:unknown,tool?:JsonSchema) {
+  return error.issues.slice(0,5).map(issue=>{
+    let current=value;
+    let nodes=[source];
+    const path:string[]=[];
+    // An overlapping union can attach the error to the whole object.
+    // Extend only to a child explicitly rejected by every variant and
+    // subject it to the same schema allowlist as the parent path.
+    const field=issue.code==='invalid_union' ? issue.errors[0]?.slice(0,8).find(child=>
+      child.path.length===1 && issue.errors.every(list=>list.slice(0,8).some(other=>
+        other.path.length===1 && other.path[0]===child.path[0])))?.path[0] : undefined;
+    const reported=field===undefined ? issue.path : [...issue.path,field];
+    for(const key of reported.slice(0,12)) {
+      const branches=nodes.flatMap(n=>choices(n,current));
+      if(typeof key==='number' && Array.isArray(current) && Number.isSafeInteger(key) && key>=0) {
+        nodes=branches.flatMap(n=>n.prefixItems?.[key]??(typeof n.items==='object'?n.items:[]));
+        if(!nodes.length) break;
+        path.push(key<=999 ? String(key) : '*');
+        current=current[key];
+      } else if(typeof key==='string') {
+        nodes=branches.flatMap(n=>n.properties && Object.hasOwn(n.properties,key)?[n.properties[key]]:[]);
+        if(nodes.length && /^[a-zA-Z][a-zA-Z0-9_]{0,39}$/.test(key)) path.push(key);
+        else {
+          nodes=branches.flatMap(n=>typeof n.additionalProperties==='object'?[n.additionalProperties]:[]);
+          if(!nodes.length) break;
+          path.push('*');
+        }
+        current=current && typeof current==='object' && Object.hasOwn(current,key)
+          ? (current as Record<string,unknown>)[key] : undefined;
+        if(tool && path.join('.')==='concept.tool') nodes=[tool];
+      } else break;
+    }
+    let leaves=nodes.flatMap(n=>choices(n,current));
+    // Zod can report a nested feature union at the object itself. If its
+    // discriminator is missing or unknown, explain the supported vocabulary.
+    if (issue.code==='invalid_union' && leaves.length>1 && current && typeof current==='object') {
+      const object=current as Record<string,unknown>;
+      const tag=['kind','op','method'].find(k=>leaves.every(n=>{
+        const values=members(n.properties?.[k]);
+        return values?.length && !values.includes(object[k]);
+      }));
+      if (tag) {
+        path.push(tag);
+        leaves=leaves.map(n=>n.properties![tag]);
+      }
+    }
+    const location=path.join('.')||'response';
+    const hint=issue.code==='unrecognized_keys'?'use only declared fields':constraints(leaves);
+    return (location+' ('+issue.code+(hint?', '+hint:'')+')').slice(0,240);
+  });
 }

@@ -1,3 +1,4 @@
+import {facingPreparation,turningAccess} from './bomberAccess';
 import {bandPlan,shortenNeck,sleevePlan} from './bomberTrim';
 import {spreadBack} from './backPleat';
 import {ribRecoveryProblem} from '../../stitch/rib';
@@ -11,7 +12,7 @@ import { bodice, edgeLength, outline, setInSleeve, straight } from './setInBlock
 export const bomberIds = {
   front: 'bomber-front', back: 'bomber-back', sleeve: 'bomber-sleeve',
   liningFront: 'bomber-lining-front', liningBack: 'bomber-lining-back', liningSleeve: 'bomber-lining-sleeve',
-  facing: 'bomber-facing', cuff: 'bomber-cuff', collar: 'bomber-collar', band: 'bomber-band', bandTab:'bomber-band-tab',
+  facing: 'bomber-facing', facingSupport:'bomber-facing-support', cuff: 'bomber-cuff', collar: 'bomber-collar', band: 'bomber-band', bandTab:'bomber-band-tab',
   pocket: 'bomber-pocket', pocketBacking:'bomber-pocket-backing', undercollar:'bomber-undercollar', collarSupport:'bomber-collar-support',
 } as const;
 
@@ -89,6 +90,8 @@ export function setInBomber(plan: GarmentPlan, body: GarmentMeasurements, stitch
     bicep, sleeveOpening, sleeveLength - cuffDepth);
   const lined = plan.lining !== 'unlined';
   const ids = bomberIds;
+  const access=turningAccess(plan,block.lining,sleeve);
+  const support=facingPreparation(plan.facingInterfacing??'none');
   const backPleat=lined&&plan.backPleatMm
     ? {intakeMm:plan.backPleatMm,anchorMm:Math.round(limit(bodyLength*.072,25,45))} : undefined;
   const shaped=stitch?.collar==='woven' || stitch?.collar==='corduroy';
@@ -101,6 +104,7 @@ export function setInBomber(plan: GarmentPlan, body: GarmentMeasurements, stitch
   add(ids.back,'Jacket back',block.back,'Main');
   add(ids.sleeve,'Set-in sleeve',sleeve,'Main',2,true);
   add(ids.facing,'Front zipper facing',block.facing,'Main',2,true);
+  if(support)add(ids.facingSupport,'Front facing interfacing',structuredClone(block.facing),'Interfacing',2,true);
   if(lined){
     add(ids.liningFront,'Front lining',block.lining,'Lining',2,true);
     add(ids.liningBack,'Back lining',backPleat?spreadBack(block.back,backPleat.intakeMm):block.back,'Lining');
@@ -182,7 +186,8 @@ export function setInBomber(plan: GarmentPlan, body: GarmentMeasurements, stitch
     ...(stitch?.collar && {collar:stitch.collar}),...(stitch?.lining && {lining:stitch.lining}),...(window && {window}),
     ...(plan.zipperTopstitchMm&&{zipperTopstitchMm:plan.zipperTopstitchMm}),
     ...(plan.neckStaystitch&&{staystitch:true}),...(backPleat&&{backPleat}),
-    sleeveLengthMm:sleeveLength,
+    sleeveLengthMm:sleeveLength,...access,
+    ...(support&&{facingInterfacing:plan.facingInterfacing}),
     ...(plan.collarSetbackMm && {collarSetbackMm:plan.collarSetbackMm}),
     frontCapEaseMm:cap.front.ease,backCapEaseMm:cap.back.ease,sleevePitchMm:cap.pitch,
     bandLengthMm:band.rib,bandSpanMm:band.span,bandWorkingPercent:band.required,bandReductionPercent:100*(1-band.ratio),
@@ -229,8 +234,20 @@ export function setInBomber(plan: GarmentPlan, body: GarmentMeasurements, stitch
       const side=copy===0?'Right':'Left';
       const orientation=copy===0?'same':'opposite';
       const operation='Close the '+layer+' sides and underarms';
-      join(port(front,'side',copy),port(back,'side'+side),'Start at the wrist and sew across the underarm crossing to the hem. Keep the crossing seams aligned on both sides.',{registerEnds:true,orientation,operation});
-      join(port(arm,'underarmFront',copy),port(arm,'underarmBack',copy),undefined,{operation,...(isLining && copy===0 ? {turningGapMm:155} : {})});
+      const opening=isLining&&access&&copy===(access.turningSide==='left'?0:1)?access:undefined;
+      const gap={turningGapMm:opening?.turningGapMm,registerEnds:true};
+      join(port(front,'side',copy),port(back,'side'+side),
+        'Start at the wrist and sew across the underarm crossing to the hem. Keep the crossing seams aligned on both sides.',
+        {registerEnds:true,orientation,operation,...(opening?.turningSeam==='side'?gap:{})});
+      join(port(arm,'underarmFront',copy),port(arm,'underarmBack',copy),undefined,
+        {operation,...(opening?.turningSeam==='sleeve'?gap:{})});
+    }
+  }
+  if(support){
+    for(const copy of [0,1]){
+      for(const edge of geometry(ids.facing).edges)
+        join(port(ids.facingSupport,edge.id,copy),port(ids.facing,edge.id,copy),support.instruction,
+          {orientation:'same',overlay:true,registerEnds:true,operation:support.operation});
     }
   }
   if(shaped){

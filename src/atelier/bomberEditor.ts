@@ -4,13 +4,14 @@ import {bomberIds as ids} from '../local/developable/bomber';
 import {edgeLength} from '../local/developable/setInBlock';
 
 const dimensions=['sleeveLengthMm','sleevePitchMm','frontCapEaseMm','backCapEaseMm',
-  'collarSetbackMm','waistTabWidthMm','ribStretchPercent'] as const;
+  'collarSetbackMm','waistTabWidthMm','ribStretchPercent','turningGapMm'] as const;
 export const bandMethods={
   auto:'Fit to waist',bandLengthMm:'Rib length',bandReductionPercent:'Reduction',bandWorkingPercent:'Working stretch',
 } as const;
 export type BandMethod=keyof typeof bandMethods;
 export type TabFabric=NonNullable<GarmentPlan['waistTabFabric']>;
-export type BomberEdit=Pick<GarmentPlan,typeof dimensions[number] | 'waistTabFabric'> & {
+export type AccessChoice=Required<Pick<GarmentPlan,'turningSeam'|'turningSide'|'facingInterfacing'>>;
+export type BomberEdit=Pick<GarmentPlan,typeof dimensions[number] | 'waistTabFabric'> & Partial<AccessChoice> & {
   band?:{method:BandMethod;value:number};
 };
 
@@ -24,11 +25,17 @@ export function bomberControls(p:Pattern){
   const band=panel(ids.band);
   if(!f||!r||!s||!band)return;
   const front=edgeLength(f,'armhole'),back=edgeLength(r,'armholeRight');
+  const gap=p.draftSpec?.componentDesign?.joins.find(j=>j.turningGapMm!==undefined);
+  const access:AccessChoice={
+    facingInterfacing:b.facingInterfacing??'none',
+    turningSide:b.turningSide??(gap?.a.copy===1?'right':'left'),
+    turningSeam:b.turningSeam??(gap?.a.panel===ids.liningFront?'side':'sleeve'),
+  };
   const span=b.bandSpanMm??shape.hemSweepMm,rib=b.bandLengthMm??band.widthMm;
   const method:BandMethod=shape.bandLengthMm!==undefined?'bandLengthMm':
     shape.bandWorkingPercent!==undefined?'bandWorkingPercent':shape.bandReductionPercent!==undefined?'bandReductionPercent':'auto';
   return {
-    method,
+    method,access,turningGapMm:b.turningGapMm??gap?.turningGapMm,
     sleeveLengthMm:b.sleeveLengthMm??s.edges.find(e=>e.id==='wrist')!.to.y+(shape.cuffDepthMm??58),
     sleevePitchMm:b.sleevePitchMm??Math.round(Math.min(front,back)*.43),
     frontCapEaseMm:b.frontCapEaseMm??Math.max(0,edgeLength(s,'capFront')-front),
@@ -41,11 +48,17 @@ export function bomberControls(p:Pattern){
 }
 type Controls=NonNullable<ReturnType<typeof bomberControls>>;
 
-export function bomberEdit(initial:Controls,fields:Record<string,number>,method:BandMethod,cloth:TabFabric){
+export function bomberEdit(initial:Controls,fields:Record<string,number>,method:BandMethod,cloth:TabFabric,
+  access:AccessChoice=initial.access){
   const result:BomberEdit={};
   for(const key of dimensions){
     if(fields[key]!==undefined)result[key]=Math.round(fields[key]*1000)/1000;
   }
+  if(initial.turningGapMm!==undefined){
+    if(access.turningSeam!==initial.access.turningSeam)result.turningSeam=access.turningSeam;
+    if(access.turningSide!==initial.access.turningSide)result.turningSide=access.turningSide;
+  }
+  if(access.facingInterfacing!==initial.access.facingInterfacing)result.facingInterfacing=access.facingInterfacing;
   if((result.waistTabWidthMm??initial.waistTabWidthMm)>0&&cloth!==initial.waistTabFabric)result.waistTabFabric=cloth;
   if(method!==initial.method||fields[method]!==undefined)
     result.band={method,value:method==='auto'?0:fields[method]??initial[method]};

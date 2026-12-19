@@ -7,7 +7,7 @@ import {Check} from 'lucide-react';
 import {StudioSheet} from '../components/StudioControls';
 import {blocks, garmentMeasurementsSchema,type GarmentMeasurements} from '../ai/garmentPlan';
 import {conceptOf,construct} from './construct';
-import {bandMethods,bomberControls,bomberEdit,type BandMethod,type TabFabric} from './bomberEditor';
+import {bandMethods,bomberControls,bomberEdit,type AccessChoice,type BandMethod,type TabFabric} from './bomberEditor';
 import type {Change} from './session';
 import type {UniversalPatternBundle as Pattern} from '../types/pattern';
 
@@ -26,6 +26,7 @@ export function Adjust({pattern,cancel,apply}:{pattern:Pattern;cancel:()=>void;a
   const factor=units==='in'?25.4:units==='cm'?10:1;
   const [fields,setFields]=useState<Record<string,number>>({});
   const [bomber]=useState(()=>bomberControls(pattern));
+  const [access,chooseAccess]=useState<AccessChoice>(bomber?.access??{turningSeam:'sleeve',turningSide:'left',facingInterfacing:'none'});
   const [bandMethod,chooseBand]=useState<BandMethod>(bomber?.method??'auto');
   const [tabFabric,chooseTabFabric]=useState<TabFabric>(bomber?.waistTabFabric??'shell');
   const [shape,setShape]=useState(current?.tool.method==='outline'?current.tool.build:'padded');
@@ -117,7 +118,7 @@ export function Adjust({pattern,cancel,apply}:{pattern:Pattern;cancel:()=>void;a
       }
     }
     const change={locks,program:isActivity(program)||prior.stitch?program:undefined,measures:Object.keys(measures).length?measures:undefined};
-    const trim=bomber&&bomberEdit(bomber,fields,bandMethod,tabFabric);
+    const trim=bomber&&bomberEdit(bomber,fields,bandMethod,tabFabric,access);
     if(trim){
       try{
         const {spec}=construct(c,{...change,bomberEdit:trim,prior,request:'Fit and fabric',units:pattern.unitSystem,source:'prompt'});
@@ -189,6 +190,28 @@ export function Adjust({pattern,cancel,apply}:{pattern:Pattern;cancel:()=>void;a
         {tool?.method==='carry'&&tool.style!=='pouch'&&number('strap','Strap length',tool.strapLength)}
       </div></>}
     {bomber&&<>
+      <h3>Front facings{bomber.turningGapMm!==undefined?' and lining':''}</h3>
+      <label className="at-fabric">Facing support
+        <select value={access.facingInterfacing} onChange={e=>chooseAccess({...access,facingInterfacing:e.target.value as AccessChoice['facingInterfacing']})}>
+          <option value="none">None</option>
+          <option value="fusible">Woven fusible</option><option value="sew-in">Woven sew-in</option>
+          <option value="nonwoven-fusible">Nonwoven fusible</option><option value="nonwoven-sew-in">Nonwoven sew-in</option>
+        </select>
+      </label>
+      {bomber.turningGapMm!==undefined&&<>
+        <label className="at-fabric">Turn through
+          <select value={access.turningSeam} onChange={e=>chooseAccess({...access,turningSeam:e.target.value as AccessChoice['turningSeam']})}>
+            <option value="sleeve">Sleeve lining</option><option value="side">Lining side seam</option>
+          </select>
+        </label>
+        <label className="at-fabric">Wearer’s side
+          <select value={access.turningSide} onChange={e=>chooseAccess({...access,turningSide:e.target.value as AccessChoice['turningSide']})}>
+            <option value="left">Left</option><option value="right">Right</option>
+          </select>
+        </label>
+        <div className="at-fields">{number('turningGapMm','Turning opening length',bomber.turningGapMm)}</div>
+        <p>Measure along the lining seam. Test a gap in scrap fabric with the folded layers before closing the jacket.</p>
+      </>}
       <h3>Sleeves and collar</h3>
       <p>Measure sleeve length to the folded cuff. Walk from the underarm to the pitch mark. Ease only the cap above it.</p>
       <div className="at-fields">

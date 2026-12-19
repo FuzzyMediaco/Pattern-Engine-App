@@ -1,5 +1,6 @@
 import type {Proposal, SavedDesign} from '../ai/protocol';
 import type {ConfirmedDraftSpec, UnitSystem} from '../types/pattern';
+import {readLocks} from '../ai/client';
 import {buildCloudSpec} from '../ai/compile';
 import {dimensionsInText, lengthMm, namedLength, projectLength} from '../local/intakeDimensions';
 
@@ -22,7 +23,7 @@ export function localSurface(layout:'radial'|'paired', text:string, color:string
   const measured=dimensionsInText(filtered.replace(/\b(?:head|body|shell) (?=width|height|depth)/gi,''),units);
   const scalar=Object.keys(measured).length||/\b(?:seam|allowance|arm|reach|tentacle|flipper|leg|head|body|crown)\b/i.test(filtered)
     ? null : projectLength(filtered);
-  const height=measured.height ?? (scalar?lengthMm(scalar[1],scalar[2],units):undefined);
+  const height=readLocks(filtered).height ?? measured.height ?? (scalar?lengthMm(scalar[1],scalar[2],units):undefined);
   const locks={...previous?.locks,...measured,...(height!==undefined&&{height})};
   const h=height??base?.dimensions.height??(paired?100:304.8);
   if (!Number.isFinite(h) || h<(paired?78:190) || h>(paired?550:680))

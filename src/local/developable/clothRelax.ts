@@ -1,3 +1,4 @@
+import {surfaceContact} from '../../engineering/surfaceContact';
 import type { Point2D } from '../../types/pattern';
 
 export type ClothPanel = {
@@ -33,10 +34,10 @@ const dt = 1/240;
 /** A short fixed-step XPBD settle in mm. The rests come from cuts, never
  * the estimated placement. Joined boundaries share degrees of freedom. */
 export function relaxCloth(initial: number[], panels: ClothPanel[], swatch: Swatch, options: {
-  fixed: Set<number>; body?: Contact; stuffed?: boolean; ticks?: number;
+  fixed: Set<number>; body?: Contact; stuffed?: boolean; ticks?: number; pressureScale?:number;
 }) {
   const position = Float64Array.from(initial), prior = position.slice(), count = initial.length/3;
-  if (count > 24000 || count < 3) throw Error('Mesh resolution outside the drape budget.');
+  if (!Number.isInteger(count) || count > 24000 || count < 3) throw Error('Mesh resolution outside the drape budget.');
   const movable = Uint8Array.from({length: count}, (_,i)=>Number(!options.fixed.has(i)));
   const links: Link[] = [], cross: Link[] = [], bend: Link[] = [];
   const incidence = new Map<number,number>();
@@ -45,6 +46,8 @@ export function relaxCloth(initial: number[], panels: ClothPanel[], swatch: Swat
   const key = (a:number,b:number)=> a < b ? a*count+b : b*count+a;
   const faces: number[] = [];
   for (const {particles, paper, triangles, grain} of panels) {
+    if(particles.length!==paper.length||triangles.length%3||particles.some(id=>!Number.isInteger(id)||id<0||id>=count)||
+      triangles.some(local=>!Number.isInteger(local)||local<0||local>=particles.length))throw Error('Invalid cloth mesh indices.');
     const opposites = new Map<number,number>();
     const grainLength = Math.hypot(grain.x,grain.y)||1;
     function bar(a:number,b:number,fold=false) {
@@ -91,7 +94,7 @@ export function relaxCloth(initial: number[], panels: ClothPanel[], swatch: Swat
     for(let i=0;i<force.length;i+=3){
       // Scale the load by each particle's tributary area. Dense support
       // around curves must not attract more pressure than a broad face.
-      const f=.34*Math.min(1,patch[i/3]/350) / (Math.hypot(force[i],force[i+1],force[i+2])||1);
+      const f=.34*(options.pressureScale??1)*Math.min(1,patch[i/3]/350) / (Math.hypot(force[i],force[i+1],force[i+2])||1);
       force[i]*=f;force[i+1]*=f;force[i+2]*=f;
     }
   }
@@ -130,6 +133,8 @@ export function relaxCloth(initial: number[], panels: ClothPanel[], swatch: Swat
       const id=hash(x,y,z);chain[i]=bins.get(id)??-1;bins.set(id,i);
     }
   }
+  const cloth=surfaceContact(position,faces);
+  let faceContacts=0;
   const stretch = cross.concat(links), all=bend.concat(stretch);
   const ticks = Math.min(64, options.ticks ?? 18);
   for(let step=0;step<ticks;step++) {
@@ -154,7 +159,10 @@ export function relaxCloth(initial: number[], panels: ClothPanel[], swatch: Swat
         position[a]+=wa*f*dx; position[a+1]+=wa*f*dy; position[a+2]+=wa*f*dz;
         position[b]-=wb*f*dx; position[b+1]-=wb*f*dy; position[b+2]-=wb*f*dz;
       }
-      if(pass===passes-1 && (step%5===0 || step===ticks-1))repel();
+      if(pass===passes-1 && (step%4===0 || step===ticks-1)){
+        repel();
+        faceContacts+=cloth.resolve(prior,movable,thickness,swatch.friction);
+      }
       if(options.body) for(let i=0;i<count;i++){
         const k=i*3;
         if(movable[i] && options.body(position,k,thickness/2,true)>0) {
@@ -164,6 +172,29 @@ export function relaxCloth(initial: number[], panels: ClothPanel[], swatch: Swat
     }
   }
   if(!position.every(v=>Number.isFinite(v)&&Math.abs(v)<30000))throw Error('Unstable drape.');
+  // Very short edges at a tight bend can cross a neighbouring triangle
+  // despite nodal clearance. Limit just the offending displacements toward
+  // the registered starting pose. Recheck the *whole* mesh after each step.
+  const touched=new Set<number>();
+  let intersections=cloth.intersections(touched),corrections=0;
+  while(intersections&&corrections<7&&touched.size<count*.25){
+    const scale=new Float32Array(count);
+    for(const i of touched)scale[i]=.5;
+    // Feather the correction over the sewn surface by metric distance.
+    // A hard boundary here would trade a collision for a stretched triangle.
+    for(let pass=0;pass<4;pass++)for(const link of stretch){
+      const a=link.a/3,b=link.b/3,decay=link.rest/72;
+      scale[a]=Math.max(scale[a],scale[b]-decay);
+      scale[b]=Math.max(scale[b],scale[a]-decay);
+    }
+    for(let i=0;i<count;i++)if(scale[i]&&movable[i]){
+      for(let k=i*3;k<i*3+3;k++)position[k]+=(initial[k]-position[k])*scale[i];
+      options.body?.(position,3*i,thickness/2,true);
+    }
+    corrections++;
+    touched.clear();
+    intersections=cloth.intersections(touched);
+  }
   let maxStrain=0, squared=0, penetrationMm=0;
   for(const {a,b,rest} of stretch) {
     const strain=Math.hypot(position[b]-position[a],position[b+1]-position[a+1],position[b+2]-position[a+2])/rest-1;
@@ -172,5 +203,5 @@ export function relaxCloth(initial: number[], panels: ClothPanel[], swatch: Swat
   }
   if(options.body)for(let i=0;i<count;i++)penetrationMm=Math.max(penetrationMm,options.body(position,i*3,0,false));
   return {position,metrics: {maxStrain, rmsStrain: Math.sqrt(squared/Math.max(1,stretch.length)), penetrationMm,
-    contacts, pressure, particles:count, stepSeconds:dt, ticks}};
+    contacts:contacts+faceContacts, faceContacts, intersections, corrections, pressure, particles:count, stepSeconds:dt, ticks}};
 }

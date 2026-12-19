@@ -1,3 +1,4 @@
+import {gapLocation,measureAccess} from './bomberAccess';
 import type { AssemblyStep, ConfirmedDraftSpec, PatternPiece, UniversalPatternBundle } from '../../types/pattern';
 import {suggestUndersideColor} from '../contrastFabric';
 import { blocks } from '../../ai/garmentPlan';
@@ -14,7 +15,7 @@ import {patchPocketPlacement, declarePatchPocket, pocketPrep, pocketAttach} from
 import { embroideryOnLoft } from './embroidery';
 import { type Point, geometryPath, pt, sampleGeometry, translateGeometry } from './geometry';
 import { layerMaterials, layerSteps, declareLayers, princessFinish } from './bridalLayers';
-import { setInBomber } from './bomber';
+import { bomberIds,setInBomber } from './bomber';
 import {zipperFinishStep} from './jacketDetails';
 import { applyBomberMaterials, bomberNotions, bomberPreparation, declareBomber } from './bomberDetails';
 import {replayFeatures} from '../../engineering/layers';
@@ -182,19 +183,24 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
       const group = operations.get(title) ?? {pieces:[],text:new Set<string>()};
       group.pieces.push(join.a.panel,join.b.panel);
       if (join.instruction) group.text.add(join.instruction);
-      if (join.turningGapMm) group.text.add('Leave the marked '+join.turningGapMm+' mm gap in the lining sleeve for turning.');
+      if (join.turningGapMm) group.text.add('On the wearer’s '+gapLocation(design.bomber)+
+        ', stop at the first mark and resume at the second. Backstitch at both marks. Leave the '+join.turningGapMm+
+        ' mm opening free. Test the folded bulk on a sample before closing the shell.');
       operations.set(title,group);
     }
     for (const [title,group] of operations) {
       const ids=design.joins.flatMap((join,i)=>join.operation===title
-        ? join.intervals?.map((_,k)=>'S'+(i+1)+'.'+(k+1))??['S'+(i+1)] : []);
+        ? join.turningGapMm?['S'+(i+1)+'a','S'+(i+1)+'b']:
+          join.intervals?.map((_,k)=>'S'+(i+1)+'.'+(k+1))??['S'+(i+1)] : []);
       step(title,[...group.text].join(' ') + (ids.length ? ' Match the printed seam IDs '+ids.join(', ')+'.' : ''),group.pieces);
     }
     step('Finish the inside edges',(design.bomber.collar && design.bomber.collar!=='rib'
       ? 'Keep the shaped stand upright. On an unlined jacket, turn under the inside neck allowance and slipstitch it over the neckline seam.'
       : 'Turn the collar ends under and slipstitch them at the neckline.')+' Keep the ends clear of the zipper teeth. Enclose the waistband ends behind the zipper tape. If the jacket is unlined, finish the exposed allowances and secure the turned inner rib edges to the shell seam from the inside.',design.finishes.map(f=>f.edge.panel));
     for (const [i,join] of design.joins.entries()) if (join.turningGapMm) {
-      step('Turn and close S'+(i+1),'Unzip the front. Turn the jacket through the marked sleeve-lining gap. Smooth the front corners, check the lining for twists, and close the turning gap by hand with ladder stitch through the folded edges.',[join.a.panel,join.b.panel]);
+      step('Turn and close S'+(i+1),'Unzip the front. Turn the jacket a little at a time through the marked '+
+        join.turningGapMm+' mm opening in the wearer’s '+gapLocation(design.bomber)+
+        '. Smooth the corners. Check the lining for twists and test the zipper. Press the allowances inward and close the turning gap by hand with ladder stitch through the folded edges.',[join.a.panel,join.b.panel]);
     }
     const finish=zipperFinishStep(design.bomber);
     if(finish)step(finish.title,finish.text,finish.pieces);
@@ -512,7 +518,8 @@ export function draftComponents(input: ConfirmedDraftSpec) {
         mechanics: j.mode,
         ...(j.zipperMm || j.registerEnds || openingBank(j.a) || openingBank(j.b) ? { registerEnds:true } : {}),
         overlay: j.overlay ? 'b' as const : undefined,
-        insertion: j.mode === 'match' ? undefined : j.mode + ' the longer or shorter edge to the marked intervals.',
+        insertion: design.bomber&&j.overlay&&j.a.panel===bomberIds.facingSupport?j.instruction:
+          j.mode === 'match' ? undefined : j.mode + ' the longer or shorter edge to the marked intervals.',
       };
       if (j.intervals) {
         if (j.overlay || j.turningGapMm || j.zipperMm || a.kind!=='rim' || b.kind!=='rim')
@@ -551,7 +558,9 @@ export function draftComponents(input: ConfirmedDraftSpec) {
       g.join(id + 'a', slice(a, 0, lo), paired(0, lo), step, options);
       g.join(id + 'b', slice(a, hi, 1), paired(hi, 1), step, options);
       const final = 'Turn and close ' + id, gap = slice(a, lo, hi);
-      g.join(id + ' gap', gap, paired(lo, hi), final, options);
+      const mate=paired(lo,hi);
+      if(design.bomber)measureAccess(g,design.bomber,gap,mate,j.turningGapMm);
+      g.join(id + ' gap', gap, mate, final, options);
       g.opening('Turning opening ' + id, [gap], j.turningGapMm, final);
     }
     for (const panel of design.panels) {
