@@ -112,6 +112,21 @@ export function drawingMarks(graph: ConstructionSize, pieces: PatternPiece[]) {
         points: [q, { x: q.x + 3.5 * dir.x, y: q.y + 3.5 * dir.y }],
       });
   }
+  const design = graph.brief.componentDesign;
+  if (design?.drafting?.notches.length) {
+    const contours = new Map(design.panels.map(p => [p.id, componentContour(p,design.panels,design.lofts)]));
+    for (const notch of design.drafting.notches) {
+      const ranges = contours.get(notch.panel)?.ranges;
+      const start = ranges?.get(notch.edge)?.start, end = ranges?.get(notch.through ?? notch.edge)?.end;
+      const piece = byKey.get(notch.panel);
+      if (!piece || start === undefined || end === undefined || notch.copy >= piece.cutQty)
+        throw Error('Missing registration interval for notch ' + notch.id + '.');
+      const ref = {kind:'rim' as const,piece:notch.panel,copy:notch.copy,start,end};
+      if (Math.abs(measureRef(ref,piece)*notch.fraction - notch.distanceMm) > 0.1)
+        throw Error('Rewalk the interval at notch ' + notch.id + '.');
+      mark(ref,'notch',notch.id,notch.fraction);
+    }
+  }
   for (const measurement of graph.measures) {
     if (!measurement.markLabel) continue;
     for (const {ref} of measurement.terms) {
@@ -181,8 +196,17 @@ export function cutForSurface(p: PatternPiece, graph: ConstructionSize) {
   const n = p.verticesMm.length,
     allowances = Array<number>(n).fill(graph.brief.seamAllowanceMm),
     mirrored = new Set<number>();
+  // A matched backing follows the parent's seam line but stops before
+  // the shell's turn-up. A bound raw edge must also stay flush.
+  const design=graph.brief.componentDesign;
+  const backing=design?.features&&p.pieceKey.startsWith('at-')
+    ?design.joins.find(j=>j.overlay&&j.a.panel===p.pieceKey)?.b.panel:undefined;
   for (const finish of graph.finishes) {
     const r = finish.ref;
+    if(backing&&r.kind==='rim'&&r.piece===backing&&(finish.kind==='hem'||finish.allowanceMm===0)){
+      const end=rangeEnd(r.start,r.end,n);
+      for(let i=Math.floor(r.start);i<end;i++)allowances[i%n]=0;
+    }
     if (r.piece !== p.pieceKey || r.kind !== 'rim') continue;
     const end = rangeEnd(r.start, r.end, n),
       allowance = finish.allowanceMm ?? (finish.kind === 'fold' ? 0 : graph.brief.seamAllowanceMm);

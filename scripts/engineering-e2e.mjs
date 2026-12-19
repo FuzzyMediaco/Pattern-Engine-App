@@ -11,7 +11,8 @@ import { build } from 'esbuild';
 import { Miniflare, convertV4MiniflareOptions, Log, LogLevel } from 'miniflare';
 import { DOMParser, DOMImplementation, XMLSerializer } from '@xmldom/xmldom';
 
-const bridge = process.argv[2] === '--bridge';
+const pilot=process.argv[2]==='--atelier-pilot';
+const bridge = pilot||process.argv[2] === '--bridge';
 const repair = bridge && process.argv[4] === '--repair';
 assert(!process.argv.slice(2).length || bridge && process.argv.length === (repair?5:4));
 const dist = resolve(process.argv[3] || 'dist');
@@ -102,7 +103,7 @@ async function syntheticOutbound(request) {
       const concept = schema.properties.concept.anyOf.find(c=>c.type==='object');
       const wire = concept.properties.tool;
       if (openai && fixture !== 'legacy') {
-        const program = wire.anyOf.find(c=>c.properties.method.enum.includes('program'));
+        const program = wire.anyOf?wire.anyOf.find(c=>c.properties.method.enum.includes('program')):wire;
         assert.equal(program.properties.definition.type,'string');
       } else if (!openai) assert.equal(wire.type,'string');
     }
@@ -136,7 +137,7 @@ async function assets(request) {
 const compiled = await build({entryPoints:['worker/index.ts'],bundle:true,write:false,format:'esm',
   platform:'browser',external:['cloudflare:workers'],logLevel:'silent'});
 const base={compatibilityDate:'2026-11-27',modules:true,script:compiled.outputFiles[0].text,
-  durableObjects:{AI_BUDGET:{className:'InferenceBudget',useSQLite:true}},outboundService:syntheticOutbound};
+  durableObjects:{AI_BUDGET:{className:'InferenceBudget',useSQLite:true}},outboundService:pilot?await (await import('./atelier-meter.mjs')).liveAdapter():syntheticOutbound};
 const mf=new Miniflare(convertV4MiniflareOptions({log:new Log(LogLevel.NONE),workers:[
   {...base,name:'studio',bindings:{ACCOUNT_REQUIRED:'true',STUDIO_CUSTOM_ORIGIN:origin},
     serviceBindings:{PRIVATE_DESIGN:'private-studio',ASSETS:assets}},
@@ -282,6 +283,30 @@ async function apiTests(ownerCookie,memberCookie) {
   assert(!calls.some(call=>call.prompt.includes(candidate.methodTicket)),'review token sent to external provider');
   assert(!external.some(url=>url.includes(secret)),'brief sent to research endpoint');
   console.log('PASS account isolation, changed inputs, no ticket, uncertain review, duplicate delivery, cross-provider reuse');
+  const blank=structuredClone(query);
+  blank.state.blind=true;
+  blank.state.billingKey=crypto.randomUUID();
+  const paid=calls.length,lookups=external.length;
+  const [one,two]=await Promise.all([post(memberCookie,blank),post(memberCookie,blank)]);
+  assert([200,409].includes(one.status)&&[200,409].includes(two.status));
+  assert([one.status,two.status].includes(200));
+  const expected=await (one.status===200?one:two).json();
+  assert.equal(expected.turn.concept.tool.method,'program');
+  assert(!expected.context&&!expected.methodTicket);
+  assert.equal(external.length,lookups);
+  assert(!calls.at(-1).prompt.includes('REUSABLE METHODS'));
+  assert(!calls.at(-1).prompt.includes('measured-skirt'));
+  assert.deepEqual(await good(memberCookie,blank),expected);
+  const stale=structuredClone(blank);stale.state.brief+=' change length';
+  assert.equal((await post(memberCookie,stale)).status,409);
+  assert.equal(calls.length,paid+1);
+  await good(ownerCookie,blank);
+  assert.equal(calls.length,paid+2);
+  const another=structuredClone(blank);another.state.billingKey=crypto.randomUUID();another.provider='anthropic';
+  assert.equal((await good(memberCookie,another)).turn.concept.tool.method,'program');
+  assert(!calls.at(-1).prompt.includes('measured-skirt'));
+  assert.equal(external.length,lookups);
+  console.log('PASS isolated blank authoring on both providers and account-bound, duplicate-safe billing');
   fixture='invalid-topology';
   const bad=await post(ownerCookie,query);
   assert([200,400,409,422,502].includes(bad.status),bad.status);

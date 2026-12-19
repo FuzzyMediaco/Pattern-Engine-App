@@ -16,6 +16,9 @@ import { type Point, geometryPath, pt, sampleGeometry, translateGeometry } from 
 import { layerMaterials, layerSteps, declareLayers, princessFinish } from './bridalLayers';
 import { setInBomber } from './bomber';
 import { applyBomberMaterials, bomberNotions, bomberPreparation, declareBomber } from './bomberDetails';
+import {replayFeatures} from '../../engineering/layers';
+import type {FeatureWork} from '../../engineering/featureWork';
+import {declareShapes,dressShapes,shapeSteps} from '../../engineering/shaping';
 
 function bounds(points: Point[]) {
   return {
@@ -103,7 +106,8 @@ function makeSurface(p: ComponentPanel, size: string, panels: ComponentPanel[], 
     cutQty: p.quantity, mirror: !!p.mirror, cutOnFold: false,
     fabricZone: p.material, grainlineStart, grainlineEnd, notches: [], darts: dart ? [dart] : [],
     seamEdges: [], sewingNotes: note || 'Transfer the seam identifiers and directional marks before cutting.',
-    gradedContours: [{ sizeLabel: size, dashArray: 'none', strokeColor: '#432A38', points, pathD, geometry, ...(dart && { darts:[dart], marksPathD:stitchMarksPath([], [dart]) }) }],
+    gradedContours: [{ sizeLabel: size, dashArray: 'none', strokeColor: '#432A38', points, pathD, geometry, grainlineStart,grainlineEnd,
+      ...(dart && { darts:[dart], marksPathD:stitchMarksPath([], [dart]) }) }],
   };
   return { piece, ranges };
 }
@@ -139,7 +143,7 @@ function cutLabel(e: Endpoint, p: PatternPiece) {
   return `${p.name}, copy ${e.copy + 1}, ${e.edge}${e.window ? ' '+e.window.part+' the marked branch opening' : ''}`;
 }
 
-function instructions(design: Design, surfaces: Map<string, Surface>, allowance: number, spec:ConfirmedDraftSpec) {
+function instructions(design: Design, surfaces: Map<string, Surface>, allowance: number, spec:ConfirmedDraftSpec, work?:FeatureWork) {
   const shape=spec.cloudDesign?.proposal.shape;
   const garment=shape?.kind==='garment'?shape:undefined;
   const stuff = design.fill === 'loose-fiber' || design.panels.some((p) => p.form.kind === 'gore');
@@ -151,6 +155,7 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
     });
   }
   step('Cut and transfer marks', 'Cut the listed copies on grain. Transfer the seam labels, both ends of each seam and any marked turning gap.', [...surfaces.keys()]);
+  work?.steps('before',step);
   if(design.freeform) {
     freeformInstructions(design,allowance,step);
     return steps;
@@ -208,7 +213,19 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
         : 'Secure the cut edge with a finish suitable for the fabric.';
     step('Finish edge ' + (i + 1), cutLabel(f.edge, piece) + '. ' + treatment, [f.edge.panel]);
   }
+  // Keep shell-only work and lining-only work independent, secure the
+  // layers, then open through-slots while all panels are still flat.
+  let stacked=false;
+  let shaped=false;
   for (const [i, j] of design.joins.entries()) {
+    if (!shaped && !j.overlay) {
+      shapeSteps(design,step);
+      shaped=true;
+    }
+    if(!stacked&&!j.overlay){
+      work?.steps('through',step);
+      stacked=true;
+    }
     const a = locate(j.a, surfaces), b = locate(j.b, surfaces);
     const reference = j.turningGapMm ? ` Leave the marked ${j.turningGapMm} mm turning gap unsewn.` : '';
     if (j.instruction) {
@@ -238,10 +255,15 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
     const ends = j.orientation === 'opposite'
       ? 'Match the start of the first edge to the end of the second edge.'
       : 'Match the starts to each other and the ends to each other.';
-    const distribute = j.mode === 'match' ? ''
+    const distribute = j.intervals ? ' Work in order between registration marks. '+
+      j.intervals.map(({ratio},index)=>'Section '+(index+1)+' '+(ratio===1?'matches':
+        j.mode+' the '+(ratio>1?'first':'second')+' edge by '+Number(((Math.max(ratio,1/ratio)-1)*100).toFixed(2))+'%')).join('. ')+'.'
+      : j.mode === 'match' ? ''
       : ` ${j.mode === 'gather' ? 'Gather' : j.mode === 'stretch' ? 'Stretch' : 'Ease'} the appropriate edge evenly between marks. The first seam measures ${measureRef(a.ref, a.piece).toFixed(1)} mm and the second ${measureRef(b.ref, b.piece).toFixed(1)} mm.`;
     step('Sew seam S' + (i + 1), `Place ${cutLabel(j.a, a.piece)} against ${cutLabel(j.b, b.piece)} with right sides together. ${ends}${distribute} Stitch the marked seam using the ${allowance} mm allowance.${reference}`, [j.a.panel, j.b.panel]);
   }
+  if(!stacked)work?.steps('through',step);
+  if (!shaped) shapeSteps(design,step);
   for (const [i, j] of design.joins.entries()) {
     if (!j.turningGapMm) continue;
     step('Turn and close S' + (i + 1), 'Turn through the marked opening. ' +
@@ -252,6 +274,15 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
     if (f.treatment !== 'hem' && (f.treatment !== 'bind' || design.fit)) continue;
     if (garment?.paneling==='princess') continue;
     const { piece } = locate(f.edge,surfaces);
+    const turn=design.drafting?.shaping?.find(s=>s.allowanceMm && s.panel===f.edge.panel &&
+      s.intervals[0].edge===f.edge.edge);
+    if (turn) {
+      step('Finish edge '+(i+1),cutLabel(f.edge,piece)+'. Press the '+turn.allowanceMm+
+        ' mm turn-up to the wrong side. '+(turn.op==='casing'?
+          'Turn under 5 mm at the raw edge. Stitch along the printed casing guide and leave an opening for threading.':
+          'Finish the raw edge and stitch along the printed hem guide.'),[f.edge.panel]);
+      continue;
+    }
     if(!design.bomber && garment?.style==='bomber' && f.treatment==='hem'){
       step('Finish edge '+(i+1),cutLabel(f.edge,piece)+'. Press the full printed casing allowance to the wrong side along the finished edge. Turn 5 mm under at its raw edge. Match the folds across adjacent panels before stitching a continuous waist or wrist casing. Leave access for threading elastic.',[f.edge.panel]);
       continue;
@@ -263,6 +294,8 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
   if(!design.bomber && garment?.style==='bomber')step('Thread the waist and wrist elastic', 'Thread 25 mm elastic into the waist casing and 20 mm elastic into each cuff. Check the waist and wrist lengths on the wearer before trimming. Anchor each waist end securely at the zipper allowance. Overlap cuff ends by 20 mm, secure with a box stitch, distribute fullness evenly and stitch casing openings closed.',[...surfaces.keys()]);
   if (garment?.style==='bridal-slip') layerSteps(garment,allowance,step);
   if (design.fit) step('Bind the stitched waist', 'Press the folded darts and seam allowances toward the centre. Match the waist edges and bind the complete rim with lightweight bias binding. Enclose the cut edge and fold the tape ends away from the zipper teeth, then check that the closure still opens freely.',design.panels.map(p=>p.id));
+  work?.steps('after',step);
+  if(steps.length>300)throw Error('Split the sewing plan into sections of at most 300 steps.');
   return steps;
 }
 
@@ -289,7 +322,10 @@ export function draftComponents(input: ConfirmedDraftSpec) {
     for(const piece of pieces) if(piece.fabricZone==='Contrast')
       piece.materialSpec=fabric+' · underside fabric '+undersideColor;
   }
-  const steps = instructions(design, surfaces, spec.seamAllowanceMm,spec);
+  const work=replayFeatures(design,spec.seamAllowanceMm,{...spec.scaleMm,depth:spec.scaleMm.depth??0});
+  work?.dress(pieces);
+  dressShapes(design,pieces);
+  const steps = instructions(design, surfaces, spec.seamAllowanceMm,spec,work);
   const garment=spec.cloudDesign?.proposal.shape;
   const body=garment?.kind==='garment'?(spec.cloudDesign?.garmentMeasurements??blocks[garment.block]):undefined;
   const stuffed = design.fill === 'loose-fiber' || design.panels.some(p => p.form.kind === 'gore');
@@ -303,6 +339,7 @@ export function draftComponents(input: ConfirmedDraftSpec) {
     techPack: {
       fabricSummary: fabric, estimatedYardage: '', materials: [],
       notions: [
+        ...(work?.hardware??[]),
         ...design.joins.filter(j=>j.zipperMm).map(j=>({item:j.zipperStyle==='separating'?'Separating front zipper':'Invisible zipper',spec:'Usable teeth: '+j.zipperMm+' mm',quantity:'1'})),
         ...(garment?.kind==='garment' && garment.overskirt && body ? [{
           item:'Organza waist stay tape',spec:'6 mm wide, non-stretch, matching the overlay',
@@ -329,6 +366,9 @@ export function draftComponents(input: ConfirmedDraftSpec) {
     },
   };
   const declare = (g: GraphBuilder) => {
+    for (const panel of design.drafting?.separate ?? []) g.separateItem(panel);
+    work?.declare(g);
+    declareShapes(design,g);
     if (design.bomber) declareBomber(g,design.bomber);
     else if (garment?.kind==='garment' && body){
       // Both endpoints are existing sewing-line vertices in the actual flat
@@ -470,6 +510,25 @@ export function draftComponents(input: ConfirmedDraftSpec) {
         overlay: j.overlay ? 'b' as const : undefined,
         insertion: j.mode === 'match' ? undefined : j.mode + ' the longer or shorter edge to the marked intervals.',
       };
+      if (j.intervals) {
+        if (j.overlay || j.turningGapMm || j.zipperMm || a.kind!=='rim' || b.kind!=='rim')
+          throw Error('Use registered intervals on a plain joining seam.');
+        const section=(ref:typeof a,from:number,to:number)=>rim(ref.piece,ref.copy,
+          from===0?ref.start:g.index(ref,from),to===1?ref.end:g.index(ref,to));
+        let x=0,y=0;
+        for (const [k,q] of j.intervals.entries()) {
+          if (q.a<x || q.b<y || q.a===x && q.b===y) throw Error('Order the intervals on '+id+'.');
+          const left=section(a,x,q.a),right=j.orientation==='same'?section(b,y,q.b):section(b,1-q.b,1-y);
+          if (q.a===x || q.b===y)
+            g.finish(q.a===x?right:left,'fold','Take-up on '+id,step,spec.seamAllowanceMm);
+          else g.join(id+'.'+(k+1),left,right,step,{...options,registerEnds:true,easeRatio:q.ratio,
+            mechanics:q.ratio===1?'match':j.mode,insertion:q.ratio===1?undefined:options.insertion});
+          x=q.a;
+          y=q.b;
+        }
+        if (x!==1 || y!==1) throw Error('Complete both walks on '+id+'.');
+        continue;
+      }
       if (!j.turningGapMm) {
         g.join(id, a, b, step, options);
         continue;

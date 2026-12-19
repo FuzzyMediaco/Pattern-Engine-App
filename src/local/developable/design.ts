@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { draftingSchema } from '../../engineering/programSchema';
+import {motionSchema,programFeaturesSchema} from '../../engineering/featureSchema';
 import {windowSchema} from '../../stitch/plan';
 import { stripSchema } from './panelStrip';
 import { loftSchema } from './loft';
@@ -20,7 +22,7 @@ const form = z.discriminatedUnion('kind', [
     shoulderMm:z.number().min(16).max(200).optional(), curlAtTip:z.boolean().optional(),
     straightLeadFraction:z.number().min(0).max(.6).optional(),
     quarter:z.enum(['dorsal-left','dorsal-right','ventral-left','ventral-right']).optional() }).strict(),
-  z.object({ kind: z.literal('band'), profile: id, depth: length }).strict(),
+  z.object({ kind: z.literal('band'), profile: id, depth: length, integrated:z.literal(true).optional() }).strict(),
   z.object({ kind: z.literal('loft-sheet'), target: id, sector: z.number().int().min(0).max(11) }).strict(),
   z.object({ kind: z.literal('loft-cap'), target: id, end: z.enum(['top','bottom']) }).strict(),
   z.object({ kind: z.literal('fitted-panel'), finishedWaist: length, finishedHip: length, hem: length,
@@ -54,6 +56,9 @@ const join = z.object({
   mode: z.enum(['match', 'gather', 'ease', 'stretch']),
   ratio: z.number().min(0.3).max(5).optional(),
   toleranceMm: z.number().positive().max(1.5).optional(),
+  intervals:z.array(z.object({
+    a:z.number().positive().max(1), b:z.number().positive().max(1), ratio:z.number().positive().max(5),
+  }).strict()).min(2).max(21).optional(),
   turningGapMm: z.number().min(50).max(500).optional(),
   overlay: z.boolean().optional(),
   zipperStyle: z.enum(['invisible','separating']).optional(),
@@ -63,7 +68,11 @@ const join = z.object({
   registerEnds: z.boolean().optional(),
 }).strict();
 export const componentDesignSchema = z.object({
+  drafting:draftingSchema.optional(),
   version: z.literal(1),
+  features:programFeaturesSchema.optional(),
+  motion:motionSchema.optional(),
+  insertFrame:z.object({host:id,lining:id,band:id,width:length,height:length,depth:length}).strict().optional(),
   panels: z.array(piece).min(1).max(64),
   joins: z.array(join).max(180),
   finishes: z.array(finish).max(200),

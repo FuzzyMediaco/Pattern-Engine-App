@@ -1,3 +1,4 @@
+import {adjustWearable,shellFabrics,wearableLabel,type ShellOverrides} from './wearables';
 import {FitMechanisms} from './FitMechanisms';
 import {emptyPlan,stitchSchema} from '../stitch/plan';
 import {isActivity} from '../stitch/actions';
@@ -18,6 +19,7 @@ export function Adjust({pattern,cancel,apply}:{pattern:Pattern;cancel:()=>void;a
   const [program,update]=useState(()=>prior.stitch??emptyPlan());
   const [color,setColor]=useState(pattern.primaryColor);
   const [fabric,setFabric]=useState(current?.material);
+  const [shells,setShells]=useState<ShellOverrides>({});
   const [error,setError]=useState('');
   const [units,setUnits]=useState(pattern.unitSystem);
   const factor=units==='in'?25.4:units==='cm'?10:1;
@@ -26,12 +28,24 @@ export function Adjust({pattern,cancel,apply}:{pattern:Pattern;cancel:()=>void;a
   const tool=current?.tool;
   const [contrast,setContrast]=useState(tool?.method==='program'?tool.contrastColor:undefined);
   const [smooth,round]=useState(tool?.method==='outline'&&tool.smooth);
+  const skirt=prior.constructionId==='measured-skirt';
+  const suit=prior.constructionId==='tailoring';
+  const wearable=skirt||suit;
+  const garment=prior.options??{};
+  const confirmed=new Set(String(garment.confirmedFields??'').split(',').filter(Boolean));
   const tailored=!!program.trousers;
   const block=!tailored&&tool?.method==='block';
   const fitted=tool?.method==='fitted';
   const body=fitted?(prior.cloudDesign?.garmentMeasurements??blocks[tool.block]):undefined;
-  const size=Object.entries(block?prior.measurements??{}:body??{});
-  const number=(key:string,name:string,value:number,unit=true)=><label key={key+units}>{name}<input aria-label={name} type="number" step="any" required
+  const size=Object.entries(block?prior.measurements??{}:body??{}).filter(([key])=>{
+    if(!suit)return true;
+    if(['seat','band','thigh','inseam','frontRise','backRise'].includes(key))return !!garment.trousers;
+    if(['biceps','wrist','hpsToBust','shoulderToElbow','shoulderToWrist','waistToHips'].includes(key))return !!garment.jacket;
+    return !!garment.jacket||!!garment.waistcoat;
+  });
+  const number=(key:string,name:string,value:number,unit=true)=><label key={key+units}>{name}
+    {wearable&&key in (prior.measurements??{})&&<small> {confirmed.has(key)||key in fields?'✓':'Sample'}</small>}
+    <input aria-label={name} type="number" step="any" required
     defaultValue={Number.isFinite(fields[key]??value)?Number(((fields[key]??value)/(unit?factor:1)).toFixed(units==='in'?3:2)):''}
     onChange={event=>setFields({...fields,[key]:event.currentTarget.valueAsNumber*(unit?factor:1)})}/></label>;
   function save(){
@@ -42,6 +56,14 @@ export function Adjust({pattern,cancel,apply}:{pattern:Pattern;cancel:()=>void;a
       return setError(label(issue.path.join(' '))+' • '+issue.message+'. Limits are in mm.');
     }
     const locks={...pattern.atelier?.locks??prior.cloudDesign?.locks};
+    if(wearable){
+      try{
+        const spec=adjustWearable(prior,fields,color,fabric,shells);
+        if(skirt&&spec.options?.lengthConfirmed)locks.height=spec.scaleMm.height;
+        apply({spec,locks});
+      }catch(e){setError((e as Error).message)}
+      return;
+    }
     const c=structuredClone(current);
     if(!c||block){
       const spec=structuredClone(prior);
@@ -92,13 +114,23 @@ export function Adjust({pattern,cancel,apply}:{pattern:Pattern;cancel:()=>void;a
     }
     apply({concept:c,locks,program:isActivity(program)||prior.stitch?program:undefined,measures:Object.keys(measures).length?measures:undefined});
   }
+  const controls=(keys:string[])=><div className="at-fields">{keys.map(key=>
+    number(key,wearableLabel[key]??label(key),key==='length'?prior.scaleMm.height:key==='seamAllowanceMm'?prior.seamAllowanceMm:
+      Number(garment[key]),key!=='buttons'&&!wearableLabel[key]?.includes('%')))}</div>;
+  const shell=(item:keyof ShellOverrides)=><label className="at-fabric">{label(item)} fabric
+    <select value={shells[item]??String(garment[item+'Fabric']??'')}
+      onChange={e=>setShells({...shells,[item]:e.currentTarget.value})}>
+      <option value="">Main fabric ({fabric})</option>
+      {shellFabrics.map(name=><option key={name} value={name}>{label(name)}</option>)}
+    </select>
+  </label>;
   return <StudioSheet className="at-dialog" title="Fit & fabric" onClose={cancel} footer={<>
     <span>{units==='in'?'Inches':units==='cm'?'Centimeters':'Millimeters'}</span>
     <button className="at-button" onClick={save}><Check size={16}/> Apply</button>
   </>}>
-    {current&&!block&&<label className="at-fabric">Main fabric
+    {current&&(!block||wearable)&&<label className="at-fabric">Main fabric
       <select value={fabric} onChange={event=>setFabric(event.target.value as typeof fabric)}>
-        {[...new Set([current.material,...(tailored?['cotton','linen','twill','wool','denim']:fitted?['canvas','satin','linen','cotton','twill','denim','wool','taffeta']:
+        {[...new Set([current.material,...(wearable?shellFabrics:tailored?['cotton','linen','twill','wool','denim']:fitted?['canvas','satin','linen','cotton','twill','denim','wool','taffeta']:
           tool?.method==='carry'?['canvas','denim','cotton','linen','twill']:['fleece','minky','felt','cotton','canvas','linen','twill'])])]
           .map(name=><option key={name} value={name}>{label(name)}</option>)}
       </select>
@@ -112,6 +144,24 @@ export function Adjust({pattern,cancel,apply}:{pattern:Pattern;cancel:()=>void;a
       <div className="at-units">{(['padded','gusset','flat'] as const).map(s=><button key={s} aria-pressed={s===shape} onClick={()=>setShape(s)}>{s}</button>)}</div>
       <label><input type="checkbox" checked={smooth} onChange={e=>round(e.target.checked)}/> Round the corners</label>
     </>}
+    {skirt&&<>
+      <h3>Finished skirt</h3>
+      <p>Measure from the top of the waistband to the finished hem. Ease adds room around the body. Seam allowance is outside the stitch line.</p>
+      {controls(['length','hemSweepMm','bandDepthMm','openingMm','waistEaseMm','hipEaseMm'])}
+      <p>{garment.circle?'The full circle sets the sweep from length and waist. Entering a new sweep changes it to a shaped flare.':'Change the hem sweep to adjust the flare below the hip.'}</p>
+    </>}
+    {suit&&<>
+      {!!garment.jacket&&<>
+        <h3>Suit jacket</h3>{shell('jacket')}
+        <p>Ease is a percentage of each body measurement. Lapel extensions widen each side from its original notch. Left and right refer to the wearer.</p>
+        {controls(['chestEase','waistEase','hipsEase','lengthBonus','buttons','leftLapelMm','rightLapelMm'])}
+      </>}
+      {!!garment.waistcoat&&<><h3>Waistcoat</h3>{shell('waistcoat')}{controls(['vestEaseMm','vestWaistEaseMm'])}</>}
+      {!!garment.trousers&&<><h3>Trousers</h3>{shell('trousers')}
+        <p>Each step releases both tabs together. Use at least 20 mm between adjacent buttonholes.</p>
+        {controls(['trouserEaseMm','trouserHemMm','trouserTravelMm','trouserPitchMm'])}</>}
+    </>}
+    {wearable&&<><h3>Cutting</h3>{controls(['seamAllowanceMm','fabricWidthMm'])}</>}
     <FitMechanisms unit={units} tool={tool} program={program} set={update}/>
     {current&&!block&&!tailored&&<><h3>{tool?.method==='volume'?'Body, excluding limbs':tool?.method==='outline'?'Stitch outline before filling':'Pattern measurements'}</h3>
       <div className="at-fields">
@@ -135,8 +185,9 @@ export function Adjust({pattern,cancel,apply}:{pattern:Pattern;cancel:()=>void;a
         {number('limb'+i,g.name+' length',g.length)}
         {number('bend'+i,'Bend (°)',g.bend,false)}</div>)}</>}
     {!!size.length&&<><h3>Body measurements</h3>
-      <p>Unconfirmed values use a sample body. Fit a toile before cutting your final fabric.</p>
-      <div className="at-fields">{size.map(([key,value])=>number(key,label(key),value))}</div></>}
+      <p>{wearable?'Values marked Sample use '+prior.baseSize+'. A check means you supplied the value.':'Unconfirmed values use a sample body.'} Fit a toile before cutting your final fabric.</p>
+      {suit&&!!garment.trousers&&<p>Measure around the intended band while seated and standing. On trousers you like, measure both rises along the curve from band top to crotch. Measure inseam from the crossing to the finished hem.</p>}
+      <div className="at-fields">{size.map(([key,value])=>number(key,wearable?wearableLabel[key]??label(key):label(key),value,!wearable||key!=='shoulderSlope'))}</div></>}
     {error&&<p role="alert">{error}</p>}
   </StudioSheet>
 }

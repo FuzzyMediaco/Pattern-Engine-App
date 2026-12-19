@@ -1,3 +1,8 @@
+import {optionFor,rankCandidates} from '../engineering/candidates';
+import {buildRecord,inspectionText,type ProjectEvent,type ProjectRecord} from '../engineering/project';
+import {constructionDifference} from '../engineering/difference';
+import {turnKey} from '../engineering/checkpoint';
+import {photoEvidence} from '../engineering/reference';
 import {executeDesign} from '../engineering/execute';
 import {another,assertRevision,fitChanged,orderState} from './revisionChecks';
 export {assertRevision,orderState} from './revisionChecks';
@@ -10,7 +15,7 @@ import {z} from 'zod';
 import {resizeReference} from '../ai/client';
 import {sameDraftGeometry} from '../ai/draftComparison';
 import type {VisionImage} from '../ai/protocol';
-import {sewingEvidence} from '../ai/sewingEvidence';
+import {comparisonReport,reviewPacket} from '../engineering/review';
 import type {GarmentMeasurements} from '../ai/garmentPlan';
 import {namedLength} from '../local/intakeDimensions';
 import type {ConfirmedDraftSpec,UniversalPatternBundle as Pattern,UnitSystem} from '../types/pattern';
@@ -25,20 +30,20 @@ import {classify,localDesign} from './localDesign';
 
 type Thread=Revision['turns'];
 type Progress=(stage:string)=>void;
-type Response={pattern?:Pattern;turns:Thread};
+type Response={pattern?:Pattern;working?:Pattern;turns:Thread};
 export type Change={program?:StitchPlan;concept?:Concept; spec?:ConfirmedDraftSpec; locks:Locks; measures?:Partial<GarmentMeasurements>};
-export type Order={workspace?:string|null;entry:ComposerEntry; prior?:Pattern; turns:Thread; units:UnitSystem; provider:Provider|null; edit?:Change};
+export type Order={selected?:string;id?:string;blind?:boolean;workspace?:string|null;entry:ComposerEntry; prior?:Pattern; turns:Thread; units:UnitSystem; provider:Provider|null; edit?:Change};
 const reply=z.object({turn:turnSchema,context:contextSchema.optional(),methodTicket:z.uuid().optional(),model:z.string().min(1).max(120)});
 const visual=z.object({check:visualSchema,learned:z.boolean().optional(),model:z.string().max(120).optional()});
 const notEmpty=(values:string[])=>[...new Set(values.filter(Boolean))].slice(-8);
-export class ServiceError extends Error {}
+export class ServiceError extends Error {constructor(message:string,public status:number){super(message)}}
 async function infer(provider:Provider,state:DesignState,photos:VisionImage[],signal:AbortSignal,preview?:VisionImage) {
   const response=await fetch('/api/design',{method:'POST',credentials:'same-origin',redirect:'error',cache:'no-store',
     signal:AbortSignal.any([signal,AbortSignal.timeout(95000)]),headers:{'content-type':'application/json'},
     body:JSON.stringify({stage:'atelier',provider,state:designState.parse(state),photos,photoConsent:photos.length>0,preview})});
   const data:unknown=await response.json().catch(()=>null);
   const issue=z.object({error:z.string()}).safeParse(data);
-  if(!response.ok)throw new ServiceError(issue.success?issue.data.error:'Design service is temporarily unavailable.');
+  if(!response.ok)throw new ServiceError(issue.success?issue.data.error:'Design service is temporarily unavailable.',response.status);
   return data;
 }
 
@@ -74,12 +79,15 @@ function changes(before:Pattern|undefined,after:Pattern) {
   const changed=after.pieces.filter((p,i)=>p.pathD!==before.pieces[i]?.pathD||p.seamAllowancePathD!==before.pieces[i]?.seamAllowancePathD).length;
   if(!changed&&sameDraftGeometry(before,after))return 'Fabric update only. The cuts are unchanged.';
   const delta=after.pieces.length-before.pieces.length;
+  const difference=constructionDifference(before,after);
+  if(!changed&&difference.topology)return 'Reworked the seam partners and opening positions.';
+  if(!difference.changed&&sameDraftGeometry(before,after))return 'Same physical pieces.';
   return [changed?changed+' changed '+(changed===1?'outline':'outlines'):'',delta?(delta>0?'+':'')+delta+' templates':''].filter(Boolean).join(' · ');
 }
 
 async function renderEvidence(pattern:Pattern) {
-  const {renderAssemblyPreview}=await import('../utils/assemblyPreview');
-  const view=renderAssemblyPreview(pattern,0);
+  const {renderAssemblyReview}=await import('../utils/assemblyPreview');
+  const view=renderAssemblyReview(pattern);
   if(!view)return;
   const image=await resizeReference(view);
   return image.base64.length<=180000?image:undefined;
@@ -87,23 +95,54 @@ async function renderEvidence(pattern:Pattern) {
 
 export async function design(order:Order,signal:AbortSignal,progress:Progress):Promise<Response>{
   const {entry,units,edit}=order;
+  const requestId=order.id??crypto.randomUUID();
+  const events:ProjectEvent[]=[];
+  let call=0;
+  const note=(phase:ProjectEvent['phase'],result:string)=>events.push({phase,call,result:result.slice(0,200)});
+  let pose:ProjectRecord['pose']='pending';
+  let rejectedPose:ProjectRecord['pose']='pending';
   const {prior,state,latest}=orderState(order);
+  const baseline=state.current;
+  const reference=prior?.draftSpec;
+  const designEdit=!!baseline&&state.intent!=='new'&&state.intent!=='alternative';
+  // A fitted body has engineering constraints a generic shape cannot inherit.
+  // Ask for another construction only when its dependencies can be re-proved.
+  const keepFit=designEdit&&!!reference?.measurements&&
+    (baseline.tool.method==='block'||baseline.tool.method==='fitted')&&
+    !/\b(?:start over|new (?:design|pattern|project)|different construction|from scratch|replace (?:the )?block)\b/i.test(entry.text);
   state.engineering=1;
+  if(order.blind)state.blind=true;
+  note('plan',state.intent??'new');
+  if(entry.photos.length){
+    const cues=await Promise.all(entry.photos.map((p,i)=>photoEvidence(p,entry.views?.[i]??'unspecified',i)));
+    signal.throwIfAborted();
+    state.observations=notEmpty([...state.observations,...cues]);
+  }
   // A precise resize can replay the maker's own construction. Do not send
   // another image or message to a provider for a straight recalculation.
   const resize=state.current?.tool.method==='program'&&!entry.photos.length&&!edit&&
     Object.keys(latest).length>0&&/^(?:please )?(?:change|set|update|adjust) only (?:the )?(?:depth of (?:the )?(?:gusset|side[ -]?wall)|(?:gusset|side[ -]?wall) depth|width|height|depth) to \d+(?:\.\d+)?\s*(?:mm|cm|inches|in|inch|["″])\.?(?:\s+Keep (?:my |the )?(?:face dimensions and colors|rest unchanged|other dimensions|everything else the same)\.?)?$/i.test(entry.text.trim());
-  const provider=edit||entry.sketch||resize?null:order.provider;
+  const guided=!!entry.sketch&&entry.shareTrace&&!!order.provider;
+  if(guided)state.sketch={aspect:entry.aspect??1,smooth:!!entry.smooth,contour:entry.sketch!};
+  const provider=edit||entry.sketch&&!guided||resize?null:order.provider;
   const prompt=entry.text.trim()||(entry.sketch?'Sew this outline':'Use my photo as a design reference');
-  let thread=prior===order.prior?order.turns:[];
+  const thread=prior===order.prior?order.turns:[];
+  const ask=async(payload:DesignState,view?:VisionImage)=>{
+    if(!provider)throw Error('Choose a connected designer.');
+    const billingKey=await turnKey(requestId,++call);
+    signal.throwIfAborted();
+    return infer(provider,{...payload,billingKey},entry.photos,signal,view);
+  };
   let locks=edit?.locks??state.locks;
   let restart=false;
   const respond=(text:string):Thread=>[...(restart?[]:thread),{by:'maker' as const,text:prompt},
     {by:'studio' as const,text:text.slice(0,1500)}].slice(-30);
   const draft=async(spec:ConfirmedDraftSpec)=>{
     progress('Walking seams and preparing the pieces…');
+    note('solve','Checking the actual cuts and seam network.');
     const p=await runDraftJob({type:'draft',spec},signal,progress);
     signal.throwIfAborted();
+
     const blocked=exportBlockers(p);
     if(blocked.length)throw Error(blocked[0]);
     return p;
@@ -111,8 +150,9 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
   const commit=(p:Pattern,summary:string,extra:Partial<Revision>={})=>{
     signal.throwIfAborted();
     const old=restart?undefined:prior;
-    const turns=respond(extra.check?.verdict==='revise'?
-      'This is a working draft. '+extra.check.note+' Check the assembly before cutting.':summary);
+    if(p.draftSpec?.constructionId==='measured-skirt'&&p.draftSpec.options?.lengthConfirmed)locks={...locks,height:p.draftSpec.scaleMm.height};
+    const rejected=extra.check?.verdict==='revise';
+    const turns=respond(rejected?'I kept the attempt as a working draft. '+extra.check!.note+' Cutting files are paused.':summary);
     const delta=changes(old,p);
     p.atelier=revisionSchema.parse({
       ...(p.draftSpec?.stitch||old?.atelier?.version===2?{version:2,features:inventory(p.draftSpec?.stitch)}:{version:1}),project:old?.atelier?.project??crypto.randomUUID(),parent:old?.id,turns,
@@ -120,9 +160,12 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
       source:edit?'editor':entry.sketch?'drawing':provider??'device',current:conceptOf(p.draftSpec),
       ...extra,repairs:[...(extra.repairs??[]),...(delta?[delta]:[])].slice(-12),
     });
+    note(rejected?'repair':'issue',rejected?'Held for review':draftSummary(p));
+    p.atelier.record=buildRecord(p,p.atelier,requestId,prompt,rejected?'working':'issued',pose,events,old);
+    if(rejected)return {working:p,turns};
     return {pattern:p,turns};
   };
-  if(edit||entry.sketch){
+  if(edit||entry.sketch&&!guided){
     const current=edit?.concept??(entry.sketch?traceConcept(entry,locks):undefined);
     if(current && entry.sketch)locks=constructionLocks(current,prompt,units,locks);
     const built=current?await executeDesign(current,{units,source:entry.sketch?'image':'prompt',locks,
@@ -132,7 +175,7 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
     const pattern=await draft(spec);
     if(prior)assertRevision(prior,pattern,prompt);
     if(prior&&fitChanged(prior,pattern)&&sameDraftGeometry(prior,pattern))
-      return commit(pattern,'Saved the fit check. The cut lines are unchanged. Review the band measurements before cutting.',{current:built?.concept??conceptOf(spec)});
+      return commit(pattern,'Saved your fit measurements. The cut lines are unchanged.',{current:built?.concept??conceptOf(spec)});
     return commit(pattern,entry.sketch?'I used your outline for the sewing line. The size and construction are editable.':!prior?'Your panels and seam lengths are ready. Open Fit & fabric to resize them.':'Updated your draft. You can compare it with the last version.',{current:built?.concept??conceptOf(spec),repairs:built?.notes});
   }
   if(!provider){
@@ -170,6 +213,10 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
     if(restart)locks=latest;
     const p=await draft(spec);
     if(!restart)assertRevision(prior,p,prompt);
+    if(prior&&!restart&&['tailoring','measured-skirt'].includes(spec.constructionId??'')){
+      const changed=correctedChange(prior.draftSpec,spec,units);
+      if(changed)return commit(p,changed+' Compare this version with your previous pattern.');
+    }
     if(spec.stitch?.trousers){
       const t=spec.stitch.trousers;
       if(prior&&!restart&&fitChanged(prior,p)&&sameDraftGeometry(prior,p))
@@ -185,113 +232,216 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
       'Here’s your '+p.title+'. '+(p.category==='Clothing'?'Check the sample measurements before cutting.':'Select any piece to see how it fits.'));
   }
   const revisionRequested=another.test(prompt);
+  // The fitter can apply an explicit dimensional edit to an existing measured
+  // draft without accepting an invented replacement. The connected designer
+  // still examines the actual sewn result. Leave open-ended edits to planning.
+  const fitOnly=!!(keepFit&&!order.blind&&baseline&&!entry.photos.length&&
+    /\b(hem|lapel|sweep|band|sleeve|cuff|rise|inseam|fit|waist|flare|hip|bust|length|ease)\b/i.test(prompt)&&
+    /\b(\d+(?:\.\d+)?\s*(?:inches|in|mm|cm)|longer|shorter|more|less|widen|narrow|increase|reduce|larger|smaller)\b/i.test(prompt)&&
+    !/\b(?:add|new|remove|omit|instead|zip|pocket|lining|collar|material|fabric|buttons?|fasten|convert|turn into|hood|embroider)\b/i.test(prompt)&&
+    !revisionRequested);
+  let reuseFit=fitOnly;
   let reviews=0;
   const tried=new Set<string>(), checks:string[]=[];
   let references:z.infer<typeof contextSchema>={methods:[],sources:[]};
-  let checked:Response|undefined;
+  // A rejected preview is evidence for another attempt, never an accepted result.
+  let rejected:Pattern|undefined;
+  let lastDraft:Pattern|undefined;
+  let rejectedInfo:Partial<Revision>|undefined;
+  const working=()=>{pose=rejectedPose;return commit(rejected!,'',rejectedInfo)};
+  const inspect=(p:Pattern)=>inspectionText(p,order.selected);
+  if(prior&&state.intent!=='new')state.inspection=inspect(prior);
   let issue='',missing='';
-  for(let attempt=0;attempt<3;attempt++){
+  for(let attempt=0;attempt<4;attempt++){
+    pose='pending';
     progress(attempt?'Refining the construction…':entry.photos.length?'Reading the silhouette…':'Designing your pattern…');
     try {
-      const {turn,model,context,methodTicket}=reply.parse(await infer(provider,state,entry.photos,signal));
+      const reuse=reuseFit;
+      reuseFit=false;
+      if(reuse)note('plan','Applied the requested dimensions to the approved body profile.');
+      const data=reuse?{turn:{action:'edit',message:'I recalculated the pattern from the previous fit.',observed:[],inferred:[],concept:baseline},model:'Local measurement edit'}:await ask(state);
+      const toolReply=z.object({inspect:z.literal(true).optional(),repair:z.string().max(600).optional()}).safeParse(data);
+      if(toolReply.success&&toolReply.data.inspect){
+        const target=lastDraft??prior;
+        if(!target)throw Error('Build the first cut program before inspecting.');
+        state.inspection=inspect(target);
+        state.feedback='The measurement report is in inspection. Apply a patch or change the design now.';
+        note('inspect',draftSummary(target));
+        continue;
+      }
+      if(toolReply.success&&toolReply.data.repair)throw Error(toolReply.data.repair);
+      const {turn,model,context,methodTicket}=reply.parse(data);
+      note('plan',turn.calls?.length?'Applied '+turn.calls.length+' typed changes':turn.action);
       signal.throwIfAborted();
       if(context)references={
         methods:context.methods.length?context.methods:references.methods,
         sources:[...new Map([...references.sources,...context.sources].map(s=>[s.url,s])).values()].slice(-3)
       };
       if(!turn.concept||['question','limit','answer'].includes(turn.action)){
-        if(checked)return checked;
+        if(!turn.concept&&['create','edit','alternative'].includes(turn.action))throw Error('A complete concept or valid edit transaction is required.');
+        if(rejected)return working();
         if(turn.action==='limit'&&attempt===0){
           checks.push('Considered alternative construction methods.');
-          state.feedback='Try a different physical construction. Check the adjustable block, inside window, independent carry inserts or a calculated panel program. Preserve essential features. Keep the limit if there is no sound route.';
+          state.feedback=state.blind?'Derive a second panel construction with different openings or seam placements. Keep the essential requirements.':'Try a different physical construction. Check the adjustable block, inside window, independent carry inserts or a calculated panel program. Preserve essential features. Keep the limit if there is no sound route.';
           continue;
         }
         return {turns:respond(turn.message)};
       }
-      if(!state.feedback && prior && turn.action==='create' && !revisionRequested){
+      if(state.intent==='question'&&turn.action!=='answer')throw Error('This is a question about the project. Answer it without making changes.');
+      if(!state.feedback&&prior&&turn.action==='create'&&!revisionRequested&&state.intent==='new'){
         restart=true;
         state.locks=locks=latest;
-        state.history=[];state.observations=[];delete state.fit;delete state.program;
+        state.history=[];state.observations=[];delete state.fit;delete state.program;delete state.inspection;
       }
       const observations=notEmpty([...(restart?[]:state.observations),...turn.observed]);
       const c=turn.concept;
+      if(order.blind&&c.tool.method!=='program')throw Error('Derive an original panel network with all required features.');
+      if(keepFit&&baseline&&(baseline.tool.method==='block'||baseline.tool.method==='fitted')&&
+        (c.tool.method!==baseline.tool.method||c.tool.style!==baseline.tool.style)){
+        state.current=baseline;
+        throw Error('This proposal would discard the fitted body, previous closures or measurement landmarks. Use '+baseline.tool.method+' style '+baseline.tool.style+' to apply the change, preserving confirmed measurements and unaffected fit.');
+      }
       locks=state.locks=constructionLocks(c,prompt,units,locks);
       state.current=c;
       state.observations=observations;
       const measures=c.tool.method==='fitted'||c.tool.method==='block'?wearer(prompt,units):undefined;
-      const signature=JSON.stringify([c.tool,c.operations,c.width,c.height,c.depth,c.material]);
-      if(tried.has(signature))throw Error('That repeats the previous cuts. Change the topology or construction method while keeping the requested features.');
-      tried.add(signature);
-      const built=await executeDesign(c,{units,source:entry.photos.length?'image':'prompt',locks,prior:restart?undefined:prior?.draftSpec,
-        request:prompt,provider,model,observations,uncertainties:turn.inferred,measures},signal);
-      const expected=restart?undefined:prior?.draftSpec?.stitch;
-      const program=built.spec.stitch;
-      if((isTailored(prompt)||expected?.trousers)&&!program?.trousers)throw Error('Use the tailored block with an integrated adjustable waist.');
-      if((bayWanted.test(prompt)||expected?.bays)&&!program?.bays&&!/remove|omit|without/i.test(prompt))throw Error('Keep the requested bag inserts.');
-      if((routeWanted.test(prompt)||expected?.route)&&!program?.route&&!/remove|omit|without/i.test(prompt))throw Error('The cable needs a serviceable route through a lined bag.');
-      if(expected?.window&&!program?.window&&!/remove|omit|without/i.test(prompt))throw Error('Keep the inside zip window and its bag.');
-      const requestGap=missingConstruction(built.spec,prompt);
-      const gap=requestGap??missingConstruction(built.spec,c.title+' '+turn.message);
-      if(gap){
-        missing='I can draft '+gap.available+'. The proposal still needs '+gap.missing.join(' and ')+'. Would you like to use that simpler construction?';
-        throw Error('The proposal lacks '+gap.missing.join(' and ')+'. Available construction is '+gap.available+'. Use a supported tool with these features, ask before simplifying, or state the limitation. Only describe what is actually included.');
+      const make=async(c:Concept,index:number)=>{
+        const signature=JSON.stringify([c.tool,c.operations,c.width,c.height,c.depth,c.material]);
+        if(tried.has(signature))throw Error('That repeats the previous cuts. Change the topology or construction method while keeping the requested features.');
+        tried.add(signature);
+        const built=await executeDesign(c,{units,source:entry.photos.length?'image':'prompt',locks,prior:restart?undefined:prior?.draftSpec,
+          request:prompt,provider,model,observations,uncertainties:turn.inferred,measures},signal);
+        const expected=restart?undefined:prior?.draftSpec?.stitch;
+        const program=built.spec.stitch;
+        if(built.spec.constructionId!=='tailoring'&&(isTailored(prompt)||expected?.trousers)&&!program?.trousers)throw Error('Use the tailored block with an integrated adjustable waist.');
+        if((bayWanted.test(prompt)||expected?.bays)&&!program?.bays&&!/remove|omit|without/i.test(prompt))throw Error('Keep the requested bag inserts.');
+        if((routeWanted.test(prompt)||expected?.route)&&!program?.route&&!/remove|omit|without/i.test(prompt))throw Error('The cable needs a serviceable route through a lined bag.');
+        if(expected?.window&&!program?.window&&!/remove|omit|without/i.test(prompt))throw Error('Keep the inside zip window and its bag.');
+        const requestGap=missingConstruction(built.spec,prompt);
+        const gap=requestGap??missingConstruction(built.spec,c.title+' '+turn.message);
+        if(gap){
+          missing='I kept your design requirements. I still need to resolve '+gap.missing.join(' and ')+'. Your previous version is unchanged.';
+          throw Error('The proposal lacks '+gap.missing.join(' and ')+'. Available construction is '+gap.available+'. Use a supported tool with these features, ask before simplifying, or state the limitation. Only describe what is actually included.');
+        }
+        missing='';
+        const result=await draft(built.spec);
+        if(!restart)assertRevision(prior,result,prompt,turn.action==='alternative');
+        if(rejected&&rejectedPose==='sewn')assertRevision(rejected,result,'reshape');
+        return {index,built,result};
+      };
+      const options=turn.calls?.length||c.tool.method!=='program'?[]:turn.options??[];
+      const proposals:Awaited<ReturnType<typeof make>>[]=[];
+      let error:unknown;
+      for(let i=0;i<=options.length;i++){
+        try {
+          proposals.push(await make(i?optionFor(c,options[i-1]):c,i));
+        }catch(e){
+          signal.throwIfAborted();
+          if(!i)error=e;
+          if(!options.length)throw e;
+          note('repair','Option '+(i+1)+' excluded. '+(e instanceof z.ZodError?'Invalid panel program.':(e as Error).message));
+        }
       }
-      missing='';
+      if(!proposals.length)throw error;
+      const ordered=rankCandidates(proposals,prompt,observations);
+      const {index,built,result}=ordered[0].row;
+      if(options.length){
+        const reason=ordered.map(({row,metrics:m})=>'#'+(row.index+1)+' '+m.joins+' joins, '+m.unique+' patterns, '+m.offcutPct+'% box offcuts, score '+m.score).join(' / ');
+        note('inspect','Selected lowest burden. '+reason);
+        checks.push(('Compared cuts. '+reason).slice(0,150));
+      }
+      const builtChange=prior&&!restart?correctedChange(prior.draftSpec,result.draftSpec,units):undefined;
+      const spec=result.draftSpec;
+      const summary=spec?.constructionId==='measured-skirt'?
+        (builtChange??('I drafted a '+spec.scaleMm.height+' mm waist-to-hem skirt with a '+spec.options?.openingMm+' mm zipper. '+
+          (spec.options?.lengthConfirmed?'I kept your length.':'Try the sample length, then set your waist, hip and hem in Fit & fabric.'))):
+        index?'I chose the alternate seam layout after checking the cuts. '+draftSummary(result)+'.':turn.message;
       state.current=built.concept;
-      const result=await draft(built.spec);
-      if(!restart)assertRevision(prior,result,prompt,turn.action==='alternative');
       state.program=result.draftSpec?.stitch;
-      const info:Partial<Revision>={model,current:built.concept,observations,assumptions:turn.inferred,repairs:built.notes};
-      if(checked?.pattern)assertRevision(checked.pattern,result,'reshape');
-      const joins=result.constructionGraph?.sizes[0]?.joins.length??0;
+      const info:Partial<Revision>={model,...(reuse?{source:'editor' as const}:{}),current:built.concept,observations,assumptions:turn.inferred,repairs:built.notes};
+      lastDraft=result;
+      state.inspection=inspect(result);delete state.comparison;
+      note('inspect',draftSummary(result));
       const receipt=info.engineering={...references,learned:false,attempts:attempt+1,reviews,checks:[...checks,draftSummary(result),'Draft checked for cutting and seam errors.']} as NonNullable<Revision['engineering']>;
-      if(reviews<2&&!usesCatalogCutView(result)){
+      const {prepareAssembly,assemblyStatus}=await import('../utils/assemblyPreview');
+      await prepareAssembly(result,signal);
+      signal.throwIfAborted();
+      const assembly=assemblyStatus(result);
+      pose=assembly.kind;
+      note('verify',pose+' · '+assembly.reason);
+      receipt.checks.push(assembly.reason.slice(0,150));
+      if(assembly.defects?.length){
+        const d=assembly.defects[0];
+        throw Error('Assembly '+d.name+' measured '+d.actual+' '+d.unit+', expected '+d.expected+'. Adjust the related cut or join and re-solve.');
+      }
+      if(pose!=='sewn'){
+        const reason=assembly.reason.slice(0,245)||'The assembly needs a different seam arrangement.';
+        info.check={verdict:'revise',note:reason,correction:'Reposition pieces from their seams or alter only the unresolved join network.'};
+        rejected=result;rejectedInfo=info;rejectedPose=pose;
+        note('repair','Unresolved placement. '+reason);
+        if(attempt<2){
+          state.feedback='The physical assembly could not be reconstructed from this join network: '+reason+'. Preserve every functional component and lock. Choose a more appropriate topology with clear attachment edges.';
+          continue;
+        }
+        return working();
+      }
+      if(reviews<2&&pose==='sewn'&&!usesCatalogCutView(result)){
         progress('Comparing the assembly with your brief…');
         try {
           const preview=await renderEvidence(result);
           if(preview){
-            const shape={inventory:result.pieces.map(p=>[p.name,p.cutQty]),joins};
-            const details={...shape,designerMessage:turn.message,notions:result.techPack.notions.slice(0,8).map(n=>n.item)};
-            const evidence=[{...details,mechanisms:state.program,review:sewingEvidence(result)},
-              {...details,mechanisms:state.program},details,shape,{joins,summary:draftSummary(result)}]
-              .map(item=>JSON.stringify(item)).find(text=>text.length<=3000)!;
+            const evidence=reviewPacket(result,summary);
+            const comparison=JSON.stringify(comparisonReport(result,restart?undefined:prior));
+            if(comparison&&comparison.length<=2400)state.comparison=comparison;
             receipt.reviews=++reviews;
-            const {check,learned,model:reviewer}=visual.parse(await infer(provider,{...state,current:built.concept,evidence,
-              ...(methodTicket?{methodTicket,methodOrigin:turn.concept}:{}),
+            const {check,learned,model:reviewer}=visual.parse(await ask({...state,current:built.concept,evidence,
+              ...(!index&&methodTicket?{methodTicket,methodOrigin:turn.concept}:{}),
               fit:JSON.stringify({summary:result.draftSpec?.targetDimensionsSummary,selected:result.title,
-                existing:result.draftSpec?.cloudDesign?.garmentMeasurements}).slice(0,600)},entry.photos,signal,preview));
+                existing:result.draftSpec?.cloudDesign?.garmentMeasurements}).slice(0,600)},preview));
             info.check=check;
             receipt.learned=learned===true;
             receipt.reviewer=reviewer?.slice(0,96);
-            if(check.verdict==='revise' && check.correction && attempt<2 && reviews<2){
+            if(check.verdict==='revise'){
+              rejected=result;
+              rejectedInfo=info;rejectedPose=pose;
+              note('repair',check.note);
+              if(!check.correction||attempt>=3||reviews>=2)return working();
               checks.push(('Assembly review • '+check.note).slice(0,150));
-              checked=commit(result,turn.message,info);
+
               state.fit=result.draftSpec?.targetDimensionsSummary?.slice(0,600);
               state.feedback='Review of the actual assembled view: '+check.note+' Correct only this issue: '+check.correction;
               continue;
             }
           }else info.check={verdict:'uncertain',note:'The assembly image was unavailable. Check the pieces and joins.',correction:''};
         }catch{signal.throwIfAborted();info.check={verdict:'uncertain',note:'The visual review was unavailable. Check the assembly before cutting.',correction:''};}
-      } else if(checked?.pattern) {
-        info.check={verdict:'uncertain',note:'Adjusted after visual review. Inspect the revised assembly before cutting.',correction:''};
+      } else {
+        info.check={verdict:'uncertain',note:assembly.reason.slice(0,320)||'This view cannot confirm assembly.',correction:''};
+      }
+      if(rejected&&info.check?.verdict!=='consistent'){
+        info.check={verdict:'revise',note:'I changed the design but could not confirm the correction.',correction:rejectedInfo?.check?.correction??''};
+        return commit(result,'',info);
       }
       // Describe the net result after an internal repair. The last model
       // message can say something stayed fixed that the first pass changed.
-      if(info.check?.verdict==='uncertain')receipt.checks.push('Inspect the assembly before cutting.');
-      if(checked?.pattern&&!restart&&prior){
+      if(info.check?.verdict==='uncertain'){
+        receipt.checks.push('Inspect the assembly before cutting.');
+        return commit(result,(builtChange??'I drafted '+draftSummary(result)+'.')+' '+info.check.note.slice(0,230)+' Check the sample before cutting.',info);
+      }
+      if(rejected&&!restart&&prior){
         const net=correctedChange(prior.draftSpec,result.draftSpec,units);
         return commit(result,(net??'I adjusted the pattern after reviewing its shape.')+' Compare the two versions before cutting.',info);
       }
-      return commit(result,turn.message,info);
+      return commit(result,summary,info);
     } catch(e) {
       signal.throwIfAborted();
-      if(e instanceof ServiceError||e instanceof TypeError||e instanceof DOMException){if(checked)return checked;throw e}
+      if(e instanceof ServiceError||e instanceof TypeError||e instanceof DOMException){if(rejected)return working();throw e}
       issue=e instanceof z.ZodError?'Check the dimensions and tool parameters.':(e as Error).message;
+      note('repair',issue);
       checks.push(issue.slice(0,150));
       state.feedback='The draft failed this check: '+issue.slice(0,460)+'. '+(attempt?'Switch construction methods or use different panel topology. ':'Correct the failed constraint. ')+'Keep all requested features and locked sizes. Previous checks: '+checks.slice(-3).join(' / ');
     }
   }
-  if(checked)return checked;
+  if(rejected)return working();
   if(missing)return {turns:respond(missing)};
   throw Error(/(height|room|width|measurement|length)/i.test(issue)?
     'I could not fit all the pieces at this size. Try a larger size or adjust the proportions. Your previous version is safe.':

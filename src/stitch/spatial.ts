@@ -36,7 +36,8 @@ export function studies(pattern:UniversalPatternBundle):Study[] {
 function available(pattern:UniversalPatternBundle):Study[] {
   const spec=pattern.draftSpec, plan=spec?.stitch;
   if (!spec || !plan || !pattern.validation.passed || !stitchSchema.safeParse(plan).success) return [];
-  const has=(key:string)=>pattern.pieces.some(p=>p.pieceKey===key);
+  const frame=spec.componentDesign?.insertFrame;
+  const has=(key:string)=>pattern.pieces.some(p=>p.pieceKey===(frame?'at-'+key:key));
   const dim=(mm:number)=>formatLength(mm,pattern.unitSystem);
   const list:Study[]=[];
   if (plan.trousers && plan.trousers.adjuster!=='none' && has('waistBack')) {
@@ -57,7 +58,8 @@ function available(pattern:UniversalPatternBundle):Study[] {
     });
   }
   const window=plan.window;
-  if(window && has('bomber-window-bag')) list.push({
+  const customWindow=spec.componentDesign?.features?.findIndex(f=>f.kind==='window')??-1;
+  if(window && (has('bomber-window-bag')||customWindow>=0&&pattern.pieces.some(p=>p.pieceKey==='at-'+(customWindow+1)+'-bag'))) list.push({
     kind:'window',title:'Inside pocket',slider:'Layer separation',max:100,initial:0,start:'Together',end:'Separate',
     parts:[
       tag('Lining','The opening sits on the left as worn. Align the lining and pocket marks before stitching the entire box.',ink.forest),

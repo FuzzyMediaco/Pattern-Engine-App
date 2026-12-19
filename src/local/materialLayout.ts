@@ -46,8 +46,13 @@ export interface LayoutPlacement {
 /** Pack the cut shapes on opened cloth with the lengthwise grain parallel to
  * the selvedge. Reserve the reflected second half of every on-fold template. */
 export const materialGroup = (piece: PatternPiece) => piece.materialGroup || piece.fabricZone;
-export function planCuttingLayout(pieces: PatternPiece[], fabricWidthMm = 1400) {
+export type PrintRepeat = { across: number; along: number };
+export function planCuttingLayout(pieces: PatternPiece[], fabricWidthMm = 1400, repeat?: PrintRepeat) {
   const gap = 8;
+  // Snap the open-cloth bounding corners to repeat boundaries. Keep the marked
+  // grain direction even when mirroring. This reserves the same motif phase at
+  // each corner. The maker must still register specific motifs at curved seams.
+  const align = (n: number, pitch?: number) => pitch ? Math.ceil(n / pitch) * pitch : n;
   return [...new Set(pieces.map(materialGroup))].map((zone) => {
     const stock = pieces.filter(piece => materialGroup(piece) === zone);
     const copies = stock.flatMap(piece => {
@@ -55,7 +60,8 @@ export function planCuttingLayout(pieces: PatternPiece[], fabricWidthMm = 1400) 
       const dx = piece.grainlineEnd.x - piece.grainlineStart.x, dy = piece.grainlineEnd.y - piece.grainlineStart.y;
       const length = Math.hypot(dx, dy), u = length ? dx / length : 0, v = length ? dy / length : 1;
       return Array.from({length:piece.cutQty},(_,copy) => {
-        const sign = piece.mirror && copy % 2 ? -1 : 1;
+        const flipped = Boolean(piece.flipForLayout) !== Boolean(piece.mirror && copy % 2);
+        const sign = flipped ? -1 : 1;
         const orientation:LayoutMatrix = [sign * v, u, -sign * u, v, 0, 0];
         const fold = piece.cutOnFold && piece.foldEdgeStart && piece.foldEdgeEnd
           ? combine(orientation, reflection(piece.foldEdgeStart,piece.foldEdgeEnd)) : undefined;
@@ -73,15 +79,16 @@ export function planCuttingLayout(pieces: PatternPiece[], fabricWidthMm = 1400) 
         let row=reuse?rows.find(r=>fits(r)&&height<=r.height+1e-7):rows.at(-1);
         if(!row || !fits(row)){
           const last=rows.at(-1);
-          row={y:last?last.y+last.height+gap:0,used:0,height:0};
+          row={y:last?align(last.y+last.height+gap,repeat?.along):0,used:0,height:0};
           rows.push(row);
         }
         const x=row.used,y=row.y;
         const tx=x-box.left,ty=y-box.top;
-        const translate=(m:LayoutMatrix):LayoutMatrix=>[m[0],m[1],m[2],m[3],tx,ty];
+        // Preserve the translation in a reflection about an off-origin fold.
+        const translate=(m:LayoutMatrix):LayoutMatrix=>[m[0],m[1],m[2],m[3],m[4]+tx,m[5]+ty];
         placements.push({piece,copy,x:tx,y:ty,transform:translate(orientation),
           unfolded:fold&&translate(fold),bounds:{left:x,right:x+width,top:y,bottom:y+height}});
-        row.used+=width+gap;
+        row.used=align(row.used+width+gap,repeat?.across);
         row.height=Math.max(row.height,height);
       }
       const last=rows.at(-1);

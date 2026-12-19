@@ -1,4 +1,5 @@
 import { planCuttingLayout } from '../local/materialLayout';
+import type { PurchaseRow } from '../stitch/shopping';
 import type { UniversalPatternBundle } from '../types/pattern';
 
 const xml = (s: string) =>
@@ -9,13 +10,15 @@ const xml = (s: string) =>
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 /** These diagrams use the same copy, mirror, fold, grain and material placement as the cutting calculation. */
-export function techPackLayoutPanels(pattern: UniversalPatternBundle, pageWidthMm: number) {
-  const fabricWidth = pattern.constructionGraph!.sizes.find((s) => s.size === pattern.baseSize)!
+export function techPackLayoutPanels(pattern: UniversalPatternBundle, pageWidthMm: number, measured?: PurchaseRow[]) {
+  const standard = pattern.constructionGraph!.sizes.find((s) => s.size === pattern.baseSize)!
     .brief.fabricWidthMm;
-  const scale = pageWidthMm / fabricWidth;
-  const maxLength = 125 / scale;
   const result: Array<{ material: string; span: string; diagram: string; key: string[] }> = [];
-  for (const row of planCuttingLayout(pattern.pieces, fabricWidth)) {
+  const rows = measured ?? planCuttingLayout(pattern.pieces, standard).map(row => ({ ...row, width: standard }));
+  for (const row of rows) {
+    const fabricWidth = row.width;
+    const scale = pageWidthMm / fabricWidth;
+    const maxLength = 125 / scale;
     const tagged = row.placements.map((placement, i) => ({ ...placement, tag: String(i + 1) }));
     for (let start = 0; start < row.lengthMm; start += maxLength) {
       const end = Math.min(row.lengthMm, start + maxLength),
@@ -85,11 +88,11 @@ export function techPackLayoutPanels(pattern: UniversalPatternBundle, pageWidthM
         const diagram = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${fabricWidth} ${plotHeight}"><defs><clipPath id="pe-marker-window"><rect width="${fabricWidth}" height="${height}"/></clipPath></defs><rect x="0" y="0" width="${fabricWidth}" height="${height}" fill="#FFF" stroke="#91858C" stroke-width="${0.4 / scale}"/><g clip-path="url(#pe-marker-window)"><g transform="translate(0 ${-start})">${shapes.join('')}</g></g>${leaders.join('')}${labels.join('')}</svg>`;
         const key = current.map(
           (p) =>
-            `${p.tag}   ${p.piece.name} · copy ${p.copy + 1} of ${p.piece.cutQty}${p.unfolded ? ' · cut on fold' : ''}`,
+            `${p.tag}   ${p.piece.name} · copy ${p.copy + 1} of ${p.piece.cutQty}${p.unfolded ? ' · cut on fold' : ''}${p.transform[0]*p.transform[3]-p.transform[1]*p.transform[2]<0 ? ' · flip paper' : ''}`,
         );
         result.push({
           material: row.zone,
-          span: `${fabricWidth} mm wide · ${Math.round(start)}–${Math.round(end)} mm from the start of the cloth · ${row.lengthMm} mm total`,
+          span: `${+fabricWidth.toFixed(3)} mm wide · ${Math.round(start)}–${Math.round(end)} mm from the start of the cloth · ${row.lengthMm} mm for final cuts`,
           diagram,
           key,
         });

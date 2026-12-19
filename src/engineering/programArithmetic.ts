@@ -1,60 +1,86 @@
-/** A bounded numeric expression evaluator. The token vocabulary has no object
- * access, dynamic dispatch, loops, constructors, network or string values. */
+import type { Unit } from './programSchema';
+
+/** A bounded numeric expression evaluator. No dynamic dispatch, member
+ * access, loops, constructors, network or string values. Literal numbers
+ * inherit an expected unit. Named parameters carry their declared units. */
 type Scalar = string | number;
 type Dims = { width: number; height: number; depth: number };
+type Options = {
+  units?: Map<string, Unit>;
+  position?: (edge: string, distance: number) => {x:number; y:number; radians:number};
+  crossing?: (a: string, b: string) => {x:number; y:number};
+  folded?: (edge: string) => number;
+  spend?: (units:number) => void;
+  typed?: boolean;
+};
+type Quantity = { n: number; length?: number; angle?: number };
 const unary = new Map<string, (n: number) => number>([
-  ['abs', Math.abs],
-  ['round', Math.round],
-  ['ceil', Math.ceil],
-  ['floor', Math.floor],
-  ['sin', Math.sin],
-  ['cos', Math.cos],
-  ['sqrt', Math.sqrt],
+  ['abs', Math.abs], ['round', Math.round], ['ceil', Math.ceil], ['floor', Math.floor],
+  ['sin', Math.sin], ['cos', Math.cos], ['sqrt', Math.sqrt],
 ]);
 const binary = new Map<string, (a: number, b: number) => number>([
-  ['min', Math.min],
-  ['max', Math.max],
-  ['hypot', Math.hypot],
+  ['min', Math.min], ['max', Math.max], ['hypot', Math.hypot], ['atan2', Math.atan2],
 ]);
+const extensions = ['xAt','yAt','angleAt','crossX','crossY','folded'];
+export const reservedName = (name:string) => ['width','height','depth','pi','sa','walk',...extensions].includes(name)
+  || unary.has(name) || binary.has(name);
+const quantity = (n:number, unit?:Unit):Quantity => unit
+  ? {n, length: Number(unit==='mm'), angle:Number(unit==='rad')} : {n};
 
-export function arithmetic(dims: Dims, sa: number, lets: Record<string, Scalar>, walk: (edge: string) => number) {
-  const known = new Map<string, number>([
-    ['pi', Math.PI],
-    ['width', dims.width],
-    ['height', dims.height],
-    ['depth', dims.depth],
-    ['sa', sa],
+export function arithmetic(dims: Dims, sa: number, lets: Record<string, Scalar>,
+  walk: (edge: string) => number, options: Options = {}) {
+  const known = new Map<string, Quantity>([
+    ['pi', quantity(Math.PI)], ['width', quantity(dims.width,'mm')],
+    ['height', quantity(dims.height,'mm')], ['depth', quantity(dims.depth,'mm')], ['sa', quantity(sa,'mm')],
   ]);
   const resolving = new Set<string>();
-  let remaining = 7000;
+  let remaining = 18000;
+  let parameter: number | undefined;
   const checked = (n: number) => {
     if (!Number.isFinite(n) || Math.abs(n) > 1e8)
       throw Error('A calculation overflowed. Check the units and any divisions.');
     return n;
   };
   for (const key of Object.keys(lets))
-    if (known.has(key) || unary.has(key) || binary.has(key) || key === 'walk')
+    if (reservedName(key))
       throw Error('The program cannot redefine ' + key + '. Rename the local variable.');
 
-  function value(name: string): number {
-    if (known.has(name)) return checked(known.get(name)!);
+  function compatible(a:Quantity, b:Quantity, expected?:Unit) {
+    if (options.typed && a.length !== undefined && b.length !== undefined &&
+      (a.length !== b.length || a.angle !== b.angle))
+      throw Error('Incompatible measurement units' + (expected ? '. Expected ' + expected : '') + '.');
+    return a.length !== undefined ? a : b;
+  }
+  function requireUnit(q:Quantity, unit:Unit) {
+    compatible(q, quantity(0, unit), unit);
+    return quantity(q.n, unit);
+  }
+  function value(name: string): Quantity {
+    if (name === 't' && parameter !== undefined) return quantity(parameter);
+    if (known.has(name)) return known.get(name)!;
     if (!Object.hasOwn(lets, name)) throw Error('Define the measurement ' + name + ' before using it.');
     if (resolving.has(name)) throw Error('Remove the circular measurement dependency at ' + name + '.');
+    if (resolving.size >= 48) throw Error('Simplify the measurement dependencies.');
+    // A parameter belongs only to its path expression, never to a cached let.
+    const prior = parameter;
+    parameter = undefined;
     resolving.add(name);
-    const n = calculate(lets[name]);
-    resolving.delete(name);
-    known.set(name, n);
-    return n;
+    try {
+      const q = evaluate(lets[name]), unit = options.units?.get(name);
+      const result = unit ? requireUnit(q,unit) : q;
+      known.set(name, result);
+      return result;
+    } finally {
+      resolving.delete(name);
+      parameter = prior;
+    }
   }
-  function calculate(input: Scalar): number {
-    if (typeof input === 'number') return checked(input);
+  function evaluate(input: Scalar): Quantity {
+    if (typeof input === 'number') return quantity(checked(input));
     const expr = input;
-    if (expr.length > 100) throw Error('Simplify the measurement expression.');
-    let at = 0,
-      tokens = 0;
-    const space = () => {
-      while (expr[at] === ' ') at++;
-    };
+    if (expr.length > 180) throw Error('Simplify the measurement expression.');
+    let at = 0, tokens = 0;
+    const space = () => { while (expr[at] === ' ') at++; };
     function take(s: string) {
       space();
       if (!expr.startsWith(s, at)) return false;
@@ -70,10 +96,18 @@ export function arithmetic(dims: Dims, sa: number, lets: Record<string, Scalar>,
     const expect = (c: string) => {
       if (!take(c)) throw Error('Expected ' + c + ' in a measurement expression.');
     };
-    function atom(depth: number): number {
+    const edge = () => {
+      const ref = read(/^[A-Za-z]\w*\.(?:[1-9]\d?\.)?[A-Za-z][\w-]*(?::[A-Za-z][\w-]*)?/);
+      if (!ref) throw Error('Walk an edge on an earlier piece, such as walk(face.top).');
+      return ref;
+    };
+    function atom(depth: number): Quantity {
       if (++tokens > 64 || depth > 12 || --remaining < 0)
         throw Error('Simplify the measurement expressions or split the program.');
-      if (take('-')) return -atom(depth + 1);
+      if (take('-')) {
+        const a = atom(depth + 1);
+        return {...a, n: -a.n};
+      }
       if (take('+')) return atom(depth + 1);
       if (take('(')) {
         const n = sum(depth + 1);
@@ -81,51 +115,88 @@ export function arithmetic(dims: Dims, sa: number, lets: Record<string, Scalar>,
         return n;
       }
       const number = read(/^(?:\d+(?:\.\d*)?|\.\d+)/);
-      if (number) return checked(Number(number));
+      if (number) return quantity(checked(Number(number)));
       const id = read(/^[A-Za-z][a-zA-Z0-9_]*/);
       if (!id) throw Error('Use only numbers, parameter names and arithmetic in measurements.');
       if (!take('(')) return value(id);
-      if (id === 'walk') {
-        const edge = read(/^[A-Za-z]\w*\.[A-Za-z][\w-]*(?::[A-Za-z][\w-]*)?/);
-        if (!edge) throw Error('Walk an edge on an earlier piece, such as walk(face.top).');
+      if (id === 'walk' || id === 'folded' && options.folded) {
+        const ref = edge();
         expect(')');
-        return checked(walk(edge));
+        return quantity(checked(id==='walk' ? walk(ref) : options.folded!(ref)), 'mm');
       }
-      const one = unary.get(id),
-        two = binary.get(id);
+      if ((id === 'xAt' || id === 'yAt' || id === 'angleAt') && options.position) {
+        const ref = edge();
+        expect(',');
+        const d = requireUnit(sum(depth + 1),'mm');
+        expect(')');
+        const point = options.position(ref, d.n);
+        return id === 'angleAt' ? quantity(checked(point.radians),'rad')
+          : quantity(checked(id === 'xAt' ? point.x : point.y),'mm');
+      }
+      if ((id === 'crossX' || id === 'crossY') && options.crossing) {
+        const a = edge();
+        expect(',');
+        const b = edge();
+        expect(')');
+        const point = options.crossing(a,b);
+        return quantity(checked(id === 'crossX' ? point.x : point.y),'mm');
+      }
+      const one = unary.get(id), two = binary.get(id);
       if (!one && !two) throw Error('Unknown measurement function ' + id + '.');
       const a = sum(depth + 1);
-      let n: number;
+      let result: Quantity;
       if (two) {
         expect(',');
-        n = two(a, sum(depth + 1));
-      } else n = one!(a);
+        const b = sum(depth + 1), u = compatible(a,b);
+        const n = checked(two(a.n,b.n));
+        result = id === 'atan2' ? quantity(n,'rad') : {...u,n};
+      } else {
+        const n = checked(one!(a.n));
+        if (id === 'sin' || id === 'cos') {
+          if (a.length) requireUnit(a,'rad');
+          result = quantity(n);
+        } else if (id === 'sqrt' && a.length !== undefined)
+          result = {n,length:a.length/2,angle:a.angle!/2};
+        else result = {...a,n};
+      }
       expect(')');
-      return checked(n);
+      return result;
     }
-    function product(depth: number): number {
-      let n = atom(depth);
+    function product(depth: number): Quantity {
+      let a = atom(depth);
       for (;;) {
-        if (take('*')) n = checked(n * atom(depth));
-        else if (take('/')) {
-          const d = atom(depth);
-          if (Math.abs(d) < 1e-9) throw Error('A measurement divides by zero. Check the source dimensions.');
-          n = checked(n / d);
-        } else return n;
+        const op = take('*') ? 1 : take('/') ? -1 : 0;
+        if (!op) return a;
+        const b = atom(depth);
+        if (op < 0 && Math.abs(b.n) < 1e-9)
+          throw Error('A measurement divides by zero. Check the source dimensions.');
+        const n = checked(op > 0 ? a.n * b.n : a.n / b.n);
+        a = a.length === undefined && b.length === undefined ? {n} : {
+          n, length: (a.length ?? 0) + op * (b.length ?? 0), angle: (a.angle ?? 0) + op * (b.angle ?? 0),
+        };
       }
     }
-    function sum(depth: number): number {
-      let n = product(depth);
+    function sum(depth: number): Quantity {
+      let a = product(depth);
       for (;;) {
-        if (take('+')) n = checked(n + product(depth));
-        else if (take('-')) n = checked(n - product(depth));
-        else return n;
+        const op = take('+') ? 1 : take('-') ? -1 : 0;
+        if (!op) return a;
+        const b = product(depth);
+        a = {...compatible(a,b), n:checked(a.n + op * b.n)};
       }
     }
     const result = sum(0);
+    options.spend?.(tokens);
     space();
     if (at !== expr.length) throw Error('Use a single numeric expression for each measurement.');
     return result;
+  }
+  function calculate(expression:Scalar, unit?:Unit, t?:number) {
+    parameter = t;
+    try {
+      const q = evaluate(expression);
+      return (unit ? requireUnit(q,unit) : q).n;
+    } finally { parameter = undefined; }
   }
   return { calculate, verify: () => Object.keys(lets).forEach(value) };
 }

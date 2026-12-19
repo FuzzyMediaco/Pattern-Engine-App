@@ -1,20 +1,123 @@
-import type {Concept} from '../atelier/contract';
+import {conceptSchema,type Concept} from '../atelier/contract';
+import type {Inputs} from '../atelier/construct';
 import type {ConfirmedDraftSpec,SourceType,UnitSystem} from '../types/pattern';
-import {compileProgram} from './program';
+import {novice,resolveInterface,type Actions} from '../stitch/actions';
+import {emptyPlan,stitchSchema,type StitchPlan} from '../stitch/plan';
+import {change} from '../stitch/changes';
+import {compileProgram,type ProgramTool} from './program';
 
-// Model programs are sewing instructions in a bounded expression language.
-// Machine code, JavaScript, files, packages, credentials and network access
-// are never inputs to the interpreter. Only the declared variables exist.
-export function programSpec(c:Concept,units:UnitSystem,source:SourceType,allowance=8):ConfirmedDraftSpec{
+type Feature=NonNullable<ProgramTool['features']>[number];
+export type ProgramInput=Pick<Inputs,'units'|'source'|'allowance'|'request'|'program'> & {
+  previous?:StitchPlan;level?:number;
+};
+export function programInput(input:Inputs):ProgramInput{
+  const {units,source,allowance,request,program,prior}=input;
+  return {units,source,allowance,request,program,level:prior?.proficiencyLevel,
+    previous:prior?.options?.atelierKind==='program'?prior.stitch:undefined};
+}
+
+export function programPlan(features:Feature[]=[]){
+  const p=emptyPlan();
+  for(const f of features){
+    if(f.kind==='window'&&!p.window)p.window={widthMm:f.widthMm,heightMm:f.heightMm,zipMm:f.zipMm};
+    if(f.kind==='lining'&&!f.panel)p.lining=f.fabric==='silk'||f.fabric==='synthetic'?f.fabric:'cotton';
+    if(f.kind==='route'||f.kind==='organizer'){
+      const {kind,panel,...measurements}=f;
+      if(kind==='route')p.route=measurements as StitchPlan['route'];
+      else p.bays=measurements as StitchPlan['bays'];
+    }
+  }
+  return p.lining||p.window||p.route||p.bays?stitchSchema.parse(p):undefined;
+}
+
+// Translate the bounded edit vocabulary once. The resulting instructions
+// are part of the program, so a subsequent replay needs no request text.
+function editedFeatures(tool:ProgramTool,operations:Actions,input:ProgramInput,notes:string[]){
+  let out=[...(tool.features??[])];
+  const pockets:Actions=[],inserts:Actions=[];
+  const adjusted=new Set<string>();
+  for(const a of operations){
+    if(/^(?:cotton-lining|silk-lining|zip-window|remove-window|windowWidth|windowHeight|zipLength)$/.test(a.op))pockets.push(a);
+    else if(/^(?:bottle|remove-bay|wipe|remove-wipes|divider|remove-divider|cable|remove-cable|grip|battery|insulation|plug|bend)/.test(a.op))inserts.push(a);
+    else if(a.op==='travel'||a.op==='pitch'){
+      if(a.mm===null)continue;
+      if(adjusted.has(a.op))throw Error('Choose one value for '+a.op+'.');
+      const tabs=out.filter(f=>f.kind==='tab');
+      if(tabs.length!==1)throw Error('Select one measured adjustment tab before changing '+a.op+'.');
+      const tab=tabs[0],key=a.op==='travel'?'travelMm':'pitchMm';
+      const prior=tab[key]??tab.travelMm;
+      const names=a.op==='travel'?'(?:(?:tab|total) )?(?:travel|adjustment(?: range)?)':'(?:button |snap )?(?:pitch|spacing)';
+      const value=change(input.request,names,prior,input.units)??a.mm;
+      out=out.map(f=>f===tab?{...tab,[key]:value}:f);
+      adjusted.add(a.op);
+    }else throw Error(a.op+' needs its measured attachment interface. Define that cut and its matched seam in the panel program.');
+  }
+  for(const group of [['cotton-lining','silk-lining'],['zip-window','remove-window'],['cable-left','cable-right','remove-cable'],
+    ['bottle-bay','remove-bay'],['wipes','remove-wipes'],['divider','remove-divider']]){
+    if(operations.filter(a=>group.includes(a.op)).length>1)throw Error('Choose one operation for '+group.join(' or ')+'.');
+  }
+  const explicit=programPlan(out);
+  if(!operations.length&&!input.program&&(!input.previous||tool.calls?.length))return out;
+  const p={...emptyPlan(),...input.previous};
+  if(explicit)for(const key of ['window','route','bays','lining'] as const)if(explicit[key])Object.assign(p,{[key]:explicit[key]});
+  const manual=input.program&&stitchSchema.parse(input.program);
+  if(manual?.collar||manual?.trousers)throw Error('A shaped collar or waist needs its own measured attachment edges.');
+  const {units,request}=input;
+  const detail=manual??(pockets.length?resolveInterface('panel',request,units,p,pockets):p);
+  const carry=manual??(inserts.length?resolveInterface('cavity',request,units,p,inserts):p);
+  if(pockets.some(a=>a.mm!==null)&&!detail.window)throw Error('Add a zipper window before specifying its dimensions.');
+  if(inserts.some(a=>/^(plug|battery|bend)/.test(a.op)&&a.mm!==null)&&!carry.route)throw Error('Add a cable path before sizing its connector.');
+  if(inserts.some(a=>/^(bottle|insulation|grip|wipe|divider)/.test(a.op)&&a.mm!==null)&&!carry.bays)throw Error('Add the matching insert before sizing its contents.');
+  function update(kind:Feature['kind'],feature:Feature|undefined){
+    const applies=(f:Feature)=>f.kind===kind&&!(f.kind==='lining'&&f.panel);
+    const previous=out.filter(applies);
+    if(previous.length>1)throw Error('Select the specific '+kind+' feature to adjust.');
+    if(!feature)out=out.filter(f=>!applies(f));
+    else if(!previous.length)out.push(feature);
+    else out=out.map(f=>applies(f)?{...f,...feature} as Feature:f);
+  }
+  if(manual||pockets.some(a=>a.op.endsWith('-lining'))||!explicit?.lining){
+    update('lining',detail.lining?{kind:'lining',fabric:detail.lining}:undefined);
+  }
+  if(manual||pockets.some(a=>!a.op.endsWith('-lining'))||!explicit?.window)update('window',detail.window?{kind:'window',...detail.window}:undefined);
+  if(manual||inserts.some(a=>/cable|battery|plug|bend/.test(a.op))||!explicit?.route)update('route',carry.route?{kind:'route',...carry.route}:undefined);
+  if(manual||inserts.some(a=>!/cable|battery|plug|bend/.test(a.op))||!explicit?.bays)update('organizer',carry.bays?{kind:'organizer',...carry.bays}:undefined);
+  if((carry.route||carry.bays||detail.window)&&!out.some(f=>f.kind==='lining')){
+    if(/unlined|no lining|without (?:a )?lining/i.test(request))throw Error('Keep the inner attachment layer or remove the inside feature.');
+    out.push({kind:'lining',fabric:'cotton'});
+    notes.push('Added cotton flat lining for the inside attachments.');
+  }
+  return out;
+}
+
+// The direct compiler, Worker and server read exactly the same operation
+// graph. Only bounded program inputs enter the interpreter.
+export function buildProgram(original:Concept,input:ProgramInput){
+  const c=conceptSchema.parse(original);
   if(c.tool.method!=='program')throw Error('Choose a panel construction.');
-  const {width,height,depth}=c;
+  const notes:string[]=[];
+  const features=editedFeatures(c.tool,c.operations??[],input,notes);
+  if(features.length)c.tool.features=features;
+  else delete c.tool.features;
+  delete c.operations;
+  const {width,height,depth}=c,{units,source,allowance=8}=input;
   const design=compileProgram(c.tool,{width,height,depth},allowance);
-  return {
+  const stitch=programPlan(design.features);
+  const closures=new Set<string>();
+  if(design.joins.some(j=>j.zipperMm)||design.features?.some(f=>f.kind==='zip'||f.kind==='window'))closures.add('Zipper');
+  for(const f of design.features??[])if(f.kind==='tab'||f.kind==='placket')closures.add(f.fastener);
+  const spec:ConfirmedDraftSpec={
     constructionId:'components',componentDesign:design,objectName:c.title,category:design.fill?'Plush':'Custom',
     subSilhouette:'Custom sewn assembly',primaryColor:c.color,unitSystem:units,sourceType:source,baseSize:'Custom',
     scaleMm:{width,height,depth},seamAllowanceMm:allowance,fabricType:c.material,
     targetDimensionsSummary:'Design dimensions '+[width,height,depth].join(' × ')+' mm. Check the stitch lines for actual panel sizes.',
-    closures:design.joins.some(j=>j.zipperMm)?['Zipper']:[],gradingStyle:'single-size',proficiencyLevel:4,
+    closures:[...closures],
+    ...(stitch&&{stitch}),gradingStyle:'single-size',proficiencyLevel:novice.test(input.request)?1:input.level??4,
     options:{atelierKind:'program'},additionalNotes:'Check the scale and marked openings on a sample. Fabric thickness, ease and filling affect the final shape.',
   };
+  return {spec,concept:c,notes};
+}
+
+export function programSpec(c:Concept,units:UnitSystem,source:SourceType,allowance=8):ConfirmedDraftSpec{
+  return buildProgram(c,{units,source,allowance,request:''}).spec;
 }

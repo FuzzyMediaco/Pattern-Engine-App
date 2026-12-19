@@ -42,10 +42,11 @@ function Sketch({spec,study,value,station,selected}:{selected:number;spec:Confir
   }
   if(study.kind==='bays'){
     const b=carryLayout(spec).bays!, u=s.bays!;
-    const left=(spec.scaleMm.depth??0)/2, span=spec.scaleMm.width;
+    const frame=spec.componentDesign?.insertFrame??spec.scaleMm;
+    const left=(frame.depth??0)/2, span=frame.width;
     const height=Math.max(b.bottle?u.bottleHeightMm+b.foam+b.sleeveH:0,b.wipes?2*b.wipeH+18:0,u.divider?2*b.dividerH+6:0);
     const move=study.lift!(selected).name;
-    const y=b.wipeY-spec.scaleMm.height;
+    const y=b.wipeY-frame.height;
     return <svg viewBox={[-10,-height-10,span+20,height+20].join(' ')}>
       <rect x="0" y={-height/2} width={span} height={height/2} fill="#d4c2b0"/>
       {b.bottle&&<g transform={'translate('+(b.centerX-left)+' 0)'}>

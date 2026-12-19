@@ -1,3 +1,5 @@
+import { DOMImplementation, DOMParser, XMLSerializer, type Element } from '@xmldom/xmldom';
+
 // Rebuild a drawing using SVG geometry and presentation attributes only. Incoming
 // project files can include drawings made by older versions of Pattern Engine.
 const svgNamespace = 'http://www.w3.org/2000/svg';
@@ -106,9 +108,15 @@ const maxDrawingLength = 5 * 1024 * 1024;
 
 export function sanitizeDiagramSvg(markup: string): string {
   if (!markup || markup.length > maxDrawingLength || /<!\s*(?:doctype|entity)\b/i.test(markup)) return '';
-  const source = new DOMParser().parseFromString(markup, 'image/svg+xml').documentElement;
-  if (source.localName !== 'svg' || source.namespaceURI !== svgNamespace) return '';
-  const doc = document.implementation.createDocument(svgNamespace, 'svg', null);
+  // Use the same parser and serializer in the worker, browser and project
+  // importer. The sanitized SVG is also the artwork used for issue identity.
+  let source: Element | null;
+  try {
+    source = new DOMParser({onError(){throw Error('Invalid drawing.');}}).parseFromString(markup, 'image/svg+xml').documentElement;
+  } catch { return ''; }
+  if (source?.localName !== 'svg' || source.namespaceURI !== svgNamespace) return '';
+  const doc = new DOMImplementation().createDocument(svgNamespace, 'svg', null);
+  const root = doc.documentElement!;
   const ids = new Set<string>();
   const localLinks: Array<[Element, string, string]> = [];
   let count = 0;
@@ -158,7 +166,7 @@ export function sanitizeDiagramSvg(markup: string): string {
           if (colon > 0) copyAttribute(to, declaration.slice(0, colon).trim(), declaration.slice(colon + 1));
         }
       } else if (attr.name === 'xlink:href' || !attr.namespaceURI) {
-        copyAttribute(to, attr.localName, attr.value);
+        if (attr.localName) copyAttribute(to, attr.localName, attr.value);
       }
     }
     for (const child of Array.from(from.childNodes)) {
@@ -166,7 +174,7 @@ export function sanitizeDiagramSvg(markup: string): string {
         to.appendChild(doc.createTextNode(child.textContent || ''));
       } else if (child.nodeType === 1) {
         const element = child as Element;
-        if (element.namespaceURI !== svgNamespace || !elements.has(element.localName)) continue;
+        if (!element.localName || element.namespaceURI !== svgNamespace || !elements.has(element.localName)) continue;
         const next = doc.createElementNS(svgNamespace, element.localName);
         to.appendChild(next);
         copy(element, next, depth + 1);
@@ -174,14 +182,14 @@ export function sanitizeDiagramSvg(markup: string): string {
     }
   };
   try {
-    copy(source, doc.documentElement, 0);
+    copy(source, root, 0);
   } catch {
     return '';
   }
   for (const [target, key, id] of localLinks) {
     if (ids.has(id)) target.setAttribute(key, key === 'href' ? '#' + id : 'url(#' + id + ')');
   }
-  return new XMLSerializer().serializeToString(doc.documentElement);
+  return new XMLSerializer().serializeToString(root);
 }
 
 export function safePreviewUrl(value?: string): string | undefined {

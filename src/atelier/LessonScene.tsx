@@ -1,8 +1,19 @@
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useState, useLayoutEffect, useRef } from 'react';
 import type { ConstructionJoin, Point2D, UniversalPatternBundle as Pattern } from '../types/pattern';
 import { seamWalk } from '../local/sewingGuide';
 import { windowPractice } from '../stitch/jacketWindow';
 import { pocketWindow } from '../stitch/lesson';
+
+import * as T from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { ZoomIn, ZoomOut, RotateCcw, Layers } from 'lucide-react';
+import { IconButton } from '../components/StudioControls';
+import { actionNames, copyId, copyName, type Copy, type Timeline } from '../stitch/timeline';
+import type { Frame } from '../stitch/playback';
+import type { WatchBookmark } from '../stitch/record';
+import { assemblyStage, disposeStage, v, type Stage } from './LessonRig';
+import { machineStage } from './MachineStage';
+import { paperStage, paperPlan, layoutStage, workStage } from './Worktable';
 
 const points = (line: Point2D[]) => line.map((p) => p.x + ',' + p.y).join(' ');
 const mm = (n: number) => Number(n.toFixed(3)) + ' mm';
@@ -505,5 +516,479 @@ export function ClipScene({ lesson, t }: { lesson: import('../stitch/lesson').Le
       </svg>
       <div className="ls-note">Clip each faced opening separately. Stop short of every corner stitch.</div>
     </>
+  );
+}
+
+type CameraState = NonNullable<WatchBookmark['camera']>;
+type Shot = 'work' | 'over' | 'under' | 'assembly' | 'lines';
+type SceneProps = {
+  pattern: Pattern;
+  timeline: Timeline;
+  paper: ReturnType<typeof paperPlan>;
+  frame: Frame;
+  playing: boolean;
+  selected?: Copy;
+  pause: () => void;
+  pick: (c: Copy) => void;
+  restored?: CameraState;
+  remember: (view?: CameraState) => void;
+};
+function diagram({ pattern, timeline, frame, paper }: SceneProps) {
+  const { action: a, progress } = frame;
+  const lesson = timeline.list[a.lessonIndex];
+  const spec = pocketWindow(pattern);
+  if (a.join) return <JoinScene key={a.id} pattern={pattern} join={a.join} t={progress} />;
+  if (lesson?.windowIndex >= 0 && spec)
+    return (
+      <WindowScene
+        key={a.id}
+        spec={spec}
+        stage={lesson.windowIndex}
+        placement={pattern.draftSpec?.componentDesign?.bomber?.window}
+        t={progress}
+      />
+    );
+  if (a.kind === 'clip' && lesson) return <ClipScene lesson={lesson} t={progress} />;
+  if (a.kind === 'calibrate')
+    return (
+      <svg
+        className="ls-graphic"
+        viewBox="0 0 240 140"
+        role="img"
+        aria-label="Check the two printed scale squares"
+      >
+        <g stroke="#903652" strokeWidth=".6" fill="none">
+          <rect x="10" y="10" width="100" height="100" />
+          <rect x="128" y="10" width="101.6" height="101.6" />
+        </g>
+        <g fontSize="9" textAnchor="middle" fill="#453240">
+          <text x="60" y="65">
+            100 mm
+          </text>
+          <text x="179" y="65">
+            4 inches
+          </text>
+          <text x="120" y="128">
+            Measure the printed copy at 100%
+          </text>
+        </g>
+      </svg>
+    );
+  if (!a.copies.length) {
+    const { w, h, rows, cols, tiles, overlap } = paper;
+    return (
+      <svg
+        className="ls-graphic"
+        viewBox={'0 0 ' + cols * w + ' ' + rows * h}
+        role="img"
+        aria-label="Printed tile positions"
+      >
+        {tiles.map(({ x, y, code }) => (
+          <g key={code} transform={'translate(' + x + ' ' + y + ')'}>
+            <rect width={w - overlap} height={h - overlap} stroke="#94345a" strokeWidth={2} fill="#fffbf2" />
+            <text x={w / 2} y={h / 2} fontSize={w * 0.25} textAnchor="middle" fill="#533640">
+              {code}
+            </text>
+          </g>
+        ))}
+      </svg>
+    );
+  }
+  const layout = a.kind === 'layout' ? timeline.layouts[a.layoutIndex!] : undefined;
+  const piece = a.copies[0].piece;
+  const margin = pattern.seamAllowanceMm + 10;
+  return (
+    <svg
+      className="ls-graphic"
+      role="img"
+      aria-label={'Measured outline · ' + copyName(a.copies[0])}
+      viewBox={[
+        -margin,
+        -margin,
+        (layout?.width ?? piece.widthMm) + 2 * margin,
+        (layout?.lengthMm ?? piece.heightMm) + 2 * margin,
+      ].join(' ')}
+    >
+      {layout ? (
+        layout.placements.map((c) => (
+          <path
+            key={copyId(c)}
+            transform={'matrix(' + c.transform.join(' ') + ')'}
+            d={c.piece.seamAllowancePathD}
+            stroke="#723456"
+            strokeWidth={2}
+            fill="#b7d3ca"
+          />
+        ))
+      ) : (
+        <g
+          transform={
+            a.copies[0].copy % 2 && piece.mirror
+              ? 'translate(' + piece.widthMm + ' 0) scale(-1 1)'
+              : undefined
+          }
+        >
+          <path d={piece.seamAllowancePathD} stroke="#20574a" fill="#bad5c7" />
+          <path d={piece.pathD} stroke="#20574a" strokeDasharray="3 3" fill="none" />
+          {a.paths.map((path, i) => (
+            <polyline
+              key={i}
+              points={points(
+                traced(path, i < frame.toolIndex ? 1 : i === frame.toolIndex ? frame.travel : 0),
+              )}
+              stroke="#932650"
+              strokeWidth="3"
+              vectorEffect="non-scaling-stroke"
+              fill="none"
+            />
+          ))}
+        </g>
+      )}
+    </svg>
+  );
+}
+
+// Keep one WebGL context for the whole course. Stage geometry changes only
+// at action boundaries or when the maker swaps the view. Paused poses render
+// on demand, including during orbit, resize and context recovery.
+export function LessonScene(props: SceneProps) {
+  const { frame, pattern, timeline, paper, selected, pause, restored, remember } = props;
+  const a = frame.action;
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const callbacks = useRef(props);
+  callbacks.current = props;
+  const api = useRef<{
+    set: (s: Stage, shot: Shot, view?: CameraState) => void;
+    pose: (frame: Frame, peel: boolean, selected?: Copy) => void;
+    zoom: (factor: number) => void;
+    clear: () => void;
+    save: () => void;
+  } | null>(null);
+  const [view, change] = useState({
+    action: a.id,
+    shot: (restored?.shot ?? (restored?.under ? 'under' : 'work')) as Shot,
+    peel: !!restored?.peel,
+    reset: 0,
+  });
+  const same = view.action === a.id;
+  const shot = same ? view.shot : 'work';
+  const peel = same && view.peel;
+  const [unavailable, fail] = useState('');
+  const [broken, skip] = useState('');
+  const [retry, refresh] = useState(0);
+
+  const error = unavailable || a.incomplete || (broken === a.id ? 'Motion unavailable for this action.' : '');
+  const lines = shot === 'lines' || !!error;
+  const active = useRef({ shot, peel });
+  active.current = { shot, peel };
+
+  useLayoutEffect(() => {
+    const el = canvas.current!;
+    let renderer: T.WebGLRenderer;
+    const lost = (e?: Event) => {
+      e?.preventDefault();
+      callbacks.current.pause();
+      fail('3D unavailable. The measured diagram and controls still work.');
+    };
+    try {
+      const context = el.getContext('webgl2', { antialias: true, alpha: true });
+      if (!context) {
+        lost();
+        return;
+      }
+      renderer = new T.WebGLRenderer({ canvas: el, context, antialias: true, alpha: true });
+    } catch {
+      lost();
+      return;
+    }
+    const detail = Math.min(1.5, devicePixelRatio || 1);
+    renderer.setPixelRatio(detail);
+    let prior = 0,
+      slowFrames = 0;
+    renderer.setClearColor(0xf3ece4, 1);
+    const scene = new T.Scene(),
+      camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.01, 10000);
+    const controls = new OrbitControls(camera, el);
+    controls.rotateSpeed = 0.73;
+    controls.minZoom = 0.45;
+    controls.maxZoom = 8;
+    const sun = new T.DirectionalLight(0xfff3df, 2);
+    sun.position.set(-0.5, 1, 1.3);
+    const edge = new T.DirectionalLight(0xdae9ff, 1.65);
+    edge.position.set(0.95, 0.45, -0.8);
+    scene.add(sun, edge, new T.HemisphereLight(0xfffdf7, 0xf0d6d0, 1.62));
+    let stage: Stage | undefined,
+      setting = false,
+      visible = true;
+    let targets: T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>[] = [];
+    const clear = () => {
+      if (stage) disposeStage(stage.root);
+      stage = undefined;
+      targets = [];
+    };
+    function render() {
+      if (!stage || !visible || setting || document.hidden || !el.clientWidth || !el.clientHeight) return;
+      // Retain every penetration and landmark. Scale only the drawing buffer
+      // on consistently slow devices and restore full detail for inspection.
+      try {
+        const now = performance.now();
+        const ratio = renderer.getPixelRatio();
+        if (callbacks.current.playing) {
+          slowFrames = prior && now - prior > 57 ? slowFrames + 1 : 0;
+          if (slowFrames >= 4 && ratio > 0.65) {
+            renderer.setPixelRatio(Math.max(0.65, ratio * 0.76));
+            slowFrames = 0;
+          }
+          prior = now;
+        } else {
+          prior = slowFrames = 0;
+          if (ratio !== detail) renderer.setPixelRatio(detail);
+        }
+        renderer.render(scene, camera);
+      } catch {
+        lost();
+      }
+    }
+    function resize() {
+      if (!stage || !el.clientHeight || !el.clientWidth) return;
+      const aspect = el.clientWidth / el.clientHeight;
+      const half = Math.max(stage.width / aspect, stage.height) * 0.5;
+      camera.left = -half * aspect;
+      camera.right = half * aspect;
+      camera.top = half;
+      camera.bottom = -half;
+      camera.updateProjectionMatrix();
+      renderer.setSize(el.clientWidth, el.clientHeight, false);
+      render();
+    }
+    const dimensions = new ResizeObserver(resize);
+    dimensions.observe(el);
+    const visibility = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible) render();
+      else if (!el.hidden) callbacks.current.pause();
+    });
+    visibility.observe(el);
+    function save() {
+      if (setting || !stage) return;
+      callbacks.current.remember({
+        eye: camera.position.toArray(),
+        at: controls.target.toArray(),
+        zoom: camera.zoom,
+        shot: active.current.shot,
+        under: active.current.shot === 'under',
+        peel: active.current.peel,
+      });
+      render();
+    }
+    const ray = new T.Raycaster();
+    let x = -1000,
+      y = -1000;
+    const stop = () => callbacks.current.pause();
+    function down(e: PointerEvent) {
+      stop();
+      x = e.clientX;
+      y = e.clientY;
+    }
+    function pick(e: PointerEvent) {
+      if (!stage || Math.hypot(e.clientX - x, e.clientY - y) > 5) return;
+      const r = el.getBoundingClientRect();
+      ray.setFromCamera(
+        new T.Vector2((2 * (e.clientX - r.left)) / r.width - 1, 1 - (2 * (e.clientY - r.top)) / r.height),
+        camera,
+      );
+      const hit = ray.intersectObjects(targets, false)[0]?.object;
+      if (hit?.userData.copy) callbacks.current.pick(hit.userData.copy);
+    }
+    controls.addEventListener('start', stop);
+    controls.addEventListener('change', save);
+    el.addEventListener('pointerdown', down, true);
+    el.addEventListener('pointerup', pick);
+    el.addEventListener('webglcontextlost', lost);
+    document.addEventListener('visibilitychange', render);
+    api.current = {
+      clear,
+      save,
+      set(s, shot, view) {
+        clear();
+        stage = s;
+        scene.add(s.root);
+        s.root.traverse((obj) => {
+          if (obj instanceof T.Mesh && obj.userData.copy) targets.push(obj);
+        });
+        const span = Math.max(s.width, s.height);
+        camera.near = span * 0.001;
+        camera.far = span * 16;
+        const eye = shot === 'over' ? v(0, 1, 0.001) : s.eye.clone();
+        if (shot === 'under' && callbacks.current.frame.action.kind !== 'sew') eye.y = -Math.abs(eye.y);
+        camera.position.copy(
+          eye
+            .normalize()
+            .multiplyScalar(span * 4)
+            .add(s.at),
+        );
+        camera.zoom = view?.zoom ?? 1;
+        controls.target.copy(s.at);
+        if (view) {
+          camera.position.fromArray(view.eye);
+          controls.target.fromArray(view.at);
+        }
+        setting = true;
+        controls.update();
+        resize();
+        setting = false;
+      },
+      pose(frame, peel, selected) {
+        if (!stage) return;
+        stage.update(frame, peel);
+        for (const panel of targets) {
+          const hit = selected && copyId(panel.userData.copy) === copyId(selected);
+          if (hit) panel.material.emissive.set(0x70431d);
+          else if (active.current.shot !== 'assembly') panel.material.emissive.set(0x000000);
+        }
+        render();
+      },
+      zoom(factor) {
+        camera.zoom = T.MathUtils.clamp(camera.zoom * factor, 0.45, 8);
+        camera.updateProjectionMatrix();
+        save();
+      },
+    };
+    return () => {
+      dimensions.disconnect();
+      visibility.disconnect();
+      el.removeEventListener('pointerdown', down, true);
+      el.removeEventListener('pointerup', pick);
+      el.removeEventListener('webglcontextlost', lost);
+      document.removeEventListener('visibilitychange', render);
+      controls.removeEventListener('start', stop);
+      controls.removeEventListener('change', save);
+      controls.dispose();
+      clear();
+      renderer.dispose();
+      api.current = null;
+    };
+  }, [retry]);
+
+  useLayoutEffect(() => {
+    const viewer = api.current;
+    if (!viewer || lines) {
+      viewer?.clear();
+      return;
+    }
+    try {
+      const stage =
+        shot === 'assembly' || a.kind === 'finish'
+          ? assemblyStage(pattern, a.kind !== 'finish')
+          : ['calibrate', 'trim', 'tape', 'trace'].includes(a.kind)
+            ? paperStage(timeline, a, paper)
+            : a.kind === 'layout'
+              ? layoutStage(pattern, timeline, a)
+              : a.kind === 'sew' && a.stitches
+                ? machineStage(pattern, a, shot === 'under')
+                : workStage(pattern, a);
+      viewer.set(stage, shot, callbacks.current.restored);
+      if (shot !== 'work') viewer.save();
+    } catch {
+      skip(a.id);
+      callbacks.current.pause();
+    }
+    return viewer.clear;
+  }, [pattern, timeline, paper, a, lines, shot, view.reset, retry]);
+  useLayoutEffect(() => {
+    if (!lines) api.current?.pose(frame, peel || (shot === 'under' && a.kind !== 'sew'), selected);
+  }, [frame, lines, peel, shot, selected, a, view.reset, retry]);
+
+  function choose(next: Shot) {
+    pause();
+    remember();
+    skip('');
+    change({ action: a.id, shot: next, peel: false, reset: view.reset + 1 });
+  }
+  return (
+    <div className="ls-viewport">
+      <div className="ls-screen" data-lines={lines || undefined}>
+        <canvas
+          key={retry}
+          ref={canvas}
+          role="img"
+          aria-label={actionNames[a.kind] + '. Drag to orbit. Tap fabric to inspect a copy.'}
+          data-action={a.id}
+          data-kind={a.kind}
+          data-needle={frame.machine?.index}
+          hidden={lines}
+        />
+        {lines && diagram(props)}
+      </div>
+      {error && (
+        <div className="mk-caption" role="status">
+          {error}
+          {unavailable && (
+            <button
+              className="mk-text"
+              onClick={() => {
+                fail('');
+                refresh((n) => n + 1);
+              }}
+            >
+              Retry 3D
+            </button>
+          )}
+        </div>
+      )}
+      {!unavailable && !a.incomplete && (
+        <div className="ls-camera">
+          <select aria-label="Camera view" value={shot} onChange={(e) => choose(e.target.value as Shot)}>
+            <option value="work">{a.kind === 'sew' ? 'Needle' : 'Work view'}</option>
+            <option value="over">Overhead</option>
+            {a.copies.length > 0 && (
+              <option value="under">{a.kind === 'sew' ? 'Hook & bobbin' : 'Underside'}</option>
+            )}
+            {a.copies.length > 0 && a.kind !== 'finish' && (
+              <option value="assembly">Assembly progress</option>
+            )}
+            <option value="lines">Diagram</option>
+          </select>
+          <IconButton
+            label="Zoom out"
+            disabled={lines}
+            onClick={() => {
+              pause();
+              api.current?.zoom(0.8);
+            }}
+          >
+            <ZoomOut size={17} />
+          </IconButton>
+          <IconButton
+            label="Zoom in"
+            disabled={lines}
+            onClick={() => {
+              pause();
+              api.current?.zoom(1.25);
+            }}
+          >
+            <ZoomIn size={17} />
+          </IconButton>
+          {a.copies.length > 0 && (
+            <IconButton
+              label="Peel layers"
+              disabled={lines}
+              aria-pressed={peel}
+              onClick={() => {
+                pause();
+                active.current.peel = !peel;
+                api.current?.save();
+                change({ ...view, action: a.id, shot, peel: !peel });
+              }}
+            >
+              <Layers size={17} />
+            </IconButton>
+          )}
+          <IconButton label="Reset camera" onClick={() => choose('work')}>
+            <RotateCcw size={16} />
+          </IconButton>
+        </div>
+      )}
+    </div>
   );
 }

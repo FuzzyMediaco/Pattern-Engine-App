@@ -104,6 +104,8 @@ function placements(pattern:UniversalPatternBundle,worn:boolean) {
   if(front.catalogDrawing) {
     try { roll=catalogAnnotation(front,['fabric','help'],1); } catch { /* Older projects may omit the printed roll line. */ }
   }
+  const rollSeam=refs('Left lapel roll basting')?.a;
+  if((!roll||roll.length<2)&&rollSeam?.kind==='line')roll=rollSeam.points;
   const frontMap=(p:Point2D, layer=0, fold=true)=>{
     let {x,y}=p, raised=0;
     // Fold the cloth to the outside about the printed lapel roll line.
@@ -376,8 +378,24 @@ export function blazerStitches(pattern:UniversalPatternBundle,piece:PatternPiece
  * attachment landmarks. This approximate pose does not predict cloth drape. */
 export function blazerAssembly(pattern:UniversalPatternBundle,piece:PatternPiece,unit:number,pose:GarmentPoseInput='relaxed') {
   if(pattern.draftSpec?.constructionId!=='jaeger' || !piece.verticesMm?.length) return;
-  const position=surfaces(pattern,pose)?.get(piece.name);
+  const right=/^Front(?: Facing| canvas)? right$/.test(piece.name);
+  const position=surfaces(pattern,pose)?.get(right?piece.name.slice(0,-6):piece.name);
   if(!position) return;
+  const {geometry,seamLineGeometry}=mappedCloth(piece,position,unit,pose);
+  const bb=bounds(piece);
+  const instances:FabricPose[]=Array.from({length:piece.cutQty},(_,index)=>({
+    // The two inner welts form the two lips of one pocket on the left facing.
+    position:new THREE.Vector3(0,piece.name==='Inner Pocket Welt' && index===1 ? -(bb.bottom-bb.top)*unit : 0,
+      piece.name==='Front' && index===0 ? 2.5*unit : 0),
+    rotation:new THREE.Euler(),mirrorX:right||piece.mirror&&piece.name!=='Inner Pocket Welt'&&index%2===1,
+    explode:new THREE.Vector3(!right&&index%2===0?.14:-.14,.02,piece.fabricZone==='Main'?.12:-.12),
+  }));
+  return {geometry,seamLineGeometry,instances,scale:new THREE.Vector3(1,1,1)};
+}
+
+/** Project horizontal strips clipped to the issued stitch contour. Each
+ * vertex retains its original millimetre coordinates for sewing playback. */
+export function mappedCloth(piece:PatternPiece,position:MapPoint,unit:number,pose:GarmentPoseInput){
   const points=piece.verticesMm, bb=bounds(piece);
   const geometry=new THREE.BufferGeometry();
   const vertices:number[]=[],uv:number[]=[];
@@ -420,8 +438,9 @@ export function blazerAssembly(pattern:UniversalPatternBundle,piece:PatternPiece
     }
   }
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  geometry.setAttribute('stitchMm',new THREE.Float32BufferAttribute(uv.map(v=>v*120),2));
   geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.computeVertexNormals();
-  if (isRelaxedPose(pose) && ['Front','Side','Back','Topsleeve','Undersleeve','Pocket'].includes(piece.name)) {
+  if (isRelaxedPose(pose) && ['Front','Front right','Side','Back','Topsleeve','Undersleeve','Pocket','Pointed front','Shaped back'].includes(piece.name)) {
     // Adjacent drafting strips can use different column counts. Take the
     // tangent on the same continuous cloth surface, preserving the lapel roll
     // and cuff folds instead of shading each tessellation strip as a facet.
@@ -440,12 +459,5 @@ export function blazerAssembly(pattern:UniversalPatternBundle,piece:PatternPiece
     }
   }
   const seamLineGeometry=new THREE.BufferGeometry().setFromPoints([...points,points[0]].map(p=>position(p).multiplyScalar(unit)));
-  const instances:FabricPose[]=Array.from({length:piece.cutQty},(_,index)=>({
-    // The two inner welts form the two lips of one pocket on the left facing.
-    position:new THREE.Vector3(0,piece.name==='Inner Pocket Welt' && index===1 ? -(bb.bottom-bb.top)*unit : 0,
-      piece.name==='Front' && index===0 ? 2.5*unit : 0),
-    rotation:new THREE.Euler(),mirrorX:piece.mirror&&piece.name!=='Inner Pocket Welt'&&index%2===1,
-    explode:new THREE.Vector3(index%2===0?.14:-.14,.02,piece.fabricZone==='Main'?.12:-.12),
-  }));
-  return {geometry,seamLineGeometry,instances,scale:new THREE.Vector3(1,1,1)};
+  return {geometry,seamLineGeometry};
 }

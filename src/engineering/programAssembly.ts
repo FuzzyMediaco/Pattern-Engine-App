@@ -42,7 +42,7 @@ export function programAssembly(pattern: UniversalPatternBundle, piece: PatternP
   if (!design || !spec || !pattern.validation.passed || !piece.geometry) return;
   const { panels, joins } = design;
   const flat = flatAssembly(pattern, piece, unit, design);
-  if (flat) return flat;
+  if (flat) return {...flat,technical:true as const};
   if (panels.length === 1 && panels[0].form.kind === 'developed-strip' && panels[0].quantity === 1 && !joins.length)
     return developed(panels[0].form, unit);
   if (joins.some((j) => j.mode !== 'match' || j.a.window || j.b.window || j.a.through || j.b.through)) return;
@@ -163,6 +163,7 @@ export function programAssembly(pattern: UniversalPatternBundle, piece: PatternP
     piece.pieceKey === profile ? front : { ...piece, pieceKey: 'wall' },
     unit,
   );
+  if(contour && !wall && !design.fill)Object.assign(contour,{technical:true});
   if (!contour || piece.pieceKey !== profile || panel.quantity === 1) return contour;
   const frontPose = contour.instances[0];
   if (!wall && !design.fill) frontPose.position.z = unit * 0.4; // half a fabric layer

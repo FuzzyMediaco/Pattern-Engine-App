@@ -10,15 +10,23 @@ import { distance, pt, sampleGeometry, type Edge, type Point } from '../local/de
 import { attachPatchPocket } from '../local/developable/patchPocket';
 import { hasCrossingBoundary } from '../local/offsetBoundaries';
 import { arithmetic } from './programArithmetic';
-import { programTool, type ProgramTool } from './programSchema';
+import { checks, dependencyGraph, solveConstraints } from './constraints';
+import { expandProgram } from './methods';
+import { programTool, type ProgramTool, type Drafting, type Shaping } from './programSchema';
+import { shapePanel } from './shaping';
+import { namedPath, transformed, type Aliases } from './programPath';
+import { curves, curveLength, station, intersection, type Curve } from './curves';
+import { programFeaturesSchema } from './featureSchema';
+import { applyProgramFeatures } from './layers';
 
 type Panel = ProgramTool['panels'][number];
-type Value = (expression: number | string) => number;
-type Span = { edge: string; mm: number; straight: boolean; points: Point[] };
+type Value = (expression: number | string, unit?:'mm'|'rad') => number;
+type Span = { edge: string; mm: number; foldedMm:number; straight: boolean; points: Point[]; curves:Curve[] };
 type Table = { piece: ComponentPanel; edges: Span[]; aliases: Map<string, Span[]> };
 type Rail = { id: string; copy: number; parts: Span[]; name: string };
 const copies = (n: number) => Array.from({ length: n }, (_, i) => i);
 const length = (parts: Span[]) => parts.reduce((n, p) => n + p.mm, 0);
+const folded = (parts: Span[]) => parts.reduce((n, p) => n + p.foldedMm, 0);
 const label = (ref: Rail) => ref.id + '.' + (ref.copy + 1) + '.' + ref.name;
 const end = (r: Rail, part: Span[] = r.parts): Endpoint => ({
   panel: r.id,
@@ -29,7 +37,7 @@ const end = (r: Rail, part: Span[] = r.parts): Endpoint => ({
 const mm = (n: number) => Number(n.toFixed(3)) + ' mm';
 
 function form(p: Panel, number: Value): ComponentForm {
-  const args = p.size?.map(number) ?? [];
+  const args = p.size?.map(x=>number(x,'mm')) ?? [];
   if ((p.profile !== undefined) !== (p.form === 'band')) throw Error('Only a band requires a profile panel ID.');
   if ((p.points !== undefined) !== (p.form === 'path' || p.form === 'strip'))
     throw Error('Provide point rows only for a custom path or developed strip.');
@@ -52,7 +60,7 @@ function form(p: Panel, number: Value): ComponentForm {
       return { kind: 'frustum', largeDiameter: args[0], smallDiameter: args[1], axialLength: args[2] };
     case 'band':
       check(1);
-      return { kind: 'band', profile: p.profile!, depth: args[0] };
+      return { kind: 'band', profile: p.profile!, depth: args[0], integrated:true };
     case 'gore':
       check(2);
       return { kind: 'gore', diameter: args[0], height: args[1], panels: p.copies ?? 0 };
@@ -62,7 +70,7 @@ function form(p: Panel, number: Value): ComponentForm {
         kind: 'developed-strip',
         rows: p.points!.map((row) => {
           if (row.length !== 6) throw Error('Every strip row needs two XYZ points.');
-          const [a, b, c, d, e, f] = row.map(number);
+          const [a, b, c, d, e, f] = row.map(x=>number(x,'mm'));
           return [
             [a, b, c],
             [d, e, f],
@@ -72,7 +80,7 @@ function form(p: Panel, number: Value): ComponentForm {
     }
     case 'path': {
       check(0);
-      const [origin, ...rows] = p.points!.map((row) => row.map(number));
+      const [origin, ...rows] = p.points!.map((row) => row.map((x,i)=>number(x,row.length===5 && i===2?'rad':'mm')));
       if (origin.length !== 2) throw Error('Start a custom path at a single [x,y] point.');
       const start = pt(origin[0], origin[1]);
       const edges = rows.map((row, i): Edge => {
@@ -92,7 +100,7 @@ function form(p: Panel, number: Value): ComponentForm {
   }
 }
 
-function register(piece: ComponentPanel, prior: ComponentPanel[], budget: { vertices: number }): Table {
+function register(piece: ComponentPanel, prior: ComponentPanel[], budget: { vertices: number }, names:Aliases): Table {
   const { geometry, edgeGroups } = buildForm(piece.form, prior);
   const { points, ranges } = sampleGeometry(geometry);
   budget.vertices += piece.quantity * points.length;
@@ -107,15 +115,28 @@ function register(piece: ComponentPanel, prior: ComponentPanel[], budget: { vert
   if (area < 10)
     throw Error(piece.id + ' needs a clockwise, noncollapsed boundary with Y measured down the sheet.');
   const lines = new Set(geometry.edges.filter((e) => e.kind === 'line').map((e) => e.id));
+  const native = curves(geometry);
   const edges = Array.from(edgeGroups ?? ranges, ([edge, { start, end }]) => {
     let sum = 0;
     for (let i = start; i < end; i++) sum += distance(points[i], points[(i + 1) % points.length]);
     const path = points.slice(start, end);
     path.push(points[end % points.length]);
-    return { edge, mm: sum, straight: lines.has(edge), points: path };
+    const section = native.filter(({edge:e}) => {
+      const r = ranges.get(e.id)!;
+      return r.start >= start && r.end <= end;
+    });
+    if (section.length) sum = section.reduce((total,c)=>total+curveLength(c),0);
+    return { edge, mm: sum, foldedMm:sum, straight: lines.has(edge), points: path, curves:section };
   });
   const aliases = new Map<string, Span[]>([['all', edges]]);
   for (const e of edges) aliases.set(e.edge, [e]);
+  for (const [name, ids] of names) {
+    const first = edges.findIndex(e=>e.edge===ids[0]);
+    const group = edges.slice(first,first+ids.length);
+    if (first < 0 || group.length !== ids.length || group.some((e,i)=>e.edge!==ids[i]))
+      throw Error('Stale interval ' + name + ' after a path operation.');
+    aliases.set(name,group);
+  }
   const byPrefix = (name: string, prefix: string) => {
     const list = edges.filter((e) => e.edge.startsWith(prefix));
     if (list.length) aliases.set(name, list);
@@ -141,8 +162,9 @@ function spans(table: Table, name: string): Span[] {
   const group = table.aliases.get(name);
   if (group) return group;
   const [from, to] = name.split(':');
-  const a = table.edges.findIndex((s) => s.edge === from),
-    b = table.edges.findIndex((s) => s.edge === to);
+  if (!to) throw Error('Unknown edge ' + name + ' on ' + table.piece.id + '. Available edges are ' + [...table.aliases.keys()].join(', ') + '.');
+  const a = table.edges.findIndex((s) => s.edge === (table.aliases.get(from)?.[0].edge ?? from)),
+    b = table.edges.findIndex((s) => s.edge === (table.aliases.get(to)?.at(-1)?.edge ?? to));
   if (a < 0 || b < a)
     throw Error(
       'Choose an ordered interval on ' +
@@ -172,6 +194,33 @@ function aligns(a: Rail, b: Rail) {
   });
 }
 
+// Bound the tree before schema parsing, which otherwise constructs a
+// validation error per child even for an overlong array. Reject circular
+// in-memory input as well as unsafe object keys dropped by JSON decoders.
+function boundedTree(input:unknown) {
+  let entries=0, chars=0;
+  const stack=new Set<object>();
+  function scan(value:unknown) {
+    if (++entries>24000 || stack.size>20 || chars>128000)
+      throw Error('Simplify the program to fewer than 128000 bytes.');
+    if (typeof value==='string') {
+      chars+=value.length;
+      if (value.length>180) throw Error('Shorten the program entry.');
+    } else if (value && typeof value==='object') {
+      if (stack.has(value)) throw Error('Remove the circular program reference.');
+      if (Array.isArray(value) && value.length>128) throw Error('Split the oversized program array.');
+      stack.add(value);
+      for (const key of Object.keys(value)) {
+        if (key==='prototype' || Object.hasOwn(Object.prototype,key)) throw Error('Unsafe program identifier '+key+'.');
+        chars+=key.length;
+        scan((value as Record<string,unknown>)[key]);
+      }
+      stack.delete(value);
+    }
+  }
+  scan(input);
+}
+
 /** Translate data into the existing, auditable component graph. Time and memory
  * are bounded before the more expensive offset and graph validation passes. */
 export function compileProgram(
@@ -179,7 +228,8 @@ export function compileProgram(
   dimensions: { width: number; height: number; depth: number },
   allowanceMm: number,
 ): Design {
-  const tool = programTool.parse(input);
+  boundedTree(input);
+  const source = programTool.parse(input);
   if (
     ![dimensions.width, dimensions.height, dimensions.depth].every(
       (n) => Number.isFinite(n) && n > 0 && n <= 3500,
@@ -189,45 +239,157 @@ export function compileProgram(
     allowanceMm > 35
   )
     throw Error('Check programme dimensions and seam allowance in millimetres.');
-  const map = new Map<string, Table>();
-  function lookup(id: string) {
-    const item = map.get(id);
-    if (!item) throw Error('Define panel ' + id + ' before referencing its edges.');
-    return item;
-  }
-  const { calculate: n, verify } = arithmetic(dimensions, allowanceMm, tool.lets ?? {}, (ref) => {
-    const [id, edge] = ref.split('.');
-    return length(spans(lookup(id), edge));
-  });
-  const design: Design = {
-    version: 1,
-    panels: [],
-    joins: [],
-    finishes: [],
-    ...(tool.contrastColor && { undersideColor: tool.contrastColor }),
-    ...(tool.fill && { fill: 'loose-fiber' }),
+  const drafting:Drafting = {
+    version:1, solver:'bounded-1', source, dimensions:{width:dimensions.width,height:dimensions.height,depth:dimensions.depth},
+    allowanceMm, dependencies:[], methods:[], calls:[], groups:[], separate:[],
+    variables:[], checks:[], notches:[], resources:{vertices:0,cuts:0,evaluations:1,bytes:0,work:0},
   };
-  const budget = { vertices: 0 };
-  let cuts = tool.pocket ? 1 : 0;
-  for (const p of tool.panels) {
-    if (map.has(p.id)) throw Error('Use a distinct panel ID instead of repeating ' + p.id + '.');
-    const quantity = p.copies ?? 1;
-    if ((cuts += quantity) > 64) throw Error('Split the design into batches of at most 64 physical cuts.');
-    if (p.mirror && quantity % 2 !== 0) throw Error('Mirror ' + p.id + ' in complete pairs.');
-    const next: ComponentPanel = {
-      id: p.id,
-      label: p.label ?? p.id.replace(/_/g, ' '),
-      material: p.material ?? 'Main',
-      quantity,
-      mirror: p.mirror ?? false,
-      form: form(p, n),
+  const {tool,units} = expandProgram(source,drafting);
+  drafting.dependencies = dependencyGraph(tool);
+  const panels=new Map(tool.panels.map(p=>[p.id,p]));
+  if (panels.size!==tool.panels.length) throw Error('Use a distinct panel ID for each cut.');
+  const ordered=drafting.dependencies.filter(d=>d.id.startsWith('panel.')).map(d=>panels.get(d.id.slice(6))!);
+  const maxCuts = tool.groups?.length ? 96 : 64;
+  const reads = new Map(drafting.dependencies.map(x=>[x.id,x.reads]));
+  const required = new Set((tool.constraints??[]).map(c=>'check.'+c.id));
+  for (const id of required) for (const key of reads.get(id)??[]) required.add(key);
+  const spend = (amount:number) => {
+    drafting.resources.work += amount;
+    if (drafting.resources.work > 1_000_000) throw Error('Simplify the curves or reduce the solver work.');
+  };
+  function draft(values:Record<string,number>, trial=false) {
+    spend(1);
+    const shaping:Shaping[]=[];
+    const map = new Map<string, Table>();
+    function lookup(id: string) {
+      const item = map.get(id);
+      if (!item) throw Error('Define panel ' + id + ' before referencing its edges.');
+      return item;
+    }
+    const measurements = (ref:string) => {
+      const [id,key,tail] = ref.split('.');
+      const table = lookup(id);
+      if (ref.split('.').length>3 || tail && !(+key >= 1 && +key <= table.piece.quantity))
+        throw Error('Choose a physical copy of ' + id + ' to walk.');
+      return spans(table,tail ?? key);
     };
-    const checked = componentDesignSchema.shape.panels.element.safeParse(next);
-    if (!checked.success) throw Error('Check dimensions for ' + p.id + '. ' + checked.error.issues[0].message);
-    map.set(p.id, register(next, design.panels, budget));
-    design.panels.push(next);
+    const read = (ref:string) => measurements(ref).flatMap(s=>s.curves);
+    const path = (ref:string) => measurements(ref).flatMap((s,i)=>i?s.points.slice(1):s.points);
+    // X, Y and tangent queries commonly refer to one station. Never reuse
+    // an observation across solver trials where the panel may have moved.
+    const stations=new Map<string,ReturnType<typeof station>>();
+    const crossings=new Map<string,Point>();
+    const { calculate: n, verify } = arithmetic(dimensions, allowanceMm, {...tool.lets,...values},
+      ref => length(measurements(ref)), {
+        units, typed:true, spend,
+        folded:ref=>folded(measurements(ref)),
+        position:(ref,mm)=>{
+          const key=ref+'@'+mm;
+          const known=stations.get(key);
+          if (known) return known;
+          const list=read(ref);
+          spend(100+list.length*10);
+          const position=station(list,mm);
+          stations.set(key,position);
+          return position;
+        },
+        crossing:(a,b)=>{
+          const key=a+'@'+b;
+          const known=crossings.get(key);
+          if (known) return known;
+          const left=path(a),right=path(b);
+          spend(left.length*right.length);
+          const hit=intersection(left,right);
+          crossings.set(key,hit);
+          return hit;
+        },
+      });
+    const design: Design = {
+      version: 1,
+      panels: [],
+      joins: [],
+      finishes: [],
+      ...(tool.contrastColor && { undersideColor: tool.contrastColor }),
+      ...(tool.fill && { fill: 'loose-fiber' }),
+    };
+    const budget = { vertices: 0 };
+    let cuts = tool.pocket ? 1 : 0;
+    for (const p of ordered) {
+      if (trial&&!required.has('panel.'+p.id)) continue;
+      spend(8+(p.points?.length??0)+(p.path?.length??0));
+      if (map.has(p.id)) throw Error('Use a distinct panel ID instead of repeating ' + p.id + '.');
+      const quantity = p.copies ?? 1;
+      if ((cuts += quantity) > maxCuts) throw Error('Limit the assembled groups to ' + maxCuts + ' physical cuts.');
+      if (p.mirror && quantity % 2 !== 0) throw Error('Mirror ' + p.id + ' in complete pairs.');
+      const names:Aliases = new Map();
+      let shape:ComponentForm = p.path || p.start ? {kind:'outline',geometry:namedPath(p,n,read,names)}
+        : form(p,n);
+      if (p.transforms||p.shape) {
+        const formCheck=componentDesignSchema.shape.panels.element.shape.form.safeParse(shape);
+        if (!formCheck.success) throw Error('Check dimensions for '+p.id+'. '+formCheck.error.issues[0].message);
+      }
+      let shaped:Shaping|undefined;
+      if (p.transforms || p.path) {
+        if (!['panel','outline','circle','ellipse'].includes(shape.kind))
+          throw Error('Transform a flat panel or custom path before developing other pieces from it.');
+        const g = buildForm(shape).geometry;
+        shape = {kind:'outline',geometry:transformed(g,p,n,names)};
+      }
+      if (p.shape) {
+        if (shape.kind!=='panel' && shape.kind!=='outline')
+          throw Error('Apply shaping to a flat panel or named path.');
+        const result=shapePanel(p.id,buildForm(shape).geometry,p.shape,n,names);
+        shape={kind:'outline',geometry:result.geometry};
+        shaped=result.record;
+        shaping.push(shaped);
+      }
+      if (shape.kind === 'band') {
+        const profile = lookup(shape.profile);
+        for (const [key,group] of profile.aliases) {
+          if (key === 'all' || group.length === 1 && group[0].edge === key) continue;
+          names.set('near-'+key,[...group].reverse().map(e=>'near-'+e.edge));
+          names.set('far-'+key,group.map(e=>'far-'+e.edge));
+        }
+      }
+      const next: ComponentPanel = {
+        id: p.id,
+        label: p.label ?? p.id.replace(/_/g, ' '),
+        material: p.material ?? 'Main',
+        quantity,
+        mirror: p.mirror ?? false,
+        form: shape,
+      };
+      const checked = componentDesignSchema.shape.panels.element.safeParse(next);
+      if (!checked.success) throw Error('Check dimensions for ' + p.id + '. ' + checked.error.issues[0].message);
+      const table=register(next, design.panels, budget, names);
+      spend(table.edges.reduce((s,e)=>s+e.points.length,0)*quantity);
+      if (shaped) for (const interval of [...shaped.intervals,...shaped.crossing?.intervals??[]])
+        spans(table,interval.edge)[0].foldedMm=interval.foldedMm;
+      map.set(p.id,table);
+      design.panels.push(next);
+    }
+    if (!trial) verify();
+    return {map,lookup,design,n,budget,shaping};
   }
-  verify();
+  let solution:Record<string,number> = {};
+  if (tool.constraints?.length || tool.variables?.length) {
+    const result = solveConstraints(tool.variables??[], values=>checks(tool.constraints??[],draft(values,true).n),reads);
+    solution = result.values;
+    drafting.resources.evaluations = result.evaluations;
+    drafting.variables = result.variables;
+    drafting.checks = result.checks;
+  }
+  const {map,lookup,design,n,budget,shaping} = draft(solution);
+  if (shaping.length) drafting.shaping=shaping;
+  for (const call of drafting.calls) {
+    const inputs=source.methods!.find(m=>m.id===call.id)!.inputs;
+    call.values={};
+    for (const [key,unit] of Object.entries(inputs)) if (unit!=='panel')
+      call.values[key]={unit,value:n(call.as+'_'+key,unit)};
+  }
+  if (tool.constraints?.length) checks(tool.constraints,n).forEach(c=>{
+    if (Math.abs(c.residual)>c.tolerance+1e-8) throw Error('Recheck constraint '+c.id+' on the complete assembly.');
+  });
 
   function rails(handle: string, expandNext = false) {
     const [id, key, tail] = handle.split('.');
@@ -260,11 +422,11 @@ export function compileProgram(
     }
   }
   function finish(edge: Endpoint, treatment: Design['finishes'][number]['treatment'], allowance?: number) {
-    if (design.finishes.length >= 144) throw Error('Simplify the edge finishes.');
+    if (design.finishes.length >= 200) throw Error('Simplify the edge finishes.');
     design.finishes.push({ edge, treatment, ...(allowance !== undefined && { allowanceMm: allowance }) });
   }
   function stitch(j: Design['joins'][number]) {
-    if (design.joins.length >= 144) throw Error('Simplify the join groups.');
+    if (design.joins.length >= 180) throw Error('Simplify the join groups.');
     design.joins.push(j);
   }
   for (const [index, sew] of (tool.joins ?? []).entries()) {
@@ -275,7 +437,7 @@ export function compileProgram(
     const kind = sew.kind ?? 'match',
       overlay = kind === 'overlay',
       mode = overlay ? 'match' : kind;
-    const ratio = sew.ratio === undefined ? 1 : n(sew.ratio);
+    const ratio = sew.ratio === undefined ? 1 : n(sew.ratio,'ratio');
     if (mode === 'match' ? ratio !== 1 : ratio === 1 || ratio > 4 || ratio < 0.3)
       throw Error('Give every eased or gathered seam its actual first length divided by its second length.');
     if (mode === 'ease' && Math.max(ratio, 1 / ratio) > 1.15)
@@ -289,7 +451,12 @@ export function compileProgram(
       if (!overlay) claim(b);
       const l = length(a.parts),
         r = length(b.parts);
-      if (Math.abs(l - r * ratio) > 1 + 1e-6)
+      const foldA=!overlay&&Math.abs(l-folded(a.parts))>1e-6;
+      const foldB=!overlay&&Math.abs(r-folded(b.parts))>1e-6;
+      const takeUp=foldA||foldB;
+      if (takeUp && (foldA&&foldB || kind!=='match' || special || sew.notches))
+        throw Error('Join one folded edge at a time to an unshaped mate using its automatic registration marks.');
+      if (Math.abs((foldA?folded(a.parts):l) - (foldB?folded(b.parts):r) * ratio) > (sew.toleranceMm ?? 1) + 1e-6)
         throw Error(
           label(a) +
             ' measures ' +
@@ -316,13 +483,76 @@ export function compileProgram(
       const direction =
         orientation === 'same' ? 'Match the start marks together.' : 'Match each start mark to the other end.';
       const names = label(a) + ' and ' + label(b);
-      const base = { orientation, mode, ...(overlay && { overlay: true }), ...(mode !== 'match' && { ratio }) };
+      if (takeUp) {
+        const shaped=foldA?a:b;
+        const primary=shaping.find(s=>s.panel===shaped.id)!;
+        const record=primary.crossing?.intervals[0].edge===shaped.parts[0].edge?
+          {...primary,...primary.crossing}:primary;
+        if (shaped.parts.length!==record.intervals.length ||
+          shaped.parts.some((p,i)=>p.edge!==record.intervals[i].edge))
+          throw Error('Match the whole shaped interval '+record.panel+'.'+record.edge+' to a dedicated mate.');
+        const gather=record.op==='gather';
+        let x=0,y=0;
+        const intervals=shaped.parts.map((part,index)=>{
+          const dx=foldA?part.mm:part.foldedMm, dy=foldA?part.foldedMm:part.mm;
+          x+=dx/(foldA?l:folded(b.parts));
+          y+=dy/(foldB?r:folded(a.parts));
+          return {a:index===shaped.parts.length-1?1:x,b:index===shaped.parts.length-1?1:y,ratio:gather?l/r:1};
+        });
+        if (foldB && orientation==='opposite') {
+          // The B intervals are described in cut order. Reverse both
+          // cumulative maps when walking them from the other end.
+          const reversed=intervals.slice(0,-1).reverse().map(q=>({...q,a:1-q.a,b:1-q.b}));
+          intervals.splice(0,reversed.length,...reversed);
+        }
+        stitch({orientation,a:end(a),b:end(b),intervals,mode:gather?'gather':'match',
+          ...(gather&&{ratio:l/r}),...(sew.toleranceMm&&{toleranceMm:sew.toleranceMm}),
+          instruction:'Check the '+record.op+' before attaching '+names+'. '+direction+
+            ' Match the registration marks at the finished length of '+mm(record.finishedMm)+'. Keep folds in place and stitch through all layers.'});
+        continue;
+      }
+      const intervals:NonNullable<Design['joins'][number]['intervals']>=[];
+      if (sew.notches) {
+        let lastA = 0, lastB = 0;
+        const seen = new Set<string>();
+        const section=(x:number,y:number,where:string)=>{
+          // A solver residual below one micron is not a deliberate ease
+          // distribution and cannot usefully be marked on a paper pattern.
+          const local=Math.abs((x-lastA)-(y-lastB))<.001 ? 1 : (x-lastA)/(y-lastB);
+          if ((kind==='match'||overlay) && Math.abs((x-lastA)-(y-lastB))>(sew.toleranceMm??1)+1e-6)
+            throw Error(where+' does not match the walked seam.');
+          if (mode!=='match') {
+            if (local<.3-1e-8 || local>4+1e-8 || (ratio-1)*(local-1)<-1e-8 ||
+              mode==='ease' && Math.max(local,1/local)>1.15+1e-8)
+              throw Error(where+' exceeds the local '+mode+' limit or reverses the take-up.');
+            intervals.push({a:x/l,b:y/r,ratio:Math.abs(local-1)<1e-8?1:local});
+          }
+        };
+        for (const notch of sew.notches) {
+          if (seen.has(notch.id)) throw Error('Repeated notch ' + notch.id + '.');
+          seen.add(notch.id);
+          const x = n(notch.at,'mm'), y = notch.mate === undefined ? x * r / l : n(notch.mate,'mm');
+          if (!(x>lastA && y>lastB && x<l && y<r)) throw Error('Order notch ' + notch.id + ' along both seam walks.');
+          section(x,y,'Notch '+notch.id);
+          for (const [rail,d] of [[a,x],[b,orientation==='opposite' ? r-y : y]] as const) {
+            if (drafting.notches.length >= 512) throw Error('Split the registration marks into smaller groups.');
+            drafting.notches.push({id:notch.id,...end(rail),fraction:d/length(rail.parts),distanceMm:d});
+          }
+          lastA = x; lastB = y;
+        }
+        section(l,r,'The final notch');
+      }
+      const base = { orientation, mode, ...(sew.toleranceMm && {toleranceMm:sew.toleranceMm}), ...(overlay && { overlay: true }), ...(mode !== 'match' && { ratio }) };
+      if (intervals.length) {
+        stitch({...base,a:end(a),b:end(b),intervals});
+        continue;
+      }
       if (sew.opening !== undefined || sew.zip !== undefined) {
         if (![a, b].every((p) => p.parts.length === 1 && p.parts[0].straight))
           throw Error('Choose individual straight edges for a zipper or an access slot.');
         if (sew.opening !== undefined) {
-          const size = n(sew.opening),
-            center = sew.at !== undefined ? n(sew.at) : 0.5;
+          const size = n(sew.opening,'mm'),
+            center = sew.at !== undefined ? n(sew.at,'ratio') : 0.5;
           if (
             size < 15 ||
             size > 1000 ||
@@ -359,7 +589,7 @@ export function compileProgram(
                   : 'Press the allowances open. Turn under and topstitch around the slot, reinforcing both ends. Test access.'),
             });
         } else {
-          const zip = n(sew.zip!);
+          const zip = n(sew.zip!,'mm');
           if (zip < 100 || zip > 900) throw Error('Use an invisible zipper between 100 and 900 mm long.');
           if (Math.max(Math.abs(l - zip), Math.abs(r - zip)) > 1)
             throw Error('Use a zipper fitted to the ' + mm(l) + ' seam on ' + label(a) + '.');
@@ -387,8 +617,8 @@ export function compileProgram(
       // gets a single turning gap on the last repetition, away from corners.
       const mates = orientation === 'same' ? b.parts : [...b.parts].reverse();
       const sections =
-        a.parts.length === mates.length && a.parts.every((p, k) => Math.abs(p.mm - mates[k].mm * ratio) <= 1);
-      const gap = sew.gap !== undefined && i === left.length - 1 ? n(sew.gap) : undefined;
+        a.parts.length === mates.length && a.parts.every((p, k) => Math.abs(p.mm - mates[k].mm * ratio) <= (sew.toleranceMm??1)+1e-6);
+      const gap = sew.gap !== undefined && i === left.length - 1 ? n(sew.gap,'mm') : undefined;
       if (!sections && (gap !== undefined || overlay || (a.name === 'all' && b.name === 'all')))
         throw Error('Match the corner sequence along ' + names + ' or name individual edges for the join.');
       const pairs = sections
@@ -413,9 +643,22 @@ export function compileProgram(
   for (const row of tool.finishes ?? []) {
     for (const r of rails(row.edge)) {
       claim(r);
-      const allowance = row.allowance !== undefined ? n(row.allowance) : row.how === 'bind' ? 0 : allowanceMm;
+      const turn=shaping.find(s=>s.panel===r.id&&s.allowanceMm&&r.parts.some(p=>p.edge===s.intervals[0].edge));
+      const allowance = row.allowance !== undefined ? n(row.allowance,'mm') : turn?.allowanceMm ?? (row.how === 'bind' ? 0 : allowanceMm);
+      if (turn && (r.parts.length!==1||row.how!=='hem'||Math.abs(allowance-turn.allowanceMm)>1e-6))
+        throw Error('Finish '+turn.panel+'.'+turn.edge+' separately with a '+mm(turn.allowanceMm)+' turn-up.');
       if (row.how === 'hem' && allowance < 5) throw Error('A turned hem needs at least 5 mm.');
       finish(end(r), row.how, allowance);
+    }
+  }
+  for (const s of shaping) if (s.allowanceMm) {
+    for (const copy of copies(lookup(s.panel).piece.quantity)) {
+      const edge=s.intervals[0].edge;
+      if (!design.finishes.some(f=>f.edge.panel===s.panel&&f.edge.copy===copy&&f.edge.edge===edge&&f.treatment==='hem')) {
+        const rail=rails(s.panel+'.'+(copy+1)+'.'+edge)[0];
+        claim(rail);
+        finish(end(rail),'hem',s.allowanceMm);
+      }
     }
   }
   for (const table of map.values()) {
@@ -436,7 +679,7 @@ export function compileProgram(
   }
   // A finished free edge is not proof that this physical copy is attached.
   // Check graph reachability before the optional surface-mounted pocket is added.
-  const key = (e: Endpoint) => e.panel + '.' + (e.copy + 1);
+  const key = (e: Pick<Endpoint,'panel'|'copy'>) => e.panel + '.' + (e.copy + 1);
   const neighbors = new Map<string, Set<string>>();
   for (const { id: panel, quantity } of design.panels) {
     for (const i of copies(quantity)) neighbors.set(panel + '.' + (i + 1), new Set());
@@ -445,35 +688,122 @@ export function compileProgram(
     neighbors.get(key(a))!.add(key(b));
     neighbors.get(key(b))!.add(key(a));
   }
-  const connected = new Set([design.panels[0].id + '.1']);
-  for (const id of connected) for (const other of neighbors.get(id)!) connected.add(other);
+  const connected = new Set<string>(), components: Set<string>[]=[];
+  for (const root of [design.panels[0].id,...drafting.separate]) {
+    const first = root + '.1';
+    if (connected.has(first)) throw Error('Detachable group ' + root + ' has a fixed seam to another component.');
+    const pending = new Set([first]);
+    for (const id of pending) {
+      connected.add(id);
+      for (const other of neighbors.get(id)!) pending.add(other);
+    }
+    const separate=tool.groups?.find(g=>g.detachable&&g.panels[0].id===root);
+    if (separate?.panels.some(p=>copies(p.copies??1).some(c=>!pending.has(p.id+'.'+(c+1)))))
+      throw Error('Keep all copies of detachable group '+separate.id+' connected to each other.');
+    components.push(pending);
+  }
   for (const id of neighbors.keys())
     if (!connected.has(id)) throw Error(id + ' is detached. Connect its sewing edges to the assembly.');
+
+  // A transition belongs to the physical seam. Its two endpoints, an
+  // interval name and the concrete segments all share a single state.
+  if (tool.states) {
+    type Action={state:'flat'|'open'|'closed'|'folded',close:boolean,open:boolean,reopen:boolean,fold:boolean};
+    const actions=new Map<string,Action>();
+    const fresh=():Action=>({state:'flat',close:false,open:false,reopen:false,fold:false});
+    function keys(e:Endpoint) {
+      const rail=spans(lookup(e.panel),e.edge+(e.through?':'+e.through:''));
+      spend(rail.length);
+      return rail.map(s=>key(e)+'.'+s.edge);
+    }
+    for (const j of design.joins) if (!j.overlay) {
+      const action=fresh();
+      action.close=!j.a.window && !j.b.window;
+      action.open=!!(j.zipperMm||j.turningGapMm);
+      action.reopen=!!j.zipperMm;
+      for (const id of [...keys(j.a),...keys(j.b)]) actions.set(id,action);
+    }
+    for (const {edge,treatment} of design.finishes) for (const id of keys(edge)) {
+      const action=actions.get(id)??fresh();
+      action.fold=treatment==='hem';
+      action.open=treatment==='open';
+      actions.set(id,action);
+    }
+    const transitions=new Set<string>();
+    for (const state of tool.states) {
+      if (transitions.has(state.id)) throw Error('Duplicate state transition ' + state.id + '.');
+      transitions.add(state.id);
+      const changed=new Set<Action>();
+      for (const rail of rails(state.edge)) for (const part of rail.parts) {
+        spend(1);
+        const action=actions.get(rail.id+'.'+(rail.copy+1)+'.'+part.edge);
+        if (action&&changed.has(action)) continue;
+        if (!action || action.state!==state.from || state.from===state.to)
+          throw Error('Invalid starting state at ' + state.id + ' on ' + state.edge + '.');
+        const possible=state.to==='folded'?action.fold:state.to==='closed'?action.close:
+          state.from==='closed'?action.reopen:action.open;
+        if (!possible) throw Error('No matching sewing action for state ' + state.id + ' on ' + state.edge + '.');
+        action.state=state.to;
+        changed.add(action);
+      }
+    }
+    drafting.states=tool.states;
+  }
   // Baste the backing and insert zippers while their hosts are still flat.
   // Preserve authored order within each phase, including paired slot seams.
   const phase = (j: Design['joins'][number]) => (j.overlay ? 0 : j.zipperMm ? 1 : 2);
   design.joins.sort((a, b) => phase(a) - phase(b));
-  const gap = design.joins.some((j) => !!j.turningGapMm);
-  if (design.panels.some((p) => p.form.kind === 'gore') && !gap)
-    throw Error('Leave a marked turning gap on a gore seam for filling.');
-  if (design.fill && (!gap || design.finishes.length))
-    throw Error('A filled shell needs a closing turning gap and cannot have a free edge.');
-  if (!gap && !design.finishes.length && !design.joins.some((j) => j.zipperMm))
-    throw Error('This closed construction needs a zipper or a turning gap.');
   if (tool.pocket) {
     const q = tool.pocket;
     attachPatchPocket(
       design,
       q.wall,
       {
-        widthMm: n(q.width),
-        heightMm: n(q.height),
-        centerFraction: q.center === undefined ? 0.5 : n(q.center),
-        topInsetMm: n(q.top),
+        widthMm: n(q.width,'mm'),
+        heightMm: n(q.height,'mm'),
+        centerFraction: q.center === undefined ? 0.5 : n(q.center,'ratio'),
+        topInsetMm: n(q.top,'mm'),
         contrast: q.contrast ?? false,
       },
       allowanceMm,
     );
   }
+  if (tool.features?.length) {
+    const features = programFeaturesSchema.parse(tool.features.map(f =>
+      Object.fromEntries(Object.entries(f).map(([k,v])=>[k,
+        k.endsWith('Mm') && typeof v==='string' ? n(v,'mm') : v]))));
+    applyProgramFeatures(design,features,allowanceMm,dimensions);
+  }
+  // Each detachable item must have its own way to turn, even when
+  // another component in the assembly already has an opening.
+  for (const members of components) {
+    const seams=design.joins.filter(j=>members.has(key(j.a)));
+    const gap=seams.some(j=>j.turningGapMm);
+    const free=design.finishes.some(f=>members.has(key(f.edge)));
+    if (design.panels.some(p=>p.form.kind==='gore'&&members.has(p.id+'.1')) && !gap)
+      throw Error('Leave a marked turning gap on a gore seam for filling.');
+    if (design.fill && (!gap || free))
+      throw Error('A filled shell needs a closing turning gap and cannot have a free edge.');
+    if (!gap&&!free&&!seams.some(j=>j.zipperMm)&&
+        !design.motion?.some(m=>(m.kind==='zip'||m.kind==='placket')&&members.has(key(m))))
+      throw Error('This closed construction needs a zipper or a turning gap on '+[...members][0]+'.');
+  }
+  // Keep user-facing intervals ahead of their expanded technical segments
+  // so that short inspection reports can still name the original curves.
+  drafting.inspection = [...map.values()].map(({piece,aliases})=>({
+    panel:piece.id,copies:piece.quantity,intervals:[...aliases.entries()]
+      .sort(([,a],[,b])=>Number(b.length>1)-Number(a.length>1)).map(([name,parts])=>({
+      name,edge:parts[0].edge,...(parts.length>1&&{through:parts.at(-1)!.edge}),mm:length(parts),foldedMm:folded(parts),
+    })),
+  }));
+  drafting.resources.vertices = tool.features || tool.pocket
+    ? design.panels.reduce((sum,p)=>sum+p.quantity*sampleGeometry(buildForm(p.form,design.panels).geometry).points.length,0)
+    : budget.vertices;
+  drafting.resources.cuts = design.panels.reduce((sum,p)=>sum+p.quantity,0);
+  spend(design.joins.length + design.finishes.length + drafting.notches.length);
+  drafting.resources.expandedBytes=new TextEncoder().encode(JSON.stringify({drafting,design})).length;
+  if (drafting.resources.expandedBytes>700000)
+    throw Error('Reduce the expanded intervals or method calls before saving the program.');
+  design.drafting = drafting;
   return componentDesignSchema.parse(design);
 }

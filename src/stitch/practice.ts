@@ -1,6 +1,7 @@
 import {jsPDF} from 'jspdf';
 import type {Point2D as Point, UniversalPatternBundle as Pattern} from '../types/pattern';
-import {seamWalk} from '../local/sewingGuide';
+import {practicePlan} from './practicePlan';
+import {requireStock, type KitStock} from './shopping';
 import {requireExportable} from '../utils/exportReadiness';
 import {carryLayout,carryClips} from './carryLayout';
 import {windowPractice, type WindowInput} from './jacketWindow';
@@ -187,47 +188,16 @@ function binding(t:Bay,sa:number):Exercise {
   };
 }
 
-// Trace the first part of the *actual* pair, with the second edge already
-// oriented for sewing. Rotate and translate, never stretch to fit a page.
-function trace(points:Point[],span:number) {
-  const out=[points[0]];
-  let left=span;
-  for(let i=1;i<points.length && left>0;i++){
-    const a=points[i-1],b=points[i],len=Math.hypot(b.x-a.x,b.y-a.y);
-    if(!len)continue;
-    const u=Math.min(1,left/len);
-    out.push({x:a.x+u*(b.x-a.x),y:a.y+u*(b.y-a.y)});
-    left-=len;
-  }
-  if (left>.02 || out.length<2) return;
-  const origin=out[0],end=out.at(-1)!;
-  const angle=Math.atan2(end.y-origin.y,end.x-origin.x),c=Math.cos(angle),s=Math.sin(angle);
-  const path=out.map(({x,y})=>({x:(x-origin.x)*c+(y-origin.y)*s,y:(y-origin.y)*c-(x-origin.x)*s}));
-  const xs=path.map(p=>p.x),ys=path.map(p=>p.y);
-  const lo=Math.min(...xs),top=Math.min(...ys),h=Math.max(...ys)-top;
-  if(h>26)return;
-  return path.map(p=>({x:p.x-lo,y:p.y-top-h/2}));
-}
-
-function seamSample(pattern:Pattern):Exercise|undefined {
-  const graph=pattern.constructionGraph?.sizes.find(g=>g.size===pattern.baseSize);
-  for(const join of graph?.joins??[]) {
-    if(join.overlay || (join.mechanics && join.mechanics!=='match'))continue;
-    const walk=seamWalk(pattern,join);
-    if(!walk)continue;
-    const {a,b}=walk;
-    const length=Math.min(100, Math.floor(Math.min(a.length,b.length)));
-    if (length<30) continue;
-    const left=trace(a.path,length), right=trace(join.orientation==='opposite'?[...b.path].reverse():b.path,length);
-    if(!left || !right)continue;
+function seamSample(pair:NonNullable<ReturnType<typeof practicePlan>['pair']>):Exercise {
+    const {a,b,length,left,right}=pair;
     const label=(q:typeof a)=>q.piece.name+' #'+q.copy;
     return {
-      title:'Match two stitch lines',subtitle:'Actual seam    /    '+join.id+'    /    First '+mm(length)+' of each mating edge',
-      width:134,height:98,
+      title:'Match two stitch lines',subtitle:'Actual seam    /    '+pair.label+'    /    First '+mm(length)+' of each mating edge',
+      width:length+34,height:108,
       draw(pdf,x,y){
-        [left,right].forEach((path,i)=>{
-          const dy=y+30+48*i;
-          caption(pdf,label(i?b:a),x+67,dy-19,130);
+        [left.path,right.path].forEach((path,i)=>{
+          const dy=y+31+53*i;
+          caption(pdf,label(i?b:a),x+(length+34)/2,dy-22,length+30);
           stroke(pdf,x+17,dy,path);
           const p=path[0],q=path.at(-1)!;
           pdf.setDrawColor(teal).setLineWidth(.3).circle(x+17+p.x,dy+p.y,1.75);
@@ -242,7 +212,6 @@ function seamSample(pattern:Pattern):Exercise|undefined {
       ],
       check:'Both ends line up and the seam lies smooth. These two traces show stitch paths only. Keep scissors off them.',
     };
-  }
 }
 
 function machineSample(pattern:Pattern):Exercise {
@@ -264,17 +233,14 @@ function machineSample(pattern:Pattern):Exercise {
 }
 
 function exercises(pattern:Pattern) {
-  const spec=pattern.draftSpec,plan=spec?.stitch;
+  const {window,trousers,route,bays,pair}=practicePlan(pattern);
   const cards:Exercise[]=[];
-  if(plan?.window)cards.push(pocket(plan.window));
-  if(plan?.trousers && plan.trousers.adjuster!=='none')cards.push(adjuster(plan.trousers,pattern.seamAllowanceMm));
-  if(spec && (plan?.route || plan?.bays)){
-    const {route,bays}=carryLayout(spec);
-    if(route)cards.push(passThrough(route));
-    if(bays?.bottle)cards.push(binding(bays,pattern.seamAllowanceMm));
-    if(bays?.wipes)cards.push(wipeWindow(bays));
-  }
-  if(!cards.length)cards.push(seamSample(pattern)??machineSample(pattern));
+  if(window)cards.push(pocket(window));
+  if(trousers && trousers.adjuster!=='none')cards.push(adjuster(trousers,pattern.seamAllowanceMm));
+  if(route)cards.push(passThrough(route));
+  if(bays?.bottle)cards.push(binding(bays,pattern.seamAllowanceMm));
+  if(bays?.wipes)cards.push(wipeWindow(bays));
+  if(!cards.length)cards.push(pair?seamSample(pair):machineSample(pattern));
   return cards;
 }
 
@@ -282,8 +248,9 @@ type HomePaper='letter'|'a4';
 
 /** 1 unit = 1 mm. Long templates continue horizontally on registered sheets.
  * No scale-to-fit, rasterized screenshots, transcript or source photographs. */
-export function buildPracticePdf(pattern: Pattern,format:HomePaper='letter') {
+export function buildPracticePdf(pattern: Pattern,format:HomePaper='letter',stock?:KitStock) {
   requireExportable(pattern);
+  requireStock(pattern,stock);
   const pdf=new jsPDF({unit:'mm',format,compress:true,precision:5});
   const issue=issueCode(pattern);
   pdf.setProperties({title:pattern.title+' - Practice '+issue,creator:'Pattern Engine'});
@@ -363,6 +330,6 @@ export function buildPracticePdf(pattern: Pattern,format:HomePaper='letter') {
   return pdf;
 }
 
-export async function printPractice(pattern: Pattern,format:HomePaper='letter'):Promise<void> {
-  buildPracticePdf(pattern,format).save('pattern-engine-'+issueCode(pattern)+'-practice-'+format+'.pdf');
+export async function printPractice(pattern: Pattern,format:HomePaper='letter',stock?:KitStock):Promise<void> {
+  buildPracticePdf(pattern,format,stock).save('pattern-engine-'+issueCode(pattern)+'-practice-'+format+'.pdf');
 }

@@ -1,4 +1,12 @@
 import * as THREE from 'three';
+import {placement, sewnRing, sewnCushion, type SewnSurface} from '../engineering/sewnSurface';
+import {checkConstruction, type ConstructionCheck} from '../local/constructionGraph';
+import {layeredAssembly} from '../engineering/layerPlacement';
+import {createOpenings} from '../engineering/openingHardware';
+import {waistcoatAssembly} from './waistcoatAssembly';
+import {tailoredCut} from './garmentPose';
+import {usesCatalogCutView} from './garmentPose';
+export {prepareAssembly} from '../engineering/sewnSurface';
 import {trouserAssembly} from '../stitch/trouserAssembly';
 import {suggestUndersideColor} from '../local/contrastFabric';
 import {pieceFinish,swatchSize,textileAppearance,textileSwatch} from './textileSwatch';
@@ -215,14 +223,20 @@ function buildSculptedPieceGeometry(
   return { geometry, seamLineGeometry };
 }
 
-export function buildAssemblyPiece(pattern: UniversalPatternBundle, piece: PatternPiece, unit: number, pose:GarmentPoseInput = 'relaxed'): {
-  geometry: THREE.BufferGeometry;
-  seamLineGeometry: THREE.BufferGeometry;
-  instances: FabricPose[];
-  scale: THREE.Vector3;
-  /** Layout poses only. Do not imply this piece has been wrapped to its seams. */
-  schematic?: true;
-} {
+export function buildAssemblyPiece(pattern: UniversalPatternBundle, piece: PatternPiece, unit: number, pose:GarmentPoseInput = 'relaxed'): SewnSurface {
+  const item=tailoredCut(pattern,piece);
+  if(item){
+    const view=buildAssemblyPiece(item.bundle,item.cut,unit,pose);
+    for(const instance of view.instances)instance.position.y-=item.waist*unit;
+    view.geometry.userData.pieceKey=piece.pieceKey;
+    return view;
+  }
+  const vest=waistcoatAssembly(pattern,piece,unit,pose);
+  if(vest)return vest;
+  const layered=layeredAssembly(pattern,piece,unit);
+  if(layered)return layered;
+  const ring=sewnRing(pattern,piece,unit,pose)??sewnCushion(pattern,piece,unit,pose);
+  if(ring)return ring;
   const sewn = (pattern.draftSpec?.stitch?.trousers ? trouserAssembly(pattern,piece,unit,pose) : undefined) ?? contourAssembly(pattern,piece,unit) ?? fittedAssembly(pattern,piece,unit,pose) ?? blazerAssembly(pattern, piece, unit, pose) ?? garmentAssembly(pattern, piece, unit, pose) ?? catalogAssembly(pattern,piece,unit) ?? componentAssembly(pattern, piece, unit) ?? sewnForm(pattern, piece, unit) ?? flatSewnForm(pattern, piece, unit);
   if (sewn) return sewn;
   const { x, y, z } = piece.assembly3D?.scale ?? { x: 1, y: 1, z: 1 };
@@ -234,8 +248,75 @@ export function buildAssemblyPiece(pattern: UniversalPatternBundle, piece: Patte
   };
 }
 
+export interface AssemblyStatus {
+  kind:'sewn'|'technical'|'unavailable';
+  failure?:'topology'|'renderer'|'placement'|'solver';
+  reason:string;
+  missing:string[];
+  defects?:ConstructionCheck[];
+  copies:number;
+  openings?:number;
+  metrics?:import('../engineering/placement').RingPlacement['metrics'];
+  pressure?:import('../engineering/placement').CushionPlacement['metrics'];
+}
+const statuses=new WeakMap<UniversalPatternBundle,AssemblyStatus>();
+
+/** A graphic placement hint cannot make a physically missing copy pass.
+ * Treat revisions as immutable, exactly as the draft and unfold caches do. */
+export function assemblyStatus(pattern:UniversalPatternBundle):AssemblyStatus {
+  const cached=statuses.get(pattern);
+  if(cached)return cached;
+  const result=inspectAssembly(pattern);
+  statuses.set(pattern,result);
+  return result;
+}
+
+function inspectAssembly(pattern:UniversalPatternBundle):AssemblyStatus {
+  const graph=pattern.constructionGraph?.sizes.find(s=>s.size===pattern.baseSize);
+  const copies=pattern.pieces.reduce((sum,p)=>sum+p.cutQty,0);
+  const fail=(failure:AssemblyStatus['failure'],reason:string,missing:string[]=[]):AssemblyStatus=>
+    ({kind:'unavailable',failure,reason,missing,copies});
+  if(!pattern.validation.passed || graph?.blockers.length || !copies)
+    return fail('topology',graph?.blockers[0]??'Resolve the blocked seams before assembling these cuts.');
+  if(usesCatalogCutView(pattern))return fail('renderer','This project has print geometry only.');
+  if(graph) {
+    // Re-walk the loaded graph rather than trusting certification from an
+    // earlier draft. This accounts for folded halves, rim coverage, declared
+    // separate items, through-layer openings and every physical copy.
+    const report=checkConstruction(pattern);
+    const defects=report.checks.filter(c=>!c.passed&&c.size===pattern.baseSize&&
+      ['topology','geometry','seams','markings','openings','dimensions'].includes(c.category));
+    const joins=new Set(graph.joins.map(j=>j.id));
+    const missing=pattern.techPack.assemblySteps.flatMap(step=>step.joinIds??[]).filter(id=>!joins.has(id));
+    if(defects.length||missing.length)return {
+      ...fail('topology',defects[0]?.name??'Missing seam in the assembly order.',missing),
+      defects: defects.slice(0,12),
+    };
+  } else if(copies>1)return fail('topology','This project has no registered seam partners.');
+  const {ring,cushion,error}=placement(pattern);
+  if(error)return fail('solver',error);
+  if(cushion)return {kind:'sewn',reason:'Filled after closing all seam intervals.',missing:[],copies,pressure:cushion.metrics};
+  if(ring)return {kind:'sewn',reason:'Seams registered on the cut panels.',missing:[],copies,metrics:ring.metrics};
+  const missing:string[]=[];
+  const unit=scaleForPattern(pattern.pieces);
+  let technical=false,openings=0;
+  for(const piece of pattern.pieces) {
+    try {
+      const view=buildAssemblyPiece(pattern,piece,unit);
+      const surfaces=view.copies??[view];
+      if(view.schematic || view.instances.length<piece.cutQty || surfaces.some(s=>!s.geometry.getAttribute('position')?.count))
+        missing.push(piece.name);
+      if(view.technical)technical=true;
+      for(const surface of surfaces)openings+=surface.geometry.userData.openings?.length??0;
+      for(const copy of surfaces) {copy.geometry.dispose();copy.seamLineGeometry.dispose();}
+    } catch {return fail('placement','The registered pose could not be placed.',[piece.name]);}
+  }
+  if(missing.length)return fail('renderer','A sewn pose is unavailable for these cuts.',missing);
+  return {kind:technical?'technical':'sewn',reason:technical?'Registered flat seams.':'Approximate assembly.',copies,openings,missing:[]};
+}
+
 export function pieceColor(piece: PatternPiece, pattern: UniversalPatternBundle): string {
-  if (pattern.draftSpec?.options?.atelierKind === 'program') {
+  if (pattern.draftSpec?.options?.atelierKind === 'program'||pattern.draftSpec?.constructionId==='tailoring'||pattern.draftSpec?.constructionId==='measured-skirt') {
     if (piece.fabricZone === 'Contrast') return pattern.draftSpec.componentDesign?.undersideColor ?? suggestUndersideColor(pattern.primaryColor);
     if (piece.fabricZone === 'Lining') return '#' + new THREE.Color(pattern.primaryColor).lerp(new THREE.Color('#ddd2c5'), .34).getHexString();
     if (piece.fabricZone === 'Interfacing') return '#f3f0e9';
@@ -283,6 +364,7 @@ function shadeTriangle(
   color: THREE.Color,
   colorB = color,
   colorC = color,
+  section?: THREE.Vector3,
   surface?: {uv:THREE.BufferAttribute | THREE.InterleavedBufferAttribute; first:number; grain:Uint8Array;contrast:number},
 ) {
   const dx1 = b.x - a.x,
@@ -318,6 +400,7 @@ function shadeTriangle(
       const depth = a.z + u * (b.z - a.z) + v * (c.z - a.z);
       const index = y * image.width + x;
       if (depth < depths[index]) continue;
+      if(section && depth > section.z + section.x*(x+.5) + section.y*(y+.5))continue;
       depths[index] = depth;
       const pixel = index * 4;
       let shade=1;
@@ -388,8 +471,12 @@ function drawVisibleStitch(
 
 /** Render the same fabric meshes and assembly transforms as the 3D studio on a plain 2D canvas. */
 export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex = 0, pose:GarmentPoseInput = 'relaxed', drawing?: 'front'|'back'): string | undefined {
-  if (typeof document === 'undefined' || !pattern.pieces.length) return;
+  if (typeof document === 'undefined' || !pattern.pieces.length || assemblyStatus(pattern).kind==='unavailable') return;
   const canvas = document.createElement('canvas');
+  if(drawAssembly(pattern,canvas,viewIndex,pose,drawing))return canvas.toDataURL('image/png');
+}
+function drawAssembly(pattern:UniversalPatternBundle,canvas:HTMLCanvasElement,viewIndex:number,pose:GarmentPoseInput,
+    drawing?:'front'|'back', projection?:AssemblyView) {
   canvas.width = 640;
   canvas.height = 420;
   const ctx = canvas.getContext('2d');
@@ -397,13 +484,14 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
 
   const design = pattern.draftSpec?.componentDesign;
   const jersey = pattern.draftSpec?.constructionId==='teagan' || pattern.draftSpec?.constructionId==='sven';
-  const smoothSurface = Boolean(pattern.draftSpec?.stitch?.trousers || jersey || design?.fit || pattern.draftSpec?.constructionId === 'hi' || design?.fill || design?.bomber ||
+  const tailoring=pattern.draftSpec?.constructionId==='tailoring';
+  const smoothSurface = Boolean(tailoring || placement(pattern).ring || pattern.draftSpec?.stitch?.trousers || jersey || design?.fit || pattern.draftSpec?.constructionId === 'hi' || design?.fill || design?.bomber ||
     (pattern.draftSpec?.constructionId === 'jaeger' && isRelaxedPose(pose)) ||
     design?.panels.some(panel => panel.form.kind === 'developed-strip'));
   const pieceScale = scaleForPattern(pattern.pieces);
   const shark=pattern.draftSpec?.constructionId==='hi';
   const plush=design?.fill==='loose-fiber';
-  const garment=pattern.draftSpec?.stitch?.trousers || jersey || design?.fit || pattern.draftSpec?.constructionId==='jaeger' || design?.bomber ||
+  const garment=tailoring||placement(pattern).ring || pattern.draftSpec?.stitch?.trousers || jersey || design?.fit || pattern.draftSpec?.constructionId==='jaeger' || design?.bomber ||
     design?.panels.some(panel=>panel.form.kind==='developed-strip');
   const profile=design?.freeform;
   const overview=profile?{azimuth:.28,elevation:.12}:plushCamera(design);
@@ -419,6 +507,12 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
     elevation=.14; azimuth=-2.78;
   }
   if(drawing){elevation=0;azimuth=drawing==='front'?0:Math.PI;}
+  const inside=projection==='inside';
+  const lining=inside&&pattern.pieces.some(p=>p.fabricZone==='Lining');
+  if(projection) {
+    elevation=inside?.49:.035;
+    azimuth=projection==='front'?0:projection==='side'?-Math.PI/2:projection==='back'?Math.PI:-.33;
+  }
   const view = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(elevation,azimuth,0,'XYZ'));
   if(shark && viewIndex===1){
     const axis=new THREE.Vector3(1,0,0).applyMatrix4(view);
@@ -436,33 +530,88 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
     color: THREE.Color;
   }[] = [];
   const stitches: { geometry: THREE.BufferGeometry; transform: THREE.Matrix4; detail: boolean }[] = [];
+  let openings=false;
+  const zipTrack:{point:THREE.Vector3;drop:number}[]=[];
+  const travel=placement(pattern).ring?.zipper?.mm;
   const point = new THREE.Vector3();
   for (const piece of pattern.pieces) {
-    const { geometry, seamLineGeometry, instances, scale } = buildAssemblyPiece(pattern, piece, pieceScale, pose);
-    const triangles = geometry.index ? geometry.toNonIndexed() : geometry;
-    const points = triangles.getAttribute('position');
+    if(lining&&piece.fabricZone!=='Lining'||tailoring&&piece.fabricZone==='Interfacing')continue;
+    const surface=buildAssemblyPiece(pattern,piece,pieceScale,pose);
+    const {instances,scale}=surface;
     const color = new THREE.Color(drawing ? '#e1dfe2' : pieceColor(piece, pattern));
     const finish=pieceFinish(pattern,piece);
     const grain=textileSwatch(finish);
     const contrast=textileAppearance[finish].contrast;
     const details = sewnDetails(pattern, piece, pieceScale, pose);
     for (const [index, instance] of instances.entries()) {
+      const {geometry,seamLineGeometry}=surface.copies?.[index]??surface;
+      const triangles = geometry.index ? geometry.toNonIndexed() : geometry;
+      const points = triangles.getAttribute('position');
       const rotation = new THREE.Quaternion().setFromEuler(instance.rotation);
       const transform = new THREE.Matrix4().compose(instance.position, rotation, fabricInstanceScale(scale,instance)).premultiply(view);
       for (let i = 0; i < points.count; i++) {
         extent.expandByPoint(point.fromBufferAttribute(points, i).applyMatrix4(transform));
       }
       meshes.push({ points, transform, color, grain, contrast, uv:triangles.getAttribute('uv'), normals: smoothSurface ? triangles.getAttribute('normal') : undefined });
+      if(!drawing&&travel&&geometry.userData.zipTrack){
+        const tape=geometry.getAttribute('tape');
+        for(const i of geometry.userData.zipTrack){
+          const point=new THREE.Vector3().fromBufferAttribute(geometry.getAttribute('position'),i);
+          point.z-=2*pieceScale;
+          zipTrack.push({point,drop:tape.getY(i)});
+        }
+      }
+      if(!drawing&&geometry.userData.openings?.length){
+        openings=true;
+        const zip=createOpenings(geometry,pieceScale);
+        zip.group.updateMatrixWorld(true);
+        zip.group.traverse(part=>{
+          if(!(part instanceof THREE.Mesh))return;
+          const source=part.geometry.index?part.geometry.toNonIndexed():part.geometry;
+          const local=transform.clone().multiply(part.matrixWorld);
+          const append=(model:THREE.Matrix4)=>meshes.push({
+            points:source.getAttribute('position'),transform:model,
+            color:part.material.color,grain,contrast:0,
+          });
+          if(part instanceof THREE.InstancedMesh){
+            for(let i=0;i<part.count;i++){
+              const m=new THREE.Matrix4();
+              part.getMatrixAt(i,m);
+              append(m.premultiply(local));
+            }
+          }else append(local);
+          if(source!==part.geometry)source.dispose();
+        });
+        zip.dispose();
+      }
       stitches.push({ geometry: seamLineGeometry, transform, detail: false });
       if (index === 0 || instance.mirrorZ || Boolean(design?.bomber)) {
         for (const line of details) stitches.push({ geometry: line, transform, detail: true });
       }
+      if (triangles !== geometry) triangles.dispose();
     }
-    if (triangles !== geometry) triangles.dispose();
-    geometry.dispose();
-    seamLineGeometry.dispose();
+    for(const copy of surface.copies??[surface])copy.geometry.dispose();
   }
   if (extent.isEmpty()) return;
+  if(travel&&zipTrack.length){
+    zipTrack.sort((a,b)=>a.drop-b.drop);
+    const points=zipTrack.filter(p=>p.drop<travel).map(p=>p.point);
+    const i=zipTrack.findIndex(p=>p.drop>=travel);
+    if(i>0){
+      const a=zipTrack[i-1],b=zipTrack[i];
+      points.push(a.point.clone().lerp(b.point,(travel-a.drop)/(b.drop-a.drop)));
+    }
+    if(points.length>1){
+      const tape=new THREE.BufferGeometry().setFromPoints(points);
+      tape.userData.threadColor='#604939';
+      stitches.push({geometry:tape,transform:view,detail:true});
+      const pull=new THREE.BoxGeometry(7*pieceScale,19*pieceScale,4*pieceScale).toNonIndexed();
+      const top=points[0];
+      const transform=view.clone().multiply(new THREE.Matrix4().makeTranslation(top.x,top.y-8*pieceScale,top.z-2*pieceScale));
+      meshes.push({points:pull.getAttribute('position'),transform,color:new THREE.Color('#bb9254'),grain:new Uint8Array(),contrast:0});
+      pull.dispose();
+    }
+  }
 
   const { width, height } = canvas;
   const backdrop = ctx.createLinearGradient(0, 0, width, height);
@@ -487,6 +636,11 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
   ctx.restore();
 
   const screenX = width / 2 - center.x * fit, screenY = height * .49 + center.y * fit;
+  // Keep the section plane at world z=0, as in the interactive viewer.
+  // Express it in pixels to clip each fragment without a saw-tooth edge.
+  const [nx,ny,nz]=view.elements.slice(8,11);
+  const section=inside&&(!lining||openings)
+    ?new THREE.Vector3(-nx,ny,nx*screenX-ny*screenY).divideScalar(nz*fit):undefined;
   // Project the same sewn triangles onto the support plane. Different arm
   // curls, fin placements and garment hems cast different contact shadows.
   if (!drawing && smoothSurface && elevation>=0) {
@@ -557,15 +711,39 @@ export function renderAssemblyPreview(pattern: UniversalPatternBundle, viewIndex
           out.copy(color).multiplyScalar(.39+Math.max(0,vertexNormal.dot(light))*.85).convertLinearToSRGB();
         };
         vertexTint(i,tint); vertexTint(i+1,tintB); vertexTint(i+2,tintC);
-        shadeTriangle(pixels,depths,toScreen(a),toScreen(b),toScreen(c),tint,tintB,tintC,uv && {uv,first:i,grain,contrast});
+        shadeTriangle(pixels,depths,toScreen(a),toScreen(b),toScreen(c),tint,tintB,tintC,section,uv && {uv,first:i,grain,contrast});
       } else {
-        shadeTriangle(pixels,depths,toScreen(a),toScreen(b),toScreen(c),tint);
+        shadeTriangle(pixels,depths,toScreen(a),toScreen(b),toScreen(c),tint,tint,tint,section);
       }
     }
   }
   ctx.putImageData(pixels, 0, 0);
-  for (const stitch of stitches)
+  if(!section)for (const stitch of stitches)
     drawVisibleStitch(ctx, stitch.geometry, stitch.transform, depths, fit, screenX, screenY, stitch.detail);
   for (const geometry of new Set(stitches.map(stitch=>stitch.geometry))) geometry.dispose();
-  return canvas.toDataURL('image/png');
+  return true;
+}
+
+// Keep the review payload on a single image budget. All views use the same
+// cached revision and the same sewn triangles as the interactive viewport.
+export type AssemblyView = 'front'|'side'|'back'|'inside';
+export function renderAssemblyReview(pattern:UniversalPatternBundle):string|undefined {
+  if(typeof document==='undefined'||assemblyStatus(pattern).kind!=='sewn')return;
+  const result=document.createElement('canvas');
+  result.width=1024;result.height=680;
+  const ctx=result.getContext('2d');
+  if(!ctx)return;
+  const frame=document.createElement('canvas');
+  const views=['front','side','back','inside'] as const;
+  for(const [i,view] of views.entries()) {
+    if(!drawAssembly(pattern,frame,0,'relaxed',undefined,view))return;
+    const x=(i%2)*512,y=Math.floor(i/2)*340;
+    ctx.drawImage(frame,x,y,512,340);
+    ctx.fillStyle='#3a2934';ctx.font='600 16px sans-serif';
+    const label=view==='inside'
+      ?pattern.pieces.some(p=>p.fabricZone==='Lining')?'Lining':'Interior section'
+      :view[0].toUpperCase()+view.slice(1);
+    ctx.fillText(label,x+16,y+26);
+  }
+  return result.toDataURL('image/jpeg',.87);
 }

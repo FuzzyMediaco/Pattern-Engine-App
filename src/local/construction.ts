@@ -1,3 +1,7 @@
+import { assignActions } from '../stitch/operationBinding';
+import {composeGarments,tailoringSpecs} from './tailoringParts';
+import {draftWaistcoat} from './developable/waistcoat';
+import {draftGoredSkirt} from './developable/goredSkirt';
 import {draftTrousers} from '../stitch/trousers';
 import type {
   AssemblyStep,
@@ -207,6 +211,13 @@ export function updateLocalGuide(
 }
 
 export function draftLocalPattern(input: ConfirmedDraftSpec): UniversalPatternBundle {
+  if(input.constructionId==='tailoring'){
+    const items=tailoringSpecs(input).map(({id,label,spec})=>({id,label,bundle:id==='waistcoat'?draftWaistcoat(spec):draftLocalPattern(spec)}));
+    const combined=composeGarments(input,items);
+    applyGraphDrawings(combined,combined.constructionGraph!.sizes[0]);
+    return updateLocalGuide(finalizeCertification(combined),input.proficiencyLevel??6);
+  }
+  if(input.constructionId==='measured-skirt')return draftGoredSkirt(input);
   if(input.constructionId==='stitch-trousers')return draftTrousers(input);
   const id = input.constructionId;
   if (id === 'components') return draftComponentSizes(input);
@@ -425,6 +436,7 @@ export function certify(
 }
 
 function finalizeCertification(bundle: UniversalPatternBundle) {
+  assignActions(bundle);
   const fabricWidth = Number(bundle.draftSpec?.options?.fabricWidthMm ?? 1400);
   bundle.techPack.cuttingLayoutSvg = buildCuttingLayoutSvg(bundle.pieces, fabricWidth);
   const materialDetails = bundle.techPack.materials;

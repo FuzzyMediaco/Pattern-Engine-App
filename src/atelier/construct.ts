@@ -1,4 +1,5 @@
-import {programSpec} from '../engineering/workspace';
+import {measuredWearable,officeTrousers,resolveTrousers} from './wearables';
+import {buildProgram,programInput} from '../engineering/workspace';
 import {isActivity,resolvePlan,trouserSpec,isTailored,novice} from '../stitch/actions';
 import type {StitchPlan} from '../stitch/plan';
 import {buildCloudSpec, normalizeSectionHeights,reconcileAttachmentBanks,reconcileAppendageDirections} from '../ai/compile';
@@ -117,7 +118,7 @@ function form(c:Concept,input:Inputs,notes:string[]):Proposal['shape'] {
     case 'carry': return {kind:'bag',style:t.style,lining:t.lining,pocket:t.pocket,closure:t.closure,
       ...(t.style!=='pouch'&&{strapLengthMm:t.strapLength,strapWidthMm:t.strapWidth})};
     case 'block': {
-      if(t.style==='tailored')throw Error('Use the woven block with the band measurements.');
+      if(t.style==='tailored'||t.style==='measured-skirt'||t.style==='tailoring')throw Error('Use the woven block with the band measurements.');
       const options=getCatalogDesign(t.style)?.options??[];
       const option=(key:string,value:number)=>{
         const opt=options.find(o=>o.key===key);
@@ -142,14 +143,20 @@ function compileConcept(original:Concept,input:Inputs) {
   const notes:string[]=[];
   for (const [key,mm] of Object.entries(input.locks)) if (mm!=null) c[key as keyof Locks]=mm;
   const t=c.tool;
-  if(t.method==='program'){
-    if(c.operations?.length)throw Error('Represent all features on the custom panels or use a compatible base for the extra operations.');
-    const spec=programSpec(c,input.units,input.source,input.allowance);
+  if(t.method==='program')return buildProgram(c,programInput(input));
+  if(t.method==='block'&&(t.style==='tailoring'||t.style==='measured-skirt')){
+    if(c.operations?.length)throw Error('Set the measured block controls directly. Preserve the features requested.');
+    const v=input.prior?.constructionId===t.style?Number(input.prior?.options?.atelierVariant??0):0;
+    const variation=/\b(different|another|alternative|new take|redo)\b/i.test(input.request)?v+1:0;
+    const spec=measuredWearable(t.style,input.request,c.color,input.units,input.prior,variation,t.block,{
+      height:input.locks.height??c.height,easePercent:t.easePercent,lengthBonusPercent:t.lengthBonusPercent,
+      material:c.material,allowance:input.allowance});
+    spec.sourceType=input.source;
     if(novice.test(input.request))spec.proficiencyLevel=1;
-    return {spec,concept:c,notes};
+    return {spec,concept:conceptOf(spec)??c,notes};
   }
   const was=input.prior?.stitch;
-  const host=t.method==='block'&&(t.style==='tailored'||t.style==='paco'&&(was?.trousers||isTailored(input.request)))?'trouser':
+  const host=t.method==='block'&&(t.style==='tailored'||t.style==='paco'&&(was?.trousers||isTailored(input.request)||officeTrousers(input.request)))?'trouser':
     t.method==='fitted'&&t.style==='bomber'?'jacket':t.method==='carry'?'bag':undefined;
   const inherit=host==='trouser'?was?.trousers:host==='bag'?was?.bays||was?.route:was?.window||was?.collar||was?.lining;
   if(c.operations?.length&&!host)throw Error('Choose an operation that belongs on these pieces.');
@@ -161,7 +168,8 @@ function compileConcept(original:Concept,input:Inputs) {
     c.operations=c.operations?.filter(a=>a.op!=='ease');
     notes.push('The suggested seat allowance was too small for woven trousers. Kept the existing or sample allowance.');
   }
-  const program=host?resolvePlan(host,input.request,input.units,inherit?was:undefined,c.operations,input.program):undefined;
+  const program=host==='trouser'?resolveTrousers(input.request,input.units,inherit?was:undefined,c.operations,input.program):
+    host?resolvePlan(host,input.request,input.units,inherit?was:undefined,c.operations,input.program):undefined;
   // Store the resolved program, never replay a previous turn's commands.
   delete c.operations;
   if(program?.trousers){
@@ -265,6 +273,20 @@ export function construct(original:Concept,input:Inputs) {
 }
 
 export function conceptOf(spec?:ConfirmedDraftSpec):Concept|undefined {
+  if(spec?.options?.atelierKind==='program'&&spec.componentDesign?.drafting){
+    const recovered=conceptSchema.safeParse({title:spec.objectName,color:spec.primaryColor,
+      material:spec.fabricType,...spec.scaleMm,tool:spec.componentDesign.drafting.source});
+    return recovered.success?recovered.data:undefined;
+  }
+  if(spec?.constructionId==='measured-skirt'||spec?.constructionId==='tailoring'){
+    const d=spec.scaleMm;
+    return conceptSchema.parse({title:spec.objectName,material:spec.fabricType,color:spec.primaryColor,
+      width:d.width,height:d.height,depth:d.depth??100,tool:{method:'block',style:spec.constructionId,
+        block:spec.baseSize==='Reference B'?'B':'A',easePercent:Math.min(35,Math.round(spec.constructionId==='measured-skirt'
+          ?100*Number(spec.options?.hipEaseMm??45)/(spec.measurements?.hip??960):Number(spec.options?.chestEase??10))),
+        lengthBonusPercent:Math.max(0,Math.min(100,Math.round(spec.constructionId==='measured-skirt'
+          ?100*(Number(spec.options?.hemSweepMm??1500)/(spec.measurements?.hip??960)-1):Number(spec.options?.lengthBonus??19))))}});
+  }
   const t=spec?.stitch?.trousers;
   if(t&&spec)return conceptSchema.parse({title:spec.objectName,material:spec.fabricType,color:spec.primaryColor,
     width:t.seat/2,height:t.frontRise+t.inseam,depth:t.hem,

@@ -188,6 +188,7 @@ const assembly = z.object({
   partSummary: text.optional(),
 });
 const piece = z.object({
+  flipForLayout: z.boolean().optional(),
   geometry: geometrySchema.optional(),
   constructionMarks: marks.optional(),
   pieceKey,
@@ -259,6 +260,7 @@ const piece = z.object({
     .optional(),
 });
 const step = z.object({
+  binding: z.object({ finishes: strings, openings: strings, techniques: strings }).optional(),
   sourceInstruction: text.optional(),
   joinIds: strings.optional(),
   stepNumber: z.number().int().nonnegative(),

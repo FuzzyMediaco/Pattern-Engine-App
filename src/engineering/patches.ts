@@ -1,0 +1,58 @@
+import {z} from 'zod';
+import type {Concept} from '../atelier/contract';
+import {programTool} from './programSchema';
+
+const handle=z.string().regex(/^(?:[A-Za-z][A-Za-z0-9_]{0,29}|[0-9]{1,3})$/)
+  .refine(k=>k!=='prototype'&&!Object.hasOwn(Object.prototype,k));
+export const modelCall=z.object({
+  op:z.enum(['set','append','remove','inspect']),
+  group:z.enum(['dimension','lets','panels','joins','finishes','features','methods','calls','variables','constraints','groups']),
+  id:handle,
+  value:z.string().max(3200).nullable()
+}).strict();
+export type ModelCall=z.infer<typeof modelCall>;
+export type PatchInput={source:Concept,locks:Partial<Record<'width'|'height'|'depth',number>>,calls:ModelCall[]};
+
+// Only direct typed slots exist. There is no generic property path traversal.
+// Validate the whole result after the atomic transaction, including references
+// that may be moved together. Physical dependencies are resolved at compile time.
+export function applyProgramPatch({source,locks,calls}:PatchInput):Concept{
+  if(source.tool.method!=='program')throw Error('Choose an existing panel program before patching.');
+  const out=structuredClone(source);
+  const tool=out.tool as unknown as Record<string,unknown>;
+  for(const call of z.array(modelCall).min(1).max(16).parse(calls)){
+    const {op,group,id}=call;
+    if(op==='inspect')continue;
+    if((op==='remove')!==(call.value===null))throw Error('Provide a JSON value for each update and null for removal.');
+    const value:unknown=call.value===null?null:JSON.parse(call.value);
+    if(group==='dimension'){
+      if(op!=='set'||(id!=='width'&&id!=='height'&&id!=='depth'))throw Error('Set an existing design dimension.');
+      if(locks[id]!=null&&locks[id]!==value)throw Error('Preserve the confirmed '+id+'.');
+      out[id]=z.number().min(20).max(1800).parse(value);
+    } else if(group==='lets'){
+      const scoped=(tool.lets??={}) as Record<string,unknown>;
+      if(op==='remove')delete scoped[id];else scoped[id]=value;
+    } else {
+      const list=tool[group]??[];
+      if(!Array.isArray(list))throw Error('Use a supported collection of operations.');
+      const ix=/^\d+$/.test(id)?Number(id):list.findIndex(v=>v?.id===id);
+      if(op==='append'){
+        if(ix!==list.length&&ix!==-1)throw Error('Append at the end or supply a unique ID.');
+        list.push(value);
+      } else {
+        if(ix<0||ix>=list.length)throw Error('Unknown '+group+' reference '+id+'. Inspect its current handles.');
+        if(op==='remove')list.splice(ix,1);
+        else list[ix]=value;
+      }
+      tool[group]=list;
+    }
+  }
+  out.tool=programTool.parse(tool);
+  return out;
+}
+
+export function patchInstructions(active:boolean,blank=false){
+  return active?`
+For the existing program, prefer small transactions to redrawing. To patch, use action edit or alternative, concept null and calls:[{op,group,id,value}]. Apply these in order, at most 16. op set replaces one entry, append adds, remove deletes. group dimension selects width/height/depth, lets selects a variable, panels selects a panel ID. For joins, finishes, features, constraints, methods, calls, groups, variables use zero-based array index as string. Encode the replacement row as a compact JSON string in value. Use null for remove. ${blank?'':`For example to change only a side strip: {"op":"set","group":"panels","id":"wall","value":"{\\"id\\":\\"wall\\",\\"form\\":\\"band\\",\\"profile\\":\\"face\\",\\"size\\":[\\"depth\\"]}"}.`}
+To examine current dimensions, openings and seam partners first, send one inspect call with group panels, id "0", value null and concept null. When inspection is already present use it. A successful patch is compiled and checked before it can replace the current revision. Use calls null for a complete new design or a chat reply. Never change a confirmed dimension.`:'Use calls null when there is no current program.';
+}

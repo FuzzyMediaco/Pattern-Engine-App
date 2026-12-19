@@ -34,14 +34,53 @@ export function unsupportedTechnique(spec:ConfirmedDraftSpec,description:string)
  const s=spec.cloudDesign?.proposal.shape;
  const text=description.replace(/\b(?:no|not|omit|remove|without|skip|avoid|instead of|do not add)\b[^.,;!?]{0,56}/gi,'');
  const pending:string[]=[];
- if(/\b(?:stiffened|boned|boning|stiffeners?)\b/i.test(text))pending.push('shaped support and reinforcement');
- if(/\b(?:living hinges?|hinged|articulated|articulating|pivoting|opening shutters?|bellows[- ]shaped)\b/i.test(text))pending.push('a moving joint with checked travel');
- if(/\b(?:magnetic snaps?|magnets?|hook and eye|snap[- ](?:on|off|open))\b/i.test(text))pending.push('the fastener layout and reinforced anchor points');
+ const program=spec.options?.atelierKind==='program'?spec.componentDesign:undefined;
+ const operations=program?.features??[];
+ const checked=(kind:NonNullable<NonNullable<typeof program>['motion']>[number]['kind'])=>
+   program?.motion?.some(m=>m.kind===kind&&m.maxMm>m.minMm&&m.clearanceMm>=0&&
+     m.positionsMm[0]===m.minMm&&m.positionsMm.at(-1)===m.maxMm&&
+     program.panels.some(p=>p.id===m.panel&&p.quantity>m.copy));
+ const support=program?.joins.some(j=>j.overlay&&program.panels.some(p=>p.id===j.a.panel&&p.material==='Interfacing'));
+ const hinge=checked('hinge')&&operations.some(f=>f.kind==='zip'&&f.hingeMm)&&checked('zip');
+ const fastening=(kind:'button'|'snap'|'buckle'|'elastic'|'cord')=>
+   operations.some(f=>(f.kind==='tab'||f.kind==='placket')&&f.fastener===kind&&checked(f.kind==='tab'?kind:'placket'));
+ const casing=program?.drafting?.shaping?.some(s=>s.op==='casing')||fastening('cord')||fastening('elastic');
+ if(/\b(?:boned|boning)\b/i.test(text)||/\b(?:stiffened|stiffeners?)\b/i.test(text)&&!support)
+   pending.push('shaped support and reinforcement');
+ if(/\b(?:articulated|articulating|pivoting|opening shutters?|bellows[- ]shaped)\b/i.test(text)||
+    /\b(?:hinges?|hinged)\b/i.test(text)&&!hinge)pending.push('a moving joint with checked travel');
+ if(/\b(?:magnetic snaps?|magnets?|hook and eye)\b/i.test(text)||/\bsnap[- ](?:on|off|open)\b/i.test(text)&&!fastening('snap'))
+   pending.push('the fastener layout and reinforced anchor points');
  if(/\b(?:wearable|sewn|slide|slip|thread|feed|pass|through|protected|reinforced)\b.{0,45}\bslots?\b/i.test(text)&&!spec.stitch?.trousers&&
-    !(spec.options?.atelierKind==='program'&&spec.componentDesign?.finishes.some(f=>f.treatment==='open'&&f.edge.window?.part==='opening')))pending.push('measured and faced slots');
- if(/\b(?:cords?|wires?|cables?) (?:sleeves?|exits?|ports?|channels?)\b|\b(?:opens?|opening) around .{0,32}(?:wire|cable)\b/i.test(text)&&!spec.stitch?.route)pending.push('a measured cable route and attachment');
- if(/\b(?:eyelets?|grommets?|rod pockets?|rods? in .{0,14}casings?|sewn casings?|tie cords?)\b/i.test(text))pending.push('channel dimensions and reinforced exits');
- if(/\b(?:back drawcord|ankle drawcords?|drawstrings?|drawcords?)\b/i.test(text)&&s?.kind!=='bag'&&!spec.stitch?.trousers&&!!spec.componentDesign?.freeform)pending.push('a casing and working cord path');
+    !(program?.finishes.some(f=>f.treatment==='open'&&f.edge.window?.part==='opening')||checked('placket')||checked('port')))
+   pending.push('measured and faced slots');
+ if(/\b(?:cords?|wires?|cables?) (?:sleeves?|exits?|ports?|channels?)\b|\b(?:opens?|opening) around .{0,32}(?:wire|cable)\b/i.test(text)&&!spec.stitch?.route&&!fastening('cord'))pending.push('a measured cable route and attachment');
+ if(/\b(?:eyelets?|grommets?|rod pockets?|rods? in .{0,14}casings?|tie cords?)\b/i.test(text)||
+   /\bsewn casings?\b/i.test(text)&&!casing)pending.push('channel dimensions and reinforced exits');
+ if(/\b(?:back drawcord|ankle drawcords?|drawstrings?|drawcords?)\b/i.test(text)&&s?.kind!=='bag'&&!spec.stitch?.trousers&&
+   (spec.componentDesign?.freeform||program)&&!fastening('cord'))pending.push('a casing and working cord path');
+ if(program){
+   const lined=program.panels.some(p=>p.material==='Lining'&&program.joins.some(j=>j.overlay&&j.a.panel===p.id));
+   const pocket=/\b(?:zip(?:per(?:ed)?)?|zipped)[ -](?:inside |internal |inner |patch |front )?pockets?\b|\bpockets? with (?:a )?(?:zip|zipper)\b/i;
+   if(/\b(?:lined|lining)\b/i.test(text)&&!lined)pending.push('lining pieces attached to the parent seams');
+   if(/\b(?:padding|padded|batting|wadding)\b/i.test(text)&&!operations.some(f=>f.kind==='padding')&&!program.fill)pending.push('a measured padding layer');
+   if(/\b(?:interfacing|interlined|canvas layer)\b/i.test(text)&&!support)pending.push('an attached support layer');
+   if(/\b(?:reinforced|reinforcement)\b/i.test(text)&&!support&&!program.panels.some(p=>p.material==='Interfacing'))
+     pending.push('reinforcement attached to the host');
+   if(/\b(?:zip|zipper|zippered|zipped|zips|zippers)\b/i.test(text)&&!checked('zip')&&!program.joins.some(j=>j.zipperMm)&&!spec.stitch?.window)
+     pending.push('a measured zipper and stop positions');
+   if(pocket.test(text)&&(!spec.stitch?.window||!checked('pocket')))pending.push('a pocket with a separate zipper');
+   if(/\b(?:open |patch )pockets?\b/i.test(text)&&!program.patchPocket&&!operations.some(f=>f.kind==='pocket'))
+     pending.push('an attached patch with a free mouth');
+   if(/\bplackets?\b/i.test(text)&&!checked('placket'))pending.push('a placket and its matching flaps');
+   if(/\b(?:snap tabs?|snaps?|snap fasteners?)\b/i.test(text)&&!fastening('snap')&&!spec.stitch?.route&&!hasBottle(spec.stitch?.bays))
+     pending.push('snap stations with reinforced anchors');
+   if(/\b(?:buttons?|buttonholes?)\b/i.test(text)&&!fastening('button'))pending.push('buttons and matching buttonholes');
+   if(/\bbuckles?\b/i.test(text)&&!fastening('buckle'))pending.push('a buckle and sliding keeper');
+   if(/\b(?:adjustable|side|adjustment) tabs?\b/i.test(text)&&!operations.some(f=>f.kind==='tab'))
+     pending.push('a measured adjustment range and a reinforced tab');
+   if(/\b(?:casing|casings)\b/i.test(text)&&!casing)pending.push('a turned channel with measured clearance');
+ }
  if(/\b(?:leak[- ]?(?:proof|tray)|drain shield|waterproof seams?)\b/i.test(text))pending.push('a sealed layer and drainage details');
  if(/\b(?:quilted|batting)\b/i.test(text)&&s?.kind==='enclosure')pending.push('batting and quilting lines');
  if(/\b(?:zip|zipper|zippered)\b/i.test(text)&&s?.kind==='enclosure'&&s.base==='filled')pending.push('a removable opening with zipper tapes');

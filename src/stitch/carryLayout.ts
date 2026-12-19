@@ -20,7 +20,8 @@ function clearance(name: string, have: number, need: number) {
 
 // Coordinates refer to the same stitch frame on both panels (look through
 // the bag from the front). Never resize the contents to fit a small bag.
-function bottleBay(spec: ConfirmedDraftSpec) {
+export type InsertInput=Pick<ConfirmedDraftSpec,'scaleMm'|'stitch'>;
+function bottleBay(spec: InsertInput) {
   if (!spec.stitch?.bays) return;
   const b = baysSchema.parse(spec.stitch.bays);
   const { width: w, height: h, depth: d = 0 } = spec.scaleMm,
@@ -148,7 +149,7 @@ function bottleBay(spec: ConfirmedDraftSpec) {
   };
 }
 
-function leadRoute(spec: ConfirmedDraftSpec, bay: ReturnType<typeof bottleBay>) {
+function leadRoute(spec: InsertInput, bay: ReturnType<typeof bottleBay>, host?:ConfirmedDraftSpec) {
   if (!spec.stitch?.route) return;
   const r = routeSchema.parse(spec.stitch.route);
   const { width: w, height: h, depth: d = 0 } = spec.scaleMm;
@@ -174,8 +175,8 @@ function leadRoute(spec: ConfirmedDraftSpec, bay: ReturnType<typeof bottleBay>) 
   // Put the opening above the front patch. Avoid top handle anchors
   // and the drawcord casing. If the slot would cross a handle, move inward.
   let axis = x;
-  if (spec.constructionId === 'tote') {
-    const strap = Number(spec.options?.strapWidthMm || 30);
+  if (host?.constructionId === 'tote') {
+    const strap = Number(host.options?.strapWidthMm || 30);
     const targets = [0.28 * (w + d), 0.72 * (w + d)];
     const clear = (u: number) =>
       targets.every((t) => Math.abs(u - t) >= (strap + patchW) / 2 + 7) ||
@@ -192,9 +193,9 @@ function leadRoute(spec: ConfirmedDraftSpec, bay: ReturnType<typeof bottleBay>) 
       axis = round(options.sort((a, b) => Math.abs(a - x) - Math.abs(b - x))[0]);
     }
   }
-  if (selected(spec, 'pocket', 'pockets'))
+  if (host && selected(host, 'pocket', 'pockets'))
     clearance('Space above the front patch pocket', 0.56 * (h + d / 2 - 0.36 * h), y + patchH / 2 + 10);
-  if (selected(spec, 'badge', 'patch', 'applique', 'appliqué'))
+  if (host && selected(host, 'badge', 'patch', 'applique', 'appliqué'))
     throw Error('Move the front appliqué clear of the cord route before drafting both on this panel.');
   const overlapsRefill = !!bay?.wipes && axis + support / 2 > bay.wipeX && axis - support / 2 < bay.dryRight;
   const serviceRoom = bay?.legacy ? 38 : overlapsRefill ? (bay!.wipeGussetD || bay!.packD) + 18 : 10;
@@ -237,9 +238,19 @@ function leadRoute(spec: ConfirmedDraftSpec, bay: ReturnType<typeof bottleBay>) 
   };
 }
 
-export function carryLayout(spec: ConfirmedDraftSpec) {
+export function insertLayout(spec: InsertInput,host?:ConfirmedDraftSpec) {
   const bays = bottleBay(spec),
-    route = leadRoute(spec, bays);
+    route = leadRoute(spec, bays,host);
+  return {route,bays};
+}
+export function carryLayout(spec: ConfirmedDraftSpec) {
+  const frame=spec.componentDesign?.insertFrame;
+  if(frame&&spec.options?.atelierKind==='program'){
+    // A custom shape may be larger or smaller than its carrying cavity.
+    // Its component compiler has already paired and measured both rails.
+    return insertLayout({stitch:spec.stitch,scaleMm:frame});
+  }
+  const {route,bays}=insertLayout(spec,spec);
   if (route || bays) {
     if (!selected(spec, 'lining', 'lined'))
       throw Error(

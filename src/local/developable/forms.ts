@@ -1,4 +1,5 @@
 import { developStrip } from './panelStrip';
+import { curves, curveLength } from '../../engineering/curves';
 import type { DartDef } from '../../types/pattern';
 import { developAppendage } from './appendage';
 import { fittedPanel } from './fit';
@@ -104,7 +105,10 @@ function perimeterBand(form: Extract<ComponentForm, { kind: 'band' }>, panels: C
     throw new Error('Select a flat panel, circle, ellipse or custom outline as the wall profile.');
   const base = buildForm(profile.form).geometry;
   const { points, ranges } = sampleGeometry(base);
-  const sections = [...ranges].map(([id, { start, end }]) => {
+  // Older component files were cut against the sampled polygon. Keep that
+  // exact replay while new programs walk each native seam at full precision.
+  const sections = form.integrated ? curves(base).map(c=>({id:c.edge.id,length:curveLength(c)}))
+    : [...ranges].map(([id, { start, end }]) => {
     let length = 0;
     for (let i = start; i < end; i++) length += distance(points[i], points[(i+1) % points.length]);
     return { id, length };

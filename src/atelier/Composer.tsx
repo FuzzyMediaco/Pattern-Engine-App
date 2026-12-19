@@ -1,3 +1,4 @@
+import {views,type ViewLabel} from '../engineering/reference';
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { ArrowUp, Camera, Check, Crop, LoaderCircle, Mic, Paperclip, Pencil, Square, Trash2, Undo2, X } from 'lucide-react';
 import { providerNames, resizeReference, transcribeVoiceClip } from '../ai/client';
@@ -10,7 +11,7 @@ import './composer.css';
 
 type Point = [number, number];
 type Sketch = { points: Point[], smooth: boolean };
-export type ComposerEntry = { text: string, photos: VisionImage[], sketch?: Point[], aspect?: number, smooth?: boolean };
+export type ComposerEntry = { text: string, photos: VisionImage[], views?: ViewLabel[], shareTrace?:boolean, sketch?: Point[], aspect?: number, smooth?: boolean };
 type Props = {
   onSubmit: (entry: ComposerEntry) => void;
   busy: boolean;
@@ -193,6 +194,7 @@ function SketchSheet({ current, images, onClose, onUse }: {
 
 export function Composer({ onSubmit, busy, onCancel, provider, voice, compact, initial='', resume, placeholder }: Props) {
   const [text,setText]=useState(initial);
+  const [angles,setAngles]=useState<ViewLabel[]>([]);
   const [photos,setPhotos]=useState<VisionImage[]>([]);
   const [sketch,setSketch]=useState<Sketch>();
   const [dialog,setDialog]=useState<'draw'|'voice'|number>();
@@ -209,7 +211,7 @@ export function Composer({ onSubmit, busy, onCancel, provider, voice, compact, i
   // New submissions still require explicit photo consent.
   useEffect(()=>{
     if(!resume)return;
-    setText(resume.text);setPhotos(resume.photos);setApproved(null);
+    setText(resume.text);setPhotos(resume.photos);setAngles(resume.views??[]);setApproved(null);
     const aspect=resume.aspect??1;
     const w=440*Math.min(1,aspect),h=440*Math.min(1,1/aspect);
     setSketch(resume.sketch?{smooth:!!resume.smooth,points:resume.sketch.map(([x,y])=>[250+w*(x-.5),250+h*(y-.5)])}:undefined);
@@ -250,9 +252,9 @@ export function Composer({ onSubmit, busy, onCancel, provider, voice, compact, i
       setIssue(provider?'Allow photo sharing or trace the outline here.':'Trace the outline or remove the photo to continue.');
       return;
     }
-    onSubmit({text:text.trim(),photos:sketch ? [] : photos,
-      ...(sketch && {...normalize(sketch.points),smooth:sketch.smooth})});
-    setText('');setSketch(undefined);setPhotos([]);setIssue('');
+    onSubmit({text:text.trim(),photos:sketch ? [] : photos,views:sketch?[]:photos.map((_,i)=>angles[i]??views[0]),
+      ...(sketch && {shareTrace:!!provider&&approved===provider,...normalize(sketch.points),smooth:sketch.smooth})});
+    setText('');setSketch(undefined);setPhotos([]);setAngles([]);setIssue('');
     field.current?.blur();
   }
   const close=()=>setDialog(undefined);
@@ -275,9 +277,14 @@ export function Composer({ onSubmit, busy, onCancel, provider, voice, compact, i
         <button type="button" className="atc-thumb" disabled={waiting} title="Crop photo" aria-label={'Crop photo '+(i+1)} onClick={()=>setDialog(i)}>
           <img alt="" src={imageSrc(photo)}/><Crop size={14}/>
         </button>
-        <IconButton label={'Remove photo '+(i+1)} tip="off" disabled={waiting} onClick={()=>{setPhotos(photos.filter((_,j)=>j!==i));setIssue('');}}><X/></IconButton>
+        <select className="atc-angle" aria-label={'View for photo '+(i+1)} value={angles[i]??views[0]} onChange={event=>{
+          const view=event.target.value as ViewLabel;
+          setAngles(photos.map((_,k)=>k===i?view:angles[k]??views[0]));
+        }}>{views.map(v=><option key={v} value={v}>{v===views[0]?'Angle':v}</option>)}</select>
+        <IconButton label={'Remove photo '+(i+1)} tip="off" disabled={waiting} onClick={()=>{setAngles(photos.map((_,k)=>angles[k]??views[0]).filter((_,j)=>j!==i));setPhotos(photos.filter((_,j)=>j!==i));setIssue('');}}><X/></IconButton>
       </div>)}
-      {sketch ? <span>Outline ready{photos.length>0?' · photo stays here':''}</span>
+      {sketch ? <><span>Outline ready{photos.length>0?' · photo stays here':''}</span>
+        {provider&&<label className="atc-option"><input type="checkbox" checked={approved===provider} onChange={e=>setApproved(e.target.checked?provider:null)}/>Share drawn contour with {providerNames[provider]} for custom construction</label>}</>
         : provider && <label className="atc-option">
           <input type="checkbox" checked={approved===provider} onChange={e=>{setApproved(e.target.checked?provider:null);setIssue('');}}/>
           Share {photos.length===1?'photo':'photos'} with {providerNames[provider]}

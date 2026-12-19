@@ -45,6 +45,13 @@ function setBody(t:TrouserPlan,request:string,units:UnitSystem){
  }
 }
 export function resolvePlan(host:Host,request:string,units:UnitSystem,prior?:StitchPlan,actions:Actions=[],manual?:StitchPlan){
+ const surface={trouser:'waist',jacket:'panel',bag:'cavity'} as const;
+ return resolveInterface(surface[host],request,units,prior,actions,manual,host);
+}
+
+/** The catalog and a custom program use the same bounded deltas. The
+ * caller must still prove that a suitable physical interface exists. */
+export function resolveInterface(surface:'waist'|'panel'|'cavity',request:string,units:UnitSystem,prior?:StitchPlan,actions:Actions=[],manual?:StitchPlan,catalogHost?:Host){
  if(manual)return stitchSchema.parse(manual);
  const p=prior?structuredClone(prior):emptyPlan();
  const clauses=request.split(/[,;!?]|\b(?:and|but|while)\b/i);
@@ -57,11 +64,14 @@ export function resolvePlan(host:Host,request:string,units:UnitSystem,prior?:Sti
  if(new Set(actions.map(a=>a.op)).size!==actions.length)throw Error('Choose one value for each adjustment.');
  for(const a of actions){
   if((numbers as readonly string[]).includes(a.op)!==(a.mm!==null))throw Error('Supply a number only for a dimension.');
-  const target=/(?:window|collar|lining)|zipLength/i.test(a.op)?'jacket':
-   /(?:bottle|bay|divider|wipe|cable|grip|battery|insulation|plug|bend)/i.test(a.op)?'bag':'trouser';
-  if(host!==target)throw Error('This adjustment needs a '+target+' construction.');
+  const target=/(?:window|collar|lining)|zipLength/i.test(a.op)?'panel':
+   /(?:bottle|bay|divider|wipe|cable|grip|battery|insulation|plug|bend)/i.test(a.op)?'cavity':'waist';
+  if(surface!==target){
+   const block={waist:'trouser',panel:'jacket',cavity:'bag'}[target];
+   throw Error(catalogHost?'This adjustment needs a '+block+' construction.':'This adjustment needs a measured '+target+' attachment.');
+  }
  }
- if(host==='trouser'){
+ if(surface==='waist'){
   let t=p.trousers??sampleTrousers();
   let position=t.position;
   if(!p.trousers&&!/under|pregnan|maternity|bump/i.test(request))position='natural';
@@ -101,7 +111,7 @@ export function resolvePlan(host:Host,request:string,units:UnitSystem,prior?:Sti
    t.travel=Math.round(slots*2*t.pitch*1000)/1000;
   }
   p.trousers=t;
- }else if(host==='jacket'){
+ }else if(surface==='panel'){
   if(has('zip-window')||interiorZip.test(request)||has('windowWidth'))p.window??=windowDefault();
   if(has('remove-window')||/\b(?:without|remove|omit|no) (?:the |an? )?(?:inside |inner |interior )?(?:zip(?:per)?[ -])?pocket/i.test(request))p.window=null;
   if(has('silk-lining')||/silk (?:lining|lined|interior)/i.test(request))p.lining='silk';

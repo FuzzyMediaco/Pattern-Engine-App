@@ -183,3 +183,22 @@
 .at-method-search input {margin:0}
 .at-method {display:grid;gap:3px;padding:12px 0;border-top:1px solid var(--at-line)}
 .at-method+.at-textlink,.at-method .at-textlink {min-height:42px;color:var(--at-accent)}
+.at-course,.at-rejected {display:flex;align-items:center;flex:none;gap:10px;min-height:44px;margin:5px 1px 9px;border-radius:15px;padding:10px 15px;font-size:13px;font-weight:650;background:var(--at-accent);color:var(--at-paper);transition:filter .18s ease,transform .18s ease}
+.at-course span {font-size:11px;opacity:.9;margin-left:auto;font-weight:500}
+.at-course:hover {filter:brightness(1.08)}
+.at-course:active {transform:scale(.99)}
+.at-hold,.at-rejected {background:var(--at-tint);color:var(--at-text);font-size:12px;line-height:1.45;padding:9px 12px;border-radius:11px;margin-bottom:6px}
+.at-hold {overflow:auto;max-height:78px}
+.at-trace {overflow-wrap:anywhere}
+.at-trace p {margin:9px 0}
+.at-row nav button:disabled {opacity:.45}
+@media(max-width:800px) {
+  .at-collab {max-height:59%;overflow-y:auto;overscroll-behavior:contain}
+  .at-course {margin:0 0 7px;min-height:40px}
+  .at-collab:focus-within:has(textarea:focus) .at-course {display:none}
+  .at-collab .atc {flex:none}
+}
+@media(max-height:480px) {
+  .at-course,.at-hold {display:none}
+}
+@media(prefers-reduced-motion:reduce) {.at-course {transition:none}}

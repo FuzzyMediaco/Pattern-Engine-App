@@ -167,7 +167,7 @@ export function spatialModel(spec:ConfirmedDraftSpec, study:Study) {
     const b=carryLayout(spec).bays!, u=stitch.bays!;
     const group=(name:string)=>groups[study.parts.findIndex(t=>t.name===name)];
     const bottle=group('Bottle'), sleeve=group('Sleeve'), foam=group('Insulation');
-    const {depth:d=0,width:w,height:h}=spec.scaleMm;
+    const {depth:d=0,width:w,height:h}=spec.componentDesign?.insertFrame??spec.scaleMm;
     const left=d/2, rear=-b.centerDepth, ox=b.centerX;
     if (b.bottle) {
       const height=u.bottleHeightMm, radius=u.bottleDiameterMm/2;

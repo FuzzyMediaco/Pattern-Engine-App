@@ -142,3 +142,5 @@
   .atc,.atc .studio-icon { transition: none; }
   .atc .atc-send:active:enabled, .atc .atc-send:hover:enabled { transform: none; }
 }
+
+.atc-angle {display:block;max-width:80px;min-height:31px;margin-top:4px;background:var(--at-bg);color:var(--at-text);font-size:12px;padding:0 4px;border-radius:9px;text-transform:capitalize}

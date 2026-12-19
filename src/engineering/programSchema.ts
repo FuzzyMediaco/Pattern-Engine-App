@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { programFeaturesSchema, type ProgramFeature } from './featureSchema';
 
 // Values are small arithmetic expressions, never JS, SVG, selectors, or URLs.
 // Keep these shapes independent of geometry packages on the provider side.
@@ -14,13 +15,40 @@ const scalar = z.union([
     .trim()
     .min(1)
     .max(100)
-    .regex(/^[ A-Za-z0-9_()+*/.,-]+$/),
+    .regex(/^[ A-Za-z0-9_()+*/.,:-]+$/),
 ]);
 const edge = z
   .string()
   .min(3)
   .max(120)
   .regex(/^[A-Za-z][\w]{0,29}\.(?:(?:[1-9]\d?|\*|next)\.)?[A-Za-z][\w-]*(?::[A-Za-z][\w-]*)?$/);
+
+const point = z.tuple([scalar, scalar]);
+const edgeName = z.string().regex(/^[A-Za-z][\w-]{0,47}$/);
+const step = z.discriminatedUnion('op', [
+  z.object({ op:z.literal('line'), id, to:point }).strict(),
+  z.object({ op:z.literal('quadratic'), id, control:point, to:point }).strict(),
+  z.object({ op:z.literal('cubic'), id, control1:point, control2:point, to:point }).strict(),
+  z.object({ op:z.literal('arc'), id, center:point, radians:scalar, to:point }).strict(),
+  z.object({ op:z.literal('polyline'), id, points:z.array(point).min(1).max(40) }).strict(),
+  z.object({ op:z.literal('parametric'), id, x:scalar, y:scalar, dx:scalar, dy:scalar,
+    steps:z.number().int().min(1).max(40) }).strict(),
+  z.object({ op:z.literal('trace'), id, edge, from:scalar.optional(), to:scalar.optional(),
+    reverse:z.boolean().optional() }).strict(),
+]);
+const transform = z.discriminatedUnion('op', [
+  z.object({ op:z.literal('split'), edge:edgeName, at:scalar, ids:z.tuple([id,id]) }).strict(),
+  z.object({ op:z.literal('join'), edges:z.array(edgeName).min(2).max(40), id }).strict(),
+  z.object({ op:z.literal('rotate'), center:point, radians:scalar }).strict(),
+  z.object({ op:z.literal('mirror'), a:point, b:point }).strict(),
+  z.object({ op:z.literal('translate'), by:point }).strict(),
+  z.object({ op:z.literal('offset'), mm:scalar }).strict(),
+]);
+const shape = z.discriminatedUnion('op', [
+  z.object({ op:z.literal('dart'), edge:edgeName, at:scalar, amount:scalar, depth:scalar }).strict(),
+  z.object({ op:z.enum(['pleat','tuck','spread']), edge:edgeName, at:scalar, amount:scalar }).strict(),
+  z.object({ op:z.enum(['gather','hem','casing']), edge:edgeName, amount:scalar }).strict(),
+]);
 const piece = z
   .object({
     id,
@@ -28,6 +56,10 @@ const piece = z
     size: z.array(scalar).min(1).max(3).optional(),
     profile: id.optional(),
     points: z.array(z.array(scalar).min(2).max(6)).min(2).max(40).optional(),
+    start:point.optional(),
+    path:z.array(step).min(1).max(40).optional(),
+    transforms:z.array(transform).min(1).max(12).optional(),
+    shape:shape.optional(),
     copies: z.number().int().min(1).max(16).optional(),
     mirror: z.boolean().optional(),
     label: z
@@ -51,6 +83,8 @@ const join = z
     zip: scalar.optional(),
     opening: scalar.optional(),
     at: scalar.optional(),
+    toleranceMm:z.number().min(0.01).max(1.5).optional(),
+    notches:z.array(z.object({ id, at:scalar, mate:scalar.optional() }).strict()).min(1).max(20).optional(),
   })
   .strict();
 const finish = z
@@ -66,6 +100,52 @@ const pocket = z
     contrast: z.boolean().optional(),
   })
   .strict();
+
+const unit = z.enum(['mm','rad','ratio']);
+const bound = z.number().min(-30000).max(30000);
+const parameter = z.object({
+  id, unit, value:bound, min:bound, max:bound, locked:z.boolean().optional(),
+}).strict();
+const constraint = z.object({
+  id, actual:scalar, target:scalar, unit, tolerance:z.number().min(0.00001).max(100),
+  relation:z.enum(['equal','atLeast','atMost']).optional(),
+}).strict();
+const variables = z.record(id, scalar).refine(o => Object.keys(o).length <= 24);
+const apply = z.object({
+  op:z.literal('apply_method'), id, as:id, repeat:z.number().int().min(1).max(16).optional(),
+  targets:z.record(id,id).refine(o => Object.keys(o).length <= 12),
+  values:z.record(id,z.object({unit, value:scalar}).strict()).refine(o => Object.keys(o).length <= 12),
+}).strict();
+const body = {
+  panels:z.array(piece).max(24),
+  joins:z.array(join).max(72).optional(),
+  finishes:z.array(finish).max(72).optional(),
+};
+const checks = z.array(constraint).max(16);
+const state = z.object({
+  id, edge, from:z.enum(['flat','open','closed']), to:z.enum(['open','closed','folded']),
+}).strict();
+// Reuse the feature vocabulary without giving formulas control over
+// material roles, flags, copy identifiers or operation names. Physical
+// bounds on mm fields are checked again after evaluating their expressions.
+type Parametric<T> = T extends object ? {
+  [K in keyof T]: K extends `${string}Mm` ? string|number : T[K]
+} : never;
+export type FeatureTemplate = Parametric<ProgramFeature>;
+const template = z.union(programFeaturesSchema.element.options.map(schema=>
+  z.object(Object.fromEntries(Object.entries(schema.shape).map(([name,field])=>
+    [name,name.endsWith('Mm')?z.union([field,scalar]):field]))).strict()
+)) as unknown as z.ZodType<FeatureTemplate>;
+const define = z.object({
+  op:z.literal('define_method'), id, version:z.number().int().min(1).max(9999),
+  inputs:z.record(id,z.enum(['mm','rad','ratio','panel'])).refine(o => Object.keys(o).length <= 12),
+  effects:z.array(z.enum(['cut','join','finish','shape','feature','state'])).min(1).max(6),
+  preconditions:checks,
+  body:z.object({ ...body, lets:variables.optional(), calls:z.array(apply).max(12).optional(),
+    features:z.array(template).min(1).max(16).optional(),states:z.array(state).min(1).max(48).optional() }).strict(),
+  checks,
+}).strict();
+const group = z.object({ id, ...body, detachable:z.boolean().optional() }).strict();
 export const programTool = z
   .object({
     method: z.literal('program'),
@@ -73,20 +153,86 @@ export const programTool = z
       .string()
       .regex(/^#[a-fA-F0-9]{6}$/)
       .optional(),
-    lets: z
-      .record(safeName, scalar)
-      .refine((o) => Object.keys(o).length <= 24)
-      .optional(),
-    panels: z.array(piece).min(1).max(24),
-    joins: z.array(join).max(72).optional(),
-    finishes: z.array(finish).max(72).optional(),
+    ...body,
+    lets:variables.optional(),
+    methods:z.array(define).min(1).max(12).optional(),
+    calls:z.array(apply).min(1).max(24).optional(),
+    groups:z.array(group).min(1).max(8).optional(),
+    variables:z.array(parameter).min(1).max(8).optional(),
+    constraints:z.array(constraint).min(1).max(24).optional(),
+    states:z.array(state).min(1).max(48).optional(),
+    features:z.array(z.union([programFeaturesSchema.element, z.object({
+      kind:z.literal('zip'), panel:id.optional(), copy:z.number().int().min(1).max(16).optional(),
+      lengthMm:scalar, centerMm:scalar.optional(), topMm:scalar.optional(), hingeMm:scalar.optional(),
+    }).strict()])).min(1).max(16).optional(),
     fill: z.boolean().optional(),
     pocket: pocket.optional(),
   })
-  .strict();
+  .strict().refine(p => !!(p.panels.length || p.calls?.length || p.groups?.length),
+    'Define at least one panel or call a method that creates one.');
 export type ProgramTool = z.infer<typeof programTool>;
+export type ExpandedProgram = Omit<ProgramTool,'features'>&{features?:FeatureTemplate[]};
 
-export const programInstructions = `program: author a new cut and seam network for shapes beyond the standard tools. Use a small set of panels with meaningful names. Example for two curved faces around a measured contrast gusset:
+export type Panel = ProgramTool['panels'][number];
+export type Constraint = z.infer<typeof constraint>;
+export type Parameter = z.infer<typeof parameter>;
+export type Unit = z.infer<typeof unit>;
+export type MethodDefinition = z.infer<typeof define>;
+export type MethodCall = z.infer<typeof apply>;
+export type PathStep = z.infer<typeof step>;
+export type Shape = z.infer<typeof shape>;
+
+const named = z.string().min(1).max(120);
+const count = z.number().int().min(0).max(1e8);
+const coordinate = z.object({x:bound,y:bound}).strict();
+const shapeIntervals=z.array(z.object({edge:edgeName,mm:bound,foldedMm:bound}).strict()).min(1).max(4);
+const shapingSchema = z.object({
+  panel:id, edge:edgeName, op:z.enum(['dart','pleat','tuck','gather','spread','hem','casing']),
+  rawMm:bound, finishedMm:bound, takeUpMm:bound, allowanceMm:bound,
+  intervals:shapeIntervals,
+  crossing:z.object({edge:edgeName,intervals:shapeIntervals}).strict().optional(),
+  marks:z.array(z.object({label:named,from:coordinate,to:coordinate}).strict()).max(4),
+  grainRadians:z.number().finite(),
+}).strict();
+export type Shaping = z.infer<typeof shapingSchema>;
+const inspection = z.object({
+  panel:id, copies:count, intervals:z.array(z.object({
+    name:named, edge:edgeName, through:edgeName.optional(), mm:bound, foldedMm:bound,
+  }).strict()).max(256),
+}).strict();
+export const draftingSchema = z.object({
+  version:z.literal(1), solver:z.literal('bounded-1'),
+  source:programTool,
+  dimensions:z.object({width:bound,height:bound,depth:bound}).strict(), allowanceMm:bound,
+  dependencies:z.array(z.object({id:named,reads:z.array(named).max(320)}).strict()).max(1024),
+  shaping:z.array(shapingSchema).max(128).optional(),
+  inspection:z.array(inspection).max(64).optional(),
+  methods:z.array(z.object({id,version:count,dependencies:z.array(id).max(12),work:count}).strict()).max(12),
+  calls:z.array(z.object({id,as:id,handles:z.array(id).max(64),
+    targets:z.record(id,id).optional(),
+    values:z.record(id,z.object({unit,value:z.number().finite()}).strict()).optional(),
+    preconditions:z.array(id).max(16).optional(), checks:z.array(id).max(16).optional(),
+  }).strict()).max(64),
+  states:z.array(state).max(48).optional(),
+  groups:z.array(z.object({id,handles:z.array(id).max(24)}).strict()).max(8),
+  separate:z.array(id).max(8),
+  checks:z.array(z.object({id:named,actual:z.number(),target:z.number(),unit,tolerance:z.number(),
+    residual:z.number(), relation:z.enum(['equal','atMost','atLeast']).optional()}).strict()).max(128),
+  variables:z.array(parameter).max(8),
+  notches:z.array(z.object({id,panel:id,copy:count,edge:edgeName,through:edgeName.optional(),
+    fraction:z.number().min(0).max(1),distanceMm:z.number().nonnegative()}).strict()).max(512),
+  resources:z.object({vertices:count,cuts:count,evaluations:count,bytes:count,expandedBytes:count.optional(),work:count}).strict(),
+}).strict();
+export type Drafting = z.infer<typeof draftingSchema>;
+
+// Blind sessions receive only the language contract, with no solved design.
+export const programGrammar = `Program fields are panels (required array), optional joins, finishes, fill, lets, variables, constraints, features, methods, calls, groups, states and contrastColor (#rrggbb). No code or URLs. Use short alphanumeric IDs starting with a letter. Coordinates in mm, clockwise, y down. Scalars are numbers or arithmetic strings with + - * / ( ) width height depth sa pi min max sqrt hypot sin cos atan2 abs round ceil floor. lets maps names to scalars. Reference earlier panels with walk(panel.edge) in mm, folded(panel.edge) after take-up, xAt/yAt/angleAt(panel.edge,mm), crossX/crossY(panel.edge,panel.edge).
+Panel {id,form,size?,copies?:1..16,mirror?:boolean,material?:Main|Contrast|Lining|Interfacing}. Forms and size order: rect [w,h,radius?] edges top right bottom left, disc [diameter], ellipse [w,h], tube [largeDiameter,smallDiameter,axisHeight] seams seamStart,seamEnd and large,small rims, gore [diameter,height] 4..16 copies edges right,left, band [depth] also requires profile:earlierPanelId, edges near (reverse), far (forward), seamStart, seamEnd. strip uses points of paired xyz rows [lx,ly,lz,rx,ry,rz] with edges base,right,crown,left.
+Form path uses points starting [x,y], then rows [x,y] for lines, [cx,cy,x,y] or [cx1,cy1,cx2,cy2,x,y] for Béziers, [centerX,centerY,signedRadians,x,y] for arcs up to pi. Auto-closes, edges e1,e2,... Alternatively give start:[x,y] and path array of {op,id,...} where line needs to:[x,y], quadratic control,to, cubic control1,control2,to, arc center,radians,to, polyline points, trace edge and optional from/to in mm and reverse, parametric x,y,dx,dy as functions of t from 0 to 1 and steps 1..40. Flat panel transforms array of {op,...}: split edge,at in mm,ids:[leftId,rightId], join edges:[orderedIds],id, mirror a,b points, rotate center,radians, translate by:[dx,dy], offset mm. Optional shape {op,edge,amount} adds mm on one straight edge: gather, hem, casing, pleat/tuck/spread (also at in mm), dart (at,depth).
+Use panel.edge, panel.copy.edge (1-based), all for perimeter or first:last for a run. Pair *.edge with next.edge for rings. Every physical edge needs exactly one join {a,b} or finish {edge,how:hem|open|bind|finish,allowance?}. Join options orientation:same|opposite, kind:match (default), ease or gather requires ratio=lengthA/lengthB, overlay bastes a to b without consuming b. Optional toleranceMm, notches:[{id,at,mate?}] in matched walk mm. On matched seams choose one gap (50..500 turning then close), zip (100..900 entire straight seam) or opening (permanent slot on straight seam, optional at fraction). A closed shell needs turning access. fill:true requires gap.
+Features {kind,panel?} use measured surfaces: lining (fabric cotton|silk|synthetic), interfacing, padding, facing (panel,edge,through?,depthMm), placket (lengthMm,overlapMm,pitchMm,hardwareMm,fastener button or snap), pocket (widthMm,heightMm), window (widthMm,heightMm,zipMm), zip (lengthMm,hingeMm? may be expressions), tab (widthMm,travelMm,fastener:button|snap|buckle|elastic|cord,hardwareMm,overlapMm,pitchMm?,stretchPct?). Pocket, window, zip, tab, placket accept copy,centerMm,topMm. Route needs kind route, side left|right, plugWidthMm,plugHeightMm,bendMm,batteryWidthMm,batteryHeightMm,batteryDepthMm. For a removable two-ended extension use kind cableRun, panel, portSpacingMm (vertical), plugWidthMm, plugHeightMm, plugLengthMm, returnWidthMm, returnHeightMm, returnLengthMm, cableDiameterMm, bendMm, leadMm. Optional copy, centerMm, topMm, depthMm (verified working depth when no perimeter band). Textile ports only, no fixed sockets. Organizer needs kind organizer,bottleDiameterMm,bottleHeightMm,insulationMm,divider:boolean,gripMm.
+Optional variables [{id,unit:mm|rad|ratio,value,min,max,locked?}] and constraints [{id,actual,target,unit,tolerance,relation?:equal|atLeast|atMost}]. Define new methods [{op:"define_method",id,version:1,inputs:{name:unit or panel},effects:[cut|shape|join|finish|feature|state],preconditions:[constraints],body:{panels,lets?,calls?,joins?,finishes?,features?,states?},checks:[constraints]}]. Use calls [{op:"apply_method",id,as,targets:{input:panelId},values:{input:{unit,value}},repeat?:1..16}]. Inside methods each feature must name its panel, and Mm fields may be expressions. Earlier definitions only. Generated IDs as_panel or as_1_panel with repeat index i. Groups {id,panels,joins?,finishes?,detachable?} share IDs across seams. States {id,edge,from:flat|open|closed,to:open|closed|folded} require supporting actions.`;
+
+export const programInstructions = `program: author a new cut and seam network. Example for curved faces with a measured contrast gusset:
 {"method":"program","panels":[{"id":"face","form":"ellipse","size":["width","height"],"copies":2,"mirror":true},{"id":"wall","form":"band","profile":"face","size":["depth"],"material":"Contrast"}],"joins":[{"a":"wall.seamStart","b":"wall.seamEnd"},{"a":"face.1.all","b":"wall.near"},{"a":"face.2.all","b":"wall.far","gap":80}],"fill":true}
-Use outermost concept width,height,depth in mm as variables. Scalars can be numbers or strings using + - * / ( ) pi sa min max sqrt hypot sin cos abs round ceil floor, lets:{key:scalar}, walk(priorPanel.edge). No JS. Panel forms and size order: rect [w,h,optional corner radius] edges top right bottom left, disc [diameter], ellipse [w,h], tube [largeDiameter,smallDiameter,axisHeight] seams seamStart,seamEnd and large,small rims, gore [diameter,height] copies 4-16 edges right,left, band [depth] requires profile panel id, near/far and seamStart,seamEnd. path instead takes points:[[x,y],...] clockwise, y down, rows [x,y] for lines or [cx,cy,x,y] [cx1,cy1,cx2,cy2,x,y] for curves or [centerX,centerY,signedRadians,x,y] for an arc up to pi, automatically closed, edges e1,e2,... . strip takes points of paired xyz rows [lx,ly,lz,rx,ry,rz] for flattening, edges base,right,crown,left. Optional copies (1-16), mirror true for pairs, label, material Main/Contrast/Lining/Interfacing. Optional top-level contrastColor hex with a leading # for Contrast panels.
-Use id.edge or id.copy.edge, copies numbered from 1. Edge all or contiguous start:end allowed. Pair id.*.right to id.next.left to sew a ring. Join defaults to matched seam. Use orientation same or opposite. Choose one optional gap (turn through then close), zip (usable teeth on straight edge) or opening (permanent seam slot, at fraction 0.1 to 0.9). Optional kind ease/gather requires ratio lengthA/lengthB, overlay attaches a backing. Every unused edge needs finishes:[{"edge":"wall.far","how":"hem","allowance":20}] (hem/open/bind/finish). fill:true needs a closed shell and gap >=50. Optional pocket:{wall:bandId,width,height,top} on straight wall. No invented marks or unsupported hardware.`;
+${programGrammar}`;

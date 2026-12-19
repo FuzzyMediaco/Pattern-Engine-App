@@ -206,3 +206,54 @@
 @container fabric (width < 315px) {
   .assembly-viewer[data-atelier] .assembly-dock .studio-icon { min-width:34px;width:34px; }
 }
+
+.assembly-unavailable {
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  padding:16px;
+  gap:14px;
+  font-size:.85rem;
+}
+.assembly-unavailable h3 {font:600 1.1rem var(--font-sans);}
+.assembly-unavailable p {color:var(--cloth-muted);max-width:40ch;}
+.assembly-unavailable svg {width:78%;height:40%;min-height:40px;}
+.assembly-unavailable select,.assembly-unavailable button {
+  border:1px solid var(--cloth-divider);
+  background:var(--cloth-paper);
+  color:var(--cloth-accent);
+  border-radius:12px;
+  padding:10px;
+  max-width:100%;
+}
+.assembly-fit {display:grid;gap:12px;}
+.assembly-fit table {width:100%;table-layout:fixed;font-size:.9rem;text-align:left;}
+.assembly-fit th,.assembly-fit td {padding:.45rem;border-bottom:1px solid var(--mauve-border);}
+.assembly-fit p {font-size:.88rem;}
+.assembly-fit input {accent-color:var(--mauve-accent-deep);}
+.assembly-stance {display:flex;align-items:center;gap:8px;justify-content:space-between;}
+.assembly-stance button {
+  flex:1;background:var(--mauve-tinted);color:inherit;
+  padding:.62rem .28rem;border-radius:12px;text-transform:capitalize;
+}
+.assembly-stance button[aria-pressed=true] {background:var(--mauve-accent-deep);color:white;}
+.assembly-viewer[data-atelier] .assembly-dock {max-width:100%;}
+@container fabric (width < 540px){
+  .assembly-viewer[data-atelier] .assembly-caption:has(.assembly-choices)>span {display:none;}
+  .assembly-choices {width:100%;}
+  .assembly-choices select {flex:auto;}
+  .assembly-choices select:first-child {max-width:94px;}
+  .assembly-viewer[data-atelier] .assembly-dock .studio-icon {min-width:34px;width:clamp(34px,10cqw,44px);}
+}
+@container fabric (width < 330px){
+  .assembly-viewer[data-atelier] .assembly-dock {overflow-x:auto;justify-content:flex-start;}
+}
+.assembly-scrub select {
+  min-width:0;
+  max-width:115px;
+  background:transparent;
+  font:600 .8rem var(--font-sans);
+  color:var(--cloth-ink);
+  padding:0 4px;
+  min-height:42px;
+}
