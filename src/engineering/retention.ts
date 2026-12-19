@@ -8,13 +8,13 @@ const names:Record<string,string>={
   lining:'lining|liner',interfacing:'interfacing|fusible',padding:'padding|batting',
   facing:'facings?',pocket:'pockets?',zip:'zip(?:per)?s?',window:'welt|window|pocket',
   route:'cable|route|lead',cableRun:'cable|route|lead|ports?',organizer:'organizer|divider|insert',
-  placket:'placket',tab:'tabs?|adjuster',fill:'stuffing|fill|padding',
+  loops:'loops?|keepers?|holders?',placket:'placket',tab:'tabs?|adjuster',fill:'stuffing|fill|padding',
   hinge:'hinge',button:'buttons?',snap:'snaps?',elastic:'elastic',cord:'cord',buckle:'buckles?',
 };
 function removing(text:string,kind:string){
   const ref=names[kind];
   if(!ref)return false;
-  const match=new RegExp('(?:^|\\b)(?:omit|remove|drop|delete|replace|swap|without|no|instead of|fewer|lose)\\s+(?:(?:the|both|that|a|one|my|all|two|inside|outside|front|rear|inner|outer|its|side|zippered)\\s+){0,4}(?:'+ref+')\\b','i');
+  const match=new RegExp('(?:^|\\b)(?:omit|remove|drop|delete|replace|swap|without|no|instead of|fewer|lose)\\s+(?:(?:the|both|that|a|one|my|all|two|inside|outside|front|rear|left|right|elastic|inner|outer|its|side|zippered)\\s+){0,4}(?:'+ref+')\\b','i');
   return match.test(text)||kind==='lining'&&/\bunlined\b/i.test(text)||kind==='fill'&&/\bunstuffed\b/i.test(text);
 }
 function inventory(p:Pattern){

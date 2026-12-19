@@ -6,6 +6,7 @@ import {hasCrossingBoundary} from '../local/offsetBoundaries';
 import {curves,offsetCurves,reversePath} from './curves';
 import {canonicalJson} from '../stitch/issue';
 import {patchPocketPlacement} from '../local/developable/patchPocket';
+import {makeLoops} from './loopTrack';
 import {type ProgramFeature,programFeaturesSchema} from './featureSchema';
 import {type Feature,FeatureWork,type Measurements} from './featureWork';
 import {makePlacket,makeTab,makeZip} from './mechanisms';
@@ -151,6 +152,7 @@ function build(base:Design,features:ProgramFeature[],allowance:number,dimensions
   for(const [i,f] of features.entries()){
     switch(f.kind){
       case 'facing':facing(w,f,i+1);break;
+      case 'loops':makeLoops(w,f,i+1);break;
       case 'tab':makeTab(w,f,i+1);break;
       case 'window':makeWindow(w,f,i+1);break;
       case 'pocket':makePocket(w,f,i+1);break;

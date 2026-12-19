@@ -1,3 +1,4 @@
+import {elasticGeometry, type LoopFilm} from '../engineering/loopMesh';
 import './assemblyAtelier.css';
 import {SeamRehearsal} from './SeamRehearsal';
 import {detectSoftwareWebGL,inLayer,rehearsalAvailable,type LayerFilter} from '../utils/seamStudy';
@@ -148,7 +149,9 @@ const ReadyViewer: React.FC<Object3DViewerProps & {status:AssemblyStatus}> = ({
   const [opening,setOpening]=useState(0);
   const [access,setAccess]=useState(0);
   const [selectedCopy,setSelectedCopy]=useState(0);
-  const poseOptions=useRef({projection,item,stance,showForm,opening,access});
+  const loops=pattern.draftSpec?.componentDesign?.motion?.filter(m=>m.kind==='loop')??[];
+  const [loaded,setLoaded]=useState(false);
+  const poseOptions=useRef({projection,item,stance,showForm,opening,access,loaded});
   const ring=placement(pattern).ring;
   const fitting=ring?.metrics.fit?.find(r=>r.pose===stance);
   const travel=ring?.zipper?.mm;
@@ -170,9 +173,9 @@ const ReadyViewer: React.FC<Object3DViewerProps & {status:AssemblyStatus}> = ({
   const garments=pattern.draftSpec?.constructionId==='tailoring'?
     Array.from(new Map(pattern.pieces.map(p=>[p.pieceKey.split('.')[0],p.name.split(' · ')[0]]))):[];
   useEffect(()=>{
-    poseOptions.current={projection,item,stance,showForm,opening,access};
+    poseOptions.current={projection,item,stance,showForm,opening,access,loaded};
     requestRenderRef.current();
-  },[projection,item,stance,showForm,opening,access]);
+  },[projection,item,stance,showForm,opening,access,loaded]);
   const [layer,setLayer]=useState<LayerFilter>('all');
   const layerRef=useRef<LayerFilter>('all');
   const fabrics=useMemo(()=>Array.from(new Set(pattern.pieces.map(piece=>piece.fabricZone))),[pattern]);
@@ -435,6 +438,7 @@ const ReadyViewer: React.FC<Object3DViewerProps & {status:AssemblyStatus}> = ({
       const pieceInstances: PieceInstanceEntry[] = [];
       const sourceByKey=new Map(pattern.pieces.map(piece=>[piece.pieceKey,piece]));
       const interactiveMeshes: THREE.Mesh[] = [];
+      const tapes:{mesh:THREE.Mesh;empty:THREE.BufferGeometry;full:THREE.BufferGeometry}[]=[];
       const hardware: {host:number;zip:ReturnType<typeof createOpenings>}[]=[];
       const cutaway=new THREE.Plane(new THREE.Vector3(0,0,-1),0);
       const clipping=[cutaway];
@@ -540,6 +544,14 @@ const ReadyViewer: React.FC<Object3DViewerProps & {status:AssemblyStatus}> = ({
             }
           }
 
+          for(const film of (geometry.userData.elastic??[]) as LoopFilm[]) {
+            const empty=elasticGeometry(film.relaxed),full=elasticGeometry(film.loaded);
+            const rib=new THREE.MeshStandardMaterial({color:'#d6bca3',roughness:.81,side:THREE.DoubleSide});
+            const row=new THREE.Mesh(empty,rib);
+            row.castShadow=true;row.receiveShadow=true;row.userData.detail=true;
+            mesh.add(row);tapes.push({mesh:row,empty,full});
+            disposableGeos.push(empty,full);disposableMats.push(rib);
+          }
           if(geometry.userData.openings?.length) {
             const zip=createOpenings(geometry,globalScaleFactor);
             hardware.push({host:hosts.indexOf(piece.pieceKey+':'+copy),zip});
@@ -744,17 +756,18 @@ const ReadyViewer: React.FC<Object3DViewerProps & {status:AssemblyStatus}> = ({
         const expVal = explodeRef.current;
         const showSeams = showSeamRef.current;
         const join=joinRef.current;
-        const {projection,item,opening,stance,showForm,access}=poseOptions.current;
+        const {projection,item,opening,stance,showForm,access,loaded}=poseOptions.current;
         const inside=projection==='inside'&&(!fabrics.includes('Lining')||!!status.openings);
         renderer.clippingPlanes=inside?clipping:[];
         const fan=THREE.MathUtils.smootherstep(expVal,0,1);
-        const view=[projection,item,stance,showForm,expVal,access].join(':');
+        const view=[projection,item,stance,showForm,expVal,access,loaded].join(':');
         const drawingState=[activeKey,join?.id,layerRef.current,view,opening].join(':');
         if(drawingState!==lastShadowPose || expVal!==lastShadowExplode) {
           renderer.shadowMap.needsUpdate=true;
           lastShadowPose=drawingState;
           lastShadowExplode=expVal;
         }
+        for(const tape of tapes)tape.mesh.geometry=loaded?tape.full:tape.empty;
         if(lastOpen!==opening||lastView!==view)for(const {host,zip} of hardware)zip.set(host===access?opening:0);
         lastOpen=opening;
         if(motion){
@@ -1163,6 +1176,12 @@ const ReadyViewer: React.FC<Object3DViewerProps & {status:AssemblyStatus}> = ({
       </div>}
       <div className="assembly-dock" aria-label="Assembly tools" role="group">
         {atelier&&onShowPattern&&<IconButton label="Open flat cuts in Pattern" tip="above" onClick={onShowPattern}><PanelsTopLeft aria-hidden/></IconButton>}
+        {atelier&&loops.length>0&&!webglError&&<IconButton label={loaded?'Relax elastic loops':'Stretch loops to load size'}
+          tip="above" aria-pressed={loaded} onClick={()=>{
+            const selected=loops[0];
+            setAutoRotate(false);setProjection(selected.copy?'back':'front');
+            setLayer('all');setLoaded(!loaded);
+          }}><Ruler aria-hidden/></IconButton>}
         {atelier&&fitting&&!webglError&&<IconButton label="Check fit and posture" tip="above" aria-haspopup="dialog"
           onClick={()=>setShowFit(true)}><Ruler aria-hidden/></IconButton>}
         {atelier&&openable&&!webglError&&<IconButton label="Show exploded assembly" tip="above" aria-pressed={explodeFactor>.5}
@@ -1200,7 +1219,7 @@ const ReadyViewer: React.FC<Object3DViewerProps & {status:AssemblyStatus}> = ({
               <IconButton label="Seams" tip="above" aria-pressed={showSeamLines} onClick={() => setShowSeamLines(shown => !shown)}><Scissors aria-hidden /></IconButton>
             <IconButton label="Reset 3D camera & selection" tip="above" onClick={() => {
               onSelectPiece(null);
-              setLayer('all');setProjection('orbit');setOpening(0);setAccess(0);setStance('standing');setShowForm(false);setItem('');
+              setLayer('all');setLoaded(false);setProjection('orbit');setOpening(0);setAccess(0);setStance('standing');setShowForm(false);setItem('');
               setAutoRotate(false);
               cancelAnimationFrame(playFrame.current);
               setExplodeFactor(0);

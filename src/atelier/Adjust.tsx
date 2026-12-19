@@ -6,7 +6,8 @@ import {useState} from 'react';
 import {Check} from 'lucide-react';
 import {StudioSheet} from '../components/StudioControls';
 import {blocks, garmentMeasurementsSchema,type GarmentMeasurements} from '../ai/garmentPlan';
-import {conceptOf} from './construct';
+import {conceptOf,construct} from './construct';
+import {bandMethods,bomberControls,bomberEdit,type BandMethod,type TabFabric} from './bomberEditor';
 import type {Change} from './session';
 import type {UniversalPatternBundle as Pattern} from '../types/pattern';
 
@@ -24,6 +25,9 @@ export function Adjust({pattern,cancel,apply}:{pattern:Pattern;cancel:()=>void;a
   const [units,setUnits]=useState(pattern.unitSystem);
   const factor=units==='in'?25.4:units==='cm'?10:1;
   const [fields,setFields]=useState<Record<string,number>>({});
+  const [bomber]=useState(()=>bomberControls(pattern));
+  const [bandMethod,chooseBand]=useState<BandMethod>(bomber?.method??'auto');
+  const [tabFabric,chooseTabFabric]=useState<TabFabric>(bomber?.waistTabFabric??'shell');
   const [shape,setShape]=useState(current?.tool.method==='outline'?current.tool.build:'padded');
   const tool=current?.tool;
   const [contrast,setContrast]=useState(tool?.method==='program'?tool.contrastColor:undefined);
@@ -112,7 +116,16 @@ export function Adjust({pattern,cancel,apply}:{pattern:Pattern;cancel:()=>void;a
         t.layer.dropMm=fields.drop??t.layer.dropMm;
       }
     }
-    apply({concept:c,locks,program:isActivity(program)||prior.stitch?program:undefined,measures:Object.keys(measures).length?measures:undefined});
+    const change={locks,program:isActivity(program)||prior.stitch?program:undefined,measures:Object.keys(measures).length?measures:undefined};
+    const trim=bomber&&bomberEdit(bomber,fields,bandMethod,tabFabric);
+    if(trim){
+      try{
+        const {spec}=construct(c,{...change,bomberEdit:trim,prior,request:'Fit and fabric',units:pattern.unitSystem,source:'prompt'});
+        apply({spec,locks});
+      }catch(e){setError((e as Error).message);}
+      return;
+    }
+    apply({concept:c,...change});
   }
   const controls=(keys:string[])=><div className="at-fields">{keys.map(key=>
     number(key,wearableLabel[key]??label(key),key==='length'?prior.scaleMm.height:key==='seamAllowanceMm'?prior.seamAllowanceMm:
@@ -175,6 +188,38 @@ export function Adjust({pattern,cancel,apply}:{pattern:Pattern;cancel:()=>void;a
         {fitted&&tool.layer&&number('ridge','Ridge depth',tool.layer.ridgeMm)}
         {tool?.method==='carry'&&tool.style!=='pouch'&&number('strap','Strap length',tool.strapLength)}
       </div></>}
+    {bomber&&<>
+      <h3>Sleeves and collar</h3>
+      <p>Measure sleeve length to the folded cuff. Walk from the underarm to the pitch mark. Ease only the cap above it.</p>
+      <div className="at-fields">
+        {number('sleeveLengthMm','Finished sleeve length',bomber.sleeveLengthMm)}
+        {number('sleevePitchMm','Underarm to pitch',bomber.sleevePitchMm)}
+        {number('frontCapEaseMm','Front cap ease',bomber.frontCapEaseMm)}
+        {number('backCapEaseMm','Back cap ease',bomber.backCapEaseMm)}
+        {number('collarSetbackMm','Collar setback per end',bomber.collarSetbackMm)}
+      </div>
+      <h3>Waistband</h3>
+      <p>Enter zero for a flush collar or a band without woven tabs. Each tab spans from the zipper to the rib seam.</p>
+      <div className="at-fields">
+        {number('waistTabWidthMm','Width of each tab',bomber.waistTabWidthMm)}
+        {number('ribStretchPercent','Tested rib stretch (%)',bomber.ribStretchPercent,false)}
+      </div>
+      {(fields.waistTabWidthMm??bomber.waistTabWidthMm)>0&&<label className="at-fabric">Tab fabric
+        <select value={tabFabric} onChange={e=>chooseTabFabric(e.target.value as TabFabric)}>
+          <option value="shell">Shell</option><option value="canvas">Canvas</option>
+        </select>
+      </label>}
+      <label className="at-fabric">Size rib by
+        <select value={bandMethod} onChange={e=>chooseBand(e.target.value as BandMethod)}>
+          {Object.entries(bandMethods).map(([key,name])=><option key={key} value={key}>{name}</option>)}
+        </select>
+      </label>
+      {bandMethod!=='auto'&&<div className="at-fields">
+        {number(bandMethod,bandMethod==='bandLengthMm'?'Relaxed rib length':bandMethods[bandMethod]+' (%)',
+          bomber[bandMethod],bandMethod==='bandLengthMm')}
+      </div>}
+      <p>Leave the tabs flat. Reduction is measured against the remaining hem. Working stretch is measured against the relaxed rib.</p>
+    </>}
     {tool?.method==='program'&&<>
       {tool.panels.some(p=>p.material==='Contrast')&&<label className="at-swatches">Contrast fabric <input type="color" value={contrast??'#c77c59'} onChange={e=>setContrast(e.target.value)}/></label>}
       {tool.lets&&<div className="at-fields">{Object.entries(tool.lets).map(([key,value])=>typeof value==='number'?number('parameter-'+key,label(key),value,false):null)}</div>}

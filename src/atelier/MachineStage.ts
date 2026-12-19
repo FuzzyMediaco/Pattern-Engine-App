@@ -1,5 +1,6 @@
 import * as T from 'three';
 import type { UniversalPatternBundle as Pattern } from '../types/pattern';
+import { measurePath } from '../engineering/stitchMotion';
 import type { ConstructionAction } from '../stitch/timeline';
 import {
   box,
@@ -17,12 +18,13 @@ import {
   thread,
   tube,
   v,
+  windowCoil,
   type Stage,
 } from './LessonRig';
 
 // A teaching cutaway, in mm. The cloth plane is y=0, the needle lies on
 // the y-axis and the operator sits on +z. Feed moves material towards -z.
-function machine(parent: T.Group) {
+function machine(parent: T.Group, zipFoot = 0) {
   const nickel = mat(steel, 0.56, 0.21),
     enamel = mat(0xf2eadd, 0.1, 0.25),
     charcoal = mat(dark, 0.28, 0.36);
@@ -41,7 +43,7 @@ function machine(parent: T.Group) {
   const foot = group(parent);
   rod(foot, nickel, v(-4, 5, -8), v(-4, 48, -8), 2.4);
   box(foot, nickel, [14, 3, 5], [0, 2.1, -7], 1);
-  for (const x of [-4, 4]) {
+  for (const x of zipFoot ? [zipFoot * 4] : [-4, 4]) {
     box(foot, nickel, [5, 1.35, 16], [x, 1.08, 1.4], 0.55);
     box(foot, nickel, [5, 1.3, 5], [x, 1.9, 10.4], 0.6).rotation.x = -0.44;
   }
@@ -166,8 +168,17 @@ function hand(parent: T.Group, side: number) {
 }
 
 export function machineStage(pattern: Pattern, a: ConstructionAction, under = false): Stage {
+  let zipFoot = a.zipFoot ? -1 : 0;
+  if (a.zipTape) {
+    const { piece, copy } = a.copies[0],
+      tape = measurePath(a.zipTape),
+      p = tape.at(tape.total / 2);
+    const normal =
+      -(piece.widthMm / 2 - p.x) * Math.sin(p.angle) + (piece.heightMm / 2 - p.y) * Math.cos(p.angle);
+    zipFoot = (normal < 0 ? -1 : 1) * (piece.mirror && copy % 2 ? -1 : 1);
+  }
   const root = new T.Group(),
-    rig = machine(root);
+    rig = machine(root, zipFoot);
   const hands = [hand(root, -1), hand(root, 1)];
   const plan = a.stitches!;
   const layers = a.copies.slice(0, 2).map((c, i) => {
@@ -177,10 +188,27 @@ export function machineStage(pattern: Pattern, a: ConstructionAction, under = fa
     const path = a.paths[i] ?? a.paths[0];
     const closed = path[0].x === path.at(-1)!.x && path[0].y === path.at(-1)!.y;
     const mirror = !!(c.piece.mirror && c.copy % 2 !== 0) !== (wrong && !closed);
-    const surface = cloth(panel, pattern, c, wrong);
+    const surface = cloth(panel, pattern, c, wrong, false, a.window?.outlines[i]);
+    if (i === 0 && a.window) windowCoil(panel, a.window.coil, under);
     if (under) {
       surface.material.transparent = true;
       surface.material.opacity = 0.45;
+    }
+    if (a.zipTape && i === 0) {
+      const tape = measurePath(a.zipTape),
+        center = tape.at(tape.total * 0.5);
+      const nx = -Math.sin(center.angle),
+        ny = Math.cos(center.angle);
+      const sign =
+        (c.piece.widthMm / 2 - center.x) * nx + (c.piece.heightMm / 2 - center.y) * ny >= 0 ? 1 : -1;
+      // Both teeth and tape use the registered physical run. The tape
+      // stops short of any extra facing allowance at the top.
+      const fabric = mat(0x5b443a);
+      const band = group(panel, center.x, a.join?.overlay ? -0.27 : 0.15, center.y);
+      band.rotation.y = -center.angle;
+      box(band, fabric, [tape.total, 0.16, 12], [0, 0, 0]);
+      for (let d = 1.5; d < tape.total; d += 3)
+        box(band, brass, [1.7, 0.35, 3.2], [d - tape.total / 2, 0.12, sign * 5.5], 0.12);
     }
     const tool = a.tools[i] ?? plan.path;
     const track = tool.points.map((p) => point(p, 0.19));

@@ -333,7 +333,18 @@ export function compileProgram(
         if (!['panel','outline','circle','ellipse'].includes(shape.kind))
           throw Error('Transform a flat panel or custom path before developing other pieces from it.');
         const g = buildForm(shape).geometry;
-        shape = {kind:'outline',geometry:transformed(g,p,n,names)};
+        // A self-walk is scoped to the last fully defined boundary. Keep
+        // intermediate rails out of the final design, vertex budget and caches.
+        const invalidate=()=>{stations.clear();crossings.clear()};
+        shape = {kind:'outline',geometry:transformed(g,p,n,names,boundary=>{
+          const staged=register({id:p.id,label:p.label??p.id,material:p.material??'Main',
+            form:{kind:'outline',geometry:boundary},quantity,mirror:p.mirror??false},
+            design.panels,{vertices:0},names);
+          spend(staged.edges.reduce((s,e)=>s+e.points.length,0));
+          invalidate();
+          map.set(p.id,staged);
+        })};
+        if(map.delete(p.id))invalidate();
       }
       if (p.shape) {
         if (shape.kind!=='panel' && shape.kind!=='outline')
@@ -437,11 +448,6 @@ export function compileProgram(
     const kind = sew.kind ?? 'match',
       overlay = kind === 'overlay',
       mode = overlay ? 'match' : kind;
-    const ratio = sew.ratio === undefined ? 1 : n(sew.ratio,'ratio');
-    if (mode === 'match' ? ratio !== 1 : ratio === 1 || ratio > 4 || ratio < 0.3)
-      throw Error('Give every eased or gathered seam its actual first length divided by its second length.');
-    if (mode === 'ease' && Math.max(ratio, 1 / ratio) > 1.15)
-      throw Error('This much take-up needs a gather or a redesigned seam.');
     const special = [sew.opening, sew.gap, sew.zip].filter((x) => x !== undefined).length;
     if (special > 1 || (kind !== 'match' && special) || (sew.at !== undefined && sew.opening === undefined))
       throw Error('Use only one opening, turning gap or zipper on a matched seam.');
@@ -451,6 +457,18 @@ export function compileProgram(
       if (!overlay) claim(b);
       const l = length(a.parts),
         r = length(b.parts);
+      // Length ratios can be measured from physical copies, including
+      // unequal wildcard partners. A scalar denominator is a distance
+      // only if it explicitly names the measured length of its mate.
+      const expr=typeof sew.ratio==='string'?sew.ratio.replace(/\s+/g,''):'';
+      const quotient=expr.match(/^walk\(([^)]+)\)\/(\d+(?:\.\d+)?)$/);
+      const measured=mode!=='match'&&(expr==='auto'||(
+        quotient && quotient[1]===sew.a && Math.abs(Number(quotient[2])-r)<1e-5));
+      const ratio=measured?l/r:sew.ratio===undefined?1:n(sew.ratio,'ratio');
+      if (!Number.isFinite(ratio) || (mode === 'match' ? ratio !== 1 : Math.abs(ratio-1)<1e-8 || ratio > 4 || ratio < 0.3))
+        throw Error('Use a plain match for equal lengths. For gather or ease give lengthA/lengthB or ratio "auto" within 0.3 to 4.');
+      if (mode==='ease' && Math.max(ratio,1/ratio)>1.15)
+        throw Error('This much take-up needs a gather or a redesigned seam.');
       const foldA=!overlay&&Math.abs(l-folded(a.parts))>1e-6;
       const foldB=!overlay&&Math.abs(r-folded(b.parts))>1e-6;
       const takeUp=foldA||foldB;

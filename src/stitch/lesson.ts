@@ -40,10 +40,11 @@ function insidePocket(operation: Operation) {
   if (has('Support outline')) return 0;
   if (has('Sew box')) return 1;
   if (has('Close bag top')) return 5;
+  // Installing a zipper may also sew the retaining perimeter and end bars.
+  if (operation.openings.some((o) => o.refs.some((r) => r.piece === windowIds.lining))) return 4;
   if (operation.joins.length) return -1;
   if (operation.techniques.includes('clip')) return 2;
   if (operation.techniques.includes('turn')) return 3;
-  if (operation.openings.some((o) => o.refs.some((r) => r.piece === windowIds.lining))) return 4;
   return -1;
 }
 

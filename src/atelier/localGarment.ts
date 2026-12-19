@@ -1,3 +1,4 @@
+import {jacketFinish} from './jacketFinish';
 import {applyPatchRequest} from './patchRequest';
 import {bomberBodyText,sizeBomber} from './bomberFit';
 import {change} from '../stitch/changes';
@@ -60,9 +61,13 @@ export function localGarment(style:GarmentPlan['style'], text:string, color:stri
   const fuller=/\b(?:more flare|fuller|broader|wider|more volume)\b/i.test(bodyRequest);
   const narrower=/\b(?:less flare|narrower|less volume)\b/i.test(bodyRequest);
   const sweep=namedLength(text,'hem sweep|hem circumference',units);
-  const hemSweepMm=sweep??Math.ceil(Math.max(bomber?naturalSweep:body.hip+hipEaseMm+130,
+  const retainSweep=bomber&&old&&!fuller&&!narrower&&!direction&&
+    body.hip===(previous?.garmentMeasurements??blocks[block]).hip&&
+    body.waist===(previous?.garmentMeasurements??blocks[block]).waist&&
+    hipEaseMm===old.hipEaseMm&&waistEaseMm===old.waistEaseMm;
+  const hemSweepMm=sweep??(retainSweep?old.hemSweepMm:Math.ceil(Math.max(bomber?naturalSweep:body.hip+hipEaseMm+130,
     fuller?(old?.hemSweepMm??naturalSweep)*1.15:narrower?(old?.hemSweepMm??naturalSweep)*.84:
-      direction?naturalSweep*(1+(bomber?.1:.22)*direction):old?.hemSweepMm??naturalSweep));
+      direction?naturalSweep*(1+(bomber?.1:.22)*direction):old?.hemSweepMm??naturalSweep)));
   const shape:GarmentPlan={kind:'garment',style,block,lengthMm,bustEaseMm,waistEaseMm,hipEaseMm,hemSweepMm};
   if(bomber) {
     shape.lining=/\b(?:unlined|no lining|without (?:a |the )?lining)\b/i.test(text)?'unlined':/\blined?\b/i.test(text)?'full':old?.lining??'full';
@@ -71,7 +76,8 @@ export function localGarment(style:GarmentPlan['style'], text:string, color:stri
     shape.cuffDepthMm=namedLength(text,'cuff depth',units)??(direction?Math.round(63+15*direction):old?.cuffDepthMm??62);
     shape.waistbandDepthMm=namedLength(text,'waistband depth',units)??(direction?Math.round(60-16*direction):old?.waistbandDepthMm??60);
     applyPatchRequest(shape,text,old);
-    sizeBomber(shape,body,old,text,units,locks.height);
+    jacketFinish(shape,body,text,units,old);
+    sizeBomber(shape,body,old,text,units,locks.height,undefined,prior?.componentDesign?.bomber);
   } else {
     shape.paneling=/\bgored\b/i.test(text)?'gored':old?.paneling??'princess';
     shape.necklineDropMm=namedLength(text,'neckline drop',units)??(direction?Math.round(38+13*direction):old?.necklineDropMm??38);
@@ -84,7 +90,9 @@ export function localGarment(style:GarmentPlan['style'], text:string, color:stri
       if(prev&&!variation&&!high&&!length&&!measured.shoulderToWaist) shape.overskirt={...prev};
     }
   }
-  const shellText=bomber?text.replace(/\b(?:cotton|satin|linen|canvas|twill) (?:lining|lined|interior|collar)\b/gi,''):text;
+  const shellText=bomber?text
+    .replace(/\b(?:cotton|satin|linen|canvas|twill) (?:lining|lined|interior|collar|(?:for (?:the )?)?(?:waistband )?(?:end )?tabs?)\b/gi,'')
+    .replace(/\btabs? (?:in |of |from )canvas\b/gi,''):text;
   const material=bomber && /\bcanvas\b/i.test(shellText)?'canvas':shellText.toLowerCase().match(/\b(?:linen|twill|wool|denim|taffeta|satin|cotton)\b/)?.[0] as Proposal['material']|undefined;
   const width=(body.bust+bustEaseMm)/Math.PI;
   return buildCloudSpec({version:1,proposal:{version:1,name:bomber?'Bomber jacket':shape.overskirt?'Alpine bridal gown':'Bridal slip dress',

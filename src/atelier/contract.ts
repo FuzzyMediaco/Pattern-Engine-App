@@ -108,6 +108,7 @@ export type DesignState=z.infer<typeof designState>;
 export const revisionSchema=z.object({
   engineering:workNotes.optional(),record:recordSchema.optional(),
   version:z.union([z.literal(1),z.literal(2)]),features:z.array(feature).max(9).optional(),project:z.uuid(),parent:z.string().max(180).optional(),
+  privateContour:z.boolean().optional(),
   source:z.enum(['openai','anthropic','device','drawing','editor']),model:z.string().max(120).optional(),
   turns:z.array(z.object({by:z.enum(['maker','studio']),text:z.string().max(1500)})).max(30),
   current:conceptSchema.optional(),locks:lockSchema,observations:z.array(z.string().max(160)).max(8),

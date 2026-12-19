@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {loopRibbon} from './loopMesh';
 import {traceRef} from '../local/graphBuilder';
 import {walkLayeredShell} from './placementLayers';
 import type {PatternPiece, UniversalPatternBundle as Pattern, Point2D as Point} from '../types/pattern';
@@ -237,6 +238,9 @@ export function layeredAssembly(pattern:Pattern,piece:PatternPiece,unit:number):
       }
       tracks.push(track);
     }
+    const loops=pattern.draftSpec?.componentDesign?.motion?.filter(m=>
+      m.kind==='loop'&&m.panel===piece.pieceKey&&m.copy===i&&m.apertureMm&&m.hardwareMm);
+    if(loops?.length)geometry.userData.elastic=loops.map(m=>loopRibbon(m,map,unit));
     geometry.userData.holes=holes;
     if(tracks.length)geometry.userData.openings=tracks;
     const outward=map(pt(piece.widthMm/2,piece.heightMm/2)).normal;

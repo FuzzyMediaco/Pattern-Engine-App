@@ -112,11 +112,13 @@ export default function Atelier(){
   const [mode,setMode]=useState<View>('3d');
   const [autoPlay,play]=useState(false);
   const [working,setWorking]=useState<Pattern>();
+  const [composerEpoch,bumpComposer]=useState(0);
   const [interrupted,resumeLater]=useState<Order>();
   const blocked=useMemo(()=>item?exportBlockers(item):[],[item]);
   const navigate=(value:View)=>{play(false);setMode(value)};
   const [turns,talk]=useState<Revision['turns']>([]);
   const [error,warn]=useState(''), [status,progress]=useState('');
+  const carry=useRef<{provider:Order['provider'];parent?:string;observations:string[]}|undefined>(undefined);
   const [retry,setRetry]=useState<Order>();
   const [resume,restore]=useState<ComposerEntry>();
   const currentOrder=useRef<Order|undefined>(undefined);
@@ -145,7 +147,7 @@ export default function Atelier(){
   const close=()=>open(null);
   const load=useCallback((p:Pattern|undefined)=>{
     running.current?.abort();running.current=null;currentImport.current++;propose(undefined);
-    play(false);setWorking(undefined);resumeLater(undefined);talk(p?.atelier?.turns??[]);show(p);if(p)unit(p.unitSystem);
+    bumpComposer(n=>n+1);carry.current=undefined;play(false);setWorking(undefined);resumeLater(undefined);talk(p?.atelier?.turns??[]);show(p);if(p)unit(p.unitSystem);
     select(null);progress('');warn('');setMode('3d');open(null);setRetry(undefined);restore(undefined);currentOrder.current=undefined;
   },[]);
   const pick=(p?:Pattern)=>{forgetJob(workspace);load(p);setRedo([]);expand(true)};
@@ -216,6 +218,7 @@ export default function Atelier(){
       const result=await design({...order,workspace},job.signal,value=>{if(running.current===job)progress(value)});
       job.signal.throwIfAborted();
       forgetJob(workspace,order.id);
+      carry.current=result.carry?.length?{provider:order.provider,parent:result.fresh?undefined:item?.id,observations:result.carry}:undefined;
       if(result.working){
         const w=result.working;
         keep(w);
@@ -231,11 +234,13 @@ export default function Atelier(){
         }
         applyRevision(result.pattern);
       }else {
-        if(item?.atelier){
+        if(result.fresh){
+          show(undefined);setWorking(undefined);select(null);play(false);setMode('3d');setRedo([]);
+        }else if(item?.atelier){
           const active={...item,atelier:{...item.atelier,turns:result.turns}};
           show(active);keep(active);
         }
-        if(item&&window.innerWidth<800)open('chat');
+        if(!result.fresh&&item&&window.innerWidth<800)open('chat');
       }
       talk(result.turns);expand(true);
     }catch(err){
@@ -260,7 +265,9 @@ export default function Atelier(){
       open(advice.ask?'pocket':window.innerWidth<=800?'chat':null);
       return;
     }
-    void run({entry,prior:item,selected:selected??undefined,turns,provider,edit,units});
+    const pending=carry.current;
+    const observations=pending&&pending.provider===provider&&pending.parent===item?.id&&!edit?pending.observations:undefined;
+    void run({entry,prior:item,selected:selected??undefined,turns,provider,edit,units,carry:observations});
   };
   function cancel(){
     const job=currentOrder.current;
@@ -269,15 +276,15 @@ export default function Atelier(){
     if(job&&!job.edit)restore(job.entry);
     progress('');warn('');
   }
-  const composer=(compact:boolean)=><Composer key={item?.id??'home'} resume={resume} compact={compact} busy={busy} onCancel={cancel} onSubmit={submit}
+  const composer=(compact:boolean)=><Composer privateContour={item?.atelier?.privateContour??(item?.atelier?.source==='drawing')} key={composerEpoch+"-"+(item?.id??'home')} resume={resume} compact={compact} busy={busy} onCancel={cancel} onSubmit={submit}
     provider={provider} voice={!!service.status.transcriptionAvailable} placeholder={item?'Describe a change or ask about this design…':'Describe your idea or add a reference…'}/>;
   const providerSwitch=<button className="at-textlink" type="button" onClick={()=>open('options')} title="Designer and units">
     {titleFor(provider)} · {units}<ChevronDown size={13}/></button>;
   const errorPanel=error&&<div className="at-error" role="alert"><p>{error}</p><div>
     {retry&&error===portHelp&&(carrier(retry.entry.text)||retry.prior?.draftSpec?.cloudDesign?.proposal.shape.kind==='bag')&&
       <button onClick={()=>void run({...retry,entry:{...retry.entry,text:retry.entry.text+' Use a removable USB-C cable pass-through instead.'}})}>Use a removable cable</button>}
-    {retry&&error!==portHelp&&!retry.entry.photos.length&&<button onClick={()=>void run(retry)}>Retry</button>}
-    {retry?.provider&&error!==portHelp&&!retry.entry.photos.length&&!retry.edit&&<button onClick={()=>void run({...retry,provider:null})}>Try on device</button>}
+    {retry&&error!==portHelp&&!retry.entry.photos.length&&!retry.entry.shareTrace&&!retry.entry.sharePriorWith&&!retry.prior?.atelier?.privateContour&&retry.prior?.atelier?.source!=='drawing'&&<button onClick={()=>void run(retry)}>Retry</button>}
+    {retry?.provider&&error!==portHelp&&!retry.entry.photos.length&&!retry.entry.shareTrace&&!retry.edit&&<button onClick={()=>void run({...retry,provider:null})}>Try on device</button>}
     <button onClick={()=>{warn('');setRetry(undefined)}}>Dismiss</button></div></div>;
   const pending=busy&&<div className="at-pending" role="status"><PatternMark animated/><span>{status}</span><IconButton label="Cancel design" onClick={cancel}><X/></IconButton></div>;
   const newDesign=()=>{if(location.hash.startsWith('#sew='))history.replaceState(null,'',location.pathname+location.search);pick(undefined)};

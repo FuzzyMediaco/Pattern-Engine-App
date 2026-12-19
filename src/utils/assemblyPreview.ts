@@ -1,3 +1,6 @@
+import {elasticGeometry, type LoopFilm} from '../engineering/loopMesh';
+import {polyhedralAssembly} from '../engineering/polyhedral';
+import {gatheredAssembly} from "../engineering/gatheredSurface";
 import * as THREE from 'three';
 import {placement, sewnRing, sewnCushion, type SewnSurface} from '../engineering/sewnSurface';
 import {checkConstruction, type ConstructionCheck} from '../local/constructionGraph';
@@ -237,6 +240,8 @@ export function buildAssemblyPiece(pattern: UniversalPatternBundle, piece: Patte
   if(layered)return layered;
   const ring=sewnRing(pattern,piece,unit,pose)??sewnCushion(pattern,piece,unit,pose);
   if(ring)return ring;
+  const derived=gatheredAssembly(pattern,piece,unit)??polyhedralAssembly(pattern,piece,unit);
+  if(derived)return derived;
   const sewn = (pattern.draftSpec?.stitch?.trousers ? trouserAssembly(pattern,piece,unit,pose) : undefined) ?? contourAssembly(pattern,piece,unit) ?? fittedAssembly(pattern,piece,unit,pose) ?? blazerAssembly(pattern, piece, unit, pose) ?? garmentAssembly(pattern, piece, unit, pose) ?? catalogAssembly(pattern,piece,unit) ?? componentAssembly(pattern, piece, unit) ?? sewnForm(pattern, piece, unit) ?? flatSewnForm(pattern, piece, unit);
   if (sewn) return sewn;
   const { x, y, z } = piece.assembly3D?.scale ?? { x: 1, y: 1, z: 1 };
@@ -581,6 +586,12 @@ function drawAssembly(pattern:UniversalPatternBundle,canvas:HTMLCanvasElement,vi
           point.z-=2*pieceScale;
           zipTrack.push({point,drop:tape.getY(i)});
         }
+      }
+      for(const loop of (geometry.userData.elastic??[]) as LoopFilm[]){
+        const tape=elasticGeometry(loop.relaxed),solid=tape.toNonIndexed();
+        meshes.push({points:solid.getAttribute('position'),transform,color:new THREE.Color('#d6bca3'),grain,contrast:0,
+          normals:solid.getAttribute('normal')});
+        tape.dispose();solid.dispose();
       }
       if(!drawing&&geometry.userData.openings?.length){
         const zip=createOpenings(geometry,pieceScale);

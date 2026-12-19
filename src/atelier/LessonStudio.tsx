@@ -41,6 +41,7 @@ import {
   type LessonProgress,
 } from '../stitch/lesson';
 import type { UniversalPatternBundle as Pattern } from '../types/pattern';
+import { swatchResult, type Swatch } from '../stitch/timelineTeaching';
 import { LessonScene } from './LessonScene';
 import { PracticeStage } from './PracticeStage';
 import { paperPlan } from './Worktable';
@@ -410,6 +411,45 @@ function startTime(t: Timeline, saved: LessonProgress, selected: string | null) 
   return saved.index > 0 ? (t.actions.find((a) => a.lessonIndex === saved.index)?.start ?? 0) : 0;
 }
 
+function StretchCheck({ target }: { target: Swatch }) {
+  const [stretched, extend] = useState(''),
+    [released, release] = useState('');
+  const result = swatchResult(target, +stretched, +released);
+  return (
+    <fieldset className="ls-measures">
+      <legend>Check a real swatch</legend>
+      <p>
+        Mark {target.length} mm. Extend to {target.stretched} mm, then release and let the strip rest.
+      </p>
+      <div className="mk-row">
+        <label>
+          Stretched (mm)
+          <input
+            type="number"
+            min="1"
+            step="0.5"
+            value={stretched}
+            onChange={(e) => extend(e.target.value)}
+          />
+        </label>
+        <label>
+          Released (mm)
+          <input
+            type="number"
+            min="1"
+            step="0.5"
+            value={released}
+            onChange={(e) => release(e.target.value)}
+          />
+        </label>
+      </div>
+      <output aria-live="polite">
+        {result || 'Enter both readings. This check is local to this exercise.'}
+      </output>
+    </fieldset>
+  );
+}
+
 export function Sew(props: Props) {
   if (props.blockers.length)
     return (
@@ -445,6 +485,7 @@ function Course({
     [pattern, settings],
   );
   const { actions, duration, list } = timeline;
+  const [delta, setDelta] = useState(0);
   const [time, tick] = useState(() => startTime(timeline, state, selected));
   const [still, reduce] = useState(
     () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -478,7 +519,10 @@ function Course({
     .filter((s, i, all) => s && all.indexOf(s) === i && !caption.includes(s))
     .join(' ');
   const exercise =
-    !!a.tools[0]?.total && !a.incomplete && ['pair', 'pin', 'fold', 'clip', 'hand', 'sew'].includes(a.kind);
+    !!a.tools[0]?.total &&
+    !a.incomplete &&
+    !(a.kind === 'sew' && a.copies.length === 1) &&
+    ['pair', 'pin', 'fold', 'clip', 'hand', 'sew'].includes(a.kind);
   const save = useCallback(() => {
     const action = actionAt(timeline, position.current);
     const watch = {
@@ -703,6 +747,7 @@ function Course({
             {...{ pattern, timeline, paper, pause }}
             playing={!!direction}
             frame={pose}
+            adjustmentMm={a.adjustment ? delta : 0}
             selected={selection}
             pick={selectCopy}
             recall={() => (view.current.id === a.id ? view.current.camera : undefined)}
@@ -716,6 +761,54 @@ function Course({
             <span>{caption}</span>
             {warning && <span className="ls-warning">{warning}</span>}
           </div>
+          {a.adjustment && (
+            <fieldset className="ls-measures">
+              <legend>Practice on a tracing</legend>
+              <label>
+                Length change in mm
+                <input
+                  type="range"
+                  aria-label="Length change in mm"
+                  min={-a.adjustment.limitMm}
+                  max={a.adjustment.limitMm}
+                  step={1}
+                  value={delta}
+                  onFocus={pause}
+                  onChange={(e) => {
+                    setDelta(+e.target.value);
+                    seek(a.start + a.duration * 0.98);
+                  }}
+                />
+              </label>
+              <output>
+                {delta > 0 ? '+' : ''}
+                {delta} mm · Finished length {+(a.adjustment.targetMm + delta).toFixed(2)} mm
+              </output>
+              <p>
+                {delta === 0
+                  ? 'Choose a practice change to preview it on both templates.'
+                  : delta > 0
+                    ? 'Spread the two sections. Insert paper and tape the gap.'
+                    : 'Overlap the two sections on the grain line and tape them.'}{' '}
+                Repeat on both sides. Print files stay unchanged.
+              </p>
+            </fieldset>
+          )}
+          {a.fit && (
+            <div className="ls-measures">
+              <strong>Check finished measurements</strong>
+              {a.fit.map((m, i) => (
+                <button
+                  key={m.label}
+                  className="mk-text"
+                  aria-current={pose.cueIndex === i + 1 ? 'step' : undefined}
+                  onClick={() => seek(a.start + a.events[i + 1].at + 0.25)}
+                >
+                  {m.label} · {+m.targetMm.toFixed(2)} mm
+                </button>
+              ))}
+            </div>
+          )}
           <div className="ls-clock">
             <input
               type="range"
@@ -833,7 +926,8 @@ function Course({
               <span>
                 {a.kind === 'hand' ? 'Hand stitch' : 'Needle'} {pose.machine?.count} /{' '}
                 {a.stitches.marks.length}
-                {a.kind === 'sew' ? ' · ' + pose.machine?.event : ''}
+                {a.kind === 'sew' || a.kind === 'baste' ? ' · ' + pose.machine?.event : ''}
+                {a.kind === 'baste' && ' · 4 mm'}
               </span>
               {a.kind === 'sew' && (
                 <select
@@ -880,7 +974,10 @@ function Course({
               )}
             </div>
           )}
-          {step ? (
+          {a.swatch && <StretchCheck key={a.id} target={a.swatch} />}
+          {a.help ? (
+            <p>{a.help}</p>
+          ) : step ? (
             <p>{step.instruction}</p>
           ) : (
             <p>

@@ -76,10 +76,13 @@ export function namedPath(p:Panel, n:Evaluate, read:(ref:string)=>Curve[], alias
   return {version:1,start,edges};
 }
 
-export function transformed(g:Geometry, p:Panel, n:Evaluate, alias:Aliases):Geometry {
+export function transformed(g:Geometry, p:Panel, n:Evaluate, alias:Aliases,
+  before?:(g:Geometry)=>void):Geometry {
   const point = coordinates(n);
   let path = curves(g);
   for (const t of p.transforms ?? []) {
+    if (before && new RegExp('(?:^|[^A-Za-z0-9_])'+p.id+'[.]').test(JSON.stringify(t)))
+      before({version:1,start:path[0].start,edges:path.map(c=>c.edge)});
     switch (t.op) {
       case 'join': {
         const ids = t.edges.flatMap(key=>alias.get(key) ?? [key]);
@@ -92,10 +95,10 @@ export function transformed(g:Geometry, p:Panel, n:Evaluate, alias:Aliases):Geom
         break;
       }
       case 'split': {
-        const ids = alias.get(t.edge) ?? [t.edge];
+        const ids = t.edge==='all' ? path.map(c=>c.edge.id) : alias.get(t.edge) ?? [t.edge];
         const first = path.findIndex(c => c.edge.id === ids[0]);
         const source = path.slice(first, first+ids.length);
-        if (first < 0 || source.some((c,i)=>c.edge.id !== ids[i]))
+        if (first < 0 || source.length!==ids.length || source.some((c,i)=>c.edge.id !== ids[i]))
           throw Error('Split a named contiguous edge on ' + p.id + '.');
         const at = n(t.at,'mm');
         if (t.ids.includes(t.edge) || t.ids.some(id=>path.some(c=>c.edge.id===id)))
@@ -120,7 +123,7 @@ export function transformed(g:Geometry, p:Panel, n:Evaluate, alias:Aliases):Geom
         for (const [name, group] of old)
           alias.set(name,group.flatMap(id=>segments.get(id) ?? [id]));
         for (const [name, keys] of segments) if (!alias.has(name)) alias.set(name,keys);
-        alias.set(t.edge,replacements.map(c=>c.edge.id));
+        if (t.edge!=='all') alias.set(t.edge,replacements.map(c=>c.edge.id));
         path.splice(first,ids.length,...replacements);
         break;
       }

@@ -1,3 +1,6 @@
+import {applyBomberEdit,type BomberEdit} from './bomberEditor';
+import {trimOnly} from './bomberTrim';
+import {jacketFinish} from './jacketFinish';
 import {applyPatchRequest} from './patchRequest';
 import {separatingZip,sizeBomber,sleeveOnly} from './bomberFit';
 import {measuredWearable,officeTrousers,resolveTrousers} from './wearables';
@@ -13,6 +16,7 @@ import type {ConfirmedDraftSpec,SourceType,UnitSystem} from '../types/pattern';
 import {conceptSchema,type Concept,type Locks,type Provider} from './contract';
 
 export interface Inputs {
+  bomberEdit?:BomberEdit;
   program?:StitchPlan; units:UnitSystem; source:SourceType; locks:Locks; prior?:ConfirmedDraftSpec; request:string;
   provider?:Provider; model?:string; observations?:string[]; uncertainties?:string[];
   measures?:Partial<GarmentMeasurements>; allowance?:number;
@@ -119,7 +123,9 @@ function form(c:Concept,input:Inputs,notes:string[]):Proposal['shape'] {
       if(!dress){
         const old=previous?.kind==='garment'&&previous.style===t.style?previous:undefined;
         applyPatchRequest(shape,input.request,old);
-        sizeBomber(shape,body,old,input.request,input.units,input.locks.height??input.prior?.cloudDesign?.locks.height,input.measures?.arm);
+        jacketFinish(shape,body,input.request,input.units,old);
+        sizeBomber(shape,body,old,input.request,input.units,input.locks.height??input.prior?.cloudDesign?.locks.height,input.measures?.arm,input.prior?.componentDesign?.bomber);
+        if(input.bomberEdit)applyBomberEdit(shape,input.bomberEdit);
         if(c.height!==shape.lengthMm){
           c.height=shape.lengthMm;
           notes.push('Used a '+c.height+' mm shoulder-to-hem sample for the '+shape.zipperMm+' mm separating zipper.');
@@ -149,9 +155,9 @@ function form(c:Concept,input:Inputs,notes:string[]):Proposal['shape'] {
 function compileConcept(original:Concept,input:Inputs) {
   const keepFit=input.provider&&input.prior?.stitch?.window&&/\b(?:opening|pocket|window)\b/i.test(input.request)
     &&/\b(?:only|just|alone|keep (?:the |my )?(?:jacket )?fit)\b/i.test(input.request);
-  const sleeves=!!input.prior?.componentDesign?.bomber&&sleeveOnly(input.request);
-  const previousConcept=keepFit||sleeves?conceptOf(input.prior):undefined;
-  const c=conceptSchema.parse(sleeves&&previousConcept?previousConcept:previousConcept&&original.tool.method==='fitted'&&previousConcept.tool.method==='fitted'
+  const trim=!!input.prior?.componentDesign?.bomber&&(sleeveOnly(input.request)||trimOnly(input.request));
+  const previousConcept=keepFit||trim?conceptOf(input.prior):undefined;
+  const c=conceptSchema.parse(trim&&previousConcept?previousConcept:previousConcept&&original.tool.method==='fitted'&&previousConcept.tool.method==='fitted'
     ?{...previousConcept,operations:original.operations}:original);
   const notes:string[]=[];
   for (const [key,mm] of Object.entries(input.locks)) if (mm!=null) c[key as keyof Locks]=mm;

@@ -2,7 +2,7 @@ import {optionFor,rankCandidates} from '../engineering/candidates';
 import {buildRecord,inspectionText,type ProjectEvent,type ProjectRecord} from '../engineering/project';
 import {constructionDifference} from '../engineering/difference';
 import {turnKey} from '../engineering/checkpoint';
-import {photoEvidence} from '../engineering/reference';
+import {photoEvidence,referenceMemory} from '../engineering/reference';
 import {executeDesign} from '../engineering/execute';
 import {another,assertRevision,fitChanged,orderState} from './revisionChecks';
 export {assertRevision,orderState} from './revisionChecks';
@@ -31,12 +31,11 @@ import {classify,localDesign} from './localDesign';
 
 type Thread=Revision['turns'];
 type Progress=(stage:string)=>void;
-type Response={pattern?:Pattern;working?:Pattern;turns:Thread};
+type Response={carry?:string[];fresh?:boolean;pattern?:Pattern;working?:Pattern;turns:Thread};
 export type Change={program?:StitchPlan;concept?:Concept; spec?:ConfirmedDraftSpec; locks:Locks; measures?:Partial<GarmentMeasurements>};
-export type Order={selected?:string;id?:string;blind?:boolean;workspace?:string|null;entry:ComposerEntry; prior?:Pattern; turns:Thread; units:UnitSystem; provider:Provider|null; edit?:Change};
+export type Order={carry?:string[];selected?:string;id?:string;blind?:boolean;workspace?:string|null;entry:ComposerEntry; prior?:Pattern; turns:Thread; units:UnitSystem; provider:Provider|null; edit?:Change};
 const reply=z.object({turn:turnSchema,context:contextSchema.optional(),methodTicket:z.uuid().optional(),model:z.string().min(1).max(120)});
 const visual=z.object({check:visualSchema,learned:z.boolean().optional(),model:z.string().max(120).optional()});
-const notEmpty=(values:string[])=>[...new Set(values.filter(Boolean))].slice(-8);
 export class ServiceError extends Error {constructor(message:string,public status:number){super(message)}}
 async function infer(provider:Provider,state:DesignState,photos:VisionImage[],signal:AbortSignal,preview?:VisionImage) {
   const response=await fetch('/api/design',{method:'POST',credentials:'same-origin',redirect:'error',cache:'no-store',
@@ -114,10 +113,11 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
   state.engineering=1;
   if(order.blind)state.blind=true;
   note('plan',state.intent??'new');
+  let cues:string[]=[];
   if(entry.photos.length){
-    const cues=await Promise.all(entry.photos.map((p,i)=>photoEvidence(p,entry.views?.[i]??'unspecified',i)));
+    cues=await Promise.all(entry.photos.map((p,i)=>photoEvidence(p,entry.views?.[i]??'unspecified',i)));
     signal.throwIfAborted();
-    state.observations=notEmpty([...state.observations,...cues]);
+    state.observations=referenceMemory(state.observations,cues);
   }
   // A precise resize can replay the maker's own construction. Do not send
   // another image or message to a provider for a straight recalculation.
@@ -128,6 +128,9 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
   const provider=edit||entry.sketch&&!guided||resize?null:order.provider;
   const prompt=entry.text.trim()||(entry.sketch?'Sew this outline':'Use my photo as a design reference');
   const thread=prior===order.prior?order.turns:[];
+  const privateContour=prior?.atelier?.privateContour??(prior?.atelier?.source==='drawing');
+  if(provider&&privateContour&&entry.sharePriorWith!==provider)
+    throw Error('Your outline is private. Allow sharing for this message or choose On device to keep it here.');
   const ask=async(payload:DesignState,view?:VisionImage)=>{
     if(!provider)throw Error('Choose a connected designer.');
     const billingKey=await turnKey(requestId,++call);
@@ -171,6 +174,7 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
     p.atelier=revisionSchema.parse({
       ...(p.draftSpec?.stitch||old?.atelier?.version===2?{version:2,features:inventory(p.draftSpec?.stitch)}:{version:1}),project:old?.atelier?.project??crypto.randomUUID(),parent:old?.id,turns,
       locks:p.draftSpec?.cloudDesign?.locks??locks,observations:old?.atelier?.observations??[],assumptions:[],
+      ...(entry.sketch||privateContour?{privateContour:!!privateContour||!guided}:{}),
       source:edit?'editor':entry.sketch?'drawing':provider??'device',current:conceptOf(p.draftSpec),
       ...extra,repairs:[...(extra.repairs??[]),...(delta?[delta]:[])].slice(-12),
     });
@@ -299,7 +303,8 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
           state.feedback=state.blind?'Derive a second panel construction with different openings or seam placements. Keep the essential requirements.':'Try a different physical construction. Check the adjustable block, inside window, independent carry inserts or a calculated panel program. Preserve essential features. Keep the limit if there is no sound route.';
           continue;
         }
-        return {turns:respond(turn.message)};
+        return {turns:respond(turn.message),fresh:!!order.prior&&!prior,
+          carry:referenceMemory(state.observations,[],turn.observed)};
       }
       if(state.intent==='question'&&turn.action!=='answer')throw Error('This is a question about the project. Answer it without making changes.');
       if(!state.feedback&&prior&&turn.action==='create'&&!revisionRequested&&state.intent==='new'){
@@ -307,7 +312,7 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
         state.locks=locks=latest;
         state.history=[];state.observations=[];delete state.fit;delete state.program;delete state.inspection;
       }
-      const observations=notEmpty([...(restart?[]:state.observations),...turn.observed]);
+      const observations=referenceMemory(restart?cues:state.observations,[],turn.observed);
       const c=turn.concept;
       if(order.blind&&c.tool.method!=='program')throw Error('Derive an original panel network with all required features.');
       if(keepFit&&baseline&&(baseline.tool.method==='block'||baseline.tool.method==='fitted')&&
@@ -456,7 +461,7 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
     }
   }
   if(rejected)return working();
-  if(missing)return {turns:respond(missing)};
+  if(missing)return {turns:respond(missing),fresh:!!order.prior&&!prior,carry:state.observations};
   throw Error(/(height|room|width|measurement|length)/i.test(issue)?
     'I could not fit all the pieces at this size. Try a larger size or adjust the proportions. Your previous version is safe.':
     'I couldn’t verify this construction. Try a different silhouette or draw the outline to start with the exact shape.');

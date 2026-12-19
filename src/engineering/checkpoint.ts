@@ -11,7 +11,7 @@ function key(workspace:Order['workspace']){return 'atelier:active:'+ (workspace?
 // No uploaded files, consent, generated images, secrets or model responses in
 // the recovery journal. The parent is always reopened from the user's library.
 export function rememberJob(order:Order){
-  if(!order.provider||order.edit||order.entry.photos.length||order.entry.sketch||!order.id||order.workspace===null)return;
+  if(!order.provider||order.entry.sharePriorWith||order.prior?.atelier?.privateContour||order.prior?.atelier?.source==='drawing'||order.carry?.length||order.edit||order.entry.photos.length||order.entry.sketch||!order.id||order.workspace===null)return;
   try {
     sessionStorage.setItem(key(order.workspace),JSON.stringify({id:order.id,at:Date.now(),provider:order.provider,units:order.units,
       prior:order.prior?.id,selected:order.selected,text:order.entry.text,turns:order.turns}));

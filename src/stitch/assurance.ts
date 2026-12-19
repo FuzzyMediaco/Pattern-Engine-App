@@ -79,6 +79,8 @@ export function unsupportedTechnique(spec:ConfirmedDraftSpec,description:string)
    if(/\bbuckles?\b/i.test(text)&&!fastening('buckle'))pending.push('a buckle and sliding keeper');
    if(/\b(?:adjustable|side|adjustment) tabs?\b/i.test(text)&&!operations.some(f=>f.kind==='tab'))
      pending.push('a measured adjustment range and a reinforced tab');
+   if(/\belastic (?:[a-z]+[ -]){0,2}(?:loops?|holders?)\b/i.test(text)&&!checked('loop'))
+     pending.push('elastic keeper lengths, anchor marks and stretch checks');
    if(/\b(?:casing|casings)\b/i.test(text)&&!casing)pending.push('a turned channel with measured clearance');
  }
  if(/\b(?:leak[- ]?(?:proof|tray)|drain shield|waterproof seams?)\b/i.test(text))pending.push('a sealed layer and drainage details');

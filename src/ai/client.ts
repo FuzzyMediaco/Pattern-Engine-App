@@ -85,7 +85,7 @@ export async function sendReview(data: Extract<DesignRequest, {stage: 'review'}>
 
 // Measurements for an attached part belong to its own construction. Clauses
 // retain that subject across a list ("pocket, 160 mm wide and 110 mm deep").
-function belongsToObject(text:string, start:number, end:number) {
+function belongsToObject(text:string, start:number, end:number, jacket:boolean) {
   const before=text.slice(0,start).split(/[!?;\n]|\.(?=\s|$)/).at(-1) ?? '';
   const after=text.slice(end).split(/[,.!?;\n]/)[0];
   if (/^\s*(?:overall|in total|for the whole (?:object|project))\b/i.test(after)) return true;
@@ -94,8 +94,18 @@ function belongsToObject(text:string, start:number, end:number) {
   // Its measurement belongs to the part even if its noun is outside the catalog.
   if (/(?:^|[,–—])\s*(?:with|featuring|including|add|attach|insert|sew on|use)\s+(?:[\p{L}\d'-]+\s+){1,12}$/iu.test(before))
     return false;
-  const part='(?:patch pocket|pocket|sleeve|strap|handle|arm|leg|limb|fin|tail|wing|eye|collar|cuff|gusset|waistband|zipper|flap|hem|armhole)s?';
+  // A tab can be the complete object. Only give its width to a
+  // garment component when a jacket is the subject of this brief or edit.
+  const jacketTrim=jacket?'(?:woven |canvas |fabric |end ){0,3}tab|rib band|':'';
+  const part='(?:'+jacketTrim+'patch pocket|pocket|sleeve|strap|handle|arm|leg|limb|fin|tail|wing|eye|collar|cuff|gusset|waistband|zipper|flap|hem|armhole)s?';
   if (new RegExp('^\\s*(?:[-–]\\s*)?(?:(?:of|on)\\s+(?:(?:the|its|each|a)\\s+)?)?(?:finished\\s+)?'+part+'\\b','i').test(after)) return false;
+  // An explicit total height after a counted list of appendages often
+  // resumes the main subject. Keep "X tall each" and dimensions inside
+  // a component clause local to that component.
+  if (/\b(?:height|tall|high)\b/i.test(text.slice(start,end))&&
+      !/^\s*(?:each|per|on each|apiece)\b/i.test(after)&&
+      /\S\s+with\s+(?:\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:[a-z-]+\s+){0,3}(?:arms|legs|limbs|fins|wings|tails),\s*$/i.test(before))
+    return true;
   const subjects=new RegExp('\\b('+part+'|overall|entire|whole|body|mantle|cover|organizer|bag|dress|jacket|toy|octopus|object|project)\\b','gi');
   const last=Array.from(before.matchAll(subjects)).at(-1)?.[1];
   return !last || !new RegExp('^'+part+'$','i').test(last);
@@ -134,9 +144,10 @@ export function readLocks(text: string, previous?: ConfirmedDraftSpec): SavedDes
   ];
   const found=expressions.flatMap(({pattern,a,axis,q,u})=>
     Array.from(text.matchAll(pattern),match=>({match,a,axis,q,u}))).sort((left,right)=>left.match.index-right.match.index);
+  const jacket=!!previous?.componentDesign?.bomber||/\b(?:bomber|jacket|waistband)\b/i.test(text);
   const observed=new Set<Axis>();
   for (const {match,a,axis,q,u} of found) {
-    if (!belongsToObject(text,match.index,match.index+match[0].length)) continue;
+    if (!belongsToObject(text,match.index,match.index+match[0].length,jacket)) continue;
     if (/(?:about|roughly|approximately|up to|at least|at most|between|\d+(?:\.\d+)?(?:\s+(?:inches|inch|in|mm|cm))?\s*(?:[-–]|to|and))\s*$/i.test(text.slice(0, match.index))) continue;
     const label = a === undefined ? '' : match[a].toLowerCase();
     const key: Axis = axis ?? (/height|tall|high/.test(label) ? 'height' : /width|wide/.test(label) ? 'width' : 'depth');
@@ -170,6 +181,11 @@ const subjectOf = (text: string) => Object.entries(objectSubjects).find(([,test]
  * about parts keep their context, even when they use the verb “make”. */
 export function startsNewDesign(text: string, currentName: string) {
   if (/^\s*(?:(?:let.s|I want to)\s+)?(?:start over|start (?:a )?new (?:design|project)|new (?:project|design))\b/i.test(text)) return true;
+  // An explicit restart can describe something we have never seen.
+  // Protect work on a new part of the current object and intent to resize.
+  const fresh=text.match(/^\s*(?:(?:and )?(?:now|next|instead)[,:]?\s+)?(?:please\s+)?(?:let.s\s+)?(?:start|begin)\s+(?:me\s+)?(?:an?|some)\s+(?:new\s+)?(.+)/i);
+  if(fresh&&!/^(?:different|larger|smaller|bigger|shorter|longer|new version|revision|measurement|variant|variation|(?:zip(?:per|ped)? |inside |outside |back |front |side |patch |welt )*(?:pocket|dart|hem|strap|sleeve|seam|step|lesson|layer|lining|panel|zipper|collar|cuff|band|section|piece|attachment|component))\b/i.test(fresh[1])&&
+      !/\b(?:for (?:this|my|the) (?:one|project|design)|on this|on the current|of (?:this|the same))\b/i.test(fresh[1]))return true;
   const ordering = text.match(/^\s*(?:(?:and )?(?:now|next|instead)[,:]?\s+)?(?:please\s+)?(?:make|draft|design|create|sew)\s+(?:me\s+)?(?:an?|some)\s+(.+)/i);
   if (!ordering || /^(?:larger|smaller|bigger|rounder|more|less|shorter|longer|thicker|thinner)\b/i.test(ordering[1])) return false;
   const oldSubject=subjectOf(currentName),nextSubject=subjectOf(ordering[1]);

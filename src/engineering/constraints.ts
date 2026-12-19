@@ -10,7 +10,7 @@ const clamp = (n:number, lo:number, hi:number) => Math.min(hi,Math.max(lo,n));
  * scalar from a panel, even when an older program uses the same spelling. */
 export function dependencyGraph(tool:ExpandedProgram) {
   const records = new Map<string,Set<string>>();
-  function node(id:string, values:unknown[], panels:string[]=[]) {
+  function node(id:string, values:unknown[], panels:string[]=[], local:unknown[] = []) {
     const reads = new Set(panels.map(p=>'panel.'+p));
     function scan(value:unknown) {
       if (Array.isArray(value)) return value.forEach(scan);
@@ -26,14 +26,18 @@ export function dependencyGraph(tool:ExpandedProgram) {
         else if (['width','height','depth','sa'].includes(token)) reads.add('input.'+token);
       }
     }
+    // A transform may measure its input rail. It cannot read the result
+    // of the same transform, the future panel or another dependent panel.
+    scan(local);
+    if (local.length && !panels.some(p=>'panel.'+p===id)) reads.delete(id);
     scan(values);
     records.set(id,reads);
   }
-  for (const p of tool.panels) node('panel.'+p.id,[p.size,p.points,p.start,p.path,p.transforms,p.shape],p.profile?[p.profile]:[]);
+  for (const p of tool.panels) node('panel.'+p.id,[p.size,p.points,p.start,p.path],p.profile?[p.profile]:[],p.transforms);
   for (const [id,v] of Object.entries(tool.lets ?? {})) node('value.'+id,[v]);
   for (const c of tool.constraints ?? []) node('check.'+c.id,[c.actual,c.target]);
   for (const [i,j] of (tool.joins??[]).entries())
-    node('join.'+i,[j.gap,j.opening,j.at,j.zip,j.ratio,j.notches],[j.a.split('.')[0],j.b.split('.')[0]]);
+    node('join.'+i,[j.gap,j.opening,j.at,j.zip,j.ratio==='auto'?undefined:j.ratio,j.notches],[j.a.split('.')[0],j.b.split('.')[0]]);
   for (const [i,f] of (tool.finishes??[]).entries()) node('finish.'+i,[f.allowance],[f.edge.split('.')[0]]);
   for (const s of tool.states??[]) node('state.'+s.id,[],[s.edge.split('.')[0]]);
   for (const [i,f] of (tool.features??[]).entries())

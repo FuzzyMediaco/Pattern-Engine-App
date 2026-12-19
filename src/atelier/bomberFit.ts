@@ -1,3 +1,5 @@
+import type {Design} from '../local/developable/design';
+import {sizeBomberTrim} from './bomberTrim';
 import type {GarmentMeasurements,GarmentPlan} from '../ai/garmentPlan';
 import {blocks} from '../ai/garmentPlan';
 import {bomberIds,bomberNeckDrop} from '../local/developable/bomber';
@@ -14,12 +16,12 @@ const normal=(text:string)=>cleanLength(text).replace(/([a-z])-(?=[a-z])/gi,'$1 
 
 // A sleeve, pocket or zipper measurement never doubles as shoulder to hem.
 export function bomberBodyText(text:string){
-  return clauses(text).filter(part=>!(/\b(?:pockets?|window|opening|zip(?:per)?|cuffs?|sleeves?|arm length|ribbing)\b/i.test(part)||
+  return clauses(text).filter(part=>!(/\b(?:pockets?|window|opening|zip(?:per)?|cuffs?|sleeves?|arm length|ribbing|collar|tabs?|waistband)\b/i.test(part)||
     /\bshoulder to wrist\b/i.test(part))||bodyClause.test(part)).join(', ');
 }
 
 function sleeveTarget(request:string,units:UnitSystem,current:number){
-  const text=clauses(normal(request)).filter(part=>sleeveWord.test(part)).join(', ');
+  const text=clauses(normal(request)).filter(part=>sleeveWord.test(part)&&!/\b(?:cap|pitch|notch|balance)\b/i.test(part)).join(', ');
   if(!text)return;
   const amount=change(text,sleeveNames,current,units)??namedLength(text,sleeveNames,units);
   if(amount!==undefined)return amount;
@@ -39,6 +41,7 @@ export function sleeveOnly(request:string){
 const zipNames='(?:(?:separating |open ended |open end |cent(?:er|re) |front |jacket |main ){1,4}zip(?:per)?(?: length)?|zip(?:per)?(?: length)?)';
 export function separatingZip(request:string,units:UnitSystem){
   const parts=clauses(normal(request)).map(part=>part
+    .replace(/\bzip(?:per)? (?=top ?stitch|edge ?stitch)/gi,'')
     .replace(/\b(?:pocket|inside|interior|inner) (?:pocket )?zip(?:per)?(?: length)?/gi,'')
     .replace(/\bzip(?:per)?(?:ed)? (?:inside |inner )?pocket\b/gi,''));
   return namedLength(parts.join(', '),zipNames,units);
@@ -59,22 +62,24 @@ function ribPercent(text:string,category:'stretch'|'recovery'){
 /** Apply the maker's part measurements once, after the planner has proposed
  * a block and before drafting either the shell or the inside layer. */
 export function sizeBomber(shape:GarmentPlan,body:GarmentMeasurements,old:GarmentPlan|undefined,
-  request:string,units:UnitSystem,lockedLength?:number,measuredArm?:number){
+  request:string,units:UnitSystem,lockedLength?:number,measuredArm?:number,prior?:Design['bomber']){
   const text=normal(request);
   for(const [key,label] of [['cuffDepthMm','cuff depth'],['waistbandDepthMm','waistband depth'],['collarHeightMm','collar height']] as const){
     const supplied=namedLength(text,label,units);
     if(supplied!==undefined)shape[key]=supplied;
   }
+  sizeBomberTrim(shape,old,text,units,prior);
   const target=sleeveTarget(text,units,old?.sleeveLengthMm??body.arm);
   const sleeve=target??(measuredArm!==undefined||/\b(?:arm length|shoulder to wrist)\b/i.test(text)?undefined:old?.sleeveLengthMm);
   if(sleeve!==undefined)shape.sleeveLengthMm=sleeve;
   const rib=/\b(?:rib|ribbing|ribbed|stretch(?:ed)?|recover(?:y|ed|s)|cuffs?)\b/i.test(text);
   // A named recovery-rib stock with a single stretch rating is different
   // from a measured percentage of extension recovered in a swatch test.
-  const stock=!/\b(?:swatch|test(?:ed)?|measured|stretch(?:ed)?)\b/i.test(text)
-    ?text.replace(/(\d+(?:\.\d+)?\s*(?:%|percent))\s+recovery rib\b/gi,'$1 recoverable stretch rib'):text;
-  const recovery=(rib?ribPercent(stock,'recovery'):undefined)??old?.ribRecoveryPercent;
-  const stretch=(rib?ribPercent(stock,'stretch'):undefined)??old?.ribStretchPercent;
+  const stock=clauses(text).filter(c=>!/\b(?:waist ?band|waist rib(?:bing)?|rib band) (?:working )?stretch\b/i.test(c)).join(', ');
+  const fabricStock=!/\b(?:swatch|test(?:ed)?|measured|stretch(?:ed)?)\b/i.test(stock)
+    ?stock.replace(/(\d+(?:\.\d+)?\s*(?:%|percent))\s+recovery rib\b/gi,'$1 recoverable stretch rib'):stock;
+  const recovery=(rib?ribPercent(fabricStock,'recovery'):undefined)??old?.ribRecoveryPercent;
+  const stretch=(rib?ribPercent(fabricStock,'stretch'):undefined)??old?.ribStretchPercent;
   const thickness=(rib?namedLength(text,'(?:cuff |rib |ribbing )?thickness|thick',units):undefined)??old?.cuffThicknessMm;
   if(recovery!==undefined)shape.ribRecoveryPercent=recovery;
   if(stretch!==undefined)shape.ribStretchPercent=stretch;

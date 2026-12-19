@@ -1,7 +1,8 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { measurePath, smooth } from '../engineering/stitchMotion';
 import type { Frame } from '../stitch/playback';
-import { copyId, type Copy } from '../stitch/timeline';
+import { copyId, type Copy, type ConstructionAction } from '../stitch/timeline';
 import type { Point2D as Point, UniversalPatternBundle as Pattern } from '../types/pattern';
 import { pieceColor, assemblyStatus, buildAssemblyPiece, scaleForPattern } from '../utils/assemblyPreview';
 import { fabricInstanceScale, sewnDetails } from '../utils/sewnForms';
@@ -141,6 +142,23 @@ export function cloth(
   }
   return panel;
 }
+// A coil is longer than the visible opening. The measured stops bound
+// the tape. The slider moves only between the turned ends of the box.
+export function windowCoil(parent: T.Object3D, pts: Point[], under = false) {
+  const path = measurePath(pts),
+    p = path.at(path.total / 2);
+  const tape = group(parent, p.x, -0.78, p.y);
+  tape.rotation.y = -p.angle;
+  const band = mat(0x513f37);
+  if (under) {
+    band.transparent = true;
+    band.opacity = 0.44;
+  }
+  box(tape, band, [path.total, 0.3, 13], [0, 0, 0]);
+  for (let x = 1.5; x < path.total; x += 2.5)
+    box(tape, brass, [1.35, 0.6, 3.4], [x - path.total / 2, 0.31, 0], 0.15);
+}
+
 export function disposeStage(root: T.Object3D) {
   const geometries = new Set<T.BufferGeometry>(),
     materials = new Set<T.Material>();
@@ -158,9 +176,44 @@ export function disposeStage(root: T.Object3D) {
   root.removeFromParent();
 }
 
+// Interpolate a paper point on its own registered triangle. Never guess a
+// location from the bounding box of an unrelated (or schematic) surface.
+function onCloth(geometry: T.BufferGeometry, p: Point) {
+  const flat = geometry.getAttribute('stitchMm'),
+    pos = geometry.getAttribute('position');
+  const indices = geometry.index;
+  if (!flat || !indices) return;
+  for (let k = 0; k < indices.count; k += 3) {
+    const i = indices.getX(k),
+      j = indices.getX(k + 1),
+      l = indices.getX(k + 2);
+    const x = flat.getX(i),
+      y = flat.getY(i);
+    const ax = flat.getX(j) - x,
+      ay = flat.getY(j) - y,
+      bx = flat.getX(l) - x,
+      by = flat.getY(l) - y;
+    const det = ax * by - ay * bx;
+    if (Math.abs(det) < 1e-8) continue;
+    const a = ((p.x - x) * by - (p.y - y) * bx) / det,
+      b = (ax * (p.y - y) - ay * (p.x - x)) / det;
+    if (a < -0.0005 || b < -0.0005 || a + b > 1.0005) continue;
+    return v()
+      .fromBufferAttribute(pos, i)
+      .multiplyScalar(1 - a - b)
+      .addScaledVector(v().fromBufferAttribute(pos, j), a)
+      .addScaledVector(v().fromBufferAttribute(pos, l), b);
+  }
+}
+
 // Use the same assembled surfaces as the project viewer. Ghost unworked
 // pieces only on request. No generic proxy is presented as a sewn result.
-export function assemblyStage(pattern: Pattern, partial: boolean): Stage {
+export function assemblyStage(pattern: Pattern, partial: boolean, inspection?: ConstructionAction): Stage {
+  const fit = inspection?.fit,
+    nesting = inspection?.kind === 'nest';
+  const participants = new Set(inspection?.copies.map(copyId));
+  const lining = inspection?.copies.find((c) => c.piece.fabricZone === 'Lining' && !c.piece.materialGroup)
+    ?.piece.materialSpec;
   const status = assemblyStatus(pattern);
   if (status.kind === 'unavailable') throw Error(status.reason);
   const root = new T.Group(),
@@ -181,8 +234,29 @@ export function assemblyStage(pattern: Pattern, partial: boolean): Stage {
       panel.position.copy(pose.position);
       const stitch = new T.LineBasicMaterial({ color: 0x4e3541, transparent: true, opacity: 0.5 });
       panel.add(new T.Line(seamLineGeometry, stitch));
-      for (const geo of details) panel.add(new T.Line(geo, stitch));
-      return { id: copyId(c), panel, pose, material, stitch };
+      if (!inspection?.temporary) for (const geo of details) panel.add(new T.Line(geo, stitch));
+      const guides = fit?.flatMap((m, index) =>
+        m.runs
+          .filter((r) => copyId(r.copy) === copyId(c))
+          .flatMap((run) => {
+            const path = measurePath(run.path);
+            const points = Array.from({ length: 41 }, (_, k) =>
+              onCloth(geometry, path.at(path.total * (0.0001 + (k * 0.9998) / 40))),
+            );
+            if (!points.every(Boolean)) return [];
+            const track = tube(panel, points as T.Vector3[], unit * 3.4, 0xffd040);
+            track.renderOrder = 12;
+            track.material.depthTest = false;
+            track.material.transparent = true;
+            const marker = sphere(panel, 0x732b43, [unit * 8, unit * 8, unit * 8], [0, 0, 0]);
+            marker.renderOrder = 13;
+            marker.material.depthTest = false;
+            marker.material.transparent = true;
+            return [{ index, track, marker, points: points as T.Vector3[] }];
+          }),
+      );
+      const inner = piece.fabricZone === 'Lining' && (!piece.materialGroup || piece.materialSpec === lining);
+      return { id: copyId(c), panel, pose, material, stitch, guides, inner };
     });
   });
   const bounds = new T.Box3().setFromObject(assembly);
@@ -192,11 +266,11 @@ export function assemblyStage(pattern: Pattern, partial: boolean): Stage {
   const span = Math.max(size.length(), 0.001);
   return {
     root,
-    width: span * 1.05,
+    width: span * (nesting ? 1.2 : 1.05),
     height: Math.max(size.y * 1.15, span * 0.73),
     eye: v(0.35, 0.19, 1),
     at: v(),
-    update({ action, state, f }, peel) {
+    update({ action, state, f, cueIndex }, peel) {
       const attached = new Set<string>();
       if (partial)
         for (const join of pattern.constructionGraph?.sizes.find((g) => g.size === pattern.baseSize)?.joins ??
@@ -205,15 +279,36 @@ export function assemblyStage(pattern: Pattern, partial: boolean): Stage {
             for (const ref of [join.a, join.b]) attached.add(ref.piece + '/' + ref.copy);
         }
       root.rotation.y = partial ? 0 : (f - 0.5) * 1.25;
-      for (const { id, pose, panel, material, stitch } of layers) {
-        const active = partial && action.copies.some((c) => copyId(c) === id);
+      if (fit) root.rotation.y = f * Math.PI * 2;
+      if (nesting) root.rotation.y = (f - 0.5) * 0.84;
+      const current = fit?.[cueIndex - 1];
+      const showLining = current?.runs.some((r) => r.copy.piece.fabricZone === 'Lining');
+      for (const { id, pose, panel, material, stitch, guides, inner } of layers) {
+        panel.visible = !inspection || participants.has(id);
+        const active =
+          (partial && action.copies.some((c) => copyId(c) === id)) ||
+          !!current?.runs.some((r) => copyId(r.copy) === id);
+        guides?.forEach(({ index, track, marker, points }) => {
+          track.visible = marker.visible = cueIndex === index + 1;
+          const local = f * (fit!.length + 1) - cueIndex;
+          const distance = Math.max(0, Math.min(40, local * 40)),
+            i = Math.min(39, Math.floor(distance));
+          marker.position.copy(points[i]).lerp(points[i + 1], distance - i);
+        });
         const future = partial && !active && !attached.has(id);
-        panel.position.copy(pose.position).addScaledVector(pose.explode, peel ? 0.52 : active ? 0.17 : 0);
-        material.transparent = future;
-        material.opacity = future ? 0.067 : 1;
-        material.depthWrite = !future;
-        stitch.opacity = future ? 0.08 : 0.5;
-        material.emissive.set(active ? 0x642d19 : 0);
+        panel.position
+          .copy(pose.position)
+          .addScaledVector(pose.explode, peel ? 0.52 : partial && active ? 0.17 : 0);
+        if (nesting && inner) {
+          const t = smooth((f - 0.04) / 0.88);
+          panel.position.add(v((1 - t) * span * -0.19, (1 - t) * span * -0.14, (1 - t) * span * 0.16));
+        }
+        const translucent = !inner && (nesting || !!showLining);
+        material.transparent = future || translucent;
+        material.opacity = future ? 0.067 : translucent ? 0.23 : 1;
+        material.depthWrite = !future && !translucent;
+        stitch.opacity = future ? 0.08 : translucent ? 0.19 : 0.5;
+        material.emissive.set(active || (nesting && inner) ? 0x642d19 : 0);
       }
     },
   };

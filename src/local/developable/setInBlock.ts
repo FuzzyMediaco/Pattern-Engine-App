@@ -30,6 +30,20 @@ function splitCurve(start: Point, edge: Cubic, at: number): [Cubic, Cubic] {
   return [curve('neckFacing',a,left,mid),curve('neckLining',right,c,edge.to)];
 }
 
+// Solve a cubic division by walked distance, then perform the exact
+// de Casteljau split. The original curve and its tangent are preserved.
+export function splitStart(g:Geometry,id:string,mm:number,lead:string){
+  const index=g.edges.findIndex(e=>e.id===id),edge=g.edges[index],start=g.edges[index-1]?.to??g.start;
+  if(edge.kind!=='cubic'||mm<=0||mm>=curveLength(start,edge))throw Error('The requested interval exceeds this seam curve.');
+  let lo=0,hi=1;
+  for(let i=0;i<36;i++){
+    const t=(lo+hi)/2,[first]=splitCurve(start,edge,t);
+    if(curveLength(start,first)<mm)lo=t;else hi=t;
+  }
+  const [a,b]=splitCurve(start,edge,(lo+hi)/2);
+  g.edges.splice(index,1,{...a,id:lead},{...b,id});
+}
+
 export interface SetInBlock {
   halfShoulder: number;
   neckWidth: number;

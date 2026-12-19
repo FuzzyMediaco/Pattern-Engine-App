@@ -11,8 +11,12 @@ import './composer.css';
 
 type Point = [number, number];
 type Sketch = { points: Point[], smooth: boolean };
-export type ComposerEntry = { text: string, photos: VisionImage[], views?: ViewLabel[], shareTrace?:boolean, sketch?: Point[], aspect?: number, smooth?: boolean };
+export type ComposerEntry = { sharePriorWith?:'openai'|'anthropic',text: string, photos: VisionImage[], views?: ViewLabel[], shareTrace?:boolean, sketch?: Point[], aspect?: number, smooth?: boolean };
+// Keep a local tracing underlay only as long as its originating form is
+// recoverable. It is never added to an Order, transcript or retry journal.
+const underlays=new WeakMap<ComposerEntry,{photos:VisionImage[],angles:ViewLabel[],drawing:Sketch}>();
 type Props = {
+  privateContour?:boolean;
   onSubmit: (entry: ComposerEntry) => void;
   busy: boolean;
   onCancel: () => void;
@@ -192,26 +196,29 @@ function SketchSheet({ current, images, onClose, onUse }: {
   </StudioSheet>;
 }
 
-export function Composer({ onSubmit, busy, onCancel, provider, voice, compact, initial='', resume, placeholder }: Props) {
+export function Composer({ privateContour,onSubmit, busy, onCancel, provider, voice, compact, initial='', resume, placeholder }: Props) {
   const [text,setText]=useState(initial);
   const [angles,setAngles]=useState<ViewLabel[]>([]);
   const [photos,setPhotos]=useState<VisionImage[]>([]);
   const [sketch,setSketch]=useState<Sketch>();
   const [dialog,setDialog]=useState<'draw'|'voice'|number>();
+  const [sharePrior,permitPrior]=useState<Props['provider']>(null);
   const [approved,setApproved]=useState<Props['provider']>(null);
   const [loading,setLoading]=useState(false);
   const [issue,setIssue]=useState('');
   const picker=useRef<HTMLInputElement>(null), camera=useRef<HTMLInputElement>(null), field=useRef<HTMLTextAreaElement>(null);
   const hasPhotos=photos.length>0 && !sketch;
   const waiting=loading || busy;
-  useEffect(()=>{setApproved(null);},[photos,provider,sketch]);
+  useEffect(()=>{setApproved(null);permitPrior(null);},[photos,provider,sketch]);
   useEffect(()=>{if(!voice && dialog==='voice') setDialog(undefined);},[voice,dialog]);
   useEffect(()=>{setText(initial.slice(0,limit));},[initial]);
   // Restore attempted work if validation or the network interrupts a turn.
   // New submissions still require explicit photo consent.
   useEffect(()=>{
     if(!resume)return;
-    setText(resume.text);setPhotos(resume.photos);setAngles(resume.views??[]);setApproved(null);
+    const local=underlays.get(resume);
+    setText(resume.text);setPhotos(local?.photos??resume.photos);setAngles(local?.angles??resume.views??[]);setApproved(null);
+    if(local){setSketch(local.drawing);return;}
     const aspect=resume.aspect??1;
     const w=440*Math.min(1,aspect),h=440*Math.min(1,1/aspect);
     setSketch(resume.sketch?{smooth:!!resume.smooth,points:resume.sketch.map(([x,y])=>[250+w*(x-.5),250+h*(y-.5)])}:undefined);
@@ -252,8 +259,10 @@ export function Composer({ onSubmit, busy, onCancel, provider, voice, compact, i
       setIssue(provider?'Allow photo sharing or trace the outline here.':'Trace the outline or remove the photo to continue.');
       return;
     }
-    onSubmit({text:text.trim(),photos:sketch ? [] : photos,views:sketch?[]:photos.map((_,i)=>angles[i]??views[0]),
-      ...(sketch && {shareTrace:!!provider&&approved===provider,...normalize(sketch.points),smooth:sketch.smooth})});
+    const entry:ComposerEntry={...(privateContour&&provider&&sharePrior===provider&&{sharePriorWith:provider}),text:text.trim(),photos:sketch ? [] : photos,views:sketch?[]:photos.map((_,i)=>angles[i]??views[0]),
+      ...(sketch && {shareTrace:!!provider&&approved===provider,...normalize(sketch.points),smooth:sketch.smooth})};
+    if(sketch)underlays.set(entry,{photos,angles,drawing:sketch});
+    permitPrior(null);onSubmit(entry);
     setText('');setSketch(undefined);setPhotos([]);setAngles([]);setIssue('');
     field.current?.blur();
   }
@@ -291,6 +300,11 @@ export function Composer({ onSubmit, busy, onCancel, provider, voice, compact, i
         </label>}
       {!sketch && <button type="button" className="atc-trace" disabled={waiting} onClick={()=>setDialog('draw')}>Trace locally</button>}
     </div>}
+    {privateContour&&provider&&<label className="atc-option">
+      <input type="checkbox" checked={sharePrior===provider} disabled={waiting}
+        onChange={e=>permitPrior(e.target.checked?provider:null)}/>
+      Share this private outline with {providerNames[provider]} for one message
+    </label>}
     <textarea ref={field} rows={1} value={text} maxLength={limit} autoComplete="off" aria-label="Project description"
       enterKeyHint="send" placeholder={placeholder ?? (compact?'Describe a change…':'What would you like to sew?')}
       onPaste={e=>{if(e.clipboardData.files.length){e.preventDefault();void add(Array.from(e.clipboardData.files));}}}

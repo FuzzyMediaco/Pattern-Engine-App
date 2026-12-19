@@ -15,6 +15,7 @@ import { embroideryOnLoft } from './embroidery';
 import { type Point, geometryPath, pt, sampleGeometry, translateGeometry } from './geometry';
 import { layerMaterials, layerSteps, declareLayers, princessFinish } from './bridalLayers';
 import { setInBomber } from './bomber';
+import {zipperFinishStep} from './jacketDetails';
 import { applyBomberMaterials, bomberNotions, bomberPreparation, declareBomber } from './bomberDetails';
 import {replayFeatures} from '../../engineering/layers';
 import type {FeatureWork} from '../../engineering/featureWork';
@@ -168,7 +169,7 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
   if (design.bomber) {
     step('Fit the shell before cutting final fabric', (spec.additionalNotes ?? '') +
       ' Baste the set-in sleeves and try the shell over your intended layers. Check movement, wrist reach and waistband comfort.', [...surfaces.keys()]);
-    for (const item of bomberPreparation(design.bomber)) step(item.title,item.text,item.pieces);
+    for (const item of bomberPreparation(design.bomber,allowance)) step(item.title,item.text,item.pieces);
   } else if(garment){
     step('Fit the toile', (spec.additionalNotes ?? '')+' Mark the bust and waist levels on the toile. Baste adjoining panels and the closure, try on over the intended underlayers and check breathing, reaching and sitting. Correct the paper pattern in matched pairs before using the final cloth.',[...surfaces.keys()]);
     if(garment.style==='bomber')step('Prepare the multi-panel bomber', 'Mark the sleeve, shoulder, front and back interfaces. Baste the sleeve and check the distance from the wearer’s shoulder tip over the elbow to the finished wrist before closing the casing. Walk the stand collar around the neckline using the marked joins, starting at one front and ending at the other. Keep the two front ends free. Finish or bind raw seam allowances and fuse stay tape at both center-front zipper allowances.',[...surfaces.keys()]);
@@ -185,15 +186,18 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
       operations.set(title,group);
     }
     for (const [title,group] of operations) {
-      const ids=design.joins.flatMap((join,i)=>join.operation===title ? ['S'+(i+1)] : []);
+      const ids=design.joins.flatMap((join,i)=>join.operation===title
+        ? join.intervals?.map((_,k)=>'S'+(i+1)+'.'+(k+1))??['S'+(i+1)] : []);
       step(title,[...group.text].join(' ') + (ids.length ? ' Match the printed seam IDs '+ids.join(', ')+'.' : ''),group.pieces);
     }
     step('Finish the inside edges',(design.bomber.collar && design.bomber.collar!=='rib'
       ? 'Keep the shaped stand upright. On an unlined jacket, turn under the inside neck allowance and slipstitch it over the neckline seam.'
       : 'Turn the collar ends under and slipstitch them at the neckline.')+' Keep the ends clear of the zipper teeth. Enclose the waistband ends behind the zipper tape. If the jacket is unlined, finish the exposed allowances and secure the turned inner rib edges to the shell seam from the inside.',design.finishes.map(f=>f.edge.panel));
     for (const [i,join] of design.joins.entries()) if (join.turningGapMm) {
-      step('Turn and close S'+(i+1),'Unzip the front. Turn the jacket through the marked sleeve-lining gap. Smooth the front corners, check the lining for twists, and close the turning gap by edgestitching its folded edges.',[join.a.panel,join.b.panel]);
+      step('Turn and close S'+(i+1),'Unzip the front. Turn the jacket through the marked sleeve-lining gap. Smooth the front corners, check the lining for twists, and close the turning gap by hand with ladder stitch through the folded edges.',[join.a.panel,join.b.panel]);
     }
+    const finish=zipperFinishStep(design.bomber);
+    if(finish)step(finish.title,finish.text,finish.pieces);
     return steps;
   }
   for (const detail of design.embroidery ?? []) {
@@ -314,7 +318,7 @@ export function draftComponents(input: ConfirmedDraftSpec) {
   }));
   const fabric = spec.fabricType || 'Medium-weight woven fabric';
   const pieces = [...surfaces.values()].map((surface) => surface.piece);
-  if (design.bomber) applyBomberMaterials(pieces,design.bomber);
+  if (design.bomber) applyBomberMaterials(pieces,design.bomber,fabric);
   if (spec.cloudDesign?.proposal.shape.kind==='garment' && spec.cloudDesign.proposal.shape.overskirt) layerMaterials(pieces);
   const undersideColor=design.undersideColor ?? (spec.intent?.kind==='plush-shell' && pieces.some(p=>p.fabricZone==='Contrast')
     ? suggestUndersideColor(spec.primaryColor) : undefined);

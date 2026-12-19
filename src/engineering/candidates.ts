@@ -1,3 +1,4 @@
+import {outlinePenalty} from './reference';
 import {programTool} from './programSchema';
 import {constructionDifference} from './difference';
 import type {Concept} from '../atelier/contract';
@@ -45,9 +46,9 @@ export function tradeoffs(pattern:Pattern,request:string,observations:string[]){
   const openings=g?.openings?.length??0;
   // A front-view outline can suggest proportions. Never treat its pixels as
   // calibrated mm or compare a side image with an unrelated cut.
-  const ref=observations.map(s=>s.match(/\(front\).*?estimated W\/H ([\d.]+)/)?.[1]).find(Boolean);
-  const face=pieces.reduce((best,p)=>!best||area(p.verticesMm)>area(best.verticesMm)?p:best,pieces[0]);
-  const shape=ref&&Number(ref)>0&&face?.heightMm>0?Math.min(1,Math.abs(Math.log(face.widthMm/face.heightMm/Number(ref)))):0;
+  const faces=pieces.filter(p=>p.fabricZone==='Main'&&p.widthMm<6*p.heightMm&&p.heightMm<6*p.widthMm);
+  const face=(faces.length?faces:pieces).reduce((best,p)=>!best||area(p.verticesMm)>area(best.verticesMm)?p:best,pieces[0]);
+  const shape=face?outlinePenalty(observations,face.verticesMm):0;
   const burden=joins+unique*.75;
   const score=+((novice?2:1)*burden+loss*7+shape*14-Math.min(openings,1)).toFixed(3);
   return {score,joins,unique,openings,offcutPct:Math.round(100*loss),shape};

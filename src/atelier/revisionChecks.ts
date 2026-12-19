@@ -23,7 +23,7 @@ export function fitChanged(a:Pattern,b:Pattern){
     return prior.options?.confirmedFields!==next.options?.confirmedFields||prior.options?.lengthConfirmed!==next.options?.lengthConfirmed;
   }
   const left=prior?.componentDesign?.bomber,right=next?.componentDesign?.bomber;
-  if(left&&right)return left.ribRecoveryPercent!==right.ribRecoveryPercent||
+  if(left&&right)return left.waistTabFabric!==right.waistTabFabric||left.ribRecoveryPercent!==right.ribRecoveryPercent||
     left.declaredStretchPercent!==right.declaredStretchPercent||left.cuffThicknessMm!==right.cuffThicknessMm;
   const x=a.draftSpec?.stitch?.trousers,y=b.draftSpec?.stitch?.trousers;
   if(!x||!y)return false;
@@ -68,11 +68,12 @@ export function orderState(order:Order) {
   // Sharing a contour on a follow-up provides geometry for the selected
   // project. A private, local trace still starts its own outline-only project.
   const localTrace=entry.sketch&&(!entry.shareTrace||!order.provider);
-  const prior=localTrace||startsNewDesign(text,order.prior?.title??'')?undefined:order.prior;
+  const reset=Boolean(localTrace)||startsNewDesign(text,order.prior?.title??'');
+  const prior=reset?undefined:order.prior;
   const memory=prior?.atelier;
   const garment=isTailored(text)||prior?.draftSpec?.stitch?.trousers;
   const bag=carrier(text)||prior?.draftSpec?.stitch?.bays||prior?.draftSpec?.stitch?.route;
-  const latest=garment?{}:readLocks(bag?carriedSize(text):text);
+  const latest=garment?{}:readLocks(bag?carriedSize(text):text,prior?.draftSpec?.componentDesign?.bomber?prior.draftSpec:undefined);
   const current=memory?.current??conceptOf(prior?.draftSpec);
   const bandDepth=current?.tool.method==='program'&&current.tool.panels.some(p=>
     p.form==='band'&&p.size?.[0]==='depth');
@@ -86,10 +87,10 @@ export function orderState(order:Order) {
     }
   }
   const locks:Locks={...(memory?.locks??prior?.draftSpec?.cloudDesign?.locks),...latest};
-  const history=(prior===order.prior?turns:[]).slice(-8).map(t=>(t.by+' '+t.text).slice(0,600));
+  const history=(reset?[]:turns).slice(-8).map(t=>(t.by+' '+t.text).slice(0,600));
   const fit=prior?.draftSpec?.cloudDesign?.garmentMeasurements;
   const state:DesignState={version:1,intent:intentOf(text,!!prior),program:prior?.draftSpec?.stitch,brief:text||'Design an original sewable version of the foreground subject.',units,history,current,
-    observations:memory?.observations??[],locks,
+    observations:reset?[]:order.carry??memory?.observations??[],locks,
     fit:JSON.stringify({made:prior?physical(prior,order.workspace).slice(-6).map(r=>[r.piece,r.copy,r.stage]):[],existing:fit,confirmed:prior?.draftSpec?.cloudDesign?.garmentMeasuredFields,
       summary:prior?.draftSpec?.targetDimensionsSummary,selected:prior?.title}).slice(0,600)};
   return {prior,state,latest};

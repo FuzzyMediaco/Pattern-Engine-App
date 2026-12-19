@@ -12,8 +12,9 @@ import { actionNames, copyId, copyName, type Copy, type Timeline } from '../stit
 import type { Frame } from '../stitch/playback';
 import type { WatchBookmark } from '../stitch/record';
 import { assemblyStage, disposeStage, v, type Stage } from './LessonRig';
+import { ringStage, ladderStage } from './LessonFinishes';
 import { machineStage } from './MachineStage';
-import { paperStage, paperPlan, layoutStage, workStage } from './Worktable';
+import { paperStage, paperPlan, layoutStage, workStage, swatchStage, adjustmentStage } from './Worktable';
 
 const points = (line: Point2D[]) => line.map((p) => p.x + ',' + p.y).join(' ');
 const mm = (n: number) => Number(n.toFixed(3)) + ' mm';
@@ -526,6 +527,7 @@ type SceneProps = {
   timeline: Timeline;
   paper: ReturnType<typeof paperPlan>;
   frame: Frame;
+  adjustmentMm?: number;
   playing: boolean;
   selected?: Copy;
   pause: () => void;
@@ -651,6 +653,27 @@ function diagram({ pattern, timeline, frame, paper }: SceneProps) {
 // Keep one WebGL context for the whole course. Stage geometry changes only
 // at action boundaries or when the maker swaps the view. Paused poses render
 // on demand, including during orbit, resize and context recovery.
+const isMachine = (a: Frame['action']) => a.kind === 'sew' || a.kind === 'baste';
+export function buildLessonStage(
+  pattern: Pattern,
+  timeline: Timeline,
+  paper: ReturnType<typeof paperPlan>,
+  a: Frame['action'],
+  shot: Shot = 'work',
+  adjustmentMm = 0,
+): Stage {
+  if (a.kind === 'nest' || a.kind === 'fit') return assemblyStage(pattern, false, a);
+  if (shot === 'assembly' || a.kind === 'finish') return assemblyStage(pattern, a.kind !== 'finish');
+  if (['calibrate', 'trim', 'tape', 'trace', 'paperCut'].includes(a.kind))
+    return paperStage(timeline, a, paper);
+  if (a.kind === 'layout') return layoutStage(pattern, timeline, a);
+  if (a.loop) return ringStage(pattern, a);
+  if (a.ladder && a.stitches) return ladderStage(pattern, a);
+  if (a.kind === 'adjust') return adjustmentStage(a, adjustmentMm);
+  if (a.kind === 'swatch') return swatchStage(pattern, a);
+  if (isMachine(a) && a.stitches) return machineStage(pattern, a, shot === 'under');
+  return workStage(pattern, a);
+}
 export function LessonScene(props: SceneProps) {
   const { frame, pattern, timeline, paper, selected, pause, recall, remember } = props;
   const a = frame.action;
@@ -823,7 +846,7 @@ export function LessonScene(props: SceneProps) {
         camera.near = span * 0.001;
         camera.far = span * 16;
         const eye = shot === 'over' ? v(0, 1, 0.001) : s.eye.clone();
-        if (shot === 'under' && callbacks.current.frame.action.kind !== 'sew') eye.y = -Math.abs(eye.y);
+        if (shot === 'under' && !isMachine(callbacks.current.frame.action)) eye.y = -Math.abs(eye.y);
         camera.position.copy(
           eye
             .normalize()
@@ -847,7 +870,8 @@ export function LessonScene(props: SceneProps) {
         for (const panel of targets) {
           const hit = selected && copyId(panel.userData.copy) === copyId(selected);
           if (hit) panel.material.emissive.set(0x70431d);
-          else if (active.current.shot !== 'assembly') panel.material.emissive.set(0x000000);
+          else if (active.current.shot !== 'assembly' && !['nest', 'fit'].includes(frame.action.kind))
+            panel.material.emissive.set(0x000000);
         }
         render();
       },
@@ -880,16 +904,7 @@ export function LessonScene(props: SceneProps) {
       return;
     }
     try {
-      const stage =
-        shot === 'assembly' || a.kind === 'finish'
-          ? assemblyStage(pattern, a.kind !== 'finish')
-          : ['calibrate', 'trim', 'tape', 'trace'].includes(a.kind)
-            ? paperStage(timeline, a, paper)
-            : a.kind === 'layout'
-              ? layoutStage(pattern, timeline, a)
-              : a.kind === 'sew' && a.stitches
-                ? machineStage(pattern, a, shot === 'under')
-                : workStage(pattern, a);
+      const stage = buildLessonStage(pattern, timeline, paper, a, shot, props.adjustmentMm);
       // Selecting a preset clears the bookmark even when playback is paused
       // and the parent does not repaint. Read its current value at this point.
       const saved = callbacks.current.recall();
@@ -901,10 +916,10 @@ export function LessonScene(props: SceneProps) {
       callbacks.current.pause();
     }
     return viewer.clear;
-  }, [pattern, timeline, paper, a, lines, shot, view.reset, retry]);
+  }, [pattern, timeline, paper, a, lines, shot, view.reset, retry, props.adjustmentMm]);
   useLayoutEffect(() => {
-    if (!lines) api.current?.pose(frame, peel || (shot === 'under' && a.kind !== 'sew'), selected);
-  }, [frame, lines, peel, shot, selected, a, view.reset, retry]);
+    if (!lines) api.current?.pose(frame, peel || (shot === 'under' && !isMachine(a)), selected);
+  }, [frame, lines, peel, shot, selected, a, view.reset, retry, props.adjustmentMm]);
 
   function choose(next: Shot) {
     pause();
@@ -946,12 +961,12 @@ export function LessonScene(props: SceneProps) {
       {!unavailable && !a.incomplete && (
         <div className="ls-camera">
           <select aria-label="Camera view" value={shot} onChange={(e) => choose(e.target.value as Shot)}>
-            <option value="work">{a.kind === 'sew' ? 'Needle' : 'Work view'}</option>
+            <option value="work">{isMachine(a) ? 'Needle' : 'Work view'}</option>
             <option value="over">Overhead</option>
             {a.copies.length > 0 && (
-              <option value="under">{a.kind === 'sew' ? 'Hook & bobbin' : 'Underside'}</option>
+              <option value="under">{isMachine(a) ? 'Hook & bobbin' : 'Underside'}</option>
             )}
-            {a.copies.length > 0 && a.kind !== 'finish' && (
+            {a.copies.length > 0 && !['finish', 'fit', 'nest', 'swatch', 'adjust'].includes(a.kind) && (
               <option value="assembly">Assembly progress</option>
             )}
             <option value="lines">Diagram</option>

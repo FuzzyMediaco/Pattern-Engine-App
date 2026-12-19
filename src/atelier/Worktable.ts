@@ -4,7 +4,7 @@ import { packPatternPieces, paperManifest } from '../utils/patternExporter';
 import { paperPair, reusablePaperTemplates } from '../utils/printTemplates';
 import type { PaperFormat, Point2D as Point, UniversalPatternBundle as Pattern } from '../types/pattern';
 import type { ConstructionAction, Timeline } from '../stitch/timeline';
-import { clamp01, smooth } from '../engineering/stitchMotion';
+import { clamp01, smooth, measurePath } from '../engineering/stitchMotion';
 import {
   box,
   brass,
@@ -24,6 +24,8 @@ import {
   tube,
   v,
   type Stage,
+  weave,
+  windowCoil,
 } from './LessonRig';
 
 export function paperPlan(pattern: Pattern, format: PaperFormat, reuseTemplates = true, multiSize = false) {
@@ -159,10 +161,11 @@ export function paperStage(t: Timeline, a: ConstructionAction, plan: Plan): Stag
   const { w, h, cols, rows, tiles, overlap } = plan;
   const spanX = cols * (w - overlap) + overlap,
     spanY = rows * (h - overlap) + overlap;
-  const scale = a.kind === 'trace' ? 1 : 1.16;
+  const trace = a.kind === 'trace' || a.kind === 'paperCut';
+  const scale = trace ? 1 : 1.16;
   const content = group(root, -spanX / 2, 0, -spanY / 2);
   matBoard(root, spanX * 1.27, spanY * 1.25, -5);
-  const paperTiles = tiles.map(({ x, y, slots, row, col, code }, i) => {
+  const paperTiles = tiles.map(({ x, y, slots, row, col, code, neighbors }, i) => {
     const page = group(content, x, 0, y);
     const pixels = Math.max(112, Math.min(550, Math.ceil(2700 / Math.sqrt(tiles.length))));
     const tex = canvasTexture(pixels, Math.round((pixels * h) / w), (ctx) => {
@@ -204,25 +207,52 @@ export function paperStage(t: Timeline, a: ConstructionAction, plan: Plan): Stag
       ctx.fillText(code, w * 0.042, h * 0.105);
     });
     plane(page, w, h, tex, w / 2, (i % 4) * 0.35, h / 2);
-    const tape = box(page, mat(0xe6c583), [w * 0.043, 0.5, h * 0.64], [w - 2, 2, h / 2]);
-    tape.material.transparent = true;
-    tape.material.opacity = 0.62;
-    return { page, tape, x, y, row, col };
+
+    const strips = tiles
+      .filter((t) => neighbors.includes(t.code) && (t.col > col || t.row > row))
+      .map((other) => {
+        const across = other.row > row;
+        const tape = box(
+          page,
+          mat(0xe6c583),
+          across ? [w * 0.68, 0.5, overlap * 2] : [overlap * 2, 0.5, h * 0.68],
+          across ? [w / 2, 2, h - overlap / 2] : [w - overlap / 2, 2, h / 2],
+        );
+        tape.material.transparent = true;
+        tape.material.opacity = 0.62;
+        return { tape, other };
+      });
+    return { page, strips, x, y, row, col };
   });
-  const trace = a.kind === 'trace';
   const traces = trace
     ? plan.packed.slots.map(({ piece, x, y }) => {
-        const p = piece.seamAllowanceVerticesMm ?? piece.verticesMm;
-        return line(
+        const p = piece.seamAllowanceVerticesMm?.length ? piece.seamAllowanceVerticesMm : piece.verticesMm;
+        const path = measurePath([...p, p[0]].map((q) => ({ x: q.x + x, y: q.y + y })));
+        const stroke = line(
           content,
-          [...p, p[0]].map((q) => v(q.x + x, 4, q.y + y)),
+          path.points.map((q) => point(q, 4)),
           0xbe1d50,
         );
+        return { path, stroke };
       })
     : [];
+  const perimeter = measurePath([
+    { x: 0, y: 0 },
+    { x: w, y: 0 },
+    { x: w, y: h },
+    { x: 0, y: h },
+    { x: 0, y: 0 },
+  ]);
   const tool = shears(content);
-  tool.root.visible = a.kind === 'trim';
+  tool.root.visible = a.kind === 'trim' || a.kind === 'paperCut';
   tool.root.scale.setScalar((w / 190) * 1.7);
+  // Hold one complete pass close enough to see the cutting point, then
+  // pull back to the registered board for the remaining copies.
+  const example = traces[0]?.path ?? perimeter;
+  const bounds = new T.Box3().setFromPoints(example.points.map((p) => point(p)));
+  const item = bounds.getSize(v());
+  const enlarged = Math.max(1, Math.min(14, Math.max(spanX, spanY) / (1.45 * Math.max(item.x, item.z))));
+  const total = trace ? traces.length : paperTiles.length;
   return {
     root,
     width: spanX * scale * 1.08,
@@ -230,27 +260,45 @@ export function paperStage(t: Timeline, a: ConstructionAction, plan: Plan): Stag
     eye: v(0, 100, 25),
     at: v(),
     update: ({ f }) => {
-      paperTiles.forEach(({ page, x, y, col, row, tape }, i) => {
+      const detail = a.kind === 'tape' ? 0 : 1 - smooth((f - 0.4) / 0.18);
+      const position = total < 2 ? f : f < 0.4 ? f / 0.4 : 1 + clamp01((f - 0.58) / 0.42) * (total - 1);
+      const factor = 1 + (enlarged - 1) * detail;
+      content.scale.setScalar(factor);
+      paperTiles.forEach(({ page, x, y, col, row, strips }, i) => {
         const motion = a.kind === 'trim' ? 1 : trace ? 0 : 1 - smooth(f * 1.45 - (0.45 * i) / tiles.length);
         page.position.set(
           x + (col - (cols - 1) / 2) * w * 0.11 * motion,
           motion * 7,
           y + (row - (rows - 1) / 2) * h * 0.11 * motion,
         );
-        tape.visible = !trace && col < cols - 1 && motion < 0.01;
+        strips.forEach(({ tape, other }) => {
+          tape.visible =
+            a.kind === 'tape' &&
+            motion < 0.01 &&
+            f * 1.45 - (0.45 * tiles.indexOf(other)) / tiles.length >= 0.99;
+        });
       });
-      traces.forEach((p, i) =>
-        p.geometry.setDrawRange(
-          0,
-          Math.ceil(p.geometry.attributes.position.count * clamp01(f * traces.length - i)),
-        ),
-      );
-      const tile = paperTiles[Math.min(paperTiles.length - 1, Math.floor(f * paperTiles.length))];
-      if (tile) {
-        tool.root.position.copy(tile.page.position).add(v(w, 4, ((f * tiles.length) % 1) * h));
-        tool.root.rotation.y = -Math.PI / 2;
+      const focus = bounds.getCenter(v());
+      if (!trace && paperTiles[0]) focus.add(paperTiles[0].page.position);
+      content.position.copy(v(spanX / 2, 0, spanY / 2).lerp(focus, detail)).multiplyScalar(-factor);
+      const index = Math.min(paperTiles.length - 1, Math.max(0, Math.ceil(position) - 1));
+      if (paperTiles[index]) {
+        const tip = perimeter.at((position - index) * perimeter.total);
+        tool.root.position.copy(paperTiles[index].page.position).add(point(tip, 4));
+        tool.root.rotation.y = -tip.angle;
       }
-      tool.move(f * tiles.length * 4);
+      traces.forEach(({ path, stroke }, i) => {
+        const progress = clamp01(position - i);
+        const distance = path.total * progress;
+        const next = path.distances.findIndex((d) => d > distance);
+        stroke.geometry.setDrawRange(0, next < 0 ? path.points.length : next);
+        if (i === Math.min(traces.length - 1, Math.max(0, Math.ceil(position) - 1))) {
+          const tip = path.at(distance);
+          tool.root.position.copy(point(tip, 5));
+          tool.root.rotation.y = -tip.angle;
+        }
+      });
+      tool.move(position * 12);
     },
   };
 }
@@ -374,7 +422,11 @@ function deformed(surface: T.Mesh, axis: Point[], kind: 'fold' | 'turn', size: n
 export function workStage(pattern: Pattern, a: ConstructionAction): Stage {
   const root = new T.Group(),
     pieces = a.copies.slice(0, a.kind === 'clip' ? 1 : 2);
-  const pairing = ['pair', 'pin', 'sample', 'check', 'hand'].includes(a.kind) && pieces.length > 1;
+  const pressing = a.kind === 'press';
+  const quarter = a.kind === 'pin' && a.join?.mechanics === 'stretch';
+  const pairing =
+    (['pair', 'pin', 'sample', 'check', 'hand'].includes(a.kind) || (pressing && !!a.join)) &&
+    pieces.length > 1;
   const first = pieces[0]?.piece;
   const detail = !!a.opening || a.kind === 'clip';
   const active = a.paths.flat();
@@ -419,8 +471,9 @@ export function workStage(pattern: Pattern, a: ConstructionAction): Stage {
       c,
       a.face === 'wrong side' || (i === 1 && a.face === 'right sides together') || turn,
       !fold && !turn,
-      windowTurn ? local : undefined,
+      windowTurn ? local : a.window?.outlines[i],
     );
+    if (a.window && i === 0) windowCoil(panel, a.window.coil);
     if (windowTurn && i === 1 && surface.material instanceof T.MeshStandardMaterial)
       surface.material.color.lerp(new T.Color(0x95475a), 0.28);
     if (windowTurn && i === 0 && surface.material instanceof T.MeshStandardMaterial)
@@ -464,7 +517,7 @@ export function workStage(pattern: Pattern, a: ConstructionAction): Stage {
     const targets = a.tools[i] ?? a.tools[0];
     const pins =
       (a.kind === 'pin' || a.kind === 'pair') && targets
-        ? [0, 0.5, 1].map((t) => {
+        ? (a.pins ?? [0, 1, 0.5]).map((t) => {
             const p = targets.at(targets.total * t);
             const pin = group(panel, p.x, 2, p.y);
             const scale = span / 240;
@@ -487,6 +540,64 @@ export function workStage(pattern: Pattern, a: ConstructionAction): Stage {
     rod(chalk, 0xf8efda, v(), v(2, 2), 0.3, 2);
   }
   const press = a.kind === 'press' ? iron(primary) : undefined;
+  const pressingTool = a.tools[0];
+  if (press && pressingTool?.total) {
+    const path = pressingTool;
+    const padWidth = Math.max(48, Math.min(174, span * 0.29));
+    const center = path.at(path.total * 0.5);
+    if (a.stayWidthMm) {
+      const nx = -Math.sin(center.angle),
+        ny = Math.cos(center.angle);
+      const sign = (first.widthMm / 2 - center.x) * nx + (first.heightMm / 2 - center.y) * ny > 0 ? 1 : -1;
+      const x = center.x + (nx * sign * a.stayWidthMm) / 2,
+        z = center.y + (ny * sign * a.stayWidthMm) / 2;
+      box(primary, 0xe5d8bf, [path.total, 0.75, a.stayWidthMm], [x, 1.6, z]).rotation.y = -center.angle;
+    }
+    const cover = group(primary, center.x, 4.35, center.y);
+    cover.rotation.y = -center.angle;
+    const mm = mat(0xf5e6d0);
+    mm.opacity = 0.67;
+    mm.transparent = true;
+    mm.depthWrite = false;
+    const length = path.total + padWidth * 0.84;
+    // Fit the pressing cloth to the actual path, including curved caps.
+    // Soft corners, a hem and a nap-safe support beneath the garment.
+    const edge = new T.Box3().setFromPoints(
+      path.points.map((q) => v(q.x - center.x, 0, q.y - center.y).applyAxisAngle(v(0, 1), center.angle)),
+    );
+    const b = edge.getCenter(v());
+    const depth = Math.max(padWidth, edge.getSize(v()).z + padWidth);
+    box(cover, mm, [length, 1.5, depth], [b.x, 0, b.z], 0.74);
+    const inset = padWidth * 0.04;
+    line(
+      cover,
+      [
+        [1, 1],
+        [-1, 1],
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+      ].map(([x, z]) => v(b.x + x * (length / 2 - inset), 1.05, b.z + z * (depth / 2 - inset))),
+      0xa26955,
+      inset,
+    );
+    if (a.rolled) {
+      const roll = group(cover, b.x, -padWidth * 0.23 - 5, b.z);
+      const radius = padWidth * 0.23;
+      rod(roll, 0xe7d1b3, v(-length * 0.55), v(length * 0.55), radius);
+      for (const side of [-1, 1]) {
+        const pts = Array.from({ length: 60 }, (_, i) =>
+          v(
+            side * length * 0.551,
+            (Math.cos(i * 0.32) * i * radius) / 60,
+            (Math.sin(i * 0.32) * i * radius) / 60,
+          ),
+        );
+        line(roll, pts, 0x935f54);
+      }
+      board.position.y = -radius * 2;
+    }
+  }
   const needle = a.kind === 'hand' ? group(primary) : undefined;
   if (needle) {
     rod(needle, steel, v(), v(13, 3, -12), 0.15, 0.8);
@@ -499,7 +610,7 @@ export function workStage(pattern: Pattern, a: ConstructionAction): Stage {
       box(slider, mat(brass, 0.45, 0.25), [13, 3, 9], [0, 2, 0], 1.5);
       box(slider, dark, [12, 2, 4], [-8, 4, 0], 0.8);
       const tool = a.tools[0];
-      if (tool?.total > 0)
+      if (!a.window && tool?.total > 0)
         for (let d = 0; d < tool.total; d += Math.max(2, tool.total / 150)) {
           const p = tool.at(d);
           box(primary, brass, [1.3, 1.2, 4], [p.x, 1.48, p.y]).rotation.y = -p.angle;
@@ -516,13 +627,14 @@ export function workStage(pattern: Pattern, a: ConstructionAction): Stage {
   const tufts =
     a.kind === 'stuff' ? Array.from({ length: 11 }, () => sphere(primary, paper, [6, 5, 7], [0, 0, 0])) : [];
   const sample = a.kind === 'sample' || a.kind === 'check';
-  const fullWidth = pairing ? tableWidth : width * 1.17;
+  const quarterSpan = quarter ? Math.max(...a.tools.map((t) => t.total)) * 1.35 : 0;
+  const fullWidth = quarter ? quarterSpan : pairing && !pressing ? tableWidth : width * 1.17;
   return {
     root,
     width: fullWidth,
-    height: height * 1.09,
+    height: quarter ? quarterSpan * 0.65 : height * 1.09,
     eye: tableEye,
-    at: v(),
+    at: (pressing || quarter) && layers[0] ? layers[0].center : v(),
     update: (frame, peel) => {
       const { f, progress, toolIndex, travel, contact: p } = frame;
       board.visible = !peel;
@@ -531,17 +643,31 @@ export function workStage(pattern: Pattern, a: ConstructionAction): Stage {
           const amount = sample ? 0 : a.kind === 'pair' ? smooth(f) : 1;
           const angle = heading - layers[0].heading;
           const yaw = Math.atan2(Math.sin(angle), Math.cos(angle));
-          const dest = center.clone().applyAxisAngle(v(0, 1), yaw).negate().add(layers[0].center);
+          let target = center.clone();
+          if (quarter) {
+            const path = a.tools[i];
+            const ratio = Math.max(...a.tools.map((t) => t.total)) / path.total;
+            const s = 1 + (ratio - 1) * smooth(f / 0.62);
+            if (Math.abs(Math.sin(heading)) < 0.005) base.scale.x = s;
+            if (Math.abs(Math.cos(heading)) < 0.005) base.scale.z = s;
+            target.multiply(base.scale);
+          }
+          const dest = target.applyAxisAngle(v(0, 1), yaw).negate().add(layers[0].center);
           base.position.set((i === 0 ? -1 : 1) * width * 0.51, 0, 0).lerp(dest, amount);
-          const layer = a.join?.overlay && a.face === 'right side' ? layers.length - 1 - i : i;
+          const layer = quarter || (a.join?.overlay && a.face === 'right side') ? layers.length - 1 - i : i;
           base.position.y =
-            layer * (span * 0.008 + (peel ? span * 0.22 : 0) + span * 0.12 * Math.sin(Math.PI * amount));
+            layer *
+            (span * (quarter ? 0.012 + 0.09 * (1 - smooth(f)) : 0.008) +
+              (peel ? span * 0.22 : 0) +
+              span * 0.12 * Math.sin(Math.PI * amount));
           base.rotation.y =
             yaw * amount + (i === 0 ? 1 : -1) * 0.045 * (sample ? Math.sin(f * Math.PI) : 1 - amount);
         } else base.position.y = i * ((a.kind === 'press' && windowTurn ? -3 : 2) + (peel ? span * 0.18 : 0));
         bend?.(f);
         pins.forEach((p, i) => {
-          p.visible = a.kind === 'pin' && f > (i + 0.25) / 3;
+          p.visible =
+            a.kind === 'pin' &&
+            (quarter ? f > [0.04, 0.52, 0.68, 0.8, 0.9][i] : f > (i + 0.25) / pins.length);
         });
         strokes.forEach((s, j) => {
           const n = s.geometry.index?.count ?? s.geometry.attributes.position.count;
@@ -552,12 +678,24 @@ export function workStage(pattern: Pattern, a: ConstructionAction): Stage {
       if (p) {
         const tool = scissors?.root ?? chalk ?? press ?? needle ?? slider;
         if (tool) {
-          const pulse = (f * 7) % 1;
-          const lift = press
-            ? Math.max(0, Math.sin(pulse * Math.PI * 2)) * 9
-            : needle
-              ? (frame.machine?.height ?? 0) * 0.28
-              : 0;
+          if (press && pressingTool?.total) {
+            const scale = Math.max(0.34, Math.min(2.2, span * 0.0038));
+            const n = Math.max(2, Math.ceil(pressingTool.total / (40 * scale)));
+            const cycle = Math.min(n - 1, Math.floor(n * f)),
+              u = n * f - cycle;
+            // The iron stays still under pressure. Horizontal travel occurs
+            // only after the sole has lifted clear of the cloth.
+            const move = smooth((u - 0.62) / 0.28);
+            const lift = 1 - smooth(u / 0.14) + smooth((u - 0.45) / 0.15);
+            const contact = pressingTool.at(
+              (pressingTool.total * (cycle + 0.5 + (cycle < n - 1 ? move : 0))) / n,
+            );
+            tool.position.set(contact.x, 6.6 + lift * 14 * scale, contact.y);
+            tool.rotation.y = -contact.angle;
+            tool.scale.setScalar(scale);
+            return;
+          }
+          const lift = needle ? (frame.machine?.height ?? 0) * 0.28 : 0;
           tool.position.set(p.x, 2 + lift, p.y);
           tool.rotation.y = -p.angle;
           if (!slider) tool.scale.setScalar(Math.max(0.34, Math.min(2.2, span * 0.0038)));
@@ -566,6 +704,131 @@ export function workStage(pattern: Pattern, a: ConstructionAction): Stage {
         tufts.forEach((tuft, i) => {
           const k = clamp01(f * 2 - i / 10);
           tuft.position.set(p.x + Math.cos(i * 4) * 11, 25 * (1 - k), p.y + (1 - k) * 33 + Math.sin(i) * 6);
+        });
+      }
+    },
+  };
+}
+
+// The ruler, target tick and strip are in the same millimetre space.
+export function swatchStage(pattern: Pattern, a: ConstructionAction): Stage {
+  const root = new T.Group(),
+    { length, stretched } = a.swatch!;
+  const width = stretched + 70;
+  matBoard(root, width * 1.1, 130);
+  const zero = -stretched / 2;
+  const strip = group(root, zero, 0, -10);
+  const fabric = weave(pattern, a.copies[0]);
+  const piece = box(strip, fabric, [length + 28, 0.8, 44], [length / 2, 0, 0]);
+  piece.userData.copy = a.copies[0];
+  for (let i = -12; i < length + 14; i += 3) rod(strip, 0xe4c7a2, v(i, 0.65, -21), v(i, 0.65, 21), 0.21);
+  const ticks = [0, length].map((x) => {
+    const pin = group(strip, x, 1, 0);
+    box(pin, thread, [1.6, 1, 44], [0, 0, 0]);
+    for (const z of [-20, 20]) sphere(pin, brass, [1.6, 1.6, 1.6], [0, 1, z]);
+    return pin;
+  });
+  const tex = canvasTexture(width * 6, 144, (ctx) => {
+    ctx.scale(6, 6);
+    ctx.fillStyle = '#f5ce81';
+    ctx.fillRect(0, 0, width, 24);
+    ctx.fillStyle = '#33232e';
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 5px sans-serif';
+    for (let i = 0; i < stretched + 24; i++) {
+      const x = 35 + i;
+      ctx.fillRect(x, 0, 0.35, i % 10 === 0 ? 10 : i % 5 === 0 ? 7 : 4);
+      if (i % 20 === 0) ctx.fillText(String(i), x, 18);
+    }
+    ctx.fillText('mm', 14, 18);
+  });
+  plane(root, width, 24, tex, 0, 1, 25);
+  for (const x of [length, stretched])
+    box(root, x === length ? thread : 0x147267, [1.3, 0.8, 12], [zero + x, 2, 19]);
+  return {
+    root,
+    width: width * 1.12,
+    height: 115,
+    at: v(),
+    eye: v(0, 110, 18),
+    update({ f }, peel) {
+      const k = smooth((f - 0.26) / 0.25) - smooth((f - 0.63) / 0.26);
+      strip.scale.x = 1 + k * (stretched / length - 1);
+      strip.scale.z = 1 - k * 0.1;
+      strip.position.y = peel ? 10 : 0;
+      ticks.forEach((t) => (t.scale.x = 1 / strip.scale.x));
+    },
+  };
+}
+
+// Split the two real, allowance-inclusive templates across their grain.
+// Each lower section translates as one rigid sheet, preserving the wrist.
+export function adjustmentStage(a: ConstructionAction, delta: number): Stage {
+  const root = new T.Group(),
+    gap = 55;
+  const widths = a.copies.map((c) => c.piece.widthMm);
+  const width = widths.reduce((w, x) => w + x, 0) + gap * (widths.length + 1);
+  const height = Math.max(...a.copies.map((c) => c.piece.heightMm)) + gap * 2;
+  const move = Math.max(-a.adjustment!.limitMm, Math.min(a.adjustment!.limitMm, delta));
+  matBoard(root, width * 1.08, height * 1.1, -5);
+  let left = -width / 2 + gap;
+  const pieces = a.copies.map(({ piece }, i) => {
+    const [start, end] = a.paths[i];
+    const edge = piece.seamAllowanceVerticesMm?.length ? piece.seamAllowanceVerticesMm : piece.verticesMm;
+    const template = group(root, left, 0, -piece.heightMm / 2);
+    left += piece.widthMm + gap;
+    const sections = [-1, 1].map((side) => {
+      const result: Point[] = [];
+      for (const [i, p] of edge.entries()) {
+        const q = edge[(i + 1) % edge.length];
+        if ((p.y - start.y) * side >= 0) result.push(p);
+        if ((p.y - start.y) * (q.y - start.y) < 0)
+          result.push({ x: p.x + ((q.x - p.x) * (start.y - p.y)) / (q.y - p.y), y: start.y });
+      }
+      const g = group(template);
+      const shape = new T.Shape(result.map((p) => new T.Vector2(p.x, p.y)));
+      const geo = new T.ShapeGeometry(shape);
+      geo.rotateX(Math.PI / 2);
+      const sheet = mesh(g, geo, i === 0 ? paper : 0xe4d4be);
+      sheet.userData.copy = a.copies[i];
+      line(
+        g,
+        [...result, result[0]].map((p) => point(p, 1)),
+        dark,
+      );
+      const grain = side === -1 ? piece.grainlineStart : piece.grainlineEnd;
+      line(g, [point(grain, 1), v(grain.x, 1, start.y)], 0x94345c, 6);
+      for (const x of [start.x, end.x])
+        rod(g, thread, v(x, 1.4, start.y), v(x, 1.4, start.y + side * 9), 1.4);
+      return g;
+    });
+    const ribbon = box(template, 0xe5b257, [end.x - start.x, 0.6, 1], [(start.x + end.x) / 2, -1, start.y]);
+    const shearsTool = shears(template);
+    shearsTool.root.scale.setScalar(1.75);
+    const seam = [start, end].map((p) => rod(template, 0x853551, point(p, 3), v(p.x, 3, p.y + 1), 1.3));
+    return { start, end, sections, ribbon, seam, shearsTool };
+  });
+  return {
+    root,
+    width,
+    height,
+    at: v(),
+    eye: v(0, 110, 15),
+    update({ f }, peel) {
+      const amount = smooth((f - 0.36) / 0.41) * move;
+      for (const { start, end, sections, ribbon, seam, shearsTool } of pieces) {
+        shearsTool.root.position.set(start.x + (end.x - start.x) * smooth(f / 0.34), 4, start.y);
+        shearsTool.root.visible = f < 0.36;
+        shearsTool.move(f * 26);
+        sections[1].position.set(0, peel ? 45 : amount < 0 ? 2 : 0, amount);
+        ribbon.visible = amount > 0;
+        ribbon.scale.z = amount;
+        ribbon.position.z = start.y + amount / 2;
+        seam.forEach((m, i) => {
+          const p = i === 0 ? start : end;
+          m.visible = f > 0.78 && amount > 0;
+          m.scale.y = amount * smooth((f - 0.78) / 0.22);
+          m.position.z = p.y + m.scale.y * 0.5;
         });
       }
     },
