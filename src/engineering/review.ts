@@ -2,6 +2,7 @@ import type {UniversalPatternBundle as Pattern,Point2D} from '../types/pattern';
 import {lapDimensions} from './wrapClosure';
 import {sewingEvidence} from '../ai/sewingEvidence';
 import {constructionDifference} from './difference';
+import {turnedPair} from '../stitch/assurance';
 
 // Sample the first and last intersection of a vertical line with the actual
 // stitch polygon. Profiles are relative to its uppermost point in mm. The
@@ -99,12 +100,22 @@ export function reviewPacket(result:Pattern,message:string){
   const dyeInfo=Object.keys(dyes).length?{dyes}:{};
   const binding=result.techPack.notions.find(n=>n.item==='Bias binding');
   const measured=binding&&d?.drafting?{binding:{calculation:binding.spec,stock:binding.quantity}}:{};
-  const shape={inventory,...measured,joins,...closed,...dyeInfo,edgesMm:measuredEdges(result)};
+  // The concept envelope has a required third axis even for 2D panels.
+  // Report the actual stock, shape landmarks and access for a checked
+  // perimeter pair. Never convert its display extent into padded thickness.
+  const turned=d&&turnedPair(d)&&result.pieces.length===2?
+    {turnedSheet:{
+      plies:result.pieces.map(p=>[p.pieceKey,p.fabricZone,p.cutQty]),
+      turningGapsMm:d.joins.flatMap(j=>j.turningGapMm?[j.turningGapMm]:[]),
+      fill:false,depthRole:'design parameter, no spacer or gusset',
+      outlineAtEighthsMm:crossSections(result.pieces[0].verticesMm)
+    }}:{};
+  const shape={inventory,...measured,joins,...closed,...dyeInfo,...turned,edgesMm:measuredEdges(result)};
   const details={...shape,notions,designerMessage:message};
   const mechanisms=result.draftSpec?.stitch;
   // Omission is explicit, so a reviewer cannot interpret an elided list as
   // proof that a closure or other notion has not been specified.
-  const info={...closed,inventoryCount:inventory.length,notionCount:notions.length,joins,partial:true};
+  const info={...closed,...turned,inventoryCount:inventory.length,notionCount:notions.length,joins,partial:true};
   const full=sewingEvidence(result);
   for(const option of [
     {...details,mechanisms,review:full,links},

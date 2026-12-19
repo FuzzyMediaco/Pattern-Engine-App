@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {reviewPacket} from '../src/engineering/review';
 import {missingConstruction} from '../src/atelier/evidence';
 import assert from 'node:assert/strict';
 import {compileProgram, programTool, type ProgramTool} from '../src/engineering/program';
@@ -27,6 +28,11 @@ test('a linked path follows an arbitrary curved edge through edits, save and ass
     assert.equal(p.pieces[0].pathD,p.pieces[1].pathD);
     assert.equal(p.pieces[0].seamAllowancePathD,p.pieces[1].seamAllowancePathD);
     assert.ok(p.draftSpec!.componentDesign!.drafting!.dependencies.some(d=>d.id==='panel.inside'&&d.reads.includes('panel.shell')));
+    const review=JSON.parse(reviewPacket(p,'Inspect the layers'));
+    assert.equal(review.turnedSheet.fill,false);
+    assert.deepEqual(review.turnedSheet.turningGapsMm,[91]);
+    assert.deepEqual(review.turnedSheet.plies,[['shell','Main',1],['inside','Lining',1]]);
+    assert.equal(review.turnedSheet.outlineAtEighthsMm.upper.length,7);
     assert.ok(readProjectJson(JSON.stringify(p)));
     return p.pieces[1].pathD;
   };

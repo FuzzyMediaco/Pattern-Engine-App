@@ -31,7 +31,7 @@ export function verifyInventory(p:StitchPlan|undefined,expected:string[]|undefin
 // Separate turned faces have no overlay operation. Require matching, fully
 // sewn outlines and a real opening in their shared perimeter. The draft and
 // simulator independently verify turning clearance and seam registration.
-function turnedPair(d:Design){
+export function turnedPair(d:Design){
  const face=d.panels.find(p=>p.material==='Main'||p.material==='Contrast');
  const back=d.panels.find(p=>p.material==='Lining');
  if(!face||!back||d.panels.length!==2||d.fill||d.finishes.length||
