@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {readSector} from './wrapClosure';
+import {readSector,rimDepth} from './wrapClosure';
 import {textileGeometry,type SewnSurface} from './sewnSurface';
 import type {PatternPiece,UniversalPatternBundle} from '../types/pattern';
 
@@ -27,7 +27,14 @@ export function lapSurface(p:UniversalPatternBundle,piece:PatternPiece,unit:numb
   const depth=design.panels.findIndex(panel=>panel.id===piece.pieceKey);
   if(depth<0)return;
   const points:T.Vector3[]=[], indices:number[]=[],paper:{x:number;y:number}[]=[];
-  const cols=Math.min(280,Math.max(96,Math.ceil(Math.max(top,bottom)/4))),rows=16;
+  const count=Math.min(280,Math.max(96,Math.ceil(Math.max(top,bottom)/4))),rows=16;
+  const us=Array.from({length:count+1},(_,i)=>i/count);
+  if(form.trim)us.push(...form.trim.upper.map(o=>o.u),...form.trim.lower.map(o=>o.u));
+  const stations=us.sort((a,b)=>a-b).filter((u,i,a)=>!i||u-a[i-1]>1e-7);
+  const cols=stations.length-1;
+  const bounds=stations.map(u=>form.trim?
+    [rimDepth(form.trim.upper,u),rimDepth(form.trim.lower,u)]:[0,1]);
+  const vAt=(i:number,j:number)=>bounds[i][0]+j/rows*(bounds[i][1]-bounds[i][0]);
   const row=(i:number,j:number)=>j*(cols+1)+i;
   const thickness=.38*design.panels.length+.25;
   const branch=(u:number,v:number,release:number)=>{
@@ -44,7 +51,7 @@ export function lapSurface(p:UniversalPatternBundle,piece:PatternPiece,unit:numb
     return {point:point.multiplyScalar(unit),normal};
   };
   for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
-    const u=i/cols,v=j/rows;
+    const u=stations[i],v=vAt(i,j);
     points.push(branch(u,v,0).point);
     paper.push(flat(u,v));
     if(i&&j)indices.push(row(i-1,j-1),row(i-1,j),row(i,j),row(i,j),row(i,j-1),row(i-1,j-1));
@@ -89,7 +96,7 @@ export function lapSurface(p:UniversalPatternBundle,piece:PatternPiece,unit:numb
     last=value;
     const position=geometry.getAttribute('position'),line=seamLineGeometry.getAttribute('position');
     for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
-      const q=branch(i/cols,j/rows,value).point;
+      const q=branch(stations[i],vAt(i,j),value).point;
       position.setXYZ(row(i,j),q.x,q.y,q.z);
     }
     border.forEach((n,i)=>line.setXYZ(i,position.getX(n),position.getY(n),position.getZ(n)));

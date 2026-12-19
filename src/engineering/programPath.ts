@@ -1,3 +1,4 @@
+import {relief} from './railRelief';
 import { distance, pt, sampleGeometry, type Edge, type Geometry, type Point } from '../local/developable/geometry';
 import { hasCrossingBoundary } from '../local/offsetBoundaries';
 import type { Panel, Unit } from './programSchema';
@@ -84,6 +85,21 @@ export function transformed(g:Geometry, p:Panel, n:Evaluate, alias:Aliases,
     if (before && new RegExp('(?:^|[^A-Za-z0-9_])'+p.id+'[.]').test(JSON.stringify(t)))
       before({version:1,start:path[0].start,edges:path.map(c=>c.edge)});
     switch (t.op) {
+      case 'scoop': {
+        const group=alias.get(t.edge)??[t.edge];
+        const index=path.findIndex(c=>c.edge.id===group[0]);
+        if(index<0||group.length!==1)throw Error('Place the scoop on one continuous edge of '+p.id+'.');
+        const c=path[index],key=c.edge.id;
+        const edges=relief(c,n(t.at,'mm'),n(t.span,'mm'),n(t.depth,'mm'));
+        const names=edges.map(e=>e.id);
+        if(names.some(k=>alias.has(k)||path.some(c=>c.edge.id===k)))
+          throw Error('Give the shaped section an unused edge name.');
+        for(const [name,keys] of alias)
+          alias.set(name,keys.flatMap(k=>k===key?names:k));
+        alias.set(key,names);
+        path.splice(index,1,...edges.map((edge,i)=>({start:i?edges[i-1].to:c.start,edge})));
+        break;
+      }
       case 'join': {
         const ids = t.edges.flatMap(key=>alias.get(key) ?? [key]);
         const first = path.findIndex(c=>c.edge.id===ids[0]);
