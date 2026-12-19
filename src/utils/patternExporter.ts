@@ -1,3 +1,4 @@
+import {publicGuideText} from '../stitch/kitPrivacy';
 import { jsPDF } from 'jspdf';
 import { compactPrintBoard } from './printPacking';
 import { canonicalJson, issueCode, paperFacts } from '../stitch/issue';
@@ -1019,7 +1020,7 @@ export async function buildTechPackPdf(pattern: UniversalPatternBundle, shareabl
     if (y + height > bottom) { pdf.addPage(); y = 20; }
   }
   function write(text: string, size = 10, bold = false) {
-    if(shareable)text=publicGuideText(text);
+    if(shareable)text=publicGuideText(text,pattern.draftSpec);
     pdf.setFont('helvetica', bold ? 'bold' : 'normal');
     pdf.setFontSize(size);
     const lineHeight = size * 0.44;
@@ -1180,7 +1181,7 @@ export async function buildTechPackPdf(pattern: UniversalPatternBundle, shareabl
     // Reserve the actual wrapped text and figure, so a step's directions
     // stay with its picture whenever the complete operation fits one page.
     const total = 2 + heightOf(title,13,true) + notes.reduce((sum,text)=>sum+heightOf(text,9),0)
-      + figures.reduce((n,art)=>n+art!.h+5,0) + heightOf(step.instruction,10);
+      + figures.reduce((n,art)=>n+art!.h+5,0) + heightOf(shareable?publicGuideText(step.instruction,pattern.draftSpec):step.instruction,10);
     space(Math.min(total, bottom - 20));
     heading(title);
     if(stepPages)stepPages[index]=pdf.getCurrentPageInfo().pageNumber;
@@ -1207,13 +1208,6 @@ export async function guideStepPages(pattern:UniversalPatternBundle,stock?:KitSt
   const pages:number[]=[];
   await buildTechPackPdf(pattern,true,stock,pages,true,multiSize);
   return pages;
-}
-
-function publicGuideText(text:string){
-  return text
-    .replace(/The (?:entered|estimated) hand circumference is [\d.]+ mm\.?/gi,'Check the hand measurement on the wearer.')
-    .replace(/(?:confirmed )?body (waist|hip|chest|bust|wrist|seat) [\d.]+ mm/gi,'$1 measured on wearer')
-    .replace(/\bInseam [\d.]+ mm\./gi,'Check the finished inseam on the wearer.');
 }
 
 function slugify(input: string): string {
