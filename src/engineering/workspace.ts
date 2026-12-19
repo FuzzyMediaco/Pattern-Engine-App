@@ -1,3 +1,4 @@
+import {clothWidths,normalizeFractions} from '../local/intakeDimensions';
 import {completeProposal} from './finishProposal';
 import {checkLapFit} from './fitLimits';
 import {lapDimensions} from './wrapClosure';
@@ -11,11 +12,13 @@ import {compileProgram,type ProgramTool} from './program';
 
 type Feature=NonNullable<ProgramTool['features']>[number];
 export type ProgramInput=Pick<Inputs,'units'|'source'|'allowance'|'request'|'program'> & {
-  previous?:StitchPlan;level?:number;proposalLocks?:Inputs['locks'];
+  previous?:StitchPlan;stockWidth?:number;level?:number;proposalLocks?:Inputs['locks'];
 };
 export function programInput(input:Inputs):ProgramInput{
   const {units,source,allowance,request,program,prior}=input;
-  return {units,source,allowance,request,program,proposalLocks:input.provider?input.locks:undefined,level:prior?.proficiencyLevel,
+  const stockWidth=prior?.options?.atelierKind==='program'&&prior.options.fabricWidthBasis!=='estimate'?
+    Number(prior.options.fabricWidthMm)||undefined:undefined;
+  return {units,source,allowance,request,program,stockWidth,proposalLocks:input.provider?input.locks:undefined,level:prior?.proficiencyLevel,
     previous:prior?.options?.atelierKind==='program'?prior.stitch:undefined};
 }
 
@@ -130,6 +133,13 @@ export function buildProgram(original:Concept,input:ProgramInput){
   const closures=new Set<string>();
   if(design.joins.some(j=>j.zipperMm)||design.features?.some(f=>f.kind==='zip'||f.kind==='window'))closures.add('Zipper');
   for(const f of design.features??[])if(f.kind==='tab'||f.kind==='placket'||f.kind==='wrapClosure')closures.add(f.fastener);
+  const widths=clothWidths(normalizeFractions(input.request),units);
+  if(new Set(widths.map(x=>x.mm)).size>1)
+    throw Error('Choose one usable cutting width for the first layout. Set each fabric separately in Supplies.');
+  const stockWidth=widths.at(-1)?.mm??input.stockWidth;
+  const roll:Record<string,number|string>=stockWidth!==undefined?{fabricWidthMm:stockWidth,fabricWidthBasis:'specified'}:
+    input.proposalLocks&&!/\b(?:selv[ae]dge|fabric width|cut from my|my (?:cloth|fabric|roll)|only have)\b/i.test(input.request)?
+    {fabricWidthBasis:'estimate'}:{};
   const spec:ConfirmedDraftSpec={
     constructionId:'components',componentDesign:design,objectName:c.title,category:design.fill?'Plush':'Custom',
     subSilhouette:'Custom sewn assembly',primaryColor:c.color,unitSystem:units,sourceType:source,baseSize:'Custom',
@@ -137,7 +147,7 @@ export function buildProgram(original:Concept,input:ProgramInput){
     targetDimensionsSummary:wraps.length===1?'Fastened circumferences '+wraps[0].closedTopMm+' and '+wraps[0].closedBottomMm+' mm. Axial height '+wraps[0].axialMm+' mm. Check ease with a sample.':'Design dimensions '+[width,height,depth].join(' × ')+' mm. Check the stitch lines for actual panel sizes.',
     closures:[...closures],
     ...(stitch&&{stitch}),gradingStyle:'single-size',proficiencyLevel:novice.test(input.request)?1:input.level??4,
-    options:{atelierKind:'program'},additionalNotes:'Check the scale and marked openings on a sample. Fabric thickness, ease and filling affect the final shape.',
+    options:{atelierKind:'program',...roll},additionalNotes:'Check the scale and marked openings on a sample. Fabric thickness, ease and filling affect the final shape.',
   };
   return {spec,concept:c,notes};
 }

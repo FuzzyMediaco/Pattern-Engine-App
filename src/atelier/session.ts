@@ -524,7 +524,10 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
         const net=correctedChange(prior.draftSpec,result.draftSpec,units);
         return commit(result,(net??'I adjusted the pattern after reviewing its shape.')+' Compare the two versions before cutting.',info);
       }
-      return commit(result,summary,info);
+      const width=spec?.options?.fabricWidthMm;
+      const estimate=spec?.options?.fabricWidthBasis==='estimate'&&typeof width==='number'&&width>1400?
+        ' I planned for '+width+' mm of usable fabric width. Check your roll in Supplies before buying.':'';
+      return commit(result,summary+estimate,info);
     } catch(e) {
       signal.throwIfAborted();
       if(e instanceof ConstructionHold){if(rejected)return working();throw new ConstructionHold(e.causeId,!!order.prior)}

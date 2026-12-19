@@ -143,3 +143,22 @@ export function projectLength(text: string) {
   text = normalizeFractions(text);
   return new RegExp(String.raw`\b(${quantity})[ -]*(${unit})`, 'i').exec(text);
 }
+
+// A stock measurement lives on the roll. Keep the range of its words
+// so the same number cannot also override a finished width or height.
+export function clothWidths(source:string,units:UnitSystem){
+  const cloth=String.raw`(?:(?:usable|washed|available)\s+)?(?:fabric|cloth|roll(?:\s+of\s+(?:fabric|cloth))?)`;
+  const number=String.raw`(\b${quantity})[ -]*(${unit}|[”]|m(?:et(?:er|re)s?)?\b|y(?:d|ard)s?\b)`;
+  const width=String.raw`(?:wide|in\s+width)\b`;
+  const patterns=[
+    String.raw`\b${cloth}\s+width(?:\s+(?:of|is|to|at|measures?))?\s*[:=]?\s*${number}?`,
+    String.raw`\bwidth\s+of\s+(?:my\s+|the\s+)?${cloth}(?:\s+(?:is|to|at))?\s*[:=]?\s*${number}?`,
+    String.raw`\b${cloth}\s+(?:(?:that(?:'s| is)|is|measures?|at)\s+)?${number}[ -]*${width}`,
+    String.raw`${number}[ -]*${width}\s+${cloth}\b`,
+  ];
+  return patterns.flatMap(pattern=>Array.from(source.matchAll(new RegExp(pattern,'gi')),m=>({
+    from:m.index,to:m.index+m[0].length,
+    mm:/^m(?:et(?:er|re)s?)?$/i.test(m[2])?lengthNumber(m[1])*1000:
+      /^y/i.test(m[2])?lengthNumber(m[1])*914.4:lengthMm(m[1],m[2],units)
+  }))).sort((a,b)=>a.from-b.from);
+}

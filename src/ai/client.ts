@@ -1,6 +1,6 @@
 import { designProviderSchema, type DesignProvider, planReplySchema, guideReplySchema, reviewReplySchema, type Axis, type Context, type DesignRequest, type SavedDesign, type VisionImage } from './protocol';
 import type { ConfirmedDraftSpec, IntakeMessage, UnitSystem } from '../types/pattern';
-import { lengthNumber, lengthQuantity, normalizeFractions } from '../local/intakeDimensions';
+import { clothWidths, lengthNumber, lengthQuantity, normalizeFractions } from '../local/intakeDimensions';
 
 export const canUseCloud = () => /^https?:$/.test(window.location.protocol);
 
@@ -168,8 +168,10 @@ export function readLocks(text: string, previous?: ConfirmedDraftSpec): SavedDes
   const found=expressions.flatMap(({pattern,a,axis,q,u})=>
     Array.from(text.matchAll(pattern),match=>({match,a,axis,q,u}))).sort((left,right)=>left.match.index-right.match.index);
   const jacket=!!previous?.componentDesign?.bomber||/\b(?:bomber|jacket|waistband)\b/i.test(text);
+  const stock=clothWidths(text,previous?.unitSystem??'in');
   const observed=new Set<Axis>();
   for (const {match,a,axis,q,u} of found) {
+    if (stock.some(s=>match.index<s.to&&match.index+match[0].length>s.from))continue;
     if (!belongsToObject(text,match.index,match.index+match[0].length,jacket)) continue;
     if (/(?:about|roughly|approximately|up to|at least|at most|between|\d+(?:\.\d+)?(?:\s+(?:inches|inch|in|mm|cm))?\s*(?:[-–]|to|and))\s*$/i.test(text.slice(0, match.index))) continue;
     const label = a === undefined ? '' : match[a].toLowerCase();

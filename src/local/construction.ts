@@ -437,6 +437,22 @@ export function certify(
 
 function finalizeCertification(bundle: UniversalPatternBundle) {
   assignActions(bundle);
+  const options=bundle.draftSpec?.options;
+  if(options?.atelierKind==='program'&&options.fabricWidthBasis==='estimate'&&options.fabricWidthMm===undefined&&
+      bundle.constructionGraph?.sizes.length===1){
+    // The default roll is a shopping assumption. Include the actual
+    // turned edges and on-fold stock before choosing a wider estimate.
+    // Never rotate the grain, resize a cut or overwrite a supplied width.
+    const span=Math.max(...planCuttingLayout(bundle.pieces,1400).flatMap(row=>
+      row.placements.map(({bounds:b})=>b.right-b.left)));
+    const width=[1500,1800,2200,2400,2800,3000].find(w=>w>=span);
+    if(width&&span>1400.001){
+      bundle.draftSpec!.options={...options,fabricWidthMm:width};
+      const brief=bundle.constructionGraph.sizes[0].brief;
+      brief.fabricWidthMm=width;
+      brief.options={...bundle.draftSpec!.options};
+    }
+  }
   const fabricWidth = Number(bundle.draftSpec?.options?.fabricWidthMm ?? 1400);
   bundle.techPack.cuttingLayoutSvg = buildCuttingLayoutSvg(bundle.pieces, fabricWidth);
   const materialDetails = bundle.techPack.materials;

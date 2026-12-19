@@ -117,6 +117,7 @@ function MaterialCheck({pattern:p,settings,update}:Pick<PanelProps,'pattern'|'se
  const readNumber=(field:HTMLInputElement)=>Number.isFinite(field.valueAsNumber)?field.valueAsNumber:-1;
  const display=(mm:number)=>mm<0?'':+(mm/factor).toFixed(4);
  return <details><summary><Ruler size={16}/>{blocked?'Review fabric widths':'Check my fabric widths'}</summary>
+ {p.draftSpec?.options?.fabricWidthBasis==='estimate'&&<p>Starting widths are shopping estimates. Check that each fabric is sold wide enough, then enter your measured widths.</p>}
  <p>Measure between the selvages after washing. The layouts preserve the grain and pile direction, reserve both halves of folds and include practice cloth.</p>
  <label className="st-roll">Length shrinkage (%)<input type="number" min={0} max={40} step="any" defaultValue={shrink<0?'':shrink}
    onChange={e=>set({shrink:readNumber(e.currentTarget)})}/></label>
