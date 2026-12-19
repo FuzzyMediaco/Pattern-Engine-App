@@ -9,12 +9,14 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { ZoomIn, ZoomOut, RotateCcw, Layers } from 'lucide-react';
 import { IconButton } from '../components/StudioControls';
 import { actionNames, copyId, copyName, type Copy, type Timeline } from '../stitch/timeline';
-import type { Frame } from '../stitch/playback';
+import { actionPose, type Frame } from '../stitch/playback';
+import { cornerStudy, cuffJunction, tabJunction } from './LessonJunctions';
+import { cuffStage, tabMachineStage, tabStage } from './LessonLayers';
 import type { WatchBookmark } from '../stitch/record';
 import { assemblyStage, disposeStage, v, type Stage } from './LessonRig';
 import { ringStage, ladderStage } from './LessonFinishes';
-import {fusingStage,gradingStage,turningEdgeStage} from './LessonEdges';
-import {crossingStage,turnStage} from './LessonAccess';
+import { fusingStage, gradingStage, turningEdgeStage } from './LessonEdges';
+import { crossingStage, turnStage } from './LessonAccess';
 import { machineStage } from './MachineStage';
 import { paperStage, paperPlan, layoutStage, workStage, swatchStage, adjustmentStage } from './Worktable';
 
@@ -634,18 +636,31 @@ function diagram({ pattern, timeline, frame, paper }: SceneProps) {
         >
           <path d={piece.seamAllowancePathD} stroke="#20574a" fill="#bad5c7" />
           <path d={piece.pathD} stroke="#20574a" strokeDasharray="3 3" fill="none" />
-          {a.fused?a.paths[0].map((p,i,stations)=><rect key={i} x={p.x-19} y={p.y-28} width={38} height={56} rx={5} fill="#653b30" opacity={i<Math.floor(stations.length*clamp((progress-.26)/.65))?.46:.09} />):a.paths.map((path, i) => (
-            <polyline
-              key={i}
-              points={points(
-                traced(path, i < frame.toolIndex ? 1 : i === frame.toolIndex ? frame.travel : 0),
-              )}
-              stroke="#932650"
-              strokeWidth="3"
-              vectorEffect="non-scaling-stroke"
-              fill="none"
-            />
-          ))}
+          {a.fused
+            ? a.paths[0].map((p, i, stations) => (
+                <rect
+                  key={i}
+                  x={p.x - 19}
+                  y={p.y - 28}
+                  width={38}
+                  height={56}
+                  rx={5}
+                  fill="#653b30"
+                  opacity={i < Math.floor(stations.length * clamp((progress - 0.26) / 0.65)) ? 0.46 : 0.09}
+                />
+              ))
+            : a.paths.map((path, i) => (
+                <polyline
+                  key={i}
+                  points={points(
+                    traced(path, i < frame.toolIndex ? 1 : i === frame.toolIndex ? frame.travel : 0),
+                  )}
+                  stroke="#932650"
+                  strokeWidth="3"
+                  vectorEffect="non-scaling-stroke"
+                  fill="none"
+                />
+              ))}
         </g>
       )}
     </svg>
@@ -669,15 +684,20 @@ export function buildLessonStage(
   if (['calibrate', 'trim', 'tape', 'trace', 'paperCut'].includes(a.kind))
     return paperStage(timeline, a, paper);
   if (a.kind === 'layout') return layoutStage(pattern, timeline, a);
-  if(a.access)return turnStage(pattern,a);
-  if(a.kind==='fuse')return fusingStage(pattern,a);
-  if(a.grade)return gradingStage(pattern,a);
-  if(a.kind==='roll')return turningEdgeStage(pattern,a);
-  if(a.crossing&&a.stitches)return crossingStage(pattern,a,shot==='under');
+  if (a.access) return turnStage(pattern, a);
+  if (a.kind === 'fuse') return fusingStage(pattern, a);
+  if (a.grade) return gradingStage(pattern, a);
+  if (a.kind === 'roll') return turningEdgeStage(pattern, a);
+  if (a.crossing && a.stitches) return crossingStage(pattern, a, shot === 'under');
   if (a.loop) return ringStage(pattern, a);
   if (a.ladder && a.stitches) return ladderStage(pattern, a);
   if (a.kind === 'adjust') return adjustmentStage(a, adjustmentMm);
   if (a.kind === 'swatch') return swatchStage(pattern, a);
+  const cuff = cuffJunction(timeline, a);
+  if (cuff && a.kind !== 'sew') return cuffStage(pattern, a, cuff);
+  const tab = tabJunction(timeline, a);
+  if (tab)
+    return a.kind === 'sew' ? tabMachineStage(pattern, a, tab, shot === 'under') : tabStage(pattern, a, tab);
   if (isMachine(a) && a.stitches) return machineStage(pattern, a, shot === 'under');
   return workStage(pattern, a);
 }
@@ -685,6 +705,50 @@ export function LessonScene(props: SceneProps) {
   const { frame, pattern, timeline, paper, selected, pause, recall, remember } = props;
   const a = frame.action;
   const canvas = useRef<HTMLCanvasElement>(null);
+  const cuff = useMemo(() => cuffJunction(timeline, a), [timeline, a]);
+  const tab = useMemo(() => tabJunction(timeline, a), [timeline, a]);
+  const rehearsal = useMemo(() => {
+    const hit = cornerStudy(timeline, a);
+    if (!hit) return;
+    const practice = {
+      ...a,
+      kind: 'sew' as const,
+      face: 'wrong side' as const,
+      tools: hit.tools,
+      paths: [hit.first, hit.second],
+      stitches: hit.stitches,
+      duration: hit.stitches.duration,
+      temporary: true,
+      after: a.before,
+    };
+    return { practice, degrees: hit.degrees };
+  }, [timeline, a]);
+  const [ringId, follow] = useState('');
+  const [studyId, study] = useState('');
+  const [timer, setTimer] = useState(0);
+  const [running, run] = useState(false);
+  const drill = studyId === a.id && !props.playing ? rehearsal : undefined;
+  const lessonPose = drill ? actionPose(drill.practice, timer) : frame;
+  useLayoutEffect(() => {
+    if (!drill) {
+      study('');
+      run(false);
+      return;
+    }
+    if (!running) return;
+    let prior = performance.now(),
+      id = 0,
+      time = timer;
+    const tick = (now: number) => {
+      time = Math.min(drill.practice.duration, time + Math.min(0.09, (now - prior) * 0.001));
+      setTimer(time);
+      prior = now;
+      if (time < drill.practice.duration) id = requestAnimationFrame(tick);
+      else run(false);
+    };
+    id = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(id);
+  }, [drill, running]);
   const callbacks = useRef(props);
   callbacks.current = props;
   const api = useRef<{
@@ -706,6 +770,10 @@ export function LessonScene(props: SceneProps) {
   const same = view.action === a.id;
   const shot = same ? view.shot : 'work';
   const peel = same && view.peel;
+  const around = ringId === a.id && shot === 'work' && a.kind === 'sew' ? cuff : undefined;
+  useLayoutEffect(() => {
+    if (!around) follow('');
+  }, [around]);
   const [unavailable, fail] = useState('');
   const [broken, skip] = useState('');
   const [retry, refresh] = useState(0);
@@ -804,6 +872,10 @@ export function LessonScene(props: SceneProps) {
     visibility.observe(el);
     function save() {
       if (setting || !stage) return;
+      if (el.dataset.practice || el.dataset.around) {
+        render();
+        return;
+      }
       callbacks.current.remember({
         eye: camera.position.toArray(),
         at: controls.target.toArray(),
@@ -817,7 +889,10 @@ export function LessonScene(props: SceneProps) {
     const ray = new T.Raycaster();
     let x = -1000,
       y = -1000;
-    const stop = () => callbacks.current.pause();
+    const stop = () => {
+      run(false);
+      callbacks.current.pause();
+    };
     function down(e: PointerEvent) {
       stop();
       x = e.clientX;
@@ -911,10 +986,14 @@ export function LessonScene(props: SceneProps) {
       return;
     }
     try {
-      const stage = buildLessonStage(pattern, timeline, paper, a, shot, props.adjustmentMm);
+      const stage = drill
+        ? machineStage(pattern, drill.practice)
+        : around
+          ? cuffStage(pattern, a, around)
+          : buildLessonStage(pattern, timeline, paper, a, shot, props.adjustmentMm);
       // Selecting a preset clears the bookmark even when playback is paused
       // and the parent does not repaint. Read its current value at this point.
-      const saved = callbacks.current.recall();
+      const saved = drill || around ? undefined : callbacks.current.recall();
       const savedShot = saved?.shot ?? (saved?.under ? 'under' : 'work');
       viewer.set(stage, shot, savedShot === shot ? saved : undefined);
       if (shot !== 'work') viewer.save();
@@ -923,10 +1002,11 @@ export function LessonScene(props: SceneProps) {
       callbacks.current.pause();
     }
     return viewer.clear;
-  }, [pattern, timeline, paper, a, lines, shot, view.reset, retry, props.adjustmentMm]);
+  }, [pattern, timeline, paper, a, lines, shot, view.reset, retry, props.adjustmentMm, drill, around]);
   useLayoutEffect(() => {
-    if (!lines) api.current?.pose(frame, peel || (shot === 'under' && !isMachine(a)), selected);
-  }, [frame, lines, peel, shot, selected, a, view.reset, retry, props.adjustmentMm]);
+    if (!lines)
+      api.current?.pose(lessonPose, (!drill && peel) || (shot === 'under' && !isMachine(a)), selected);
+  }, [lessonPose, lines, peel, shot, selected, a, view.reset, retry, props.adjustmentMm, around]);
 
   function choose(next: Shot) {
     pause();
@@ -944,7 +1024,9 @@ export function LessonScene(props: SceneProps) {
           aria-label={actionNames[a.kind] + '. Drag to orbit. Tap fabric to inspect a copy.'}
           data-action={a.id}
           data-kind={a.kind}
-          data-needle={frame.machine?.index}
+          data-needle={lessonPose.machine?.index}
+          data-practice={drill ? 'corner' : undefined}
+          data-around={around ? 'cuff' : undefined}
           hidden={lines}
         />
         {lines && diagram(props)}
@@ -965,10 +1047,10 @@ export function LessonScene(props: SceneProps) {
           )}
         </div>
       )}
-      {!unavailable && !a.incomplete && (
+      {!unavailable && !a.incomplete && !drill && (
         <div className="ls-camera">
           <select aria-label="Camera view" value={shot} onChange={(e) => choose(e.target.value as Shot)}>
-            <option value="work">{isMachine(a) ? 'Needle' : 'Work view'}</option>
+            <option value="work">{around ? 'Cuff' : isMachine(a) ? 'Needle' : 'Work view'}</option>
             <option value="over">Overhead</option>
             {a.copies.length > 0 && (
               <option value="under">{isMachine(a) ? 'Hook & bobbin' : 'Underside'}</option>
@@ -1018,6 +1100,90 @@ export function LessonScene(props: SceneProps) {
           </IconButton>
         </div>
       )}
+      {!lines && shot === 'work' && cuff && a.kind === 'sew' && (
+        <div className="ls-note">
+          {around && <span>Remove each pin before the needle reaches it.</span>}
+          <button type="button" className="mk-text" onClick={() => follow(around ? '' : a.id)}>
+            {around ? 'Back to needle' : 'Follow stitches around the cuff'}
+          </button>
+        </div>
+      )}
+      {!lines && shot === 'work' && cuff && a.kind !== 'sew' && (
+        <div className="ls-note">
+          {cuff.previousEdge
+            ? 'The outer sleeve is already attached. Bring the lining to the free rib edge.'
+            : 'Match the underarm and cuff seams. Keep the second rib edge clear.'}{' '}
+          Stretch the rib from {mm(cuff.width)} to {mm(cuff.size)}.
+          {cuff.previousEdge &&
+            cuff.sleeve.piece.fabricZone === 'Lining' &&
+            ' The lining is tinted green in this view.'}
+        </div>
+      )}
+      {!lines && shot === 'work' && !drill && tab && a.kind === 'pair' && (
+        <div className="ls-note">
+          Fold the tab at the tape stop, {mm(tab.depth)} below the waistband seam. Bring the facing down over
+          the tape and match the seams.
+        </div>
+      )}
+      {!lines &&
+        shot === 'work' &&
+        rehearsal &&
+        (drill ? (
+          <div className="ls-measures">
+            <strong>Scrap rehearsal · {drill.degrees}° corner</strong>
+            <div role="status">
+              {lessonPose.machine?.pivot
+                ? 'Leave the needle down. Raise the foot, turn around the needle and lower the foot.'
+                : timer >= drill.practice.duration
+                  ? 'Corner complete. Return to the separate seams in your guide.'
+                  : 'Follow the traced front and neck corner on two scraps. The garment seams stay separate.'}
+            </div>
+            <input
+              type="range"
+              aria-label="Corner rehearsal position"
+              min="0"
+              max={drill.practice.duration}
+              step="any"
+              value={timer}
+              onChange={(e) => {
+                run(false);
+                setTimer(+e.target.value);
+              }}
+            />
+            <div className="mk-row">
+              <button
+                type="button"
+                className="mk-text"
+                onClick={() => {
+                  if (timer >= drill.practice.duration) setTimer(0);
+                  run(!running);
+                }}
+              >
+                {running
+                  ? 'Pause rehearsal'
+                  : timer >= drill.practice.duration
+                    ? 'Replay rehearsal'
+                    : 'Play rehearsal'}
+              </button>
+              <button type="button" className="mk-text" onClick={() => study('')}>
+                Back to lesson
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            className="mk-text"
+            type="button"
+            onClick={() => {
+              pause();
+              study(a.id);
+              setTimer(0);
+              run(true);
+            }}
+          >
+            Practice the {rehearsal.degrees}° corner on scraps
+          </button>
+        ))}
     </div>
   );
 }
