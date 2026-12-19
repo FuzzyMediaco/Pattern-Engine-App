@@ -7,13 +7,14 @@ import { planCuttingLayout, transformPoint } from '../src/local/materialLayout';
 import { alternateStock, purchaseCheck, readKitSettings, saveKitSettings } from '../src/stitch/shopping';
 import { buildIntakeSpec } from '../src/local/intake';
 import { fittedSkirt } from '../src/local/developable/fit';
-import { issueCode } from '../src/stitch/issue';
+import { issueCode, lessonIssue } from '../src/stitch/issue';
 import { buildPatternPdf, buildStandaloneSvg, buildTechPackPdf, paperManifest, pieceDrawing, planReprint } from '../src/utils/patternExporter';
 import { constructionTimeline } from '../src/stitch/timeline';
 import { actionDiagrams } from '../src/utils/guideDrawings';
 import { buildRecord, projectProblems } from '../src/engineering/project';
 import { readProjectJson } from '../src/local/libraryFormat';
-import { buildIssueKit } from '../src/stitch/kit';
+import { libraryCopy, libraryTitle } from '../src/local/library';
+import { buildIssueKit, serializeKitPdf } from '../src/stitch/kit';
 import { buildPracticePdf } from '../src/stitch/practice';
 import { impact, reportPocket, updatePhysical } from '../src/stitch/progress';
 import { windowIds } from '../src/stitch/jacketWindow';
@@ -26,6 +27,49 @@ Object.defineProperty(globalThis, 'localStorage', { value:{
 }});
 const jacket = () => draftLocalPattern(localDesign('A tan canvas bomber jacket with corduroy collar, silk lining and inside zip pocket'));
 const options = {multiSize:false,showSeamAllowance:true};
+
+test('guide links distinguish missing and malformed issue codes from ordinary navigation',()=>{
+  assert.equal(lessonIssue('#sew=0P6M7-A1234'),'0P6M7-A1234');
+  for(const hash of ['','#help','#sewing'])assert.equal(lessonIssue(hash),undefined);
+  for(const hash of ['#sew','#sew=','#sew=abcde-12345','#sew=AAAAA-99999&x=1','#sew=12345'])
+    assert.equal(lessonIssue(hash),null);
+});
+
+test('duplicate private imports have separate library IDs while preserving the reviewed paper issue',()=>{
+  const p=draftLocalPattern(localDesign('A zip pouch'));
+  p.atelier={version:1,project:crypto.randomUUID(),source:'device',turns:[],locks:{},
+    observations:[],assumptions:[],repairs:[]};
+  p.atelier.record=buildRecord(p,p.atelier,crypto.randomUUID(),'Example','issued','sewn',[]);
+  const first=readProjectJson(JSON.stringify(libraryCopy(p)));
+  const second=libraryCopy(first);
+  assert.equal(new Set([p.id,first.id,second.id]).size,3);
+  assert.equal(libraryTitle(p),p.title);
+  for(const copy of [first,second]){
+    assert.equal(libraryTitle(copy),p.title+' (copy)');
+    assert.equal(copy.title,p.title);
+    assert.equal(issueCode(copy),p.atelier.record.issue);
+    assert.deepEqual(projectProblems(copy),[]);
+    assert.equal(buildStandaloneSvg(copy,options),buildStandaloneSvg(p,options));
+  }
+});
+
+test('reimporting a private revision reproduces the same practice PDF bytes across time zones',async()=>{
+  const p=draftLocalPattern(localDesign('A zip pouch'));
+  p.createdAt='2026-05-08T18:09:17-06:00';
+  const restored=readProjectJson(JSON.stringify(p));
+  const zone=process.env.TZ;
+  try{
+    process.env.TZ='America/Denver';
+    const a=await serializeKitPdf(buildPracticePdf(p,'letter'),p,issueCode(p)+'-practice-letter');
+    process.env.TZ='Asia/Kathmandu';
+    const b=await serializeKitPdf(buildPracticePdf(restored,'letter'),restored,issueCode(restored)+'-practice-letter');
+    assert.equal(Buffer.compare(a,b),0);
+    assert.ok(Buffer.from(a).includes("/CreationDate (D:20260509000917+00'00')"));
+  }finally{
+    if(zone===undefined)delete process.env.TZ;
+    else process.env.TZ=zone;
+  }
+});
 
 test('quote covers every physical copy, oriented repeats and the actual practice materials',()=>{
   const p=jacket(), units=p.pieces.reduce((n,v)=>n+v.cutQty,0);

@@ -3,7 +3,7 @@ import { Download, FolderOpen, Search, Save, Trash2, Undo2, Upload, X } from 'lu
 import { IconButton } from './StudioControls';
 import { safePreviewUrl } from '../local/librarySvg';
 import type { UniversalPatternBundle } from '../types/pattern';
-import { deletePattern, importPattern, savePattern, type LibraryWorkspace } from '../local/library';
+import { deletePattern, importPattern, libraryTitle, savePattern, type LibraryWorkspace } from '../local/library';
 import { comparePatterns } from '../local/libraryCompare';
 import { readSvgReference } from '../local/libraryReference';
 import { ReferenceReview, visualReference, type Reference } from './ReferenceReview';
@@ -61,7 +61,7 @@ export function LocalLibrary({ workspace, activePattern, patterns, onLoad, onRef
     }
   };
 
-  const visible = patterns.filter(pattern => pattern.title.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
+  const visible = patterns.filter(pattern => libraryTitle(pattern).toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
 
   function importFile(file?: File) {
     if (!file || busy) return;
@@ -69,7 +69,7 @@ export function LocalLibrary({ workspace, activePattern, patterns, onLoad, onRef
       const pattern = await importPattern(await readProjectFile(file), workspace);
       await onRefresh();
       onLoad(pattern);
-      onNotice('Opened “' + pattern.title + '” from this device.');
+      onNotice('Opened “' + libraryTitle(pattern) + '” from this device.');
     });
   }
 
@@ -122,7 +122,7 @@ export function LocalLibrary({ workspace, activePattern, patterns, onLoad, onRef
             event.currentTarget.value = '';
           }} />
         {activePattern && <div className="library-active">
-          <div><span className="studio-subtle">In the studio</span><p>{activePattern.title}</p></div>
+          <div><span className="studio-subtle">In the studio</span><p>{libraryTitle(activePattern)}</p></div>
           <div className="library-actions">
             <IconButton label="Save project" disabled={busy} onClick={() => void run(async () => {
               await savePattern(activePattern, workspace);
@@ -137,7 +137,7 @@ export function LocalLibrary({ workspace, activePattern, patterns, onLoad, onRef
           <input type="search" aria-label="Search projects" placeholder="Search projects" value={search} onChange={event => setSearch(event.target.value)} />
         </label>}
         {lastDeleted && <div className="library-active" role="status">
-          <p>Removed {lastDeleted.title}</p>
+          <p>Removed {libraryTitle(lastDeleted)}</p>
           <IconButton label="Undo project deletion" disabled={busy} onClick={() => void run(async () => {
             await savePattern(lastDeleted, workspace);
             await onRefresh();
@@ -152,7 +152,7 @@ export function LocalLibrary({ workspace, activePattern, patterns, onLoad, onRef
               return <li key={pattern.id}>
                 <div className="library-item">
                   {preview && <img src={preview} alt="" loading="lazy" />}
-                  <div><p>{pattern.title}</p><span className="studio-subtle">{pattern.pieces.length} pieces · {pattern.baseSize} · {new Date(pattern.createdAt).toLocaleDateString()}</span></div>
+                  <div><p>{libraryTitle(pattern)}</p><span className="studio-subtle">{pattern.pieces.length} pieces · {pattern.baseSize} · {new Date(pattern.createdAt).toLocaleDateString()}</span></div>
                 </div>
                 {deleting === pattern.id ? <div className="library-actions">
                   <span className="studio-subtle">Delete this saved copy?</span>
@@ -164,9 +164,9 @@ export function LocalLibrary({ workspace, activePattern, patterns, onLoad, onRef
                   })}><Trash2 aria-hidden /></IconButton>
                   <IconButton label="Cancel deletion" onClick={() => setDeleting('')}><X aria-hidden /></IconButton>
                 </div> : <div className="library-actions">
-                  <IconButton label={'Open ' + pattern.title} onClick={() => onLoad(pattern)}><FolderOpen aria-hidden /></IconButton>
-                  <IconButton label={'Export ' + pattern.title} onClick={() => exportJson(pattern.title, 'spec', pattern)}><Download aria-hidden /></IconButton>
-                  <IconButton label={'Delete ' + pattern.title} onClick={() => setDeleting(pattern.id)}><Trash2 aria-hidden /></IconButton>
+                  <IconButton label={'Open ' + libraryTitle(pattern)} onClick={() => onLoad(pattern)}><FolderOpen aria-hidden /></IconButton>
+                  <IconButton label={'Export ' + libraryTitle(pattern)} onClick={() => exportJson(pattern.title, 'spec', pattern)}><Download aria-hidden /></IconButton>
+                  <IconButton label={'Delete ' + libraryTitle(pattern)} onClick={() => setDeleting(pattern.id)}><Trash2 aria-hidden /></IconButton>
                 </div>}
               </li>;
             })}
@@ -184,13 +184,13 @@ export function LocalLibrary({ workspace, activePattern, patterns, onLoad, onRef
         {activePattern ? (
           <>
             <p className="text-sm text-muted">
-              Compare “{activePattern.title}” with a saved project, an exported SVG, a PDF or an image.
+              Compare “{libraryTitle(activePattern)}” with a saved project, an exported SVG, a PDF or an image.
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <select aria-label="Saved reference project" value={referenceId} className="studio-input max-w-72"
                 onChange={event => { setReferenceFile(null); setExternal(null); setReferenceId(event.target.value); }}>
                 <option value="">Choose saved reference</option>
-                {patterns.map(pattern => <option key={pattern.id} value={pattern.id}>{pattern.title}</option>)}
+                {patterns.map(pattern => <option key={pattern.id} value={pattern.id}>{libraryTitle(pattern)}</option>)}
               </select>
               <IconButton label="Compare reference file" disabled={busy} onClick={() => compareInput.current?.click()}><Upload aria-hidden /></IconButton>
             </div>

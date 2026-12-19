@@ -1,5 +1,5 @@
 import {rememberJob,forgetJob,interruptedJob} from '../engineering/checkpoint';
-import {issueCode} from '../stitch/issue';
+import {issueCode,lessonIssue} from '../stitch/issue';
 import {projectRecord} from '../engineering/project';
 import {EngineeringNotes,MethodLibrary} from '../engineering/MethodLibrary';
 import {inventory,mayWriteProject} from '../stitch/assurance';
@@ -15,7 +15,7 @@ import {Object3DViewer} from '../components/Object3DViewer';
 import {IconButton,StudioSheet} from '../components/StudioControls';
 import {PatternMark} from '../components/PatternLoading';
 import {useDesignService} from '../hooks/useDesignService';
-import {libraryWorkspace,listPatterns,savePattern,importPattern} from '../local/library';
+import {libraryWorkspace,libraryTitle,listPatterns,savePattern,importPattern} from '../local/library';
 import {readProjectFile} from '../local/libraryFormat';
 import {runDraftJob} from '../local/draftClient';
 import {exportBlockers} from '../utils/exportReadiness';
@@ -30,6 +30,12 @@ import {design,draftSummary,type Change,type Order} from './session';
 import {localDesign} from './localDesign';
 import type {Revision,Provider} from './contract';
 import './atelier.css';
+
+function clearLessonLink(next?:Pattern) {
+  const issue=lessonIssue(location.hash);
+  if(issue!==undefined&&(!next||issue!==issueCode(next)))
+    history.replaceState(history.state,'',location.pathname+location.search);
+}
 
 const examples=[
   {name:'Octopus',text:'An orange octopus plush, 12 inches tall'},
@@ -146,6 +152,7 @@ export default function Atelier(){
   },[]);
   const close=()=>open(null);
   const load=useCallback((p:Pattern|undefined)=>{
+    if(p)clearLessonLink(p);
     running.current?.abort();running.current=null;currentImport.current++;propose(undefined);
     bumpComposer(n=>n+1);carry.current=undefined;play(false);setWorking(undefined);resumeLater(undefined);talk(p?.atelier?.turns??[]);show(p);if(p)unit(p.unitSystem);
     select(null);progress('');warn('');setMode('3d');open(null);setRetry(undefined);restore(undefined);currentOrder.current=undefined;
@@ -153,22 +160,37 @@ export default function Atelier(){
   const pick=(p?:Pattern)=>{forgetJob(workspace);load(p);setRedo([]);expand(true)};
   useEffect(()=>{
     let disposed=false;
-    void listPatterns(workspace).then(v=>{
-      if(disposed)return;
-      files(current=>[...current,...v.filter(p=>!current.some(c=>c.id===p.id))]);
-      if(running.current)return;
-      const code=location.hash.match(/^#sew=([A-Z0-9]{5}-[A-Z0-9]{5})$/)?.[1];
-      if(code){
-        const found=v.find(p=>issueCode(p)===code&&!exportBlockers(p).length);
-        if(found){load(found);setMode('sew')}
-        else warn('Open this project on the device where it was saved, or import its matching project file first.');
-      }else resumeLater(interruptedJob(workspace,v));
-    }).catch(()=>{if(!disposed)warn('The device library is unavailable. Download a project file to keep a copy.')});
+    function readLibrary(){
+      const code=lessonIssue(location.hash);
+      const token=currentImport.current;
+      void listPatterns(workspace).then(v=>{
+        if(disposed)return;
+        files(current=>[...current,...v.filter(p=>!current.some(c=>c.id===p.id))]);
+        if(running.current||token!==currentImport.current||code!==lessonIssue(location.hash))return;
+        if(code===null)warn('This sewing guide link is incomplete or invalid. Open the link in the matching PDF again.');
+        else if(code){
+          const found=v.find(p=>issueCode(p)===code&&!exportBlockers(p).length);
+          if(found){load(found);setMode('sew')}
+          else warn('Open this project on the device where it was saved, or import its matching project file first.');
+        }else resumeLater(interruptedJob(workspace,v));
+      }).catch(()=>{if(!disposed&&token===currentImport.current)warn('The device library is unavailable. Download a project file to keep a copy.')});
+    }
+    function followGuide(){
+      if(lessonIssue(location.hash)===undefined)return;
+      if(running.current){
+        clearLessonLink();warn('Finish this draft, then open the sewing guide link again.');return;
+      }
+      // A fragment change can stay in this tab. Drop the previous lesson
+      // immediately, even if the requested issue is missing or inaccessible.
+      load(undefined);setRedo([]);expand(true);readLibrary();
+    }
+    readLibrary();
+    window.addEventListener('hashchange',followGuide);
     const sync=()=>resize(window.visualViewport?.height??window.innerHeight);
     window.visualViewport?.addEventListener('resize',sync);
     window.addEventListener('resize',sync);
-    return ()=>{disposed=true;currentImport.current++;running.current?.abort();running.current=null;window.visualViewport?.removeEventListener('resize',sync);window.removeEventListener('resize',sync)};
-  },[workspace]);
+    return ()=>{disposed=true;currentImport.current++;running.current?.abort();running.current=null;window.removeEventListener('hashchange',followGuide);window.visualViewport?.removeEventListener('resize',sync);window.removeEventListener('resize',sync)};
+  },[workspace,load]);
   useEffect(()=>{
     if(item)return;
     const controller=new AbortController();
@@ -194,6 +216,7 @@ export default function Atelier(){
     }
   }
   function applyRevision(next:Pattern){
+    clearLessonLink(next);
     play(false);setWorking(undefined);show(next);keep(next);select(null);setMode('3d');setRedo([]);propose(undefined);
   }
   function downloadProject(p:Pattern){
@@ -223,7 +246,7 @@ export default function Atelier(){
       if(result.working){
         const w=result.working;
         keep(w);
-        if(!item){show(w);select(null);setMode('3d')}
+        if(!item){clearLessonLink();show(w);select(null);setMode('3d')}
         else setWorking(w);
       }else if(result.pattern){
         if(!writeV2&&result.pattern.atelier?.version===2){
@@ -236,6 +259,7 @@ export default function Atelier(){
         applyRevision(result.pattern);
       }else {
         if(result.fresh){
+          clearLessonLink();
           show(undefined);setWorking(undefined);select(null);play(false);setMode('3d');setRedo([]);
         }else if(item?.atelier){
           const active={...item,atelier:{...item.atelier,turns:result.turns}};
@@ -288,7 +312,7 @@ export default function Atelier(){
     {retry?.provider&&error!==portHelp&&!retry.entry.photos.length&&!retry.entry.shareTrace&&!retry.edit&&<button onClick={()=>void run({...retry,provider:null})}>Try on device</button>}
     <button onClick={()=>{warn('');setRetry(undefined)}}>Dismiss</button></div></div>;
   const pending=busy&&<div className="at-pending" role="status"><PatternMark animated/><span>{status}</span><IconButton label="Cancel design" onClick={cancel}><X/></IconButton></div>;
-  const newDesign=()=>{if(location.hash.startsWith('#sew='))history.replaceState(null,'',location.pathname+location.search);pick(undefined)};
+  const newDesign=()=>{clearLessonLink();pick(undefined)};
   const continueDesign=()=>{
     if(!interrupted)return;
     load(interrupted.prior);talk(interrupted.turns);unit(interrupted.units);choose(interrupted.provider??'device');void run(interrupted);
@@ -409,9 +433,9 @@ export default function Atelier(){
       <small>Saved in this browser. Project JSON includes private measurements, conversation and sewing progress.</small><button className="at-button" onClick={()=>file.current?.click()}><Upload size={15}/> Import JSON</button></>}>
       {!library.length&&<p>Your designs and revisions will appear here.</p>}
       {library.map(p=><div className="at-file" key={p.id}>
-        <button type="button" onClick={()=>pick(p)}><i style={{backgroundColor:p.primaryColor}}/><span><b>{p.title}</b>
+        <button type="button" onClick={()=>pick(p)}><i style={{backgroundColor:p.primaryColor}}/><span><b>{libraryTitle(p)}</b>
         <small>{p.atelier?.record?.state==='working'?'Working draft · ':''}{new Date(p.createdAt).toLocaleString()} · {p.pieces.length} templates</small></span></button>
-        <IconButton label={'Download project '+p.title} onClick={()=>downloadProject(p)}><Download/></IconButton>
+        <IconButton label={'Download project '+libraryTitle(p)} onClick={()=>downloadProject(p)}><Download/></IconButton>
       </div>)}
     </StudioSheet>}
     {panel==='menu'&&<StudioSheet title="Studio menu" onClose={close} className="at-dialog">
@@ -446,9 +470,15 @@ export default function Atelier(){
         const saved=await importPattern(p,workspace);
         if(currentImport.current!==token)return;
         const restored=resumeImported(saved,workspace);
+        const requested=lessonIssue(location.hash);
         files(l=>[saved,...l]);pick(saved);
-        if(!blockers.length&&location.hash==='#sew='+issueCode(saved))setMode('sew');
-        if(saved.work&&!restored)warn('Project imported. Existing progress was kept, or browser storage could not restore the included work.');
+        const notices:string[]=[];
+        if(requested){
+          if(!blockers.length&&requested===issueCode(saved))setMode('sew');
+          else notices.push('This file does not match the guide for issue '+requested+'. I opened the imported design separately.');
+        }
+        if(saved.work&&!restored)notices.push('Existing progress was kept, or browser storage could not restore the included work.');
+        if(notices.length)warn(notices.join(' '));
       }).catch(e=>{if(currentImport.current===token)warn((e as Error).message)});
     }}/>
   </div>;

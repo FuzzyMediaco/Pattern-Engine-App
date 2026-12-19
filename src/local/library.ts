@@ -74,6 +74,16 @@ export async function savePattern(
   );
 }
 
+// The printed title belongs to the issue. Mark a duplicate in its new local
+// id so saving, exporting and reimporting the copy preserve the paper title.
+const copyPrefix = 'copy_';
+export function libraryCopy(pattern: UniversalPatternBundle): UniversalPatternBundle {
+  return { ...pattern, id: copyPrefix + crypto.randomUUID() };
+}
+export function libraryTitle(pattern: UniversalPatternBundle) {
+  return pattern.id.startsWith(copyPrefix) ? pattern.title + ' (copy)' : pattern.title;
+}
+
 // A previously exported id can still be in the library. Add atomically, preserving
 // that saved revision even if another tab imports or drafts the same id concurrently.
 export async function importPattern(
@@ -89,7 +99,7 @@ export async function importPattern(
     return pattern;
   } catch (error) {
     if (!(error instanceof DOMException) || error.name !== 'ConstraintError') throw error;
-    const copy = { ...pattern, id: crypto.randomUUID(), title: pattern.title.slice(0, 500) + ' (copy)' };
+    const copy = libraryCopy(pattern);
     await add(copy);
     return copy;
   }

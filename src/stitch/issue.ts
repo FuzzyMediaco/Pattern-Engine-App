@@ -21,6 +21,13 @@ export function canonicalJson(value: unknown): string {
     : item) ?? '';
 }
 
+// Distinguish ordinary navigation (undefined) from a broken guide (null).
+// A well-formed code still needs a matching project in the signed-in library.
+export function lessonIssue(hash:string) {
+  if(!/^#sew(?:$|[=?&])/i.test(hash))return undefined;
+  return /^#sew=([A-Z0-9]{5}-[A-Z0-9]{5})$/.exec(hash)?.[1]??null;
+}
+
 // A readable content label, never a credential or a validity test. Session,
 // photos, creation time and navigation state do not belong on shared paper.
 // Compare actual artwork and registration, never these labels, for reprints.

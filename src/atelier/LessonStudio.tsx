@@ -758,7 +758,7 @@ function Course({
         {current ? 'Step ' + (index + 1) + ' of ' + list.length + ' · ' : ''}Action {a.index + 1} of{' '}
         {actions.length}
         {' · '}
-        {state.completed.length} steps complete{privateOnly ? ' · Session only' : ''}
+        {state.completed.length} {state.completed.length===1?'step':'steps'} complete{privateOnly ? ' · Session only' : ''}
       </div>
       <h2>{chapter}</h2>
       <section className="mk-columns">

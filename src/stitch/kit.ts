@@ -26,6 +26,24 @@ async function fingerprint(data:Uint8Array){
   return hex(await crypto.subtle.digest('SHA-256',data as Uint8Array<ArrayBuffer>));
 }
 
+// Preserve the issue's UTC creation time across downloads, including imports
+// in a different time zone. jsPDF accepts explicit dates only through 2037.
+// Older projects without a time zone use the same epoch as the ZIP container.
+function issueDate(createdAt:string) {
+  const time=/(?:Z|[+-]\d\d:\d\d)$/.test(createdAt)?Date.parse(createdAt):NaN;
+  const utc=Number.isFinite(time)?new Date(time).toISOString():'';
+  const stamp=/^(?:19[89]\d|20[0-2]\d|203[0-7])-/.test(utc)
+    ?utc.slice(0,19).replace(/[-T:]/g,''):'19800101000000';
+  return "D:"+stamp+"+00'00'";
+}
+
+export async function serializeKitPdf(doc:jsPDF,pattern:Pattern,assetId:string) {
+  doc.setCreationDate(issueDate(pattern.createdAt));
+  const identity=canonicalJson([assetId,paperFacts(pattern)]);
+  doc.setFileId((await fingerprint(strToU8(identity))).slice(0,32));
+  return new Uint8Array(doc.output('arraybuffer'));
+}
+
 // The only links here are to fixed filenames inside the extracted kit. No
 // scripts, network dependencies, embedded photos, accounts, or project JSON.
 function startHere(issue:string, files:Asset[]) {
@@ -78,10 +96,11 @@ export async function buildIssueKit(pattern:Pattern, paper:PaperFormat, settings
   const files:Asset[]=[];
   async function add(key:string,title:string,description:string,payload:jsPDF|string) {
     const pdf=typeof payload!=='string';
-    const data = pdf ? new Uint8Array(payload.output('arraybuffer')) : strToU8(payload);
+    const assetId=id+'-'+key;
+    const data = pdf ? await serializeKitPdf(payload,pattern,assetId) : strToU8(payload);
     const path='0'+(files.length+1)+'-'+key+'-'+issue+(pdf?'.pdf':'.svg');
     const sha256=await fingerprint(data);
-    files.push({id:id+'-'+key,path,title,description,bytes:data.byteLength,sha256,pages:pdf?payload.getNumberOfPages():undefined});
+    files.push({id:assetId,path,title,description,bytes:data.byteLength,sha256,pages:pdf?payload.getNumberOfPages():undefined});
     // PDFs already contain compressed vector streams.
     archive[path]=[data,{level:pdf?0:4}];
   }
@@ -113,11 +132,12 @@ export async function buildIssueKit(pattern:Pattern, paper:PaperFormat, settings
     stepPages,indexSha256,guideLevel:pattern.proficiencyLevel,
     pairedPrint:options.reuseTemplates,scale:1,units:'mm',allowancesIncluded:true,files,
   },null,2));
-  return {filename:'pattern-engine-'+id+'.zip',bytes:zipSync(archive)};
+  // ZIP stores local wall time. The DOS epoch is identical in every zone.
+  return {filename:'pattern-engine-'+id+'.zip',bytes:zipSync(archive,{mtime:new Date(1980,0,1)})};
 }
 
-// jsPDF assigns a new timestamp and document ID at creation. Neither field
-// changes the print content. Keep every other byte, including all streams.
+// Earlier kits used jsPDF's local timestamp and random document ID. Keep
+// accepting those, and compare every other byte including all streams.
 function comparablePdf(data:Uint8Array) {
   return strFromU8(data,true)
     .replace(/^\/CreationDate \(D:\d{14}[-+]\d{2}'\d{2}'\)$/m,'/CreationDate')
