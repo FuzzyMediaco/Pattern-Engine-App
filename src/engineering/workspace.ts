@@ -1,6 +1,7 @@
 import {shadeOptions} from './materialShade';
 import {centerMeasure,resolveCenter,pairDrop,stripPeaks,movePair} from './sectionMeasure';
 import {clothWidths,normalizeFractions} from '../local/intakeDimensions';
+import {reconcileSpan} from './joinedSpan';
 import {sizeProposal} from './proposalSizing';
 import {checkLapFit} from './fitLimits';
 import {lapDimensions} from './wrapClosure';
@@ -15,7 +16,7 @@ import {compileProgram,type ProgramTool} from './program';
 type Feature=NonNullable<ProgramTool['features']>[number];
 export type ProgramInput=Pick<Inputs,'units'|'source'|'allowance'|'request'|'program'> & {
   stretch?:{material:string;percent:number};shades?:ReturnType<typeof shadeOptions>;
-  isRevision?:boolean;previous?:StitchPlan;stockWidth?:number;sectionHeightMm?:number;previousPeaks?:ReturnType<typeof stripPeaks>;level?:number;proposalLocks?:Inputs['locks'];
+  previousDesign?:ConfirmedDraftSpec['componentDesign'];isRevision?:boolean;previous?:StitchPlan;stockWidth?:number;sectionHeightMm?:number;previousPeaks?:ReturnType<typeof stripPeaks>;level?:number;proposalLocks?:Inputs['locks'];
 };
 export function programInput(input:Inputs):ProgramInput{
   const {units,source,allowance,request,program,prior}=input;
@@ -27,6 +28,7 @@ export function programInput(input:Inputs):ProgramInput{
   const stretch=percent>0&&percent<=250&&prior?.options?.atelierKind==='program'
     ?{material:String(prior.options.stretchBase??''),percent}:undefined;
   return {units,source,allowance,request,program,stretch,shades:shadeOptions(request,prior),stockWidth,sectionHeightMm,previousPeaks,proposalLocks:input.provider?input.locks:undefined,level:prior?.proficiencyLevel,
+    previousDesign:prior?.options?.atelierKind==='program'?prior.componentDesign:undefined,
     isRevision:!!prior,previous:prior?.options?.atelierKind==='program'?prior.stitch:undefined};
 }
 
@@ -155,6 +157,8 @@ export function buildProgram(original:Concept,input:ProgramInput){
     if(!result||Math.abs(result.width-input.previousPeaks.width)>.2||Math.abs(result.left-goal)>.2||Math.abs(result.right-goal)>.2)
       throw Error('Adjust both low points by the requested amount without changing the total width.');
   }
+  if(input.previousDesign&&input.proposalLocks)
+    design=reconcileSpan(c,input.previousDesign,design,input.proposalLocks,allowance,notes);
   checkLapFit(design,input.request,input.units);
   const wraps=lapDimensions(design);
   const stitch=programPlan(design.features);
@@ -184,8 +188,8 @@ export function buildProgram(original:Concept,input:ProgramInput){
   const spec:ConfirmedDraftSpec={
     constructionId:'components',componentDesign:design,objectName:c.title,category:design.fill?'Plush':'Custom',
     subSilhouette:'Custom sewn assembly',primaryColor:c.color,unitSystem:units,sourceType:source,baseSize:'Custom',
-    scaleMm:{width,height,depth},seamAllowanceMm:allowance,fabricType,
-    targetDimensionsSummary:wraps.length===1?'Fastened circumferences '+wraps[0].closedTopMm+' and '+wraps[0].closedBottomMm+' mm. Axial height '+wraps[0].axialMm+' mm. Check ease with a sample.':'Design dimensions '+[width,height,depth].join(' × ')+' mm. Check the stitch lines for actual panel sizes.',
+    scaleMm:{width:c.width,height:c.height,depth},seamAllowanceMm:allowance,fabricType,
+    targetDimensionsSummary:wraps.length===1?'Fastened circumferences '+wraps[0].closedTopMm+' and '+wraps[0].closedBottomMm+' mm. Axial height '+wraps[0].axialMm+' mm. Check ease with a sample.':'Design dimensions '+[c.width,c.height,depth].join(' × ')+' mm. Check the stitch lines for actual panel sizes.',
     closures:[...closures],
     ...(stitch&&{stitch}),gradingStyle:'single-size',proficiencyLevel:novice.test(input.request)?1:input.level??4,
     options:{atelierKind:'program',...roll,...(input.shades??shadeOptions(input.request))},additionalNotes:'Check the scale and marked openings on a sample. Fabric thickness, ease and filling affect the final shape.',

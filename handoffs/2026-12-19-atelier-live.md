@@ -8,6 +8,7 @@ The owner subsequently authorized platform-wide release of the existing work. Th
 | --- | --- | --- | --- |
 | Studio, compiler, lessons, review, measured kits | [#18](https://github.com/FuzzyMediaco/Pattern-Engine-App/pull/18) · be297fc | bd0264d6-074b-4563-b20a-62b31722cf3a | 94448b48-14eb-4b62-b2a0-91a82bb8ff49 |
 | Sizing, provider transactions, cloth, lining, fit evidence | [#19](https://github.com/FuzzyMediaco/Pattern-Engine-App/pull/19) · cf66598 | 9735be00-cd25-4419-8f01-e45690fcb0c5 | f436599d-d9ea-41db-9617-f1400265656f |
+| Measured tape and collinear opening stops | [#20](https://github.com/FuzzyMediaco/Pattern-Engine-App/pull/20) · 7d27879 | 419e35e6-e38e-4587-beee-bddb36ffc0fb | 72bba548-65fb-4151-a5d2-d2035fb56ef2 |
 
 Public and private builds publish through the existing GitHub connections. Production uses main. The private branch is codex/provider-trial-deployment-manual-only. Match the deployed Worker version to the build receipt, compare the public response body with a clean main build, and verify GitHub and Relay refs. Different merge SHAs may share the very same Git tree. No account, grant, Stripe, AI key, budget, database, DNS or schema migrations were required. Membership remains required. Paid inference requires an eligible account.
 
@@ -38,6 +39,14 @@ Signed-in desktop and phone-sized Chromium verified project creation, dimension 
 
 Local development tests covered a curved mat, two-panel hanging textile and open cylindrical container. The providers operated without catalog, retrieval or saved methods. Review caught a mismatched cut edge on the mat and later questioned a correct tape quantity on a flag. These are useful regression cases, not evidence of general success. No physical samples were sewn. Check a folded opening and lining on scrap, the bias wrap on tight curves, the wall and base under actual load and fitted garments on a toile.
 
+## Joined measurements
+
+The third release reproduced a stale height on the last turn of a new Claude run. The proposed rectangle changed from 80 to 115 mm. The lower piece remained 176 mm and the reviewer stopped the edit when the stored total stayed at 256 mm. A separate review request had already failed on the previous turn. OpenAI issued all three versions. A signed-in member imported the last OpenAI project in production, downloaded the identical SVG and played, paused, stepped and sought to the end of its 21-action lesson.
+
+The next fix registers straight, full shared edges in a connected tree of nonoverlapping, bound panels with a common orientation. Only axes that matched the accepted parent's true outline are eligible. The compiler recalculates the joined stitch bounds and reruns the program. A locked mismatch or formula that would resize the cut a second time stops the transaction. This is deliberately inapplicable to pleats, rolled volumes, turning gaps and uncertain projections. On the recorded Claude edit, the recalculated height was 291 mm and the approximate sewn pose solved without cut blockers. This was a deterministic replay, not a fresh Claude review.
+
+The local pilot ledger now shows $14.315993 settled and $0.086248 reserved against $20, including the prior challenge. Do not count interrupted or replayed turns as newly completed sessions.
+
 ## Recovery
 
-Keep both service bindings and account data. If this revision causes regression, restore the previous public and private Worker versions from the second row, verify the login boundary and reopen a saved project. To roll back both ATELIER releases restore the pre-ATELIER public 98ddd20d-f29a-4119-bcdb-797fa66715ca and private b5cc6a58-4584-4c98-8b38-ce2781f25e54 after saving recent project JSON. Older compilers may not understand new instructions. Keep those files intact for forward recovery. Reconcile source with a reviewed revert on GitHub and mirror the same refs to Relay. Do not reset account or billing data.
+Keep both service bindings and account data. If this revision causes regression, restore the previous public and private Worker versions from the preceding verified row, verify the login boundary and reopen a saved project. To roll back all ATELIER releases restore the pre-ATELIER public 98ddd20d-f29a-4119-bcdb-797fa66715ca and private b5cc6a58-4584-4c98-8b38-ce2781f25e54 after saving recent project JSON. Older compilers may not understand new instructions. Keep those files intact for forward recovery. Reconcile source with a reviewed revert on GitHub and mirror the same refs to Relay. Do not reset account or billing data.
