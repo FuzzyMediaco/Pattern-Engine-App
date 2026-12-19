@@ -30,7 +30,7 @@ import {usesCatalogCutView} from '../utils/garmentPose';
 import type {ComposerEntry} from './Composer';
 import {conceptOf,construct} from './construct';
 import {conceptSchema,contextSchema,designState,revisionSchema,turnSchema,visualSchema,type Concept,type DesignState,type Locks,type Provider,type Revision} from './contract';
-import {constructionLocks,correctedChange,missingConstruction} from './evidence';
+import {constructionLocks,correctedChange,missingConstruction,windowReport} from './evidence';
 import {bodyFields} from './localGarment';
 import {classify,localDesign} from './localDesign';
 
@@ -449,10 +449,15 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
       }
       const builtChange=prior&&!restart?correctedChange(prior.draftSpec,result.draftSpec,units):undefined;
       const spec=result.draftSpec;
-      const summary=spec?.constructionId==='measured-skirt'?
+      const window=spec?.stitch?.window;
+      const describeWindow=window&&(restart||!prior||!prior.draftSpec?.stitch?.window||
+        prior.draftSpec.stitch.window.widthMm!==window.widthMm||prior.draftSpec.stitch.window.zipMm!==window.zipMm||
+        /(?:window|zip(?:per)?[ -]pocket|pocket[ -]zip)/i.test(turn.message));
+      const pocket=describeWindow?windowReport(spec,builtChange):undefined;
+      const summary=pocket??(spec?.constructionId==='measured-skirt'?
         (builtChange??('I drafted a '+spec.scaleMm.height+' mm waist-to-hem skirt with a '+spec.options?.openingMm+' mm zipper. '+
           (spec.options?.lengthConfirmed?'I kept your length.':'Try the sample length, then set your waist, hip and hem in Fit & fabric.'))):
-        index?'I chose the alternate seam layout after checking the cuts. '+draftSummary(result)+'.':turn.message;
+        index?'I chose the alternate seam layout after checking the cuts. '+draftSummary(result)+'.':turn.message);
       state.current=built.concept;
       state.program=result.draftSpec?.stitch;
       const info:Partial<Revision>={model,...(reuse?{source:'editor' as const}:{}),current:built.concept,observations,assumptions:turn.inferred,repairs:built.notes};

@@ -154,3 +154,20 @@ export function correctedChange(before:ConfirmedDraftSpec|undefined,after:Confir
   const edits=differences.filter(Boolean);
   if(edits.length)return 'I changed '+new Intl.ListFormat('en').format(edits.slice(0,3))+'.';
 }
+
+// Pocket hardware is longer than the opening it serves. The planner
+// writes before fitting. Quote the issued dimensions in both the review
+// evidence and the conversation, even if the fit changed on the first try.
+export function windowReport(spec:ConfirmedDraftSpec|undefined,change?:string){
+  const hardware=spec?.stitch?.window;
+  if(!spec||!hardware)return;
+  const features=spec.componentDesign?.features?.filter(f=>f.kind==='window')??[];
+  if(features.length>1)return;
+  const {widthMm,zipMm}=hardware;
+  const length=(n:number)=>spec.unitSystem==='in'?Number((n/25.4).toFixed(3))+' in':
+    spec.unitSystem==='cm'?Number((n/10).toFixed(3))+' cm':Number(n.toFixed(3))+' mm';
+  const lead=change??('I drafted '+spec.objectName+'.');
+  const tip=spec.cloudDesign?.proposal.shape.kind==='garment'?' Check the fit with a sample first.':'';
+  return lead+' The pocket takes a '+length(zipMm)+' zipper. The opening is '+length(widthMm)+
+    ' so the stops sit beyond the ends. Practice the opening on a scrap before cutting into the fabric.'+tip;
+}

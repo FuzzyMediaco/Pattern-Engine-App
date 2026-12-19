@@ -63,6 +63,12 @@ test('A specified zipper has stop clearance unless the user specified conflictin
     ]).window!;
   }
   const w=opening('inside zipper length 180 mm');
+  const spec=draft(strip,'Use my strip.').draftSpec!;
+  spec.stitch=resolveInterface('panel','inside zipper length 180 mm','mm',undefined,[{op:'zip-window',mm:null},{op:'windowWidth',mm:180}]);
+  assert.match(windowReport(spec)!,/180 mm zipper.*opening is 164 mm/);
+  spec.unitSystem='in';
+  spec.stitch.window={widthMm:146.05,heightMm:9.525,zipMm:177.8};
+  assert.match(windowReport(spec)!,/7 in zipper.*opening is 5.75 in/);
   assert.equal(w.zipMm,180);
   assert.equal(w.widthMm,164);
   const panel={width:300,top:0,bottom:260};
@@ -95,6 +101,7 @@ test('Stretch and nap are independent. A single strip closed at the short ends k
   assert.equal(draft(fleece,'Use fleece.').draftSpec?.options?.stretchPercent,undefined);
 });
 
+import {windowReport} from '../src/atelier/evidence';
 import {reviewPacket} from '../src/engineering/review';
 import {pieceColor} from '../src/utils/assemblyPreview';
 import {readProjectJson} from '../src/local/libraryFormat';
