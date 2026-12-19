@@ -1,3 +1,4 @@
+import {checkLapFit,fitLimits} from './fitLimits';
 import {draftComponents} from '../local/developable/draft';
 import {GraphBuilder} from '../local/graphBuilder';
 import {instructionAtLevel} from '../local/skillGuide';
@@ -25,6 +26,15 @@ export function programFeatureBlockers(p:UniversalPatternBundle):string[]{
       if(!equal(replay,design))errors.push('The saved cuts or checks differ from the panel program. Recompile the current revision.');
     }
     if(!equal(programPlan(design.features),spec.stitch))errors.push('The saved operations differ from the lining, window or insert measurements.');
+    if(design.features?.some(f=>f.kind==='wrapClosure')){
+      const measurements=(p.atelier?.turns??[]).filter(t=>t.by==='maker').map(t=>t.text)
+        .filter(text=>fitLimits(text,spec.unitSystem).length);
+      // Keep a previous two-rim minimum across edits to fabric and hardware.
+      // A new explicit pair supersedes it, e.g. a different wearer.
+      const pair=measurements.filter(t=>fitLimits(t,spec.unitSystem).length>=2).at(-1);
+      if(pair)checkLapFit(design,pair,spec.unitSystem);
+      if(measurements.length&&measurements.at(-1)!==pair)checkLapFit(design,measurements.at(-1)!,spec.unitSystem);
+    }
     const actual=p.constructionGraph?.sizes.find(s=>s.size===p.baseSize);
     if(!actual)return ['Restore the construction graph for the working size.'];
     const {bundle,declare}=draftComponents(spec);

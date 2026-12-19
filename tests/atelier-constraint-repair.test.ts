@@ -55,3 +55,15 @@ test('untrusted diagnostic objects cannot modify scope or masquerade as successf
   assert.equal(repairReading(readDiagnostic('bad',{...d,rails:Array(500).fill(d.rails[0])})),undefined);
   assert.equal(repairReading(new Error('plain error')),undefined);
 });
+test('an automatic opening reserves both anchors and expands around the measured stack',()=>{
+  const t:ProgramTool={method:'program',fill:true,panels:[
+    {id:'pair',form:'rect',size:[165,120],copies:2}],
+    joins:[{a:'pair.1.all',b:'pair.2.all',gap:'auto'}]};
+  const first=compileProgram(t,size,8).joins.filter(j=>j.turningGapMm);
+  assert.equal(first.length,1);
+  const second=compileProgram({...t,turning:{stackMm:8,toolDiameterMm:14,largestRigidMm:52}},size,8);
+  const gap=second.joins.find(j=>j.turningGapMm)!.turningGapMm!;
+  assert.ok(gap>first[0].turningGapMm!&&gap>=Math.PI*68/2+8&&gap<=149);
+  assert.equal(failed({...t,turning:{stackMm:16,toolDiameterMm:14,largestRigidMm:155}}).constraint,'turning-gap');
+  assert.throws(()=>compileProgram({...t,joins:[{a:'pair.1.all',b:'pair.2.all',gap:165}]},size,8),/turning gap/);
+});

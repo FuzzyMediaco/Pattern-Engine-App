@@ -1,3 +1,5 @@
+import {checkLapFit} from './fitLimits';
+import {lapDimensions} from './wrapClosure';
 import {conceptSchema,type Concept} from '../atelier/contract';
 import type {Inputs} from '../atelier/construct';
 import type {ConfirmedDraftSpec,SourceType,UnitSystem} from '../types/pattern';
@@ -119,6 +121,8 @@ export function buildProgram(original:Concept,input:ProgramInput){
   delete c.operations;
   const {width,height,depth}=c,{units,source,allowance=8}=input;
   const design=compileProgram(c.tool,{width,height,depth},allowance);
+  checkLapFit(design,input.request,input.units);
+  const wraps=lapDimensions(design);
   const stitch=programPlan(design.features);
   const closures=new Set<string>();
   if(design.joins.some(j=>j.zipperMm)||design.features?.some(f=>f.kind==='zip'||f.kind==='window'))closures.add('Zipper');
@@ -127,7 +131,7 @@ export function buildProgram(original:Concept,input:ProgramInput){
     constructionId:'components',componentDesign:design,objectName:c.title,category:design.fill?'Plush':'Custom',
     subSilhouette:'Custom sewn assembly',primaryColor:c.color,unitSystem:units,sourceType:source,baseSize:'Custom',
     scaleMm:{width,height,depth},seamAllowanceMm:allowance,fabricType:c.material,
-    targetDimensionsSummary:'Design dimensions '+[width,height,depth].join(' × ')+' mm. Check the stitch lines for actual panel sizes.',
+    targetDimensionsSummary:wraps.length===1?'Fastened circumferences '+wraps[0].closedTopMm+' and '+wraps[0].closedBottomMm+' mm. Axial height '+wraps[0].axialMm+' mm. Check ease with a sample.':'Design dimensions '+[width,height,depth].join(' × ')+' mm. Check the stitch lines for actual panel sizes.',
     closures:[...closures],
     ...(stitch&&{stitch}),gradingStyle:'single-size',proficiencyLevel:novice.test(input.request)?1:input.level??4,
     options:{atelierKind:'program'},additionalNotes:'Check the scale and marked openings on a sample. Fabric thickness, ease and filling affect the final shape.',

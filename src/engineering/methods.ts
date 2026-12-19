@@ -191,7 +191,7 @@ export function expandProgram(source:ProgramTool, log:Drafting) {
         }
       }
       for (const j of body.joins ?? []) tool.joins!.push({
-        ...j,a:edge(j.a),b:edge(j.b),ratio:maybe(j.ratio),gap:maybe(j.gap),zip:maybe(j.zip),
+        ...j,a:edge(j.a),b:edge(j.b),ratio:j.ratio==='auto'?'auto':maybe(j.ratio),gap:j.gap==='auto'?'auto':maybe(j.gap),zip:maybe(j.zip),
         opening:maybe(j.opening),at:maybe(j.at),notches:row(j.notches),
       });
       for (const f of body.finishes ?? [])

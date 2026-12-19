@@ -1,4 +1,5 @@
-import {sector} from './wrapClosure';
+import {gapPlan} from './turning';
+import {sector,developedLap} from './wrapClosure';
 import {DraftConstraint,type Reading} from './diagnostic';
 import {
   componentDesignSchema,
@@ -38,7 +39,7 @@ const end = (r: Rail, part: Span[] = r.parts): Endpoint => ({
 });
 const mm = (n: number) => Number(n.toFixed(3)) + ' mm';
 
-function form(p: Panel, number: Value): ComponentForm {
+function form(p: Panel, number: Value,closures?:ReturnType<typeof expandProgram>['tool']['features']): ComponentForm {
   const args = p.size?.map(x=>number(x,'mm')) ?? [];
   if ((p.profile !== undefined) !== (p.form === 'band')) throw Error('Only a band requires a profile panel ID.');
   if ((p.points !== undefined) !== (p.form === 'path' || p.form === 'strip'))
@@ -48,6 +49,12 @@ function form(p: Panel, number: Value): ComponentForm {
       throw Error(p.id + ' needs ' + n + (n !== m ? ' or ' + m : '') + ' size fields for its ' + p.form + '.');
   };
   switch (p.form) {
+    case 'lap': {
+      check(3);
+      const rows=closures?.filter(f=>f.kind==='wrapClosure'&&f.panel===p.id);
+      if(rows?.length!==1||rows[0].kind!=='wrapClosure')throw Error('Choose a single matching wrapClosure for '+p.id+'.');
+      return developedLap(args[0],args[1],args[2],number(rows[0].overlapMm,'mm')).form;
+    }
     case 'sector':
       check(3);
       return sector(args[0],args[1],args[2]).form;
@@ -332,7 +339,7 @@ export function compileProgram(
       if (p.mirror && quantity % 2 !== 0) throw Error('Mirror ' + p.id + ' in complete pairs.');
       const names:Aliases = new Map();
       let shape:ComponentForm = p.path || p.start ? {kind:'outline',geometry:namedPath(p,n,read,names)}
-        : form(p,n);
+        : form(p,n,tool.features);
       if (p.transforms||p.shape) {
         const formCheck=componentDesignSchema.shape.panels.element.shape.form.safeParse(shape);
         if (!formCheck.success) throw Error('Check dimensions for '+p.id+'. '+formCheck.error.issues[0].message);
@@ -672,8 +679,8 @@ export function compileProgram(
       const mates = orientation === 'same' ? b.parts : [...b.parts].reverse();
       const sections =
         a.parts.length === mates.length && a.parts.every((p, k) => Math.abs(p.mm - mates[k].mm * ratio) <= (sew.toleranceMm??1)+1e-6);
-      const gap = sew.gap !== undefined && i === left.length - 1 ? n(sew.gap,'mm') : undefined;
-      if (!sections && (gap !== undefined || overlay || (a.name === 'all' && b.name === 'all')))
+      const gapValue = i === left.length-1 ? sew.gap : undefined;
+      if (!sections && (gapValue !== undefined || overlay || (a.name === 'all' && b.name === 'all')))
         throw Error('Match the corner sequence along ' + names + ' or name individual edges for the join.');
       const pairs = sections
         ? a.parts.map((p, k) => ({
@@ -683,11 +690,13 @@ export function compileProgram(
             straight: p.straight && mates[k].straight,
           }))
         : [{ a: a.parts, b: b.parts, length: l, straight: false }];
+      const plan=gapValue===undefined?undefined:gapPlan(a.id,index,pairs.map(p=>p.length),allowanceMm,
+        source.turning,!!tool.fill,gapValue==='auto',gapValue==='auto'?undefined:n(gapValue,'mm'));
+      const gap=plan?.size;
       const candidates = pairs
-        .filter((p) => p.length >= (gap ?? 0) + 12)
+        .filter((p) => p.length >= (gap ?? 0) + 2*(plan?.reserve??6))
         .sort((x, y) => Number(y.straight) - Number(x.straight) || y.length - x.length);
-      if (gap !== undefined && (!candidates.length || gap < 50 || gap > 500))
-        throw Error('Use a turning gap of 50–500 mm on a seam long enough to secure both ends.');
+      if(gap!==undefined&&!candidates.length)throw Error('The turning gap has no usable rail.');
       for (const pair of pairs) {
         const turning = gap !== undefined && pair === candidates[0];
         stitch({ ...base, a: end(a, pair.a), b: end(b, pair.b), ...(turning && { turningGapMm: gap }) });

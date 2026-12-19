@@ -87,3 +87,35 @@ test('the open lap keeps the paper map and geometry, closes back to the identica
  clip.buttons.forEach(b=>b.base.dispose());
  view.geometry.dispose();view.seamLineGeometry.dispose();
 });
+
+import {buildProgram} from '../src/engineering/workspace';
+import {reviewPacket} from '../src/engineering/review';
+import {fitLimits} from '../src/engineering/fitLimits';
+test('a claim about a closed circumference cannot be supported by the flat lengths',()=>{
+  const request='Wrist 16 cm, widest part 27, length 23.';
+  const shape={title:'Fleece',material:'fleece',color:'#789012',width:306,height:230,depth:86} as const;
+  const make=(form:'sector'|'lap',size:number[])=>buildProgram({...shape,tool:{
+    method:'program',panels:[{id:'sheet',form,size}],finishes:[{edge:'sheet.all',how:'bind'}],
+    features:[{kind:'interfacing',panel:'sheet'},{kind:'wrapClosure',panel:'sheet',count:3,hardwareMm:18,fastener:'snap',overlapMm:36}]
+  }},{request,units:'in',source:'prompt'});
+  assert.deepEqual(fitLimits(request,'in').map(v=>v.mm),[160,270]);
+  assert.throws(()=>make('sector',[196,306,230]),/requires at least 270 mm/);
+  const {spec}=make('lap',[160,270,230]);
+  const p=draftLocalPattern(spec);
+  const json=JSON.parse(reviewPacket(p,'Check this fit.'));
+  const d=json.fastenedRims[0];
+  assert.equal(d.closedTopMm,160);assert.equal(d.closedBottomMm,270);
+  assert.equal(d.topLapMm,36);assert.equal(d.bottomLapMm,60.75);assert.equal(d.axialMm,230);
+  assert.deepEqual(exportBlockers(p),[]);
+  assert.equal(assemblyStatus(p).kind,'sewn');
+});
+
+import {programFeatureBlockers} from '../src/engineering/featureChecks';
+test('a stale closed measurement fails again on saved issue review even after changing the fabric',()=>{
+ const p=wrap(196,306,230,36);
+ p.atelier={version:1,project:crypto.randomUUID(),source:'device',turns:[{by:'maker',text:'Top girth 160 mm, bottom girth 270 mm.'},
+   {by:'maker',text:'Change to grey twill.'}],locks:{},observations:[],assumptions:[],repairs:[]};
+ assert.match(programFeatureBlockers(p).join(),/requires at least 270 mm/);
+ p.atelier.turns.push({by:'maker',text:'Top girth 150 mm, bottom girth 245 mm.'});
+ assert.deepEqual(programFeatureBlockers(p),[]);
+});

@@ -1,4 +1,5 @@
 import type {UniversalPatternBundle as Pattern,Point2D} from '../types/pattern';
+import {lapDimensions} from './wrapClosure';
 import {sewingEvidence} from '../ai/sewingEvidence';
 import {constructionDifference} from './difference';
 
@@ -50,12 +51,15 @@ export function reviewPacket(result:Pattern,message:string){
   const joins=result.constructionGraph?.sizes[0]?.joins.length??0;
   const inventory=result.pieces.map(p=>[p.name,p.cutQty]);
   const notions=result.techPack.notions.map(n=>[n.item,n.quantity]);
-  const shape={inventory,joins};
+  const d=result.draftSpec?.componentDesign;
+  const rows=d&&lapDimensions(d);
+  const closed=rows?.length?{fastenedRims:rows.slice(0,4)}:{};
+  const shape={inventory,joins,...closed};
   const details={...shape,notions,designerMessage:message};
   const mechanisms=result.draftSpec?.stitch;
   // Omission is explicit, so a reviewer cannot interpret an elided list as
   // proof that a closure or other notion has not been specified.
-  const info={inventoryCount:inventory.length,notionCount:notions.length,joins,partial:true};
+  const info={...closed,inventoryCount:inventory.length,notionCount:notions.length,joins,partial:true};
   const full=sewingEvidence(result);
   for(const option of [
     {...details,mechanisms,review:full},{...details,mechanisms},details,

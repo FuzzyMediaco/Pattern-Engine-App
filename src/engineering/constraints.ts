@@ -37,7 +37,7 @@ export function dependencyGraph(tool:ExpandedProgram) {
   for (const [id,v] of Object.entries(tool.lets ?? {})) node('value.'+id,[v]);
   for (const c of tool.constraints ?? []) node('check.'+c.id,[c.actual,c.target]);
   for (const [i,j] of (tool.joins??[]).entries())
-    node('join.'+i,[j.gap,j.opening,j.at,j.zip,j.ratio==='auto'?undefined:j.ratio,j.notches],[j.a.split('.')[0],j.b.split('.')[0]]);
+    node('join.'+i,[j.gap==='auto'?undefined:j.gap,j.opening,j.at,j.zip,j.ratio==='auto'?undefined:j.ratio,j.notches],[j.a.split('.')[0],j.b.split('.')[0]]);
   for (const [i,f] of (tool.finishes??[]).entries()) node('finish.'+i,[f.allowance],[f.edge.split('.')[0]]);
   for (const s of tool.states??[]) node('state.'+s.id,[],[s.edge.split('.')[0]]);
   for (const [i,f] of (tool.features??[]).entries())

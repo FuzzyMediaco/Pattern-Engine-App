@@ -99,3 +99,29 @@ export function makeWrapClosure(w:FeatureWork,f:Feature<'wrapClosure'>,index:num
 
   });
 }
+
+export function lapDimensions(d:FeatureWork['base']){
+  const result=[];
+  for(const f of d.features??[]){
+    if(f.kind!=='wrapClosure')continue;
+    const host=d.panels.find(p=>p.id===f.panel);
+    const s=host&&readSector(host.form);
+    if(!s)continue;
+    const fraction=1-f.overlapMm/Math.min(s.top,s.bottom);
+    const a=s.top*fraction,b=s.bottom*fraction;
+    const mm=(x:number)=>+x.toFixed(3);
+    result.push({panel:f.panel,closedTopMm:mm(a),closedBottomMm:mm(b),slantMm:mm(s.slant),
+      axialMm:mm(Math.sqrt(s.slant**2-((b-a)/(2*Math.PI))**2)),
+      topLapMm:mm(s.top-a),bottomLapMm:mm(s.bottom-b),fastener:f.fastener,count:f.count});
+  }
+  return result;
+}
+
+/** Develop from finished rim circumferences. The same physical take-up
+ * fraction applies at each row. Adding a constant to both flat lengths
+ * would silently undersize the wider end of a taper. */
+export function developedLap(a:number,b:number,axis:number,lap:number){
+  if(Math.min(a,b,axis,lap)<=0)throw Error('Enter positive finished rim lengths, axial length and overlap.');
+  const factor=1+lap/Math.min(a,b);
+  return sector(a*factor,b*factor,Math.hypot(axis,(b-a)/(Math.PI*2)));
+}
