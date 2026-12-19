@@ -533,8 +533,9 @@ export function workStage(pattern: Pattern, a: ConstructionAction): Stage {
           const yaw = Math.atan2(Math.sin(angle), Math.cos(angle));
           const dest = center.clone().applyAxisAngle(v(0, 1), yaw).negate().add(layers[0].center);
           base.position.set((i === 0 ? -1 : 1) * width * 0.51, 0, 0).lerp(dest, amount);
+          const layer = a.join?.overlay && a.face === 'right side' ? layers.length - 1 - i : i;
           base.position.y =
-            i * (span * 0.008 + (peel ? span * 0.22 : 0) + span * 0.12 * Math.sin(Math.PI * amount));
+            layer * (span * 0.008 + (peel ? span * 0.22 : 0) + span * 0.12 * Math.sin(Math.PI * amount));
           base.rotation.y =
             yaw * amount + (i === 0 ? 1 : -1) * 0.045 * (sample ? Math.sin(f * Math.PI) : 1 - amount);
         } else base.position.y = i * ((a.kind === 'press' && windowTurn ? -3 : 2) + (peel ? span * 0.18 : 0));

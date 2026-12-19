@@ -10,6 +10,24 @@ import {permanentAccess,sweepPassage} from './access';
 
 const blank=():Plan=>({steps:[],blocks:[],cutting:[],notions:[]});
 
+export function opposingPair(w:FeatureWork,target?:string){
+  const pair=w.hosts.find(s=>s.panel.quantity===2&&(!target||target===s.panel.id)&&
+    w.hosts.some(b=>b.panel.form.kind==='band'&&b.panel.form.profile===s.panel.id&&b.panel.quantity===1));
+  const band=w.hosts.find(s=>s.panel.form.kind==='band'&&s.panel.form.profile===pair?.panel.id&&s.panel.quantity===1);
+  if(!pair||!band)return;
+  const host=pair.panel.id;
+  for(const [copy,rail] of [[0,'near-'],[1,'far-']] as const){
+    const matched=w.base.joins.filter(j=>{
+      const [a,b]=j.a.panel===host?[j.a,j.b]:[j.b,j.a];
+      return a.panel===host&&a.copy===copy&&b.panel===band.panel.id&&b.edge===rail+a.edge&&j.mode==='match'&&
+        j.orientation===(copy?'same':'opposite');
+    });
+    const anchored=new Set(matched.map(j=>j.a.panel===host?j.a.edge:j.b.edge));
+    if(pair.geometry.edges.some(e=>!anchored.has(e.id)))throw Error('The insert needs opposing faces registered on the near and far band rails.');
+  }
+  return {pair,band};
+}
+
 /** The insert compiler uses a common flat frame, looking through the front.
  * Map that frame to two real, opposing copies and their corresponding layers.
  * Never infer a cavity from the dimensional brief alone. */
@@ -20,22 +38,11 @@ export function makeInserts(w:FeatureWork,features:ProgramFeature[]){
   const route=routes[0],organizer=organizers[0];
   const target=route?.panel??organizer?.panel;
   if(route?.panel&&organizer?.panel&&route.panel!==organizer.panel)throw Error('Register both insert groups on the same opposing panels.');
-  const pair=w.hosts.find(s=>s.panel.quantity===2&&(!target||target===s.panel.id)&&
-    w.hosts.some(b=>b.panel.form.kind==='band'&&b.panel.form.profile===s.panel.id&&b.panel.quantity===1));
-  const band=w.hosts.find(s=>s.panel.form.kind==='band'&&s.panel.form.profile===pair?.panel.id&&s.panel.quantity===1);
+  const {pair,band}=opposingPair(w,target)??{};
   if(!pair||!band)throw Error('Insert depth needs two matched faces and a measured perimeter band.');
   const host=pair.panel.id,lining=w.lining.get(host);
   if(!lining)throw Error('Back both opposing panels with lining before mounting the insert.');
   if(w.fullStack(host).length>1&&route)throw Error('Keep the plug exit clear of stacked support or padding. Use the separate port support.');
-  for(const [copy,rail] of [[0,'near-'],[1,'far-']] as const){
-    const matched=w.base.joins.filter(j=>{
-      const [a,b]=j.a.panel===host?[j.a,j.b]:[j.b,j.a];
-      return a.panel===host&&a.copy===copy&&b.panel===band.panel.id&&b.edge===rail+a.edge&&j.mode==='match'&&
-        j.orientation===(copy?'same':'opposite');
-    });
-    const anchored=new Set(matched.map(j=>j.a.panel===host?j.a.edge:j.b.edge));
-    if(pair.geometry.edges.some(e=>!anchored.has(e.id)))throw Error('The insert needs opposing faces registered on the near and far band rails.');
-  }
   const allowance=(w.thickness.get(host)??0)+1;
   const depth=band.height-2*allowance;
   const scaleMm={width:pair.width,height:pair.height,depth};

@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {traceRef} from '../local/graphBuilder';
+import {walkLayeredShell} from './placementLayers';
 import type {PatternPiece, UniversalPatternBundle as Pattern, Point2D as Point} from '../types/pattern';
 import {textileGeometry,type SewnSurface} from './sewnSurface';
 import type {FabricPose} from '../utils/sewnForms';
@@ -52,36 +53,41 @@ const plans=new WeakMap<Pattern,ReturnType<typeof registration>>();
 function registration(pattern:Pattern) {
   const design=pattern.draftSpec?.componentDesign;
   const graph=pattern.constructionGraph?.sizes.find(g=>g.size===pattern.baseSize);
-  if(!design||!graph||(!design.features?.length&&!design.joins.some(j=>j.overlay)))return;
+  if(!design||!graph||design.fill)return;
   const backing=design.joins.filter(j=>j.overlay);
   const hosts=design.panels.filter(p=>!backing.some(j=>j.a.panel===p.id)&&!(design.features&&p.id.startsWith('at-')));
   const band=hosts.find(p=>p.form.kind==='band');
   const form=band?.form.kind==='band'?band.form:undefined;
-  const face=pattern.pieces.find(p=>p.pieceKey===(form?.profile??hosts[0]?.id));
-  if(!face?.geometry||face.cutQty>2||hosts.length!==(band?2:1)||design.fill)return;
-  if(band?.quantity!==undefined&&band.quantity!==1)return;
+  const pieces=new Map(pattern.pieces.map(p=>[p.pieceKey,p]));
   const joins=design.joins.filter(j=>!j.overlay);
   if(joins.some(j=>j.mode!=='match'||j.a.window||j.b.window||j.a.through||j.b.through||'section' in j.a||'section' in j.b))return;
-  if(band&&!joins.some(j=>j.a.panel===band.id&&j.b.panel===band.id&&j.orientation==='opposite'
-    &&[j.a.edge,j.b.edge].sort().join('/')==='seamEnd/seamStart'))return;
-  for(let i=0;i<face.cutQty;i++)for(const edge of face.geometry.edges) {
-    if(face.cutQty===1&&!band)continue;
-    const matched=joins.some(j=>{
-      const [a,b]=j.a.panel===face.pieceKey&&j.a.copy===i?[j.a,j.b]:[j.b,j.a];
-      return a.panel===face.pieceKey&&a.copy===i&&a.edge===edge.id&&(
-        band?b.panel===band.id&&b.edge===(i?'far-':'near-')+edge.id&&j.orientation===(i?'same':'opposite'):
-        b.panel===face.pieceKey&&b.copy!==i&&b.edge===edge.id&&j.orientation==='same');
-    });
-    if(!matched)return;
+  const shell=hosts.length>2?walkLayeredShell(graph,hosts,pieces):undefined;
+  if(!shell&&!design.features?.length&&!backing.length)return;
+  const face=shell?.face??pieces.get(form?.profile??hosts[0]?.id);
+  if(!face?.geometry)return;
+  if(!shell){
+    if(face.cutQty>2||hosts.length!==(band?2:1)||band&&band.quantity!==1)return;
+    if(band&&!joins.some(j=>j.a.panel===band.id&&j.b.panel===band.id&&j.orientation==='opposite'
+      &&[j.a.edge,j.b.edge].sort().join('/')==='seamEnd/seamStart'))return;
+    for(let i=0;i<face.cutQty;i++)for(const edge of face.geometry.edges) {
+      if(face.cutQty===1&&!band)continue;
+      const matched=joins.some(j=>{
+        const [a,b]=j.a.panel===face.pieceKey&&j.a.copy===i?[j.a,j.b]:[j.b,j.a];
+        return a.panel===face.pieceKey&&a.copy===i&&a.edge===edge.id&&(
+          band?b.panel===band.id&&b.edge===(i?'far-':'near-')+edge.id&&j.orientation===(i?'same':'opposite'):
+          b.panel===face.pieceKey&&b.copy!==i&&b.edge===edge.id&&j.orientation==='same');
+      });
+      if(!matched)return;
+    }
   }
   const wrap=perimeter(face);
-  const pieces=new Map(pattern.pieces.map(p=>[p.pieceKey,p]));
   const anchors=new Map<string,Anchor>();
   const stack=new Map<string,number>();
   for(const host of hosts)for(let i=0;i<host.quantity;i++){
     const piece=pieces.get(host.id);
     if(!piece||piece.cutQty!==host.quantity || (host===band&&Math.abs(piece.widthMm-wrap.length)>.5))return;
-    anchors.set(tag(host.id,i),{piece,copy:i,face:host===band?0:i?-1:1,toHost:p=>p,depth:0,holes:[]});
+    const slot=shell?.placements.get(tag(host.id,i))??{face:host===band?0:i?-1:1,toHost:(p:Point)=>p};
+    anchors.set(tag(host.id,i),{piece,copy:i,...slot,depth:0,holes:[]});
   }
   for(const {a,b,mode,orientation} of backing) {
     const host=anchors.get(tag(b.panel,b.copy)),piece=pieces.get(a.panel);
@@ -112,29 +118,35 @@ function registration(pattern:Pattern) {
     const folded=graph.finishes.some(f=>f.ref.piece===a.piece&&f.kind==='fold')||
       graph.joins.some(j=>j.a.piece===a.piece&&j.b.piece===a.piece&&j.a.copy===j.b.copy&&j.orientation==='opposite');
     const inside=host.piece.fabricZone==='Lining';
-    const depth=host.depth+(inside?-1:1)*(piece.fabricZone==='Main'?-1.3:piece.fabricZone==='Lining'?1.65:1.08);
+    const sleeve=design.motion?.some(m=>m.kind==='cable'&&m.panel===a.piece);
+    const depth=host.depth+(sleeve?1:(inside?-1:1)*(piece.fabricZone==='Main'?-1.3:piece.fabricZone==='Lining'?1.65:1.08));
     anchors.set(tag(a.piece,a.copy),{piece,copy:a.copy,face:host.face,toHost:p=>host.toHost(align(p)),depth,folded,holes:[]});
   }
-  const motions=(design.motion??[]).filter(m=>m.kind==='zip'||m.kind==='pocket'&&m.apertureMm);
-  for(const [index,motion] of motions.entries()) {
+  const motions=(design.motion??[]).filter(m=>m.kind==='zip'||m.kind==='leadPort'||m.kind==='pocket'&&m.apertureMm);
+  let slider=0;
+  for(const motion of motions) {
+    const index=motion.kind==='leadPort'?-1:slider++;
     const root=anchors.get(tag(motion.panel,motion.copy));
     if(!root)return;
     const [x,y]=motion.axis;
+    const registered=()=>root.holes.some(h=>Math.abs(h.x+h.w/2-x)<.1&&Math.abs(h.y+h.h/2-y)<.1);
     for(const join of graph.joins) {
       let {a,b}=join;
       if(b.piece!==motion.panel||b.copy!==motion.copy)[a,b]=[b,a];
       if(b.piece!==motion.panel||b.copy!==motion.copy||a.kind!=='line'||b.kind!=='line'||b.points.length!==5)continue;
       const [p,,q]=b.points;
-      if(Math.abs((q.x+p.x)/2-x)>.1||Math.abs((q.y+p.y)/2-y)>.1||Math.abs(q.x-p.x-motion.maxMm-14)>.2)continue;
+      if(Math.abs((q.x+p.x)/2-x)>.1||Math.abs((q.y+p.y)/2-y)>.1||
+        Math.abs(q.x-p.x-(motion.apertureMm?.[0]??motion.maxMm+14))>.2||
+        motion.apertureMm&&Math.abs(q.y-p.y-motion.apertureMm[1])>.2)continue;
       const hinge=design.motion?.find(m=>m.kind==='hinge'&&m.panel===motion.panel&&m.copy===motion.copy);
       const info={w:q.x-p.x,h:q.y-p.y,maxMm:motion.maxMm,reverse:!!hinge&&x>hinge.axis[0]};
-      if(!root.holes.some(h=>h.index===index))root.holes.push({...info,...p,index});
+      if(!registered())root.holes.push({...info,...p,index});
       const layer=anchors.get(tag(a.piece,a.copy));
       if(layer&&!layer.holes.some(h=>distance(h,a.points[0])<.05))layer.holes.push({...info,...a.points[0],index:-1});
     }
-    if(!root.holes.some(h=>h.index===index))return;
+    if(!registered())return;
   }
-  return {wrap,anchors,face,half:(form?.depth??Math.max(2,...stack.values())*2+1)/2,flat:!band};
+  return {wrap,anchors,face,half:(shell?.depth??form?.depth??Math.max(2,...stack.values())*2+1)/2,flat:!band&&!shell};
 }
 
 const corners=(r:Window)=>[pt(r.x,r.y),pt(r.x+r.w,r.y),pt(r.x+r.w,r.y+r.h),pt(r.x,r.y+r.h)];
@@ -155,10 +167,22 @@ export function layeredAssembly(pattern:Pattern,piece:PatternPiece,unit:number):
     const anchor=anchors.get(tag(piece.pieceKey,i));
     if(!anchor)return;
     const {holes,toHost,depth,folded}=anchor;
+    const sleeve=pattern.draftSpec?.componentDesign?.motion?.find(m=>m.kind==='cable'&&m.panel===piece.pieceKey&&m.copy===i);
+    const start=sleeve?.anchorMm??0,r=(sleeve?.apertureMm?.[0]??0)/2;
+    // Form the two upright walls and the half-round crown at paper length.
+    const wall=sleeve?.bendRadiusMm??r;
+    const crown=Array.from({length:r?17:0},(_,j)=>start+wall+r*Math.PI*j/16);
     const map=({x,y}:Point)=>{
       const onReturn=folded&&y>piece.heightMm/2;
+      let rise=0;
+      if(r&&x>start){
+        const t=x-start,u=t-wall;
+        if(t<=wall){x=start;rise=t;}
+        else if(u<=Math.PI*r){x=start+r*(1-Math.cos(u/r));rise=wall+r*Math.sin(u/r);}
+        else {const offset=u-Math.PI*r-wall;x=start+2*r+Math.max(0,offset);rise=Math.max(0,-offset);}
+      }
       const p=toHost(pt(x,onReturn?piece.heightMm-y:y));
-      const gap=depth+(onReturn?-1.1:0);
+      const gap=depth+rise+(onReturn?-1.1:0);
       if(!anchor.face){
         const {point,normal}=wrap.frame(p.x);
         point.z=half-p.y;
@@ -170,13 +194,13 @@ export function layeredAssembly(pattern:Pattern,piece:PatternPiece,unit:number):
     const paper:Point[]=[],index:number[]=[];
     const cornerVector=(p:Point)=>new T.Vector2(p.x,p.y);
     let outline=piece.verticesMm;
-    if(anchor.face&&!folded) {
+    if(anchor.face&&!folded&&!r) {
       const outer=piece.verticesMm.map(cornerVector),inner=holes.map(r=>corners(r).map(cornerVector));
       paper.push(...outer,...inner.flat());
       index.push(...T.ShapeUtils.triangulateShape(outer,inner).flat().reverse());
     } else {
       const origin=toHost(pt(0,0)),axis=toHost(pt(1,0));
-      const turns=anchor.face?[]:wrap.stops.map(s=>(s-origin.x)/(axis.x-origin.x))
+      const turns=anchor.face?(r?[start,...crown,start+2*wall+Math.PI*r]:[]):wrap.stops.map(s=>(s-origin.x)/(axis.x-origin.x))
         .filter(x=>x>0&&x<piece.widthMm);
       const xs=sorted([0,...turns,piece.widthMm,...holes.flatMap(r=>[r.x,r.x+r.w])]);
       const ys=sorted([0,piece.heightMm,...(folded?[piece.heightMm/2]:[]),...holes.flatMap(r=>[r.y,r.y+r.h])]);

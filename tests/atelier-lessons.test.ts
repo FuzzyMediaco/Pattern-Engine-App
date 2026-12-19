@@ -71,6 +71,19 @@ test('stable physical operations survive translated headings and captions', () =
   assert.equal(pocket.at(-1)!.copies[0].copy, 1);
 });
 
+test('zipper travel follows the actual opening and excludes start and stop registration ticks', () => {
+  const routes = t.actions.filter((a) => a.hardware === 'zip');
+  assert.equal(routes.length, 5);
+  assert.ok(routes.every((a) => !/\b(start|end|stop)\b/i.test(a.opening!.label)));
+  const zipper = jacket.draftSpec!.componentDesign!.bomber!;
+  for (const side of ['Left', 'Right']) {
+    const parts = routes.filter((a) => a.opening!.label.startsWith(side));
+    assert.equal(parts.length, 2);
+    assert.ok(Math.abs(parts.reduce((s, a) => s + a.tools[0].total, 0) - zipper.zipperMm) < 0.001);
+  }
+  assert.equal(routes.find((a) => a.opening!.label === 'Inside zipper window')!.tools[0].total, 146.05);
+});
+
 test('printed tile identities, grain-aware stock and cutting paths drive the table', () => {
   const us = paperPlan(jacket, 'letter', false),
     metric = paperPlan(jacket, 'a4', false);
@@ -295,4 +308,54 @@ test('revisiting the original branch restores its own watch position and valid c
   assert.deepEqual(loadLessons(original, w).watch, watch);
   assert.deepEqual(loadLessons(original, w).checked, [support.id]);
   assert.equal(loadLessons(revised, w).watch?.id, next.id);
+});
+
+test('a backed pocket turns through its temporary gap before the diagonal becomes a protected hand opening', () => {
+  const p = draftLocalPattern(
+    localDesign(
+      'Tan canvas bomber jacket with two slanted patch hand pockets backed with cotton poplin, silk lining, corduroy collar and inside zipper pocket',
+    ),
+  );
+  const course = constructionTimeline(p);
+  assert.deepEqual(course.problems, []);
+  for (const copy of [1, 2]) {
+    const prefix = 'Pocket ' + copy + ' ';
+    const gap = prefix + 'turning gap';
+    const mouth = 'Open pocket mouth ' + copy;
+    const seam = (id: string) => course.actions.find((a) => !!a.stitches && a.join?.id === prefix + id)!;
+    const perimeter = seam('backing mouth');
+    const turn = course.actions.filter((a) => a.kind === 'turn' && a.opening?.label === gap);
+    const close = seam('turning gap');
+    const top = seam('mouth topstitch');
+    assert.deepEqual(
+      perimeter.protectedEdges.map((e) => e.label),
+      [gap],
+    );
+    assert.equal(turn.length, 1);
+    assert.ok(turn[0].index > seam('backing bottom end').index);
+    assert.equal(turn[0].copies.length, 2);
+    assert.equal(course.actions[turn[0].index + 1].kind, 'press');
+    assert.ok(close.before.openings.has(gap) && !close.after.openings.has(gap));
+    assert.equal(close.kind, 'hand');
+    assert.equal(top.kind, 'sew');
+    assert.ok(top.index > close.index);
+    assert.ok(course.list[close.lessonIndex].requires.includes(course.list[perimeter.lessonIndex].id));
+    for (const edge of ['upper', 'inside', 'bottom', 'outside']) {
+      const attached = seam(edge);
+      assert.ok(attached.index > top.index);
+      assert.equal(attached.face, 'right side');
+      assert.ok(attached.copies.every((c) => c.copy === copy - 1));
+      assert.ok(course.list[attached.lessonIndex].requires.includes(course.list[close.lessonIndex].id));
+      assert.deepEqual(
+        attached.protectedEdges.map((e) => e.label),
+        [mouth],
+      );
+      const [start, end] = [attached.protectedEdges[0].path[0], attached.protectedEdges[0].path.at(-1)!];
+      assert.ok(start.x !== end.x && start.y !== end.y);
+      assert.match(
+        inspectAttempt(attached, { ...practiceSetup(attached), mouth: true })!.message,
+        new RegExp(mouth),
+      );
+    }
+  }
 });

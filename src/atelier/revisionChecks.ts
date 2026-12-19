@@ -1,3 +1,5 @@
+import {checkRetention} from '../engineering/retention';
+import {assertBomberRevision} from './bomberFit';
 import {assertSkirtRevision} from './wearables';
 import {intentOf} from '../engineering/project';
 import {constructionDifference} from '../engineering/difference';
@@ -20,6 +22,9 @@ export function fitChanged(a:Pattern,b:Pattern){
   if(prior&&next&&prior.constructionId===next.constructionId&&['measured-skirt','tailoring'].includes(next.constructionId??'')){
     return prior.options?.confirmedFields!==next.options?.confirmedFields||prior.options?.lengthConfirmed!==next.options?.lengthConfirmed;
   }
+  const left=prior?.componentDesign?.bomber,right=next?.componentDesign?.bomber;
+  if(left&&right)return left.ribRecoveryPercent!==right.ribRecoveryPercent||
+    left.declaredStretchPercent!==right.declaredStretchPercent||left.cuffThicknessMm!==right.cuffThicknessMm;
   const x=a.draftSpec?.stitch?.trousers,y=b.draftSpec?.stitch?.trousers;
   if(!x||!y)return false;
   const values=(t:typeof x)=>[t.position,t.testedStretchPct,t.recoveryPct,[...t.confirmed].sort(),[...t.recheck??[]].sort()];
@@ -31,6 +36,8 @@ export function fitChanged(a:Pattern,b:Pattern){
 export function assertRevision(prior:Pattern|undefined,next:Pattern,request:string,force=false){
   if(!prior)return;
   assertSkirtRevision(prior,next,request);
+  checkRetention(prior,next,request);
+  assertBomberRevision(prior,next,request);
   const before=prior.draftSpec?.cloudDesign?.proposal.shape;
   const after=next.draftSpec?.cloudDesign?.proposal.shape;
   if(before?.kind==='surface' && before.limbs.length && !/\b(?:remove|add|drop|fewer|instead|without|flat|silhouette|number of)\b/i.test(request)){
@@ -47,7 +54,7 @@ export function assertRevision(prior:Pattern|undefined,next:Pattern,request:stri
     throw Error('Keep the separately cut overskirt attached at the waist.');
   const same=sameDraftGeometry(prior,next);
   if(same&&!force&&!another.test(request)&&!wantsChange.test(request)&&fitChanged(prior,next))return;
-  const sameMaterials=['jacketFabric','waistcoatFabric','trousersFabric'].every(k=>prior.draftSpec?.options?.[k]===next.draftSpec?.options?.[k]) && prior.draftSpec?.componentDesign?.undersideColor===next.draftSpec?.componentDesign?.undersideColor && prior.draftSpec?.stitch?.lining===next.draftSpec?.stitch?.lining && prior.draftSpec?.stitch?.collar===next.draftSpec?.stitch?.collar && prior.primaryColor===next.primaryColor && prior.draftSpec?.fabricType===next.draftSpec?.fabricType;
+  const sameMaterials=['jacketFabric','waistcoatFabric','trousersFabric','jacketColor','waistcoatColor','trousersColor'].every(k=>prior.draftSpec?.options?.[k]===next.draftSpec?.options?.[k]) && prior.draftSpec?.componentDesign?.undersideColor===next.draftSpec?.componentDesign?.undersideColor && prior.draftSpec?.stitch?.lining===next.draftSpec?.stitch?.lining && prior.draftSpec?.stitch?.collar===next.draftSpec?.stitch?.collar && prior.primaryColor===next.primaryColor && prior.draftSpec?.fabricType===next.draftSpec?.fabricType;
   if(same && (force||another.test(request)||wantsChange.test(request)||sameMaterials))
     throw Error('The proposed design repeats the same cuts. Change the silhouette and its seam relationships while keeping the locked measurements.');
   if(!force&&!another.test(request))return;
@@ -58,7 +65,10 @@ export function assertRevision(prior:Pattern|undefined,next:Pattern,request:stri
 export function orderState(order:Order) {
   const {entry,units,turns}=order;
   const {text}=entry;
-  const prior=entry.sketch||startsNewDesign(text,order.prior?.title??'')?undefined:order.prior;
+  // Sharing a contour on a follow-up provides geometry for the selected
+  // project. A private, local trace still starts its own outline-only project.
+  const localTrace=entry.sketch&&(!entry.shareTrace||!order.provider);
+  const prior=localTrace||startsNewDesign(text,order.prior?.title??'')?undefined:order.prior;
   const memory=prior?.atelier;
   const garment=isTailored(text)||prior?.draftSpec?.stitch?.trousers;
   const bag=carrier(text)||prior?.draftSpec?.stitch?.bays||prior?.draftSpec?.stitch?.route;

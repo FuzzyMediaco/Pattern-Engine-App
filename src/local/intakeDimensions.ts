@@ -6,10 +6,51 @@ const unit = String.raw`(?:inches|inch|in\b|["″]|millimet(?:er|re)s?|mm\b|cent
 // Match a complete numeric measurement before interpreting its units. The
 // confirmed-size parser needs one extra decimal of precision after conversion.
 export { quantity as lengthQuantity };
+// A voice transcript may retain number words. Normalize an entire explicit
+// distance or leave it alone. Do not turn quantities ("two pockets") into
+// body measurements or parse the last word of a larger unsupported number.
+const ones='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
+const tens='twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
+const cardinal=[...ones,...tens,'hundred','thousand','point'].join('|');
+const spokenDistance=new RegExp('\\b((?:'+cardinal+')(?:[ -]+(?:'+cardinal+'|and|a|half|quarter)){0,12})(?=[ -]+(?:inches|inch|millimet(?:er|re)s?|centimet(?:er|re)s?|mm|cm|feet|foot)\\b)','gi');
+function under100(words:string[]){
+  if(words.length===1&&ones.includes(words[0]))return ones.indexOf(words[0]);
+  const t=tens.indexOf(words[0]);
+  if(t<0)return;
+  if(words.length===1)return (t+2)*10;
+  const o=ones.indexOf(words[1]);
+  if(words.length===2&&o>0&&o<10)return (t+2)*10+o;
+}
+function spokenSize(raw:string,words:string,offset:number,phrase:string){
+  if(/(?:\b(?:thousand|million|minus|negative|point|between|to|about|roughly|approximately|from)\s+[\w -]*\band|\d|\d\s+point)[ -]+$/i.test(phrase.slice(0,offset)))return raw;
+  const tokens=words.toLowerCase().split(/[ -]+/);
+  let n=0;
+  if(tokens[1]==='hundred'){
+    const h=ones.indexOf(tokens[0]);
+    if(h<=0||h>9)return raw;
+    n=h*100;tokens.splice(0,2);
+    if(tokens[0]==='and')tokens.shift();
+  }
+  if(!tokens.length)return String(n);
+  const tail=tokens.findIndex(w=>w==='and'||w==='point');
+  const count=under100(tail<0?tokens:tokens.slice(0,tail));
+  if(count===undefined)return raw;
+  n+=count;
+  if(tail===-1)return String(n);
+  const remaining=tokens.slice(tail+1);
+  if(tokens[tail]==='and'){
+    const suffix=remaining.join(' ');
+    if(suffix==='a half'||suffix==='one half')return String(n+.5);
+    if(suffix==='a quarter'||suffix==='one quarter')return String(n+.25);
+  }else if(remaining.length&&remaining.every(x=>ones.indexOf(x)>=0&&ones.indexOf(x)<=9)){
+    return n+'.'+remaining.map(x=>ones.indexOf(x)).join('');
+  }
+  return raw;
+}
 // Convert typographic fractions (e.g. 12½) and mixed inch notation (12-1/2)
 // before matching. A slash must never make the denominator a separate size.
 export function normalizeFractions(text: string) {
-  return text.replace(/[¼½¾⅐-⅞]/gu, c => ' '+c.normalize('NFKC'))
+  return text.replace(spokenDistance,spokenSize).replace(/[¼½¾⅐-⅞]/gu, c => ' '+c.normalize('NFKC'))
     .replace(/(\d)\s*[⁄/]\s*(?=\d)/gu, '$1/')
     .replace(/(\d)-(?=\d+\/\d+)/g, '$1 ');
 }

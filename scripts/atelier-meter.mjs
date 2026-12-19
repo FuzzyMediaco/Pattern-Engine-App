@@ -2,6 +2,7 @@
 // The only code with access to real credentials is this fixed-endpoint adapter.
 // In addition to Worker limits, a persistent ledger reserves before each call.
 // Unknown receipts remain held. Use one ledger across all runs.
+import {voiceDuration,maxVoiceBytes} from '../src/ai/voicePcm.ts';
 import {DatabaseSync} from 'node:sqlite';
 import {resolve} from 'node:path';
 import {mkdirSync} from 'node:fs';
@@ -35,7 +36,48 @@ export async function liveAdapter(){
   }
   if(workspace)anthropic['anthropic-workspace-id']=workspace;
   const denied=reason=>Response.json({error:{code:reason}},{status:429});
+  function reserve(id,at,provider,hold,info){
+    if(/^[a-f0-9-]{36}$/.test(process.env.ATELIER_TRIAL_ID??''))info.session=process.env.ATELIER_TRIAL_ID;
+    db.exec('BEGIN IMMEDIATE');
+    try{
+      const usage=totals();
+      if(usage.settled+usage.held+hold>budget||usage.recent>=120||
+        db.prepare('SELECT COUNT(*) AS n FROM calls WHERE http IS NULL AND at>?').get(at-120000).n>=4)return false;
+      db.prepare('INSERT INTO calls(id,at,provider,hold,info) VALUES(?,?,?,?,?)').run(id,at,provider,hold,JSON.stringify(info));
+      return true;
+    } finally{db.exec('COMMIT')}
+  }
   return async function outbound(request){
+    // Only the synthetic voice fixture can enable this separately budgeted
+    // endpoint. Rebuild multipart data with no original client metadata.
+    const speech='https://api.openai.com/v1/audio/transcriptions';
+    if(request.method==='POST'&&request.url===speech&&process.env.ATELIER_VOICE_TEST==='synthetic'){
+      const form=await request.formData(),file=form.get('file');
+      if(form.get('model')!=='gpt-transcribe'||!file||file.type!=='audio/wav'||file.size>maxVoiceBytes)return denied('scope');
+      const audio=await file.arrayBuffer();
+      const duration=voiceDuration(audio);
+      const info={model:'gpt-transcribe',step:'transcribe',bytes:file.size,duration};
+      const id=crypto.randomUUID(),at=Date.now();
+      const safe=new FormData();
+      safe.append('file',new File([audio],'voice.wav',{type:'audio/wav'}));
+      safe.append('model',info.model);
+      safe.append('prompt','A sewing design brief. Preserve the spoken numbers, units and colors. Transcribe only what is audible.');
+      for(const term of ['plush','gusset','seam allowance','bodice','waistband'])safe.append('keywords[]',term);
+      if(!reserve(id,at,'openai',4500,info))return denied('local-cap');
+      let status=0,actual=null;
+      try{
+        const r=await fetch(speech,{method:'POST',headers:{authorization:'Bearer '+process.env.OPENAI_API_KEY},
+          body:safe,redirect:'error',signal:AbortSignal.timeout(60000)});
+        status=r.status;
+        const raw=await r.json(),s=raw.usage?.seconds;
+        if(raw.usage?.type==='duration'&&Number.isFinite(s)&&s>0&&s<=60)actual=Math.ceil(s)*75;
+        return Response.json(raw,{status});
+      }catch{return Response.json({error:{code:'transport'}},{status:502});}
+      finally{
+        info.ms=Date.now()-at;
+        db.prepare('UPDATE calls SET http=?,actual=?,info=? WHERE id=?').run(status,actual,JSON.stringify(info),id);
+      }
+    }
     const provider=Object.keys(endpoints).find(k=>request.url===endpoints[k]);
     if(!provider||request.method!=='POST')return new Response(null,{status:403});
     const body=await request.json(), open=provider==='openai', max=open?body.max_output_tokens:body.max_tokens;
@@ -56,13 +98,7 @@ export async function liveAdapter(){
     const id=crypto.randomUUID(),at=Date.now();
     const info={model:body.model,mode:state.blind?'blank':'normal',step:state.evidence?'review':'plan',
       briefHash:createHash('sha256').update(state.brief).digest('hex').slice(0,16),bytes,images:images.length};
-    db.exec('BEGIN IMMEDIATE');
-    try{
-      const usage=totals();
-      if(usage.settled+usage.held+hold>budget||usage.recent>=120||
-        db.prepare('SELECT COUNT(*) AS n FROM calls WHERE http IS NULL AND at>?').get(at-120000).n>=4)return denied('local-cap');
-      db.prepare('INSERT INTO calls(id,at,provider,hold,info) VALUES(?,?,?,?,?)').run(id,at,provider,hold,JSON.stringify(info));
-    } finally{db.exec('COMMIT')}
+    if(!reserve(id,at,provider,hold,info))return denied('local-cap');
     let status=0,actual=null;
     try{
       const headers={'content-type':'application/json',...(open?{authorization:'Bearer '+process.env.OPENAI_API_KEY}:anthropic)};

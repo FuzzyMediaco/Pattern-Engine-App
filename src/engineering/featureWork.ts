@@ -131,7 +131,7 @@ export class FeatureWork {
     this.occupied.set(key,[...used,rect]);
     return true;
   }
-  place(label:string,target:SurfaceTarget,width:number,height:number,pad=6,preferBand=false){
+  place(label:string,target:SurfaceTarget,width:number,height:number,pad=6,preferBand=false,minLeftMm=0){
     const candidates=this.hosts.filter(s=>!target.panel||s.panel.id===target.panel);
     if(!candidates.length)throw Error('No compatible attachment surface named '+target.panel+'. Check the material and panel ID.');
     candidates.sort((a,b)=>(preferBand?Number(b.panel.form.kind==='band')-Number(a.panel.form.kind==='band'):0)||b.width*b.height-a.width*a.height);
@@ -164,6 +164,7 @@ export class FeatureWork {
       for(let copy=0;copy<s.panel.quantity;copy++){
         if(target.copy!==undefined&&target.copy!==copy+1)continue;
         for(const top of ys)for(const left of xs){
+          if(left<minLeftMm)continue;
           if(corners.some(x=>left<x&&x<left+width))continue;
           if(this.reserve(s,copy,{left,top,width,height},pad))return {s,host:s.panel.id,copy,left,top,x:left+width/2,y:top+height/2};
         }

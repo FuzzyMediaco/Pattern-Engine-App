@@ -10,6 +10,7 @@ import {inventory} from '../stitch/assurance';
 import {checkPosition} from '../stitch/changes';
 import {runDraftJob} from '../local/draftClient';
 import type {StitchPlan} from '../stitch/plan';
+import {hasCableRun} from '../stitch/requirements';
 import {isTailored,bayWanted,routeWanted,carrySummary} from '../stitch/actions';
 import {z} from 'zod';
 import {resizeReference} from '../ai/client';
@@ -120,7 +121,7 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
   }
   // A precise resize can replay the maker's own construction. Do not send
   // another image or message to a provider for a straight recalculation.
-  const resize=state.current?.tool.method==='program'&&!entry.photos.length&&!edit&&
+  const resize=state.current?.tool.method==='program'&&!entry.photos.length&&!entry.sketch&&!edit&&
     Object.keys(latest).length>0&&/^(?:please )?(?:change|set|update|adjust) only (?:the )?(?:depth of (?:the )?(?:gusset|side[ -]?wall)|(?:gusset|side[ -]?wall) depth|width|height|depth) to \d+(?:\.\d+)?\s*(?:mm|cm|inches|in|inch|["″])\.?(?:\s+Keep (?:my |the )?(?:face dimensions and colors|rest unchanged|other dimensions|everything else the same)\.?)?$/i.test(entry.text.trim());
   const guided=!!entry.sketch&&entry.shareTrace&&!!order.provider;
   if(guided)state.sketch={aspect:entry.aspect??1,smooth:!!entry.smooth,contour:entry.sketch!};
@@ -145,12 +146,25 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
 
     const blocked=exportBlockers(p);
     if(blocked.length)throw Error(blocked[0]);
+    if(!provider&&!usesCatalogCutView(p)){
+      // A manual edit, local resize or trace can invalidate a joined pose
+      // exactly as a model proposal can. Recompute before changing the parent.
+      const {prepareAssembly,assemblyStatus}=await import('../utils/assemblyPreview');
+      await prepareAssembly(p,signal);
+      signal.throwIfAborted();
+      pose=assemblyStatus(p).kind;
+      note('verify',pose+' · '+assemblyStatus(p).reason);
+    }
     return p;
   };
   const commit=(p:Pattern,summary:string,extra:Partial<Revision>={})=>{
     signal.throwIfAborted();
     const old=restart?undefined:prior;
     if(p.draftSpec?.constructionId==='measured-skirt'&&p.draftSpec.options?.lengthConfirmed)locks={...locks,height:p.draftSpec.scaleMm.height};
+    if(!provider&&(pose==='technical'||pose==='unavailable')){
+      extra={...extra,check:{verdict:'revise',note:'The cuts are visible, but the seam layout could not be assembled in 3D.',
+        correction:'Change how the unresolved pieces attach, then rebuild the assembly.'}};
+    }
     const rejected=extra.check?.verdict==='revise';
     const turns=respond(rejected?'I kept the attempt as a working draft. '+extra.check!.note+' Cutting files are paused.':summary);
     const delta=changes(old,p);
@@ -235,7 +249,7 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
   // The fitter can apply an explicit dimensional edit to an existing measured
   // draft without accepting an invented replacement. The connected designer
   // still examines the actual sewn result. Leave open-ended edits to planning.
-  const fitOnly=!!(keepFit&&!order.blind&&baseline&&!entry.photos.length&&
+  const fitOnly=!!(keepFit&&!order.blind&&baseline&&!entry.photos.length&&!entry.sketch&&
     /\b(hem|lapel|sweep|band|sleeve|cuff|rise|inseam|fit|waist|flare|hip|bust|length|ease)\b/i.test(prompt)&&
     /\b(\d+(?:\.\d+)?\s*(?:inches|in|mm|cm)|longer|shorter|more|less|widen|narrow|increase|reduce|larger|smaller)\b/i.test(prompt)&&
     !/\b(?:add|new|remove|omit|instead|zip|pocket|lining|collar|material|fabric|buttons?|fasten|convert|turn into|hood|embroider)\b/i.test(prompt)&&
@@ -315,7 +329,7 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
         const program=built.spec.stitch;
         if(built.spec.constructionId!=='tailoring'&&(isTailored(prompt)||expected?.trousers)&&!program?.trousers)throw Error('Use the tailored block with an integrated adjustable waist.');
         if((bayWanted.test(prompt)||expected?.bays)&&!program?.bays&&!/remove|omit|without/i.test(prompt))throw Error('Keep the requested bag inserts.');
-        if((routeWanted.test(prompt)||expected?.route)&&!program?.route&&!/remove|omit|without/i.test(prompt))throw Error('The cable needs a serviceable route through a lined bag.');
+        if((routeWanted.test(prompt)||expected?.route||(!restart&&prior?.draftSpec&&hasCableRun(prior.draftSpec)))&&!program?.route&&!hasCableRun(built.spec)&&!/remove|omit|without/i.test(prompt))throw Error('The cable needs a serviceable route through a lined bag.');
         if(expected?.window&&!program?.window&&!/remove|omit|without/i.test(prompt))throw Error('Keep the inside zip window and its bag.');
         const requestGap=missingConstruction(built.spec,prompt);
         const gap=requestGap??missingConstruction(built.spec,c.title+' '+turn.message);
@@ -425,7 +439,7 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
       // message can say something stayed fixed that the first pass changed.
       if(info.check?.verdict==='uncertain'){
         receipt.checks.push('Inspect the assembly before cutting.');
-        return commit(result,(builtChange??'I drafted '+draftSummary(result)+'.')+' '+info.check.note.slice(0,230)+' Check the sample before cutting.',info);
+        return commit(result,(builtChange??'I drafted '+draftSummary(result)+'.')+' '+info.check.note+' Check the sample before cutting.',info);
       }
       if(rejected&&!restart&&prior){
         const net=correctedChange(prior.draftSpec,result.draftSpec,units);

@@ -221,7 +221,8 @@ export function machineStage(pattern: Pattern, a: ConstructionAction, under = fa
             : p.angle;
         panel.position.set(-sign * p.x, 0, -p.y);
         pivot.rotation.y = sign === 1 ? angle - Math.PI / 2 : Math.PI / 2 - angle;
-        pivot.position.y = (i + 1 - layers.length) * 0.48 + (peel && i === 1 ? 13 : 0);
+        const layer = a.join?.overlay && a.face === 'right side' ? layers.length - 1 - i : i;
+        pivot.position.y = (layer + 1 - layers.length) * 0.48 + (peel && layer === 1 ? 13 : 0);
         marks.geometry.setDrawRange(0, pose.count);
         seam.geometry.setDrawRange(0, pose.count);
       });

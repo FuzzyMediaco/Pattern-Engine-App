@@ -377,6 +377,13 @@ const ReadyViewer: React.FC<Object3DViewerProps & {status:AssemblyStatus}> = ({
       const rimLight = new THREE.DirectionalLight('#F6DBEC', 1.02);
       rimLight.position.set(2.6, 2.2, -2.8);
       scene.add(rimLight);
+      // Dark suiting absorbs the overhead key. A low side fill reveals
+      // the front roll, welt edges and trouser creases on software GPUs.
+      if(construction==='tailoring'){
+        const fill=new THREE.DirectionalLight('#e3ebff',software?1.35:.75);
+        fill.position.set(3,1.1,4.6);
+        scene.add(fill);
+      }
 
       // Atelier Pedestal Disc + Contact Shadow
       const pedestalGroup = new THREE.Group();

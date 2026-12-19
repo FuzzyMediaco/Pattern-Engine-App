@@ -107,3 +107,46 @@ test('Proposed profile is compared with accepted geometry once, and review sees 
   assert.deepEqual(packet.notions,suit.techPack.notions.map(n=>[n.item,n.quantity]));
   assert(packet.notions.some((n:string[])=>n[0].includes('Trousers')&&n[0].includes('Buttons')));
 });
+
+import {itemEvidence} from '../src/engineering/project';
+import {checkRetention} from '../src/engineering/retention';
+import {unnamedStudy} from './fixtures/unnamedStudy';
+
+test('Physical item references follow connected copies and tabs survive unrelated revisions',()=>{
+  const suit=draftLocalPattern(localDesign('three-piece suit'));
+  const {items}=itemEvidence(suit);
+  assert.equal(items.length,3);
+  assert.equal(new Set(items.flatMap(i=>i.copies)).size,suit.pieces.reduce((n,p)=>n+p.cutQty,0));
+  const shape=unnamedStudy();
+  const a=draftLocalPattern(programSpec(shape,'mm','prompt'));
+  const evidence=itemEvidence(a);
+  assert.equal(evidence.items.length,1);
+  assert.ok(evidence.checks.some(m=>m.kind==='zip'&&m.toMm>140));
+  const b=draftLocalPattern(programSpec({...shape,operations:[]},'mm','prompt'));
+  assert.throws(()=>checkRetention(a,b,'Remove the pocket'),/Preserve lining/);
+  assert.throws(()=>checkRetention(a,b,'Change the depth'),/Preserve lining/);
+  assert.doesNotThrow(()=>checkRetention(a,b,'Remove the lining'));
+});
+
+import {replayMethod} from '../worker/workshop';
+test('Reusable programs must replay on changed dimensions, with equivalent interfaces',()=>{
+  assert.equal(replayMethod(c,'mm'),true);
+  const fixed=conceptSchema.parse({...c,tool:{...raw,panels:[{...raw.panels[0],size:[330,220]}]}});
+  assert.equal(replayMethod(fixed,'mm'),false);
+});
+
+import {orderState} from '../src/atelier/revisionChecks';
+test('An authorized follow-up sketch can refine the selected project and preserve fit',()=>{
+  const prior=draft();
+  prior.atelier=revisionSchema.parse({version:1,turns:[],locks:{height:220},observations:['A central dip'],source:'openai',current:c,
+    assumptions:[],repairs:[],project:crypto.randomUUID()});
+  const entry={text:'Keep my measurements and follow this new contour',photos:[],shareTrace:true,
+    sketch:[[0,0],[1,0],[1,1],[0,1]] as [number,number][]};
+  const order={entry,prior,turns:[],units:'mm' as const,provider:'openai' as const};
+  const turn=orderState(order);
+  assert.equal(turn.prior,prior);
+  assert.equal(turn.state.locks.height,220);
+  assert.deepEqual(turn.state.observations,['A central dip']);
+  assert.equal(orderState({...order,entry:{...entry,text:'New project with this contour'}}).prior,undefined);
+  assert.equal(orderState({...order,entry:{...entry,shareTrace:false}}).prior,undefined);
+});

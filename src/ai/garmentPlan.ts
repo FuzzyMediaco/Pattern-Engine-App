@@ -22,9 +22,16 @@ export const garmentPlanSchema = z.object({
   }).strict().optional(),
   lining: z.enum(['full', 'unlined']).optional(),
   pockets: z.enum(['patch', 'none']).optional(),
+  slantedMouth: z.boolean().optional(),
+  patchBacking: z.enum(['poplin','silk','linen','cotton','woven']).optional(),
   waistbandDepthMm: z.number().min(35).max(90).optional(),
   cuffDepthMm: z.number().min(35).max(90).optional(),
+  // Finished shoulder to folded cuff, independent of the measured arm.
+  sleeveLengthMm: z.number().min(360).max(760).optional(),
+  zipperMm: z.number().min(100).max(900).optional(),
   ribStretchPercent: z.number().min(15).max(100).optional(),
+  ribRecoveryPercent: z.number().min(0).max(100).optional(),
+  cuffThicknessMm: z.number().positive().max(6).optional(),
 }).strict();
 export type GarmentPlan=z.infer<typeof garmentPlanSchema>;
 const size=(low:number,high:number)=>z.number().min(low).max(high);

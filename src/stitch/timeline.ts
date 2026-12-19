@@ -324,6 +324,11 @@ export function constructionTimeline(pattern: Pattern, options: TimelineOptions 
   const edges =
     graph?.openings.flatMap((o) => o.refs.flatMap((r) => protectedEdge(pattern, r, o.label))) ?? [];
 
+  // A backing seam can include a future hand opening. Keep only its
+  // temporary turning gap clear until the backed piece is attached.
+  const openingStep = new Map(list.flatMap((l, i) => l.operation.openings.map((o) => [o.label, i] as const)));
+  const closures = new Set(graph?.joins.map((j) => j.id));
+  const turnedCopies = new Set(edges.filter((e) => closures.has(e.label)).map((e) => copyId(e.copy)));
   for (const [i, l] of list.entries()) {
     if (i === prep || prelim.includes(i)) continue;
     const { techniques, joins, finishes, openings } = l.operation;
@@ -374,6 +379,8 @@ export function constructionTimeline(pattern: Pattern, options: TimelineOptions 
       edges.filter(
         (e) =>
           active.some((c) => copyId(c) === copyId(e.copy)) &&
+          (!turnedCopies.has(copyId(e.copy)) ||
+            (closures.has(e.label) ? !before.joins.has(e.label) : (openingStep.get(e.label) ?? 0) <= i)) &&
           !/clearance|path|setting|measurement/i.test(e.label),
       );
     for (const finish of finishes) {
@@ -500,8 +507,9 @@ export function constructionTimeline(pattern: Pattern, options: TimelineOptions 
           incomplete: 'A stitched rectangle and matching clip marks are required.',
         });
     }
-    const turn = (gap: Edge) => {
-      const base = { copies: [gap.copy], paths: [gap.path], opening: gap };
+    const turn = (gap: Edge, sides: Copy[] = [gap.copy], paths: Point[][] = [gap.path]) => {
+      const copies = unique(sides);
+      const base = { copies, paths: paths.slice(0, copies.length), opening: gap };
       const requirement = graph?.openings.find((o) => o.label === gap.label)?.minimumMm ?? 0;
       const incomplete =
         measurePath(gap.path).total + 0.01 < requirement ? 'The turning gap is too short.' : undefined;
@@ -511,6 +519,14 @@ export function constructionTimeline(pattern: Pattern, options: TimelineOptions 
         caption: 'Turn the work through ' + gap.label + '. Ease one section through at a time.',
         incomplete,
       });
+      if (has('press') && copies.length > 1)
+        insert({
+          ...base,
+          kind: 'press',
+          caption: 'Press the turned edges, tucking the gap allowances inside before closing them.',
+          warning: 'Lift the iron between presses. Protect the face with a pressing cloth.',
+          incomplete,
+        });
       if (has('stuff'))
         insert({
           ...base,
@@ -550,18 +566,32 @@ export function constructionTimeline(pattern: Pattern, options: TimelineOptions 
         (has('zip') || has('thread') || has('adjust')))
     ) {
       const zipped = has('zip') && !has('thread');
-      const runs =
-        zipped && relevant.length
+      // Zipper stop ticks and opening registration marks are only landmarks.
+      // A slider must follow the registered opening or an explicit zipper line,
+      // never an incidental seam from a finishing step that mentions the tape.
+      const runs = zipped
+        ? relevant.length
           ? relevant
-          : participating.slice(0, 2).map((c) => {
-              const mark = marks(c).find((m) => /button|pleat|zip|casing|route|elastic|cable/i.test(m.label));
-              const seam = graph?.joins.flatMap((j) => [j.a, j.b]).find((r) => matches(c, r));
-              return {
-                copy: c,
-                label: mark?.label ?? copyName(c),
-                path: mark?.points ?? (seam && protectedEdge(pattern, seam, '')[0]?.path) ?? [],
-              };
-            });
+          : participating.flatMap((copy) =>
+              marks(copy)
+                .filter(
+                  (m) =>
+                    m.kind === 'opening' &&
+                    /zip/i.test(m.label) &&
+                    !/\b(start|end|stop|tick|notch)\b/i.test(m.label) &&
+                    m.points.length > 1,
+                )
+                .map((m) => ({ copy, label: m.label, path: m.points })),
+            )
+        : participating.slice(0, 2).map((c) => {
+            const mark = marks(c).find((m) => /button|pleat|casing|route|elastic|cable/i.test(m.label));
+            const seam = graph?.joins.flatMap((j) => [j.a, j.b]).find((r) => matches(c, r));
+            return {
+              copy: c,
+              label: mark?.label ?? copyName(c),
+              path: mark?.points ?? (seam && protectedEdge(pattern, seam, '')[0]?.path) ?? [],
+            };
+          });
       for (const edge of runs)
         insert({
           kind: 'hardware',
@@ -602,17 +632,19 @@ export function constructionTimeline(pattern: Pattern, options: TimelineOptions 
       const gap = gaps.find(
         (e) =>
           sides.some((c) => copyId(c) === copyId(e.copy)) &&
-          (join.id.includes(' gap') || jIndex === joins.length - 1),
+          (closures.has(e.label)
+            ? join.id === e.label
+            : join.id.includes(' gap') || jIndex === joins.length - 1),
       );
-      if (gap) turn(gap);
+      if (gap) turn(gap, sides, paths);
       const exclusions = protectedFor(sides).filter((e) => e.label !== gap?.label);
-      const hand = has('hand') || !!gap || l.windowIndex === 0;
+      const hand = (has('hand') && !gaps.length) || !!gap || l.windowIndex === 0;
       const missingGap = !gap && has('turn') && join.id.endsWith(' gap');
       const pair = {
         copies: sides,
         paths,
         join,
-        face: stitchFace,
+        face: gap || (gaps.length && join.overlay) ? 'right side' : stitchFace,
         protectedEdges: exclusions,
         opening: gap,
         incomplete: missingGap ? 'This closure requires a measured turning gap.' : undefined,
@@ -646,7 +678,7 @@ export function constructionTimeline(pattern: Pattern, options: TimelineOptions 
         caption: (hand ? 'Hand stitch ' : 'Sew ') + mm(a.length) + ' along the highlighted line.',
         warning: hand ? 'Protect your supporting hand with a thimble.' : warning,
       });
-      if (has('press') && !gap && !l.inspectFaces)
+      if (has('press') && !gaps.length && !l.inspectFaces)
         insert({
           ...pair,
           kind: 'press',

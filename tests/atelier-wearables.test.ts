@@ -15,7 +15,7 @@ import {waistPlan} from '../src/stitch/trouserWaist';
 import {conceptOf,construct} from '../src/atelier/construct';
 import {sameDraftGeometry} from '../src/ai/draftComparison';
 import {issueCode} from '../src/stitch/issue';
-import {buildAssemblyPiece} from '../src/utils/assemblyPreview';
+import {buildAssemblyPiece,pieceColor} from '../src/utils/assemblyPreview';
 import {skirtFit,skirtSpans} from '../src/stitch/sizing';
 
 function draft(text:string,prior?:ConfirmedDraftSpec) {
@@ -227,6 +227,45 @@ test('the three-part suit survives a jacket correction then a one-sided lapel ch
   }
   assert.ok(missingConstruction(localDesign('a bomber jacket'),'a three-piece suit'));
   assert.ok(missingConstruction(localDesign('a bomber jacket'),'I meant a real suit jacket'));
+});
+
+test('a deep blue silk waistcoat changes only the four main shell templates and its fabric order',()=>{
+  const a=draft('A charcoal twill three piece suit');
+  const request='Keep the whole suit. Change just the waistcoat fabric to deep blue silk.';
+  const b=draft(request,a.draftSpec);
+  assert.doesNotThrow(()=>assertRevision(a,b,request));
+  assert.equal(b.primaryColor,a.primaryColor);
+  assert.equal(b.draftSpec!.fabricType,'twill');
+  assert.equal(b.draftSpec!.options!.waistcoatFabric,'silk');
+  assert.equal(b.draftSpec!.options!.waistcoatColor,'#183E7A');
+  assert.equal(b.draftSpec!.options!.waistcoatShade,'deep blue');
+  assert.match(correctedChange(a.draftSpec,b.draftSpec,'mm')!,/waistcoat fabric from twill to deep blue silk/);
+  assert.deepEqual(tailoringItems(b).map(t=>t.bundle.draftSpec!.fabricType),['twill','silk','twill']);
+  assert.equal(b.techPack.materials.filter(m=>m.spec==='deep blue silk suiting').length,1);
+  assert.ok(sameDraftGeometry(a,b));
+  const edited=[];
+  for(const p of b.pieces){
+    const old=a.pieces.find(q=>q.pieceKey===p.pieceKey)!;
+    if(p.materialSpec!==old.materialSpec){
+      assert.equal(p.fabricZone,'Main');
+      assert.equal(p.materialSpec,'deep blue silk suiting');
+      assert.equal(pieceColor(p,b),'#183E7A');
+      edited.push(p.pieceKey);
+    }else{
+      assert.equal(pieceColor(p,b),pieceColor(old,a));
+      assert.equal(p.materialGroup,old.materialGroup);
+    }
+  }
+  assert.deepEqual(edited.sort(),['waistcoat.vestBack','waistcoat.vestFacing','waistcoat.vestFront','waistcoat.vestWelt']);
+  const original=conceptOf(a.draftSpec)!;
+  const cloud=construct({...original,material:'satin',color:'#183E7A'},
+    {request,prior:a.draftSpec,units:'mm',source:'prompt',locks:{}});
+  assert.equal(cloud.spec.primaryColor,a.primaryColor);
+  assert.equal(cloud.spec.fabricType,'twill');
+  assert.equal(cloud.spec.options!.waistcoatFabric,'silk');
+  const saved=readProjectJson(JSON.stringify(b));
+  assert.deepEqual(exportBlockers(saved),[]);
+  assert.equal(pieceColor(saved.pieces.find(p=>p.pieceKey==='waistcoat.vestFront')!,saved),'#183E7A');
 });
 
 test('waistcoat facing, lining, pockets and darts all follow the shared body on block B',()=>{

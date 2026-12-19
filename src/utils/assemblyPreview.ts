@@ -295,6 +295,18 @@ function inspectAssembly(pattern:UniversalPatternBundle):AssemblyStatus {
   } else if(copies>1)return fail('topology','This project has no registered seam partners.');
   const {ring,cushion,error}=placement(pattern);
   if(error)return fail('solver',error);
+  const placed=ring?.surfaces??cushion?.panels;
+  if(placed){
+    const registered=new Set(placed.map(p=>p.piece+':'+p.copy));
+    const missing=pattern.pieces.filter(p=>{
+      for(let copy=0;copy<p.cutQty;copy++)if(!registered.has(p.pieceKey+':'+copy))return true;
+      return false;
+    }).map(p=>p.name);
+    if(missing.length||registered.size!==copies||placed.length!==copies)
+      return fail('placement','Each physical cut needs a unique sewn surface.',missing);
+    if(!(ring?.draped??cushion!.filled).every(Number.isFinite))
+      return fail('solver','The drape did not settle to a finite shape.');
+  }
   if(cushion)return {kind:'sewn',reason:'Filled after closing all seam intervals.',missing:[],copies,pressure:cushion.metrics};
   if(ring)return {kind:'sewn',reason:'Seams registered on the cut panels.',missing:[],copies,metrics:ring.metrics};
   const missing:string[]=[];
@@ -317,8 +329,18 @@ function inspectAssembly(pattern:UniversalPatternBundle):AssemblyStatus {
 
 export function pieceColor(piece: PatternPiece, pattern: UniversalPatternBundle): string {
   if (pattern.draftSpec?.options?.atelierKind === 'program'||pattern.draftSpec?.constructionId==='tailoring'||pattern.draftSpec?.constructionId==='measured-skirt') {
+    if(pattern.draftSpec.constructionId==='tailoring'&&piece.fabricZone==='Main'){
+      const key=piece.pieceKey.startsWith('waistcoat.')?'waistcoatColor':
+        piece.pieceKey.startsWith('stitch-trousers.')?'trousersColor':'jacketColor';
+      const shade=pattern.draftSpec.options?.[key];
+      if(typeof shade==='string'&&/^#[0-9a-f]{6}$/i.test(shade))return shade;
+    }
+    // The underside of a tailored collar is felt. Unless a specific
+    // contrast dye was assigned, keep it in the shell's tonal range.
+    if (pattern.draftSpec.constructionId==='tailoring'&&piece.fabricZone==='Contrast'&&!pattern.draftSpec.componentDesign?.undersideColor)
+      return '#'+new THREE.Color(pattern.primaryColor).lerp(new THREE.Color('#9e9592'),.2).getHexString();
     if (piece.fabricZone === 'Contrast') return pattern.draftSpec.componentDesign?.undersideColor ?? suggestUndersideColor(pattern.primaryColor);
-    if (piece.fabricZone === 'Lining') return '#' + new THREE.Color(pattern.primaryColor).lerp(new THREE.Color('#ddd2c5'), .34).getHexString();
+    if (piece.fabricZone === 'Lining') return '#' + new THREE.Color(pattern.primaryColor).lerp(new THREE.Color('#ddd2c5'), pattern.draftSpec.constructionId==='tailoring'?.11:.34).getHexString();
     if (piece.fabricZone === 'Interfacing') return '#f3f0e9';
   }
   if (piece.materialGroup==='Organza') return '#'+new THREE.Color(pattern.primaryColor).lerp(new THREE.Color('#fff9ed'),.44).getHexString();
@@ -530,7 +552,6 @@ function drawAssembly(pattern:UniversalPatternBundle,canvas:HTMLCanvasElement,vi
     color: THREE.Color;
   }[] = [];
   const stitches: { geometry: THREE.BufferGeometry; transform: THREE.Matrix4; detail: boolean }[] = [];
-  let openings=false;
   const zipTrack:{point:THREE.Vector3;drop:number}[]=[];
   const travel=placement(pattern).ring?.zipper?.mm;
   const point = new THREE.Vector3();
@@ -562,7 +583,6 @@ function drawAssembly(pattern:UniversalPatternBundle,canvas:HTMLCanvasElement,vi
         }
       }
       if(!drawing&&geometry.userData.openings?.length){
-        openings=true;
         const zip=createOpenings(geometry,pieceScale);
         zip.group.updateMatrixWorld(true);
         zip.group.traverse(part=>{
@@ -639,11 +659,13 @@ function drawAssembly(pattern:UniversalPatternBundle,canvas:HTMLCanvasElement,vi
   // Keep the section plane at world z=0, as in the interactive viewer.
   // Express it in pixels to clip each fragment without a saw-tooth edge.
   const [nx,ny,nz]=view.elements.slice(8,11);
-  const section=inside&&(!lining||openings)
+  const section=inside&&(!lining||!!assemblyStatus(pattern).openings)
     ?new THREE.Vector3(-nx,ny,nx*screenX-ny*screenY).divideScalar(nz*fit):undefined;
   // Project the same sewn triangles onto the support plane. Different arm
   // curls, fin placements and garment hems cast different contact shadows.
-  if (!drawing && smoothSurface && elevation>=0) {
+  // Orthographic review views compare the garment silhouette alone.
+  // Keep the studio ground shadow on the interactive fallback only.
+  if (!drawing && !projection && smoothSurface && elevation>=0) {
     const mask=document.createElement('canvas');
     mask.width=width; mask.height=height;
     const shadowCtx=mask.getContext('2d');

@@ -113,8 +113,12 @@ export function sewingEvidence(draft:UniversalPatternBundle):SewingEvidence|unde
     }
     for(const copy of [1,2]) {
       const registeredSeam='Pocket '+copy+' inside';
-      if (graph.joins.some(join=>join.id===registeredSeam))
-        pockets.push({location:copy===1?'one front':'opposite front',construction:'open patch pocket',registeredSeam});
+      if (graph.joins.some(join=>join.id===registeredSeam)){
+        const backed=graph.joins.some(j=>j.id==='Pocket '+copy+' backing mouth');
+        const slanted=backed&&graph.joins.some(j=>j.id==='Pocket '+copy+' upper');
+        const construction=backed?(slanted?'slanted patch pocket':'patch pocket')+' with '+design.bomber.pocket?.backing?.fabric+' backing':'open patch pocket';
+        pockets.push({location:copy===1?'one front':'opposite front',construction,registeredSeam});
+      }
     }
   }
   for (const [index,join] of (design?.joins??[]).entries()) {

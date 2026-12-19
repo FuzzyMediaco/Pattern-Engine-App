@@ -1,3 +1,4 @@
+import {backingCloth,declareTurnedPatch,turnedPatchSteps} from './turnedPatch';
 import type { PatternPiece } from '../../types/pattern';
 import { GraphBuilder, line, rim } from '../graphBuilder';
 import { bomberIds as ids } from './bomber';
@@ -23,12 +24,19 @@ export function bomberNotions(bomber: Bomber) {
   ];
 }
 
+function ribSpec(bomber:Bomber){
+  const declared=bomber.declaredStretchPercent===undefined?'':' Declared stretch '+bomber.declaredStretchPercent+'%.';
+  const recovery=bomber.ribRecoveryPercent===undefined?'':' Declared recovery '+bomber.ribRecoveryPercent+'%.';
+  const bulk=bomber.cuffThicknessMm===undefined?'':' Allow '+bomber.cuffThicknessMm+' mm per layer at the cuff. Test a doubled loop over the hand.';
+  return declared+recovery+bulk;
+}
+
 export const bomberPreparation = (bomber: Bomber) => [
   ...(bomber.window ? pocketSteps(bomber.window) : []),
   {title:foldRib, pieces:[ids.band,...(bomber.collar && bomber.collar!=='rib' ? [] : [ids.collar]),ids.cuff],
-    text:`Use rib knit with at least ${bomber.ribStretchPercent}% recoverable crosswise stretch. Test a 100 mm strip along the printed stretch direction before cutting. Press each rib piece along its long fold mark, then unfold it for sewing.` +
+    text:`Use rib knit with at least ${bomber.ribStretchPercent}% recoverable crosswise stretch. Test a 100 mm strip along the printed stretch direction to ${100+bomber.ribStretchPercent} mm and check it returns to 100 mm before cutting.${ribSpec(bomber)} Press each rib piece along its long fold mark, then unfold it for sewing.` +
       (bomber.handMm && bomber.sleeveOpeningMm ? ` The shell opening is ${bomber.sleeveOpeningMm.toFixed(0)} mm around. Check it over the hand before closing the cuffs. ${bomber.measuredHand?'The entered':'The estimated'} hand circumference is ${bomber.handMm.toFixed(0)} mm.`:'')},
-  ...(bomber.pocket ? [
+  ...(bomber.pocket?.backing ? turnedPatchSteps(bomber.pocket) : bomber.pocket ? [
     {title:patchPrep,pieces:[ids.pocket],text:'Fold the 20 mm mouth allowance under twice by 10 mm. Stitch the opening hem. Press the two sides and bottom over the finished outline, then trim excess at the corners.'},
     {title:patchAttach,pieces:[ids.pocket,ids.front],text:'With the fronts flat and right sides up, align each folded pocket to the three placement lines on its mirrored front. Edgestitch the sides and bottom. Reinforce both opening corners. Keep the top open.'},
   ] : []),
@@ -37,7 +45,12 @@ export const bomberPreparation = (bomber: Bomber) => [
 
 export function applyBomberMaterials(pieces: PatternPiece[], bomber: Bomber) {
   for (const piece of pieces) {
-    if(piece.pieceKey===windowIds.bag) {
+    if(piece.pieceKey===ids.pocketBacking&&bomber.pocket?.backing){
+      const fabric=bomber.pocket.backing.fabric;
+      piece.materialGroup=fabric==='poplin'?'Pocketing':'Patch backing · '+fabric;
+      piece.materialSpec=backingCloth[fabric];
+      piece.sewingNotes='Pair with the corresponding outer patch. Leave the marked bottom gap for turning.';
+    } else if(piece.pieceKey===windowIds.bag) {
       piece.materialGroup='Pocketing';
       piece.materialSpec='Lightweight cotton poplin pocketing';
       piece.sewingNotes='Cut one flat. Slash only after sewing the box to left front lining. Fold up only after inserting the zipper.';
@@ -55,7 +68,7 @@ export function applyBomberMaterials(pieces: PatternPiece[], bomber: Bomber) {
       piece.sewingNotes='Cut flat, one layer. Point the nap toward the neckline on both collars. Never stretch the neck edge.';
     } else if (piece.fabricZone === 'Contrast') {
       piece.materialGroup = 'Rib knit';
-      piece.materialSpec = `Recovery rib knit · ${bomber.ribStretchPercent}% crosswise stretch. Ribs run with the grain arrow.`;
+      piece.materialSpec = `Recovery rib knit · ${bomber.ribStretchPercent}% crosswise stretch. Ribs run with the grain arrow.${ribSpec(bomber)}`;
       piece.sewingNotes = 'Cut flat. Fold the piece along its center line during assembly.';
     } else if (piece.fabricZone === 'Lining') {
       piece.materialSpec = bomber.lining==='silk'?'Silk twill lining':bomber.lining==='cotton'?'Cotton lawn lining':
@@ -79,8 +92,11 @@ export function declareBomber(g: GraphBuilder, bomber: Bomber) {
   if(bomber.window) declareWindow(g,bomber.window);
   for(const piece of [waist,cuff,...(bomber.collar && bomber.collar!=='rib'?[]:[collar])]){
     const depth = piece.heightMm/2;
-    g.dimension(piece.name+' fold',piece.widthMm,[{ref:line(piece.pieceKey,0,[pt(0,depth),pt(piece.widthMm,depth)])}],
-      'exact','Fold ribbing here');
+    for(let copy=0;copy<piece.cutQty;copy++){
+      const label=piece.name+' fold'+(piece.cutQty>1?' '+(copy+1):'');
+      g.dimension(label,piece.widthMm,[{ref:line(piece.pieceKey,copy,[pt(0,depth),pt(piece.widthMm,depth)])}],
+        'exact','Fold ribbing here');
+    }
   }
   const armpit = front.geometry!.edges.find(edge=>edge.id==='armhole')!.to;
   const frontWidth = line(front.pieceKey,0,[pt(0,armpit.y),armpit]);
@@ -92,6 +108,16 @@ export function declareBomber(g: GraphBuilder, bomber: Bomber) {
     {ref:line(back.pieceKey,0,[pt(back.widthMm/2,0),pt(back.widthMm/2,back.heightMm)])},
     {ref:line(waist.pieceKey,0,[pt(waist.widthMm/2,0),pt(waist.widthMm/2,waist.heightMm/2)])},
   ]);
+  if(bomber.sleeveLengthMm!==undefined){
+    for(const panel of g.pieces.filter(p=>p.pieceKey===ids.sleeve||p.pieceKey===ids.liningSleeve)){
+      const crown=panel.geometry!.edges.find(edge=>edge.id==='capFront')!.to;
+      const wrist=panel.geometry!.edges.find(edge=>edge.id==='wrist')!.to;
+      g.dimension(panel.name+' to finished cuff fold',bomber.sleeveLengthMm,[
+        {ref:line(panel.pieceKey,0,[crown,pt(crown.x,wrist.y)])},
+        {ref:line(cuff.pieceKey,0,[pt(cuff.widthMm/2,0),pt(cuff.widthMm/2,cuff.heightMm/2)])},
+      ]);
+    }
+  }
   const close = boundary(front,'zipper');
   const zipperEdge=front.geometry!.edges.find(edge=>edge.id==='zipper')!;
   const centerHem=pt(zipperEdge.to.x,front.heightMm);
@@ -111,6 +137,10 @@ export function declareBomber(g: GraphBuilder, bomber: Bomber) {
     const {left,top,width,height}=bomber.pocket, patch=g.p(ids.pocket);
     if (left < 15 || top+height > front.heightMm-15 || width<94 || height<85)
       g.block('The patch pocket needs room for hand access and clearance above the waist seam.');
+    if(bomber.pocket.backing){
+      declareTurnedPatch(g,bomber.pocket,bomber.handMm);
+      return;
+    }
     const marks = [pt(left,top),pt(left,top+height),pt(left+width,top+height),pt(left+width,top)];
     for(const copy of [0,1]){
       const mouth = boundary(patch,'mouth',copy);

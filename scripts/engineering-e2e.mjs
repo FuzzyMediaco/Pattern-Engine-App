@@ -1,5 +1,5 @@
-// Local contract and privacy test. No live mode, secrets, external requests,
-// database imports or customer sessions. The provider *responses* are fixtures.
+// Default contract and privacy tests use fixtures. Only --atelier-pilot
+// permits the separately metered synthetic session adapter. No production writes.
 //    node --import tsx scripts/engineering-e2e.mjs
 //    npm run build && python scripts/engineering-e2e.py dist
 // The browser runner uses a pipe to this process. No test server is exposed.
@@ -141,7 +141,7 @@ const base={compatibilityDate:'2026-11-27',modules:true,script:compiled.outputFi
 const mf=new Miniflare(convertV4MiniflareOptions({log:new Log(LogLevel.NONE),workers:[
   {...base,name:'studio',bindings:{ACCOUNT_REQUIRED:'true',STUDIO_CUSTOM_ORIGIN:origin},
     serviceBindings:{PRIVATE_DESIGN:'private-studio',ASSETS:assets}},
-  {...base,name:'private-studio',bindings:fake,serviceBindings:{ASSETS:assets}},
+  {...base,name:'private-studio',bindings:pilot?{...fake,ATELIER_DISABLE_LEARNING:'true'}:fake,serviceBindings:{ASSETS:assets}},
 ]}));
 const send=(path,data,cookie,from=origin)=>mf.dispatchFetch(origin+path,{method:data===undefined?'GET':'POST',
   headers:{'content-type':'application/json',origin:from,...(cookie&&{cookie})},
@@ -336,7 +336,7 @@ async function browserBridge(session){
     assert.equal(url.origin,origin);
     assert(['GET','POST'].includes(req.method));
     const result=await mf.dispatchFetch(url.href,{method:req.method,headers:req.headers,
-      ...(req.method==='POST'?{body:req.body||''}:{})});
+      ...(req.method==='POST'?{body:req.voice&&pilot&&url.pathname==='/api/design/transcribe'?Buffer.from(req.voice,'base64'):(req.body||'')}:{})});
     const headers=Object.fromEntries(result.headers);
     delete headers['content-length'];
     delete headers['transfer-encoding'];

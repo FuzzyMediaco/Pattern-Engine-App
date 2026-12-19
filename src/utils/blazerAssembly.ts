@@ -261,7 +261,7 @@ function placements(pattern:UniversalPatternBundle,worn:boolean) {
         const topArc=topWidth*(1-atCuff)+(topFinish?.arc??topWidth)*atCuff;
         const underArc=underWidthHere*(1-atCuff)+(underFinish?.arc??underWidthHere)*atCuff;
         const ventX=finish?.foldX(sewnY)??Infinity, ventTurn=p.x>ventX;
-        const r=(topArc+underArc)/(2*Math.PI)-(lining?2:0)-(turned||ventTurn?1.5:0);
+        const r=(topArc+underArc)/(2*Math.PI)-(lining?3:0)-(turned||ventTurn?1.5:0);
         const span=spanAt(host,clamp(sewnY,hostBox.top+.001,cuff-.001));
         const fraction=clamp(((ventTurn?2*ventX-p.x:p.x)-span[0])/(Math.min(span[1],ventX)-span[0]||1),0,1);
         const around=fraction*(isTop?topArc:-underArc)/(topArc+underArc)*2*Math.PI;
@@ -280,7 +280,7 @@ function placements(pattern:UniversalPatternBundle,worn:boolean) {
       // below the upper arm. Hem, forearm seams and elbow retain their pose.
       const gap=Math.max(0,p.y-capY);
       const blend=Math.exp(-gap/Math.max(30,sleeveLength*.09));
-      target.y-=gap;
+      target.y-=gap+(lining?2.5:0);
       return regular.lerp(target,blend);
     });
   }
@@ -296,7 +296,17 @@ function placements(pattern:UniversalPatternBundle,worn:boolean) {
         -Math.cos(angle)*radius*.70);
     });
   }
-  if (worn) fitBlazerCollar(pattern.pieces,joins,maps);
+  if (worn) {
+    // A unilateral lapel edit creates an independent right cut. Its neck
+    // still registers to the same continuous collar as the left side.
+    for(const base of ['Front','Front Facing']){
+      const map=maps.get(base);
+      if(map&&get(base+' right'))maps.set(base+' right',p=>{
+        const q=map(p);q.x=-q.x;return q;
+      });
+    }
+    fitBlazerCollar(pattern.pieces,joins,maps);
+  }
   const patch=refs('Patch 1 attachment 0'), pocket=get('Pocket'), pocketLining=get('Pocket Lining');
   if(patch && pocket && pocketLining) {
     const placement=end(patch.b,front),bb=bounds(pocket),liningBox=bounds(pocketLining);
@@ -406,7 +416,11 @@ export function mappedCloth(piece:PatternPiece,position:MapPoint,unit:number,pos
   // Tessellate horizontal strips in the actual cutting-plane coordinates.
   // Include every local extremum to preserve lapel notches and vent corners.
   const heights=new Set([bb.top,bb.bottom]);
-  for(let y=bb.top+16;y<bb.bottom;y+=16) heights.add(y);
+  // Keep a common column count on either side of each horizontal row.
+  // Otherwise the more finely split side can project through its neighbour.
+  const spacing=piece.name.includes('Collar')?5:16;
+  const columns=Math.max(1,Math.ceil((bb.right-bb.left)/spacing));
+  for(let y=bb.top+spacing;y<bb.bottom;y+=spacing) heights.add(y);
   points.forEach((p,i)=>{
     const a=points[(i+points.length-1)%points.length],b=points[(i+1)%points.length];
     if((a.y-p.y)*(b.y-p.y)>=0) heights.add(p.y);
@@ -427,7 +441,7 @@ export function mappedCloth(piece:PatternPiece,position:MapPoint,unit:number,pos
     const lower=intervals(low+(mid-low)*1e-5),upper=intervals(high-(high-mid)*1e-5);
     if(lower.length!==upper.length) continue;
     for(let i=0;i+1<lower.length;i+=2) {
-      const cols=Math.max(1,Math.ceil(Math.max(lower[i+1]-lower[i],upper[i+1]-upper[i])/16));
+      const cols=lower.length===2?columns:Math.max(1,Math.ceil(Math.max(lower[i+1]-lower[i],upper[i+1]-upper[i])/spacing));
       const interp=(a:number[],t:number)=>a[i]+(a[i+1]-a[i])*t;
       for(let col=0;col<cols;col++){
         const first=col/cols,next=(col+1)/cols;
@@ -441,7 +455,7 @@ export function mappedCloth(piece:PatternPiece,position:MapPoint,unit:number,pos
   geometry.setAttribute('stitchMm',new THREE.Float32BufferAttribute(uv.map(v=>v*120),2));
   geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.computeVertexNormals();
   if (isRelaxedPose(pose) && ['Front','Front right','Side','Back','Topsleeve','Undersleeve','Pocket','Pointed front','Shaped back'].includes(piece.name)) {
-    // Adjacent drafting strips can use different column counts. Take the
+    // Take the
     // tangent on the same continuous cloth surface, preserving the lapel roll
     // and cuff folds instead of shading each tessellation strip as a facet.
     const normals=geometry.getAttribute('normal'),normalCache=new Map<string,THREE.Vector3>();

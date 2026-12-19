@@ -31,6 +31,7 @@ import { checkBrief, checkRevisionPlausibility, normalizeSectionHeights, reconci
 
 export { InferenceBudget };
 interface Env extends ExternalTrialEnv, CommercialEnv {
+  ATELIER_DISABLE_LEARNING?: string;
   PRIVATE_DESIGN?: Fetcher;
   STUDIO_CUSTOM_ORIGIN?: string;
   STUDIO_REDIRECT_LEGACY?: string;
@@ -276,7 +277,7 @@ export default {
           return json(value);
         };
         const prompt=atelierPrompt(design,!!preview,photos.length,provider);
-        const shared=!!(account && !trialAccess && state.engineering && !state.blind);
+        const shared=!!(env.ATELIER_DISABLE_LEARNING!=='true' && account && !trialAccess && state.engineering && !state.blind);
         if(preview){
           if(!state.current||!state.evidence) throw new RequestError(400,'Select the current project for review.');
           const result=await run(models.vision,visualSchema,prompt,[...photos,preview],620);

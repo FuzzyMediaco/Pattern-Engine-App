@@ -36,7 +36,22 @@ function editedFeatures(tool:ProgramTool,operations:Actions,input:ProgramInput,n
   let out=[...(tool.features??[])];
   const pockets:Actions=[],inserts:Actions=[];
   const adjusted=new Set<string>();
+  const extension=out.some(f=>f.kind==='cableRun')&&!out.some(f=>f.kind==='route');
   for(const a of operations){
+    if(extension&&(a.op==='remove-cable'||a.op==='plugWidth'||a.op==='plugHeight'||a.op==='bend')){
+      const runs=out.filter(f=>f.kind==='cableRun');
+      if(runs.length!==1||adjusted.has(a.op))throw Error('Select one extension lead and one value for each plug dimension.');
+      adjusted.add(a.op);
+      if(a.op==='remove-cable'){out=out.filter(f=>f!==runs[0]);continue;}
+      if(a.mm===null)continue;
+      const second=/\b(?:plug [b2]|(?:second|return|lower) (?:plug|connector))\b/i.test(input.request);
+      const key=a.op==='bend'?'bendMm':a.op==='plugWidth'?(second?'returnWidthMm':'plugWidthMm'):(second?'returnHeightMm':'plugHeightMm');
+      const plug=second?'(?:plug [b2]|(?:second|return|lower) (?:plug|connector))':'(?:plug(?: [a1])?|connector)';
+      const label=a.op==='bend'?'bend radius':plug+(a.op==='plugWidth'?'(?: width)?':' (?:height|thickness)');
+      const value=change(input.request,label,runs[0][key],input.units)??a.mm;
+      out=out.map(f=>f===runs[0]?{...runs[0],[key]:value}:f);
+      continue;
+    }
     if(/^(?:cotton-lining|silk-lining|zip-window|remove-window|windowWidth|windowHeight|zipLength)$/.test(a.op))pockets.push(a);
     else if(/^(?:bottle|remove-bay|wipe|remove-wipes|divider|remove-divider|cable|remove-cable|grip|battery|insulation|plug|bend)/.test(a.op))inserts.push(a);
     else if(a.op==='travel'||a.op==='pitch'){
@@ -65,6 +80,8 @@ function editedFeatures(tool:ProgramTool,operations:Actions,input:ProgramInput,n
   const {units,request}=input;
   const detail=manual??(pockets.length?resolveInterface('panel',request,units,p,pockets):p);
   const carry=manual??(inserts.length?resolveInterface('cavity',request,units,p,inserts):p);
+  // An organizer edit mentioning USB must not add a second battery route.
+  if(extension&&!manual&&!inserts.some(a=>/^(cable|battery)/.test(a.op)))carry.route=null;
   if(pockets.some(a=>a.mm!==null)&&!detail.window)throw Error('Add a zipper window before specifying its dimensions.');
   if(inserts.some(a=>/^(plug|battery|bend)/.test(a.op)&&a.mm!==null)&&!carry.route)throw Error('Add a cable path before sizing its connector.');
   if(inserts.some(a=>/^(bottle|insulation|grip|wipe|divider)/.test(a.op)&&a.mm!==null)&&!carry.bays)throw Error('Add the matching insert before sizing its contents.');

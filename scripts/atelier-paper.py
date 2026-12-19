@@ -167,15 +167,47 @@ def window_spans(positions,records,target,height,text):
     return list(widths.values())
 
 
+def practice_footer(page,drawings):
+    """Check the printed ruler, square, footer and their actual text clearances."""
+    shapes=[pdfqa.rect_mm(d['rect']) for d in drawings if d['type']=='s' and not d.get('level')]
+    square,=[r for r in shapes if np.max(abs(r[2:]-r[:2]-25.4))<.01]
+    ruler,=[r for r in shapes if np.max(abs(r[2:]-r[:2]-[100,0]))<.01]
+    ticks=[r for r in shapes if abs(r[0]-r[2])<.001 and abs(r[3]-ruler[3])<.001]
+    assert len(ticks)==21
+    for i,tick in enumerate(sorted(ticks,key=lambda r:r[0])):
+        close(tick[0]-ruler[0],5*i,.01)
+        close(tick[3]-tick[1],1.5 if i%2 else 3,.01)
+    spans=[(span['text'],np.array(span['bbox'])*pdfqa.MM)
+           for block in page.get_text('dict')['blocks'] for line in block.get('lines',[])
+           for span in line['spans']]
+    footer,=[bounds for text,bounds in spans if text.startswith('Print at 100% on ')]
+    check,=[bounds for text,bounds in spans if text=='CHECK BEFORE MOVING ON']
+    numbers=[bounds for text,bounds in spans if text in ('0','20','40','60','80','100 mm') and
+             bounds[1]>check[3]]
+    assert len(numbers)==6
+    for caption in ('1 inch','25.4 mm'):
+        bounds,=[bounds for text,bounds in spans if text==caption]
+        assert np.all(bounds[:2]>square[:2]) and np.all(bounds[2:]<square[2:])
+    notes=[bounds for text,bounds in spans if bounds[1]>check[3] and bounds[1]<ruler[1]
+           and bounds[0]<square[0] and text not in ('0','20','40','60','80','100 mm')]
+    assert notes and max(line[2] for line in notes)<square[0]
+    gap=min(number[1] for number in numbers)-max(note[3] for note in notes)
+    clear=footer[1]-max(square[3],ruler[3])
+    assert gap>.5 and clear>.5 and footer[3]<page.rect.height*pdfqa.MM-9,(gap,clear)
+    assert max(number[3] for number in numbers)<min(tick[1] for tick in ticks)
+    return {'squareMm':[round(float(v),4) for v in square[2:]-square[:2]],
+            'rulerMm':round(float(ruler[2]-ruler[0]),4),'ticks':len(ticks),
+            'notesToRulerMm':round(float(gap),3),'footerClearanceMm':round(float(clear),3)}
+
+
 def practice(folder):
     label=folder.name
     results=[]
+    footers=[]
     with fitz.open(folder/'practice.pdf') as pdf:
         for page in pdf:
             drawings=page.get_drawings(extended=True)
-            square=[d['rect'] for d in drawings if d['type']=='s' and
-                    abs(d['rect'].width*pdfqa.MM-25.4)<.01 and abs(d['rect'].height*pdfqa.MM-25.4)<.01]
-            assert len(square)==1
+            footers.append(practice_footer(page,drawings))
             if label in ('window','short'):
                 box=[d['rect'] for d in drawings if d['type']=='s' and d['items'][0][0]=='qu']
                 assert len(box)==1
@@ -194,7 +226,7 @@ def practice(folder):
                         lengths.append(close(total,184.0076))
                 assert len(lengths)==2 and 'Overlap by 10 mm' in page.get_text()
                 results.append(lengths)
-        return {'pages':len(pdf),'calibrationMm':25.4,'widthsOrPathLengths':results}
+        return {'pages':len(pdf),'calibrationMm':25.4,'widthsOrPathLengths':results,'footers':footers}
 
 
 def marks(positions,records):

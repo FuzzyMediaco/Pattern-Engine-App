@@ -195,3 +195,24 @@ test('protect an opened slit across generic stage changes and distinguish affect
   assert.equal(impact(before,w)[0].opening,'slit');
   assert.equal(impact(before,w)[0].disposition,'keep');
 });
+
+test('a single stale 146.05 mm transfer blocks the 133.35 mm issue despite prior validation',async()=>{
+  const before=jacket();
+  const after=draftLocalPattern(localDesign('Make the inside zipper window half an inch shorter',before.draftSpec));
+  const bag=(p:typeof after)=>p.pieces.find(piece=>piece.pieceKey===windowIds.bag)!;
+  const marks=bag(before).constructionMarks!;
+  const width=(p:typeof after)=>{
+    const xs=bag(p).constructionMarks!.find(mark=>mark.label==='Sew box' && mark.points.length===5)!.points.map(q=>q.x);
+    return Math.max(...xs)-Math.min(...xs);
+  };
+  assert.ok(Math.abs(width(before)-146.05)<.001 && Math.abs(width(after)-133.35)<.001);
+  bag(after).constructionMarks=structuredClone(marks);
+  assert.equal(after.validation.passed,true);
+  assert.match(exportBlockers(after).join(' '),/box/);
+  assert.throws(()=>buildStandaloneSvg(after,options),/Printing is on hold/);
+  assert.throws(()=>buildPracticePdf(after,'letter'),/Printing is on hold/);
+  await assert.rejects(buildTechPackPdf(after,true),/Printing is on hold/);
+  await assert.rejects(buildIssueKit(after,'a4',options),/Printing is on hold/);
+  for(const format of ['letter','a4','a0'] as const)
+    await assert.rejects(buildPatternPdf(after,format,options),/Printing is on hold/);
+});

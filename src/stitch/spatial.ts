@@ -2,11 +2,12 @@ import type {UniversalPatternBundle} from '../types/pattern';
 import {stitchSchema, type TrouserPlan} from './plan';
 import {formatLength} from '../local/intakeDimensions';
 import {carryLayout} from './carryLayout';
+import {leadService} from './leadService';
 import {waistPlan} from './trouserWaist';
 
 // A cutaway is a teaching view of a verified subassembly. Dimensions are
 // supplied by the pattern's own layout functions, never inferred from pixels.
-export type StudyKind = 'waist'|'window'|'route'|'bays';
+export type StudyKind = 'waist'|'window'|'route'|'bays'|'extension';
 export type StudyPart = {name:string; note:string; color:string};
 export const ink = {forest:'#346c63', flax:'#e5bb8c', wine:'#953e5a', brass:'#dc9944', charcoal:'#453d4a', cream:'#f7eddd'};
 export type Lift = {
@@ -35,11 +36,24 @@ export function studies(pattern:UniversalPatternBundle):Study[] {
 
 function available(pattern:UniversalPatternBundle):Study[] {
   const spec=pattern.draftSpec, plan=spec?.stitch;
-  if (!spec || !plan || !pattern.validation.passed || !stitchSchema.safeParse(plan).success) return [];
+  if (!spec || !pattern.validation.passed || (plan&&!stitchSchema.safeParse(plan).success)) return [];
   const frame=spec.componentDesign?.insertFrame;
   const has=(key:string)=>pattern.pieces.some(p=>p.pieceKey===(frame?'at-'+key:key));
   const dim=(mm:number)=>formatLength(mm,pattern.unitSystem);
   const list:Study[]=[];
+  const run=leadService(spec);
+  if(run){
+    const {top,bottom}=run;
+    const port=(id:string,end:typeof top,color:string)=>tag('Plug '+id,
+      dim(end.width)+' × '+dim(end.height)+' × '+dim(end.length)+' gauge. Draw straight through the '+dim(end.slotW)+' × '+dim(end.slotH)+' port before turning.',color);
+    list.push({kind:'extension',title:'Both cable ports',slider:'Removal check',max:100,initial:0,start:'Fitted',end:'Released',
+      parts:[port('A',top,ink.charcoal),port('B',bottom,ink.wine),
+        tag('Sleeve','Peel open the whole fastener before moving either plug. Lift the loose cable clear of the channel.',ink.forest),
+        tag('Lead',dim(run.diameter)+' diameter. Keep '+dim(run.slack)+' of slack outside. Disconnect both ends before removing.',ink.brass)],
+      describe:v=>v<50?'Open sleeve · '+dim(run.spacing)+' apart':v<75?'A · '+dim(top.clear)+' minimum clearance':'B · '+dim(bottom.clear)+' minimum clearance',
+      checks:[dim(run.R)+' bend radius',dim(run.sleeveLength)+' release length','Unplug first. The wire is hidden during each gauge sweep. Check the real lead before use.']});
+  }
+  if(!plan)return list;
   if (plan.trousers && plan.trousers.adjuster!=='none' && has('waistBack')) {
     const t=plan.trousers, w=waistPlan(t), tabs=t.adjuster==='tabs', max=w.settings.length-1;
     if(max>0) list.push({

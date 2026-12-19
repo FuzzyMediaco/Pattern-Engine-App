@@ -1,3 +1,4 @@
+import {resolvePrimaryColorHex} from '../local/geometryTools';
 import bodies from '../../docs/qa/campaign-bodies.json';
 import type {ConfirmedDraftSpec,UnitSystem,UniversalPatternBundle} from '../types/pattern';
 import {namedLength} from '../local/intakeDimensions';
@@ -77,28 +78,39 @@ export function resolveTrousers(request:string,units:UnitSystem,prior?:StitchPla
 }
 
 export const shellFabrics=['wool','linen','cotton','denim','twill','satin','taffeta'];
+export const itemFabrics=[...shellFabrics,'silk'];
 const woven='(?:'+shellFabrics.join('|')+')';
+const shadeHex:Record<string,string>={'deep blue':'#183E7A','dark blue':'#192E52','navy blue':'#273752','royal blue':'#3059B4',
+  'sky blue':'#88AACB','forest green':'#316563','deep green':'#1E503E','burgundy':'#782D45'};
+const shade='(?:'+Object.keys(shadeHex).join('|')+'|navy|tan|blue|black|grey|gray|charcoal|red|green|purple|white|cream|gold|teal|olive|sage|brown|camel|ivory|emerald|plum|beige|#[0-9a-f]{6})';
 const itemNames={jacket:'(?:jacket|blazer)',waistcoat:'(?:waistcoat|vest)',trousers:'(?:trousers|pants|slacks)'};
 export type ShellOverrides=Partial<Record<keyof typeof itemNames,string>>;
 
 function selectCloth(text:string,options:Options,materials:ShellOverrides={}){
+  const material='(?:'+itemFabrics.join('|')+')';
+  const cloth='(?:('+shade+') +)?('+material+')(?: +suiting)?(?! +lining)\\b';
+  let scoped=false;
   for(const [item,names] of Object.entries(itemNames)){
-    // An item-specific fabric belongs to that shell, never the lining or
-    // every other garment merely because they share a body.
     const key=item+'Fabric',value=materials[item as keyof ShellOverrides];
-    const pattern=new RegExp('\\b('+woven+') (?:(?:for|on) (?:the )?)?'+names+'\\b|\\b'+names+
-      '(?: shell)? (?:in |to |of |from |made (?:of|from) )?('+woven+')\\b(?! lining)','gi');
-    text=text.replace(pattern,(_match,before,after)=>{
+    const pattern=new RegExp('(?:^|(?<=\\s))'+cloth+' (?:(?:for|on) (?:the )?)?'+names+'\\b(?! lining)|\\b'+names+
+      '(?: shell| fabric| material| shell fabric)? (?:in |to |of |from |made (?:of|from) )?'+cloth,'gi');
+    text=text.replace(pattern,(_match,beforeColor,before,afterColor,after)=>{
       options[key]=(before??after).toLowerCase();
+      const name=(beforeColor??afterColor)?.toLowerCase();
+      if(name){
+        options[item+'Color']=shadeHex[name]??resolvePrimaryColorHex(name);
+        options[item+'Shade']=name;
+      }
+      scoped=true;
       return '';
     });
     if(value!==undefined){
-      if(value&&!shellFabrics.includes(value))throw Error('Choose a woven fabric for the '+item+'.');
+      if(value&&!itemFabrics.includes(value))throw Error('Choose a woven fabric for the '+item+'.');
       if(value)options[key]=value;
-      else delete options[key];
+      else {delete options[key];delete options[item+'Color'];delete options[item+'Shade']}
     }
   }
-  return text;
+  return {text,scoped};
 }
 
 const round=(x:number)=>Math.round(x*1000)/1000;
@@ -289,7 +301,11 @@ function resolve(kind:Kind,request:string,color:string,units:UnitSystem,previous
   const o:Options={...prior?.options,atelierKind:kind,atelierVariant:variation||prior?.options?.atelierVariant||0,
     confirmedFields:[...confirmed].join(','),fabricWidthMm:fields.fabricWidthMm??namedLength(text,'(?:usable )?fabric width',units)??prior?.options?.fabricWidthMm??1500};
   const seam=fields.seamAllowanceMm??namedLength(text,'sa|seam allowances?',units)??hint.allowance??prior?.seamAllowanceMm??10;
-  const unscoped=tailoringSet?selectCloth(text,o,materials):text;
+  const {text:unscoped,scoped}=tailoringSet?selectCloth(text,o,materials):{text,scoped:false};
+  // A shade in an item-specific request belongs only to that shell, even
+  // when a planner echoes it as the suggested overall colour.
+  if(scoped&&!new RegExp('(?:^|\\s)'+shade+'\\b','i').test(unscoped))
+    color=prior?.primaryColor??'#334760';
   const fabric=unscoped.match(new RegExp('\\b'+woven+'\\b(?! lining)','i'))?.[0].toLowerCase()??
     (prior&&request?prior.fabricType:hint.material??prior?.fabricType)??(tailoringSet?'wool':'linen');
   if(!shellFabrics.includes(fabric))throw Error('Choose a woven fabric for this measured block.');

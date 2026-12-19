@@ -1,4 +1,4 @@
-import {adjustWearable,shellFabrics,wearableLabel,type ShellOverrides} from './wearables';
+import {adjustWearable,itemFabrics,shellFabrics,wearableLabel,type ShellOverrides} from './wearables';
 import {FitMechanisms} from './FitMechanisms';
 import {emptyPlan,stitchSchema} from '../stitch/plan';
 import {isActivity} from '../stitch/actions';
@@ -121,7 +121,7 @@ export function Adjust({pattern,cancel,apply}:{pattern:Pattern;cancel:()=>void;a
     <select value={shells[item]??String(garment[item+'Fabric']??'')}
       onChange={e=>setShells({...shells,[item]:e.currentTarget.value})}>
       <option value="">Main fabric ({fabric})</option>
-      {shellFabrics.map(name=><option key={name} value={name}>{label(name)}</option>)}
+      {itemFabrics.map(name=><option key={name} value={name}>{label(name)}</option>)}
     </select>
   </label>;
   return <StudioSheet className="at-dialog" title="Fit & fabric" onClose={cancel} footer={<>

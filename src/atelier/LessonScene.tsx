@@ -530,7 +530,7 @@ type SceneProps = {
   selected?: Copy;
   pause: () => void;
   pick: (c: Copy) => void;
-  restored?: CameraState;
+  recall: () => CameraState | undefined;
   remember: (view?: CameraState) => void;
 };
 function diagram({ pattern, timeline, frame, paper }: SceneProps) {
@@ -652,7 +652,7 @@ function diagram({ pattern, timeline, frame, paper }: SceneProps) {
 // at action boundaries or when the maker swaps the view. Paused poses render
 // on demand, including during orbit, resize and context recovery.
 export function LessonScene(props: SceneProps) {
-  const { frame, pattern, timeline, paper, selected, pause, restored, remember } = props;
+  const { frame, pattern, timeline, paper, selected, pause, recall, remember } = props;
   const a = frame.action;
   const canvas = useRef<HTMLCanvasElement>(null);
   const callbacks = useRef(props);
@@ -664,11 +664,14 @@ export function LessonScene(props: SceneProps) {
     clear: () => void;
     save: () => void;
   } | null>(null);
-  const [view, change] = useState({
-    action: a.id,
-    shot: (restored?.shot ?? (restored?.under ? 'under' : 'work')) as Shot,
-    peel: !!restored?.peel,
-    reset: 0,
+  const [view, change] = useState(() => {
+    const restored = recall();
+    return {
+      action: a.id,
+      shot: (restored?.shot ?? (restored?.under ? 'under' : 'work')) as Shot,
+      peel: !!restored?.peel,
+      reset: 0,
+    };
   });
   const same = view.action === a.id;
   const shot = same ? view.shot : 'work';
@@ -887,7 +890,11 @@ export function LessonScene(props: SceneProps) {
               : a.kind === 'sew' && a.stitches
                 ? machineStage(pattern, a, shot === 'under')
                 : workStage(pattern, a);
-      viewer.set(stage, shot, callbacks.current.restored);
+      // Selecting a preset clears the bookmark even when playback is paused
+      // and the parent does not repaint. Read its current value at this point.
+      const saved = callbacks.current.recall();
+      const savedShot = saved?.shot ?? (saved?.under ? 'under' : 'work');
+      viewer.set(stage, shot, savedShot === shot ? saved : undefined);
       if (shot !== 'work') viewer.save();
     } catch {
       skip(a.id);

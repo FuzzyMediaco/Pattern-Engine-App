@@ -200,7 +200,13 @@ export function lessons(pattern: Pattern): Lesson[] {
         prior.operation.techniques.includes('turn') &&
         item.operation.techniques.includes('zip') &&
         !!prior.requires.length;
-      if (sameStack && (followsClip || followsTurn)) item.requires = [prior.id];
+      // When two matched layers are turned, the temporary opening has a
+      // matching closing seam. Keep the perimeter, turn and host attachment
+      // in that order even when the maker jumps directly to an attachment.
+      const closesGap = ({ operation }: Lesson) =>
+        operation.openings.some((o) => operation.joins.some((join) => join.id === o.label));
+      if (sameStack && (followsClip || followsTurn || closesGap(item) || closesGap(prior)))
+        item.requires = [prior.id];
     }
     if (item.windowIndex >= 0 && !pocketWindow(pattern)) item.requires.push('missing-draft');
     if (item.inspectFaces && !item.requires.length) {

@@ -14,6 +14,7 @@ import {readProjectJson} from '../src/local/libraryFormat';
 import {measureRef} from '../src/local/graphBuilder';
 import {baysDefault,routeDefault} from '../src/stitch/actions';
 import {carryLayout} from '../src/stitch/carryLayout';
+import {spatialModel} from '../src/stitch/spatialModel';
 import {studies} from '../src/stitch/spatial';
 import {exportBlockers,requireExportable} from '../src/utils/exportReadiness';
 import {unnamedDraft,unnamedStudy,referenceSpan} from './fixtures/unnamedStudy';
@@ -231,4 +232,68 @@ test('Missing features stay blocked and checked operations survive the brief che
   assert.ok(missingConstruction(channel.draftSpec!,'A magnetic snap')?.missing.length);
   assert.ok(missingConstruction(channel.draftSpec!,'Zip pocket in a lined panel')?.missing.length);
   assert.ok(missingConstruction(unnamedDraft().draftSpec!,'Hinged opening')?.missing.length);
+});
+const extension={
+  kind:'cableRun',panel:'outer',copy:1,portSpacingMm:220,
+  plugWidthMm:16,plugHeightMm:10,plugLengthMm:28,
+  returnWidthMm:22,returnHeightMm:12,returnLengthMm:38,
+  cableDiameterMm:5,bendMm:22,leadMm:360,
+} satisfies ProgramFeature;
+test('A removable extension has independent ports, sweeps and a full-length release in the loaded organizer',()=>{
+  const p=reopen(machineryDraft([lining,zipper,bottle,extension]));
+  assert.deepEqual(exportBlockers(p),[]);
+  const model=p.draftSpec!.componentDesign!;
+  const ports=model.motion!.filter(m=>m.kind==='leadPort');
+  assert.equal(ports.length,2);
+  close(ports[1].axis[1]-ports[0].axis[1],220);
+  assert.deepEqual(ports.map(m=>m.apertureMm),[[24,18],[30,20]]);
+  assert.ok(ports.every(m=>m.checks!.length===5&&m.checks!.every(c=>c.clearanceMm>0)));
+  const view=(id:string)=>layeredAssembly(p,p.pieces.find(q=>q.pieceKey===id)!,1)!;
+  for(const id of ['outer','at-lining-outer']){
+    const copies=view(id).copies!;
+    assert.deepEqual(copies.map(c=>c.geometry.userData.holes.length),[2,0]);
+    assert.equal(copies[0].geometry.userData.openings,undefined);
+  }
+  const study=studies(p).find(s=>s.kind==='extension')!;
+  const scene=spatialModel(p.draftSpec!,study);
+  scene.pose(0);
+  const [a,b,,wire]=scene.groups;
+  const z=b.position.z;
+  assert.ok(a.position.z<0&&wire.visible);
+  scene.pose(.75);
+  assert.ok(a.position.z>0&&!wire.visible);
+  close(a.rotation.x,Math.PI/2);
+  close(b.position.z,z);
+  scene.pose(1);
+  close(b.rotation.x,-Math.PI/2);
+  assert.ok(b.position.z>0);
+  scene.dispose();
+  const sleeve=view('at-4-lead-sleeve').geometry;
+  sleeve.computeBoundingBox();
+  assert.ok(sleeve.boundingBox!.max.z-sleeve.boundingBox!.min.z>8);
+  const enlarged=machineryDraft([lining,zipper,bottle,{...extension,returnWidthMm:32}]);
+  const supports=(pattern:typeof p)=>pattern.pieces.filter(q=>q.pieceKey.includes('lead-')&&q.pieceKey.endsWith('-support')).map(q=>q.widthMm);
+  assert.deepEqual(supports(p),[52,58]);
+  assert.deepEqual(supports(enlarged),[52,68]);
+  const edit=machineryConcept(closedShell,[lining,zipper,bottle,extension]);
+  edit.operations=[{op:'plugWidth',mm:10}];
+  const revised=construct(edit,{...input,request:'Widen plug B by 10 mm'});
+  assert.deepEqual(supports(reopen(draftLocalPattern(revised.spec))),[52,68]);
+  assert.ok(enlarged.techPack.notions.some(n=>n.spec.includes('B 32 × 12 × 38')));
+  const request='Route a removable USB-C cable between two bag ports';
+  assert.equal(missingConstruction(p.draftSpec!,request),undefined);
+  assert.ok(missingConstruction(p.draftSpec!,'Use two fixed USB-C sockets with a removable lead'));
+  assert.ok(missingConstruction(machineryDraft([lining,zipper,route]).draftSpec!,request));
+  p.draftSpec!.componentDesign!.motion!.splice(model.motion!.indexOf(ports[1]),1);
+  assert.throws(()=>requireExportable(p));
+});
+test('A removable lead must clear its service turn and the loaded bay with sufficient flexible slack',()=>{
+  const draft=(edit:Partial<typeof extension>)=>machineryDraft([lining,zipper,bottle,{...extension,...edit}]);
+  assert.throws(()=>draft({leadMm:240}),/service slack/);
+  assert.throws(()=>draft({portSpacingMm:100}),/farther apart/);
+  assert.throws(()=>machineryDraft([lining,zipper,{...extension,depthMm:38}]),/withdrawal/);
+  assert.throws(()=>machineryDraft([lining,zipper,bottle,{...extension,centerMm:62}]),/clear fabric/);
+  assert.throws(()=>machineryDraft([lining,extension]),/permanent service opening/);
+  assert.throws(()=>machineryDraft([extension],blankPanel),/free depth/);
+  assert.deepEqual(exportBlockers(machineryDraft([{...extension,depthMm:65}],blankPanel)),[]);
 });

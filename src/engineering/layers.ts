@@ -11,6 +11,7 @@ import {type Feature,FeatureWork,type Measurements} from './featureWork';
 import {makePlacket,makeTab,makeZip} from './mechanisms';
 import {makePocket,makeWindow} from './access';
 import {makeInserts} from './inserts';
+import {makeCableRun} from './cableRun';
 
 type Layer=Extract<ProgramFeature,{kind:'lining'|'interfacing'|'padding'}>;
 const role={lining:'Lining',interfacing:'Interfacing',padding:'Padding'} as const;
@@ -156,6 +157,7 @@ function build(base:Design,features:ProgramFeature[],allowance:number,dimensions
     }
   }
   if(features.some(f=>f.kind==='organizer'||f.kind==='route'))makeInserts(w,features);
+  for(const [i,f] of features.entries())if(f.kind==='cableRun')makeCableRun(w,f,i+1,features);
   const all=[...base.panels,...w.panels];
   if(all.length>64||all.reduce((n,p)=>n+p.quantity,0)>96||base.joins.length+w.overlays.length>180)
     throw Error('This operation exceeds the complete assembly limit of 64 templates, 96 copies or 180 component seams.');

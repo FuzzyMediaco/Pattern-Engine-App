@@ -49,7 +49,7 @@ export function operationBinding(step: AssemblyStep, graph?: ConstructionSize) {
   );
   cue('stack', /wrong sides together/i);
   cue('back', /\b(wrong side of|behind the|to the reverse)\b/i);
-  cue('front', /right sides up|on the outside|right side facing up/i);
+  cue('front', /right sides up|on the outside|right side facing up|backing down/i);
   return {
     finishes: graph?.finishes.filter((f) => f.step === step.title).map(finishId) ?? [],
     openings: graph?.openings.filter((o) => o.step === step.title).map(openingId) ?? [],

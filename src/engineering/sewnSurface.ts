@@ -83,6 +83,38 @@ export function textileGeometry(piece:PatternPiece,copy:number,points:T.Vector3[
   return geometry;
 }
 
+// The paper cuts have separate UV seams but a closed ring has a shared
+// tangent on both sides of each seam. Estimate it on the settled cloth
+// over neighbouring stitch stations, excluding the folded band.
+const drapeNormals=new WeakMap<Float32Array,Float32Array>();
+function smoothRing(g:T.BufferGeometry,s:RingPlacement['surfaces'][number],xyz:Float32Array,width:number){
+  let field=drapeNormals.get(xyz);
+  if(!field){
+    const read=(u:number,v:number)=>new T.Vector3().fromArray(xyz,
+      3*((u+width)%width+Math.max(0,Math.min(s.rows,v))*width));
+    const normals:T.Vector3[]=[];
+    for(let v=0;v<=s.rows;v++)for(let u=0;u<width;u++){
+      const along=read(u+1,v).sub(read(u-1,v));
+      const drop=read(u,v+1).sub(read(u,v-1));
+      normals.push(drop.cross(along).normalize());
+    }
+    field=new Float32Array(normals.length*3);
+    for(const [i,n] of normals.entries()){
+      const u=i%width,v=(i-u)/width;
+      const sum=n.clone().multiplyScalar(3);
+      for(const j of [v*width+(u+width-1)%width,v*width+(u+1)%width,i-width,i+width]){
+        const m=normals[j];
+        if(m&&n.dot(m)>.7)sum.add(m);
+      }
+      sum.normalize().toArray(field,3*i);
+    }
+    drapeNormals.set(xyz,field);
+  }
+  const normal=g.getAttribute('normal');
+  for(const [i,id] of s.particles.entries())normal.setXYZ(i,field[3*id],field[3*id+1],field[3*id+2]);
+  normal.needsUpdate=true;
+}
+
 export function sewnRing(pattern:Pattern,piece:PatternPiece,unit:number,pose:GarmentPoseInput):SewnSurface|undefined{
   const {ring}=placement(pattern);
   if(!ring)return;
@@ -94,6 +126,7 @@ export function sewnRing(pattern:Pattern,piece:PatternPiece,unit:number,pose:Gar
     const points=s.particles.map(k=>new T.Vector3().fromArray(positions,k*3).multiplyScalar(unit));
     const geometry=textileGeometry(piece,s.copy,points,s.paper,s.triangles.slice(),s.seams);
     const band=ring.depth>0&&s.piece!=='gore';
+    if(!band)smoothRing(geometry,s,positions,ring.width);
     const seamLineGeometry=new T.BufferGeometry().setFromPoints(s.outline.map(k=>points[k]));
     const away=points[Math.floor(s.rows*.58)*(s.columns+1)+Math.floor(s.columns*.5)].clone();
     away.y=0;
@@ -224,7 +257,9 @@ export function ringMotion(pattern:Pattern,unit:number,meshes:T.Mesh[],pose:Garm
         pos.setXYZ(i,(xyz[k*3]+offset)*unit,xyz[k*3+1]*unit,(xyz[k*3+2]-Math.abs(offset)*.16)*unit);
       }
       pos.needsUpdate=true;
-      g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();
+      if(!progress&&(!ring.depth||surface.piece==='gore'))smoothRing(g,surface,xyz,ring.width);
+      else g.computeVertexNormals();
+      g.computeBoundingBox();g.computeBoundingSphere();
       if(boundary) {
         const edge=boundary.geometry.getAttribute('position');
         for(const [i,k] of surface.outline.entries())edge.setXYZ(i,pos.getX(k),pos.getY(k),pos.getZ(k));

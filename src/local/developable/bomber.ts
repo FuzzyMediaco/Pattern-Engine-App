@@ -1,3 +1,4 @@
+import {ribRecoveryProblem} from '../../stitch/rib';
 import type { GarmentMeasurements, GarmentPlan } from '../../ai/garmentPlan';
 import type { StitchPlan } from '../../stitch/plan';
 import { placeWindow, windowIds } from '../../stitch/jacketWindow';
@@ -9,7 +10,7 @@ export const bomberIds = {
   front: 'bomber-front', back: 'bomber-back', sleeve: 'bomber-sleeve',
   liningFront: 'bomber-lining-front', liningBack: 'bomber-lining-back', liningSleeve: 'bomber-lining-sleeve',
   facing: 'bomber-facing', cuff: 'bomber-cuff', collar: 'bomber-collar', band: 'bomber-band',
-  pocket: 'bomber-pocket', undercollar:'bomber-undercollar', collarSupport:'bomber-collar-support',
+  pocket: 'bomber-pocket', pocketBacking:'bomber-pocket-backing', undercollar:'bomber-undercollar', collarSupport:'bomber-collar-support',
 } as const;
 
 const port = (panel: string, edge: string, copy = 0): Endpoint => ({ panel, edge, copy });
@@ -45,28 +46,42 @@ function shapedStand(rail:Rail, layer:'shell'|'lining', depth:number) {
     straight('end-left',at(0,radius))]);
 }
 
+export const bomberNeckDrop=(shoulder:number)=>limit(shoulder*.172,59,88);
+
 export function setInBomber(plan: GarmentPlan, body: GarmentMeasurements, stitch?:StitchPlan): Design {
   const length = plan.lengthMm, bandDepth = plan.waistbandDepthMm ?? 63, cuffDepth = plan.cuffDepthMm ?? 58;
   const chest = body.bust + plan.bustEaseMm, bodyLength = length - bandDepth;
   const hem = plan.hemSweepMm;
-  if (length > 780 || plan.bustEaseMm < 100 || plan.waistEaseMm < 60)
+  if (length < 450 || length > 780 || plan.bustEaseMm < 100 || plan.waistEaseMm < 60)
     throw Error('This woven bomber needs a jacket length of 450–780 mm and room for layers at the chest and waist.');
   const hipLevel = body.shoulderToWaist + body.waistToHip;
   if (hem < Math.max(body.waist + 35, length >= hipLevel - 25 ? body.hip + plan.hipEaseMm : body.hip - 20) || hem > chest * 1.35)
     throw Error('Choose a hem that leaves room around the wearer at the jacket length.');
   const neckWidth = limit(body.shoulder * .20, 67, 112);
-  const neckDrop = limit(body.shoulder * .172, 59, 88);
+  const neckDrop = bomberNeckDrop(body.shoulder);
   const bicep = body.upperArm + limit(plan.bustEaseMm * .36, 55, 102);
   const underarm = Math.min(bodyLength - 115, Math.max(body.shoulder * .53 + 18, bicep * .54));
   const block = bodice({ halfShoulder: body.shoulder / 2 + 5, neckWidth, neckDrop, shoulderDrop: 23,
     underarm, quarterChest: chest / 4, quarterHem: hem / 4, shellLength: bodyLength });
-  const stretch = plan.ribStretchPercent ?? 40;
+  const recovery=plan.ribRecoveryPercent, thickness=plan.cuffThicknessMm;
+  const recoveryProblem=ribRecoveryProblem(recovery,plan.ribStretchPercent);
+  if(recoveryProblem)throw Error(recoveryProblem);
+  const stretch=plan.ribStretchPercent??40;
+  if(!Number.isFinite(stretch)||stretch<15||stretch>100)throw Error('Use rib knit with 15–100% recoverable stretch and check a swatch.');
+  if(thickness!==undefined&&(!Number.isFinite(thickness)||thickness<=0||thickness>6))
+    throw Error('Enter the uncompressed rib thickness in millimetres, up to 6 mm per layer.');
+  const sleeveLength=plan.sleeveLengthMm??body.arm;
+  if(!Number.isFinite(sleeveLength)||sleeveLength<360||sleeveLength>760)
+    throw Error('Measure sleeve length from the shoulder seam to the finished cuff. Use 360–760 mm for this block.');
   const hand = body.handCircumference ?? body.wrist + 53;
   if (hand <= body.wrist) throw Error('Measure around the knuckles with the thumb tucked in. The hand measurement should exceed the wrist.');
-  const cuff = Math.max(body.wrist + 14, (hand + 10) / (1 + stretch / 100));
+  // On a doubled cuff, allow one layer of radial clearance at the
+  // middle of the two layers. Verify the actual compressed bulk on a loop.
+  const bulk=2*Math.PI*(thickness??0);
+  const cuff = Math.max(body.wrist + 14 + bulk, (hand + 10 + bulk) / (1 + stretch / 100));
   const sleeveOpening = Math.min(Math.max(hand + 6, cuff / .86), cuff * (1 + stretch / 100));
   const sleeve = setInSleeve(edgeLength(block.front,'armhole') * 1.01, edgeLength(block.back,'armholeRight') * 1.01,
-    bicep, sleeveOpening, body.arm - cuffDepth);
+    bicep, sleeveOpening, sleeveLength - cuffDepth);
   const lined = plan.lining !== 'unlined';
   const ids = bomberIds;
   const shaped=stitch?.collar==='woven' || stitch?.collar==='corduroy';
@@ -119,8 +134,26 @@ export function setInBomber(plan: GarmentPlan, body: GarmentMeasurements, stitch
     const height = Math.min(width + 18, bodyLength - underarm - 53);
     if(width<94 || height<85) throw Error('This cropped body needs a little more room below the arm for a usable pocket.');
     pocket = {left:(panelWidth-width)/2 + 9,top:bodyLength-height-32,width,height};
-    add(ids.pocket,'Front patch pocket',outline(pt(0,0),[straight('mouth',pt(width,0)),straight('outside',pt(width,height)),
-      straight('bottom',pt(0,height)),straight('inside',pt(0,0))]),'Main',2,true);
+    if(plan.slantedMouth){
+      // Keep room at both ends for reinforcement, then open the diagonal
+      // far enough for half the measured hand girth plus entry ease.
+      const need=Math.max(100,hand/2+12),maximum=width-24;
+      const dropMm=Math.max(height*.55,Math.sqrt(Math.max(0,need**2-maximum**2)));
+      const run=Math.max(width*.63,Math.sqrt(Math.max(0,need**2-dropMm**2)));
+      if(dropMm>height-30||run>maximum+.001)
+        throw Error('The hand needs a longer pocket opening. Increase the available jacket length or width.');
+      pocket.slant={upperMm:width-run,dropMm};
+    }
+    const slant=pocket.slant;
+    const geometry=outline(pt(0,0),[
+      ...(slant?[straight('upper',pt(slant.upperMm,0))]:[]),
+      straight('mouth',pt(width,slant?.dropMm??0)),straight('outside',pt(width,height)),
+      straight('bottom',pt(0,height)),straight('inside',pt(0,0))]);
+    add(ids.pocket,slant?'Slanted front patch pocket':'Front patch pocket',geometry,'Main',2,true);
+    if(plan.patchBacking||slant){
+      pocket.backing={fabric:plan.patchBacking??'poplin',gapMm:Math.round(limit(width*.47,55,80))};
+      add(ids.pocketBacking,'Patch pocket backing',structuredClone(geometry),'Lining',2,true);
+    }
   }
   const window=stitch?.window && placeWindow(stitch.window,{
     width:Math.min(chest,hem)/4-block.lining.start.x, top:underarm, bottom:bodyLength,
@@ -136,10 +169,16 @@ export function setInBomber(plan: GarmentPlan, body: GarmentMeasurements, stitch
       straight('bottom',pt(0,sh)),straight('left',pt(0,0))]),'Interfacing');
   }
   const fullOpening = length-neckDrop;
-  const zipperMm = Math.floor((fullOpening-5)/5)*5;
+  const zipperMm = plan.zipperMm??Math.floor((fullOpening-5)/5)*5;
+  if(!Number.isFinite(zipperMm)||zipperMm<100||fullOpening-zipperMm<5-1e-6||fullOpening-zipperMm>30+1e-6)
+    throw Error('The separating zipper must leave 5–30 mm below the neckline. Check the jacket length and usable zipper length together.');
   design.bomber = {version:1,chestMm:chest,shoulderToHemMm:length,zipperMm,zipperStopInsetMm:fullOpening-zipperMm,
     ...(stitch?.collar && {collar:stitch.collar}),...(stitch?.lining && {lining:stitch.lining}),...(window && {window}),
+    sleeveLengthMm:sleeveLength,
     ribStretchPercent:stretch,measuredRibStretch:plan.ribStretchPercent !== undefined,
+    ...(plan.ribStretchPercent!==undefined&&{declaredStretchPercent:plan.ribStretchPercent}),
+    ...(recovery!==undefined&&{ribRecoveryPercent:recovery}),
+    ...(thickness!==undefined&&{cuffThicknessMm:thickness}),
     handMm:hand,measuredHand:body.handCircumference!==undefined,sleeveOpeningMm:sleeveOpening,...(pocket && {pocket})};
   function geometry(id: string) {
     const piece = design.panels.find(candidate=>candidate.id===id)!;

@@ -1,3 +1,5 @@
+import {applyPatchRequest} from './patchRequest';
+import {separatingZip,sizeBomber,sleeveOnly} from './bomberFit';
 import {measuredWearable,officeTrousers,resolveTrousers} from './wearables';
 import {buildProgram,programInput} from '../engineering/workspace';
 import {isActivity,resolvePlan,trouserSpec,isTailored,novice} from '../stitch/actions';
@@ -107,13 +109,23 @@ function form(c:Concept,input:Inputs,notes:string[]):Proposal['shape'] {
         t.sweep=minHem;
         notes.push('Added room over the hip at the hem.');
       }
-      return {kind:'garment',style:t.style,block:t.block,lengthMm:c.height,
+      const shape:Extract<Proposal['shape'],{kind:'garment'}>={kind:'garment',style:t.style,block:t.block,lengthMm:c.height,
         bustEaseMm:t.ease,waistEaseMm:t.waistEase,hipEaseMm:t.hipEase,hemSweepMm:t.sweep,
         ...(dress ? {necklineDropMm:t.neckline,paneling:'princess' as const,...(t.layer&&{overskirt:t.layer})} :
           {collarHeightMm:t.collar,cuffDepthMm:t.cuff,
             ...(previous?.kind==='garment'&&previous.style===t.style&&previous.waistbandDepthMm?
               {waistbandDepthMm:previous.waistbandDepthMm}:{}),lining:t.lining?'full' as const:'unlined' as const,
             pockets:t.pockets?'patch' as const:'none' as const})};
+      if(!dress){
+        const old=previous?.kind==='garment'&&previous.style===t.style?previous:undefined;
+        applyPatchRequest(shape,input.request,old);
+        sizeBomber(shape,body,old,input.request,input.units,input.locks.height??input.prior?.cloudDesign?.locks.height,input.measures?.arm);
+        if(c.height!==shape.lengthMm){
+          c.height=shape.lengthMm;
+          notes.push('Used a '+c.height+' mm shoulder-to-hem sample for the '+shape.zipperMm+' mm separating zipper.');
+        }
+      }
+      return shape;
     }
     case 'carry': return {kind:'bag',style:t.style,lining:t.lining,pocket:t.pocket,closure:t.closure,
       ...(t.style!=='pouch'&&{strapLengthMm:t.strapLength,strapWidthMm:t.strapWidth})};
@@ -137,8 +149,9 @@ function form(c:Concept,input:Inputs,notes:string[]):Proposal['shape'] {
 function compileConcept(original:Concept,input:Inputs) {
   const keepFit=input.provider&&input.prior?.stitch?.window&&/\b(?:opening|pocket|window)\b/i.test(input.request)
     &&/\b(?:only|just|alone|keep (?:the |my )?(?:jacket )?fit)\b/i.test(input.request);
-  const previousConcept=keepFit?conceptOf(input.prior):undefined;
-  const c=conceptSchema.parse(previousConcept&&original.tool.method==='fitted'&&previousConcept.tool.method==='fitted'
+  const sleeves=!!input.prior?.componentDesign?.bomber&&sleeveOnly(input.request);
+  const previousConcept=keepFit||sleeves?conceptOf(input.prior):undefined;
+  const c=conceptSchema.parse(sleeves&&previousConcept?previousConcept:previousConcept&&original.tool.method==='fitted'&&previousConcept.tool.method==='fitted'
     ?{...previousConcept,operations:original.operations}:original);
   const notes:string[]=[];
   for (const [key,mm] of Object.entries(input.locks)) if (mm!=null) c[key as keyof Locks]=mm;
@@ -168,6 +181,9 @@ function compileConcept(original:Concept,input:Inputs) {
     c.operations=c.operations?.filter(a=>a.op!=='ease');
     notes.push('The suggested seat allowance was too small for woven trousers. Kept the existing or sample allowance.');
   }
+  // The zipLength operation belongs to the pocket, not the centre front.
+  if(host==='jacket'&&separatingZip(input.request,input.units)!==undefined)
+    c.operations=c.operations?.filter(a=>a.op!=='zipLength');
   const program=host==='trouser'?resolveTrousers(input.request,input.units,inherit?was:undefined,c.operations,input.program):
     host?resolvePlan(host,input.request,input.units,inherit?was:undefined,c.operations,input.program):undefined;
   // Store the resolved program, never replay a previous turn's commands.
@@ -203,8 +219,9 @@ function compileConcept(original:Concept,input:Inputs) {
     if(!spec) throw Error('The outline needs more room at the tightest corner.');
     return {spec,concept:c,notes};
   }
+  const shape=form(c,input,notes);
   const proposal=proposalSchema.parse({version:1,name:c.title,color:c.color,material:c.material,
-    dimensions:{width:c.width,height:c.height,depth:c.depth},shape:form(c,input,notes)});
+    dimensions:{width:c.width,height:c.height,depth:c.depth},shape});
   if(proposal.shape.kind==='surface'){
     if(normalizeSectionHeights(proposal))notes.push('Spaced the cross sections within the requested height.');
     const n=reconcileAttachmentBanks(proposal,{},input.units);

@@ -52,9 +52,9 @@ export function unsupportedTechnique(spec:ConfirmedDraftSpec,description:string)
  if(/\b(?:magnetic snaps?|magnets?|hook and eye)\b/i.test(text)||/\bsnap[- ](?:on|off|open)\b/i.test(text)&&!fastening('snap'))
    pending.push('the fastener layout and reinforced anchor points');
  if(/\b(?:wearable|sewn|slide|slip|thread|feed|pass|through|protected|reinforced)\b.{0,45}\bslots?\b/i.test(text)&&!spec.stitch?.trousers&&
-    !(program?.finishes.some(f=>f.treatment==='open'&&f.edge.window?.part==='opening')||checked('placket')||checked('port')))
+    !(program?.finishes.some(f=>f.treatment==='open'&&f.edge.window?.part==='opening')||checked('placket')||checked('port')||checked('leadPort')))
    pending.push('measured and faced slots');
- if(/\b(?:cords?|wires?|cables?) (?:sleeves?|exits?|ports?|channels?)\b|\b(?:opens?|opening) around .{0,32}(?:wire|cable)\b/i.test(text)&&!spec.stitch?.route&&!fastening('cord'))pending.push('a measured cable route and attachment');
+ if(/\b(?:cords?|wires?|cables?) (?:sleeves?|exits?|ports?|channels?)\b|\b(?:opens?|opening) around .{0,32}(?:wire|cable)\b/i.test(text)&&!spec.stitch?.route&&!checked('leadPort')&&!fastening('cord'))pending.push('a measured cable route and attachment');
  if(/\b(?:eyelets?|grommets?|rod pockets?|rods? in .{0,14}casings?|tie cords?)\b/i.test(text)||
    /\bsewn casings?\b/i.test(text)&&!casing)pending.push('channel dimensions and reinforced exits');
  if(/\b(?:back drawcord|ankle drawcords?|drawstrings?|drawcords?)\b/i.test(text)&&s?.kind!=='bag'&&!spec.stitch?.trousers&&

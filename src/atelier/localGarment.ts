@@ -1,3 +1,5 @@
+import {applyPatchRequest} from './patchRequest';
+import {bomberBodyText,sizeBomber} from './bomberFit';
 import {change} from '../stitch/changes';
 import {styleShift} from './localVariation';
 import { buildCloudSpec } from '../ai/compile';
@@ -39,11 +41,7 @@ export function localGarment(style:GarmentPlan['style'], text:string, color:stri
   if(!parsedBody.success)throw Error('Please check the '+parsedBody.error.issues[0].path.join(' ')+' measurement and units. These blocks use adult body measurements.');
   const garmentMeasuredFields=[...new Set([...(previous?.garmentMeasuredFields??[]),...Object.keys(measured) as (keyof GarmentMeasurements)[]])];
   const bomber=style==='bomber';
-  // A relative edit to the pocket opening must never shorten the jacket.
-  const bodyRequest=bomber ? parsed.split(/[,;!?]|\band\b/i).filter(part=>
-    !/\b(?:pocket|window|opening|zipper)\b/i.test(part) ||
-    /\b(?:jacket|garment|shoulder to hem)\s+(?:length|shorter|longer)\b/i.test(part)
-  ).join(' ') : parsed;
+  const bodyRequest=bomber?bomberBodyText(parsed):parsed;
   const givenLength=namedLength(bodyRequest,'shoulder to hem|(?:jacket |garment |dress |finished )length|(?<!arm )(?<!sleeve )length|long',units);
   const relative=/\b(?:longer|lengthen|extend)\b/i.test(bodyRequest)?1:/\b(?:shorter|shorten|cropped)\b/i.test(bodyRequest)?-1:0;
   const changedLength=old?change(bodyRequest,'(?:jacket|coat|dress|garment|body|hem)(?: length)?|length|it',old.lengthMm,units):undefined;
@@ -72,7 +70,8 @@ export function localGarment(style:GarmentPlan['style'], text:string, color:stri
     shape.collarHeightMm=namedLength(text,'collar height',units)??(direction?Math.round(37+10*direction):old?.collarHeightMm??38);
     shape.cuffDepthMm=namedLength(text,'cuff depth',units)??(direction?Math.round(63+15*direction):old?.cuffDepthMm??62);
     shape.waistbandDepthMm=namedLength(text,'waistband depth',units)??(direction?Math.round(60-16*direction):old?.waistbandDepthMm??60);
-    if(old?.ribStretchPercent) shape.ribStretchPercent=old.ribStretchPercent;
+    applyPatchRequest(shape,text,old);
+    sizeBomber(shape,body,old,text,units,locks.height);
   } else {
     shape.paneling=/\bgored\b/i.test(text)?'gored':old?.paneling??'princess';
     shape.necklineDropMm=namedLength(text,'neckline drop',units)??(direction?Math.round(38+13*direction):old?.necklineDropMm??38);
@@ -89,7 +88,7 @@ export function localGarment(style:GarmentPlan['style'], text:string, color:stri
   const material=bomber && /\bcanvas\b/i.test(shellText)?'canvas':shellText.toLowerCase().match(/\b(?:linen|twill|wool|denim|taffeta|satin|cotton)\b/)?.[0] as Proposal['material']|undefined;
   const width=(body.bust+bustEaseMm)/Math.PI;
   return buildCloudSpec({version:1,proposal:{version:1,name:bomber?'Bomber jacket':shape.overskirt?'Alpine bridal gown':'Bridal slip dress',
-    material:material??plan?.material??(bomber?'twill':'satin'),color,shape,dimensions:{width,height:lengthMm,depth:width*.82}},
+    material:material??plan?.material??(bomber?'twill':'satin'),color,shape,dimensions:{width,height:shape.lengthMm,depth:width*.82}},
     grounding:{observations:[],uncertainties:['Check the sample block on the wearer before cutting the final fabric.']},
     ...(garmentMeasuredFields.length>0&&{garmentMeasurements:body,garmentMeasuredFields}),locks},units,'prompt',prior);
 }

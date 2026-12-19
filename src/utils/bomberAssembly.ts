@@ -22,15 +22,25 @@ function section(points: Point[], y: number) {
   return [lo,hi] as const;
 }
 
-function sampleChain(points: Point[], t: number) {
-  const lengths=points.slice(1).map((point,i)=>distance(points[i],point));
-  let remaining=unitClamp(t)*lengths.reduce((sum,n)=>sum+n,0);
-  for (let i=0;i<lengths.length;i++){
-    if (remaining<=lengths[i]) return pt(mix(points[i].x,points[i+1].x,remaining/lengths[i]),
-      mix(points[i].y,points[i+1].y,remaining/lengths[i]));
-    remaining-=lengths[i];
+const distances=new WeakMap<Point[],number[]>();
+function stationsFor(points:Point[]){
+  let stations=distances.get(points);
+  if(!stations){
+    stations=[0];
+    for(let i=1;i<points.length;i++)stations.push(stations[i-1]+distance(points[i-1],points[i]));
+    distances.set(points,stations);
   }
-  return points.at(-1)!;
+  return stations;
+}
+function sampleChain(points:Point[],t:number){
+  const d=stationsFor(points),target=unitClamp(t)*d.at(-1)!;
+  let i=0,j=points.length-1;
+  while(i+1<j){
+    const k=(i+j)>>1;
+    if(d[k]<target)i=k;else j=k;
+  }
+  const f=(target-d[i])/(d[j]-d[i]||1);
+  return pt(mix(points[i].x,points[j].x,f),mix(points[i].y,points[j].y,f));
 }
 
 function stitchedPanels(pattern: UniversalPatternBundle, mode: GarmentPoseInput) {
@@ -40,9 +50,12 @@ function stitchedPanels(pattern: UniversalPatternBundle, mode: GarmentPoseInput)
     if(panel.form.kind!=='outline')return [];
     const spec=panel.form.geometry;
     const {points,ranges}=sampleGeometry(spec);
+    const edges=new Map<string,Point[]>();
     const edge=(name:string)=>{
       const span=ranges.get(name);
-      return span ? [...points.slice(span.start,span.end),points[span.end%points.length]] : [];
+      if(!span)return [];
+      if(!edges.has(name))edges.set(name,[...points.slice(span.start,span.end),points[span.end%points.length]]);
+      return edges.get(name)!;
     };
     return [[panel.id,{spec,points,edge,minX:Math.min(...points.map(p=>p.x)),minY:Math.min(...points.map(p=>p.y))}] as const];
   }));
@@ -101,7 +114,8 @@ function stitchedPanels(pattern: UniversalPatternBundle, mode: GarmentPoseInput)
     const frontCurve=i<capFront.length;
     const start=frontCurve?0:capFront.length-1;
     const stop=frontCurve?capFront.length-1:cap.length-1;
-    const length=(first:number,last:number)=>cap.slice(first+1,last+1).reduce((sum,p,k)=>sum+distance(cap[first+k],p),0);
+    const stations=stationsFor(cap);
+    const length=(first:number,last:number)=>stations[last]-stations[first];
     const t=(length(start,i-1)+distance(a,b)*at)/length(start,stop);
     const anchor=body(sampleChain(frontCurve?frontHole:backHole,t),!frontCurve,inside);
     const regular=regularArm(u,v,width/(2*Math.PI)-(inside?1.4:0));
@@ -210,14 +224,21 @@ function stitchedPanels(pattern: UniversalPatternBundle, mode: GarmentPoseInput)
           const fold=1-Math.abs(point.y/cuffFold-1),radius=mix(wrist/(2*Math.PI),ribRadius,fold);
           return regularArm(1-unitClamp(point.x/length),1,radius-(point.y>cuffFold?1.4:0),fold*cuffFold);
         };
-      case ids.pocket:
+      case ids.pocket:case ids.pocketBacking:
         return point=>{
           const pocket=bomber.pocket!;
           const surface=body(pt(point.x+pocket.left,point.y+pocket.top));
-          // The three stitched edges stay registered. The open folded mouth
-          // can stand away from the shell and casts a small entry shadow.
-          const y=unitClamp(point.y/pocket.height);
-          surface.z+=2+Math.sin(Math.PI*point.x/pocket.width)*(4*Math.sin(Math.PI*y)+7*(1-y)**3);
+          // The open edge stands off the garment. Both plies share each
+          // station and the lip follows the actual slope on the paper.
+          const y=unitClamp(point.y/pocket.height),x=unitClamp(point.x/pocket.width);
+          const slant=pocket.slant,upper=slant?.upperMm??0;
+          const along=unitClamp((point.x-upper)/(pocket.width-upper));
+          const offEdge=unitClamp((point.y-along*(slant?.dropMm??0))/(pocket.height-along*(slant?.dropMm??0)));
+          const lip=7*Math.sin(Math.PI*along)*(1-offEdge)**3;
+          const lift=(key===ids.pocketBacking?1:2)+4*Math.sin(Math.PI*x)*Math.sin(Math.PI*y)+lip;
+          const theta=(point.x+pocket.left)/outlineWidth(point.y+pocket.top)*Math.PI/2;
+          surface.x+=lift*Math.sin(theta);
+          surface.z+=lift*Math.cos(theta);
           return surface;
         };
       default:return point=>vec(point.x+seamX,point.y,0);
@@ -278,8 +299,11 @@ export function bomberAssembly(pattern: UniversalPatternBundle, piece: PatternPi
     }
     return pt(mix(lo,hi,u),y);
   }
+  const corner=(key===ids.pocket||key===ids.pocketBacking)?pattern.draftSpec?.componentDesign?.bomber?.pocket?.slant?.dropMm:undefined;
+  const division=corner?Math.max(1,Math.min(rows-1,Math.round(rows*corner/height))):0;
   for(let j=0;j<=rows;j++){
-    const y=minY+mix(.00001,height-.00001,j/rows);
+    const y=minY+(corner?(j<=division?mix(.00001,corner,j/division):
+      mix(corner,height-.00001,(j-division)/(rows-division))):mix(.00001,height-.00001,j/rows));
     const [lo,hi]=section(points,y);
     if(!Number.isFinite(lo)||!Number.isFinite(hi))return;
     for(let i=0;i<=columns;i++){
@@ -315,7 +339,7 @@ export function bomberAssembly(pattern: UniversalPatternBundle, piece: PatternPi
   order.push(points.length);
   const seamLineGeometry=new THREE.BufferGeometry().setFromPoints(boundary).setIndex(order);
   return {geometry,seamLineGeometry,scale:vec(1,1,1),instances:Array.from({length:piece.cutQty},(_,i)=>({
-    position:vec(0,0,0),rotation:new THREE.Euler(),explode:vec(i===0?.3:-.3,.12,0),mirrorX:i%2===1,
+    position:vec(0,0,0),rotation:new THREE.Euler(),explode:vec(i===0?.3:-.3,.12,key===ids.pocket?.18:key===ids.pocketBacking?.06:0),mirrorX:i%2===1,
   }))};
 }
 
@@ -367,12 +391,25 @@ export function bomberTopstitch(pattern:UniversalPatternBundle,piece:PatternPiec
     return g;
   }
   if(key===ids.pocket){
-    const rails=['outside','bottom','inside'].map(edge=>line(Array.from({length:33},(_,i)=>{
+    const pocket=pattern.draftSpec!.componentDesign!.bomber!.pocket!;
+    const rails=[...(pocket.slant?['upper']:[]),'outside','bottom','inside'].map(edge=>line(Array.from({length:33},(_,i)=>{
       const point=surface(sampleChain(panel.edge(edge),i/32));
       point.z+=1;
       return point;
     }),'#'+contrast.clone().multiplyScalar(.54).getHexString()));
     const mouth=panel.edge('mouth');
+    if(pocket.backing){
+      const length=distance(mouth[0],mouth[1]),dx=(mouth[1].x-mouth[0].x)/length,dy=(mouth[1].y-mouth[0].y)/length;
+      rails.push(stroke('mouth',shade,40,(t,side)=>{
+        const p=sampleChain(mouth,t),mm=side*1.45;
+        return pt(p.x-dy*mm,p.y+dx*mm);
+      }));
+      const seam=pattern.constructionGraph?.sizes.find(g=>g.size===pattern.baseSize)?.joins.find(j=>j.id==='Pocket 1 mouth topstitch')?.a;
+      if(seam?.kind==='line')rails.push(line(Array.from({length:41},(_,i)=>{
+        const v=surface(sampleChain(seam.points,i/40));v.z+=1;return v;
+      }),'#'+contrast.getHexString()));
+      return rails;
+    }
     // The hem is double turned by 10 mm. Show its upper edge and hem stitch.
     rails.push(stroke('mouth',shade,40,(t,side)=>{
       const p=sampleChain(mouth,t);

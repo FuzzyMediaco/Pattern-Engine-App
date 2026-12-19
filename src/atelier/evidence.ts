@@ -1,3 +1,4 @@
+import {requestedPatch} from './patchRequest';
 import {wearableKind,skirtLengthNames,skirtLengthText,skirtText} from './wearables';
 import {unsupportedTechnique} from '../stitch/assurance';
 import {mechanismGap,extraPocketText} from '../stitch/requirements';
@@ -32,6 +33,15 @@ const zipPocket=/\b(?:(?:zip(?:per(?:ed)?)?|zip[- ]closed|zipped|welt|hidden)(?:
 // An opening zipper cannot also close a patch pocket. Compare the maker's
 // brief and the designer's promises with the actual construction.
 export function missingConstruction(spec:ConfirmedDraftSpec,description:string){
+  const requested=requestedPatch(description);
+  if(!requested.remove&&(requested.slanted||requested.backing)&&/\b(?:patch(?:es)?|bomber)\b/i.test(description)){
+    const patch=spec.componentDesign?.bomber?.pocket;
+    const missing:string[]=[];
+    if(requested.slanted&&!patch?.slant)missing.push('a diagonal patch pocket opening');
+    if(requested.backing&&(!patch?.backing||requested.backing!=='woven'&&patch.backing.fabric!==requested.backing))
+      missing.push('matching patch backings in '+requested.backing);
+    if(missing.length)return {missing,available:'turned patch pockets on a fitted bomber'};
+  }
   const wearable=wearableKind(description);
   const suit=spec.constructionId==='tailoring', skirt=spec.constructionId==='measured-skirt';
   // A jacket or trouser block by itself cannot fulfill a multiple-item brief.
@@ -103,7 +113,8 @@ export function correctedChange(before:ConfirmedDraftSpec|undefined,after:Confir
     }
     for(const item of ['jacket','waistcoat','trousers']){
       if(before.options?.[item]!==after.options?.[item])differences.push('the garment list to '+(after.options?.[item]?'include':'omit')+' the '+item);
-      const x=before.options?.[item+'Fabric']??before.fabricType,y=after.options?.[item+'Fabric']??after.fabricType;
+      const cloth=(spec:ConfirmedDraftSpec)=>[spec.options?.[item+'Shade'],spec.options?.[item+'Fabric']??spec.fabricType].filter(Boolean).join(' ');
+      const x=cloth(before),y=cloth(after);
       if(x!==y&&after.options?.[item])differences.push(item+' fabric from '+x+' to '+y);
     }
     if(before.options?.buttons!==after.options?.buttons)differences.push('the jacket button count from '+before.options?.buttons+' to '+after.options?.buttons);

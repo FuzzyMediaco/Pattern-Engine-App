@@ -73,12 +73,15 @@ export function composeGarments(spec:ConfirmedDraftSpec,items:Item[]){
     if(!source||bundle.availableSizes.length!==1)throw Error('Check the shared body measurements for '+label+'.');
     const data=mapGraph(source,key,name);
     const fabric=bundle.draftSpec!.fabricType;
+    const flag=groups.find(g=>g.id===id)!.flag;
+    const shade=spec.options?.[flag+'Shade'];
+    const cloth=(shade?shade+' ':'')+fabric;
     for(const piece of bundle.pieces){
       const support=piece.fabricZone==='Interfacing', lining=piece.fabricZone==='Lining';
       const materialGroup=support?(id==='jaeger'?'Hair canvas':'Woven support'):
-        piece.fabricZone==='Main'&&fabric!==spec.fabricType?fabric+' suiting':piece.materialGroup;
+        piece.fabricZone==='Main'&&cloth!==spec.fabricType?cloth+' suiting':piece.materialGroup;
       const materialSpec=piece.materialSpec??(support?'Tailoring hair canvas':lining?'Lightweight lining or pocketing':
-        piece.fabricZone==='Contrast'?'Collar felt':fabric+' suiting');
+        piece.fabricZone==='Contrast'?'Collar felt':cloth+' suiting');
       result.pieces.push({...piece,pieceKey:key(piece.pieceKey),name:name(piece.name),materialGroup,materialSpec});
     }
     if(n)graph.separateItem(key(bundle.pieces[0].pieceKey));
@@ -93,7 +96,7 @@ export function composeGarments(spec:ConfirmedDraftSpec,items:Item[]){
     graph.data.openings.push(...data.openings);
     graph.data.blockers.push(...data.blockers);
     if(!bundle.validation.passed)graph.data.blockers.push(...(bundle.validation.blockers??['Failed garment check']).map(name));
-    pack.cuttingInstructions.push(name('Shell fabric · '+fabric),...bundle.techPack.cuttingInstructions.map(name));
+    pack.cuttingInstructions.push(name('Shell fabric · '+cloth),...bundle.techPack.cuttingInstructions.map(name));
     pack.notions.push(...bundle.techPack.notions.map(r=>({...r,item:name(r.item)})));
     result.searchCitations.push(...bundle.searchCitations);
   }

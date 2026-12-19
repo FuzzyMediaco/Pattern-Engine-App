@@ -1,3 +1,4 @@
+import {ribRecoveryProblem} from './rib';
 import { materialGroup, planCuttingLayout, transformPoint, type PrintRepeat } from '../local/materialLayout';
 import { measureRef } from '../local/graphBuilder';
 import { draftComponents } from '../local/developable/draft';
@@ -179,6 +180,20 @@ export function kitBlockers(p:Pattern):string[] {
       .map(n=>[n.item,n.spec,n.quantity].join(' · '));
     if(JSON.stringify(expected.sort())!==JSON.stringify(installed.sort()))problems.push(stale);
     if(design.bomber){
+      const b=design.bomber,shape=spec?.cloudDesign?.proposal.shape;
+      const plan=shape?.kind==='garment'&&shape.style==='bomber'?shape:undefined;
+      const recovery=ribRecoveryProblem(b.ribRecoveryPercent,b.declaredStretchPercent)??
+        ribRecoveryProblem(plan?.ribRecoveryPercent,plan?.ribStretchPercent);
+      if(recovery)problems.push(recovery);
+      const stock=p.pieces.filter(piece=>piece.materialGroup==='Rib knit');
+      if((plan?.ribStretchPercent!==undefined&&plan.ribStretchPercent!==b.ribStretchPercent)||
+        (plan&&plan.ribRecoveryPercent!==b.ribRecoveryPercent)||(plan&&plan.cuffThicknessMm!==b.cuffThicknessMm)||
+        (b.declaredStretchPercent!==undefined&&b.declaredStretchPercent!==b.ribStretchPercent)||
+        stock.some(piece=>!piece.materialSpec?.includes(b.ribStretchPercent+'% crosswise stretch')))
+        problems.push('Rebuild the rib knit specification for the current stretch, recovery and cuff thickness.');
+      const runs=openingWalks(p).filter(o=>/^(Left|Right) zipper path/.test(o.label));
+      if((plan?.zipperMm!==undefined&&plan.zipperMm!==b.zipperMm)||runs.length!==2||
+        runs.some(r=>!Number.isFinite(r.length)||Math.abs(r.length-b.zipperMm)>.1))problems.push(stale);
       const front=notions.filter(n=>n.item==='Separating jacket zipper');
       if(front.length!==1 || front[0].quantity!=='1' || !front[0].spec.startsWith(design.bomber.zipperMm+' mm'))problems.push(stale);
       if(notions.filter(n=>n.item==='Pocket coil zipper').length!==(design.bomber.window?1:0))problems.push(stale);

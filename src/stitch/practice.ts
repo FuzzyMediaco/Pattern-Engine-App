@@ -324,7 +324,7 @@ export function buildPracticePdf(pattern: Pattern,format:HomePaper='letter',stoc
       caption(pdf,'1 inch',scaleX+12.7,scaleY+11);
       caption(pdf,'25.4 mm',scaleX+12.7,scaleY+16);
       pdf.setFont('helvetica','normal').setFontSize(8).setTextColor(ink);
-      pdf.text('Print at 100% on '+(format==='letter'?'US Letter':'A4')+'. Measure the square in both directions before tracing.',15,height-16);
+      pdf.text('Print at 100% on '+(format==='letter'?'US Letter':'A4')+'. Measure the square in both directions before tracing.',15,height-12);
     }
   }
   return pdf;

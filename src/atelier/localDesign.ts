@@ -255,6 +255,6 @@ export function localDesign(text:string, prior?:ConfirmedDraftSpec, units:UnitSy
     const plan=resolvePlan('jacket',request,units,prior?.stitch);
     if(isActivity(plan))spec.stitch=plan;else delete spec.stitch;
   }
-  return {...spec,primaryColor:color,proficiencyLevel:novice.test(request)?1:prior?.proficiencyLevel??spec.proficiencyLevel??4,
+  return {...spec,primaryColor:kind==='tailoring'?spec.primaryColor:color,proficiencyLevel:novice.test(request)?1:prior?.proficiencyLevel??spec.proficiencyLevel??4,
     options:{...spec.options,atelierKind:kind,atelierVariant:variation||index}};
 }

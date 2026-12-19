@@ -705,7 +705,7 @@ function Course({
             frame={pose}
             selected={selection}
             pick={selectCopy}
-            restored={view.current.id === a.id ? view.current.camera : undefined}
+            recall={() => (view.current.id === a.id ? view.current.camera : undefined)}
             remember={(camera) => {
               view.current = { id: a.id, camera };
               persist.current();

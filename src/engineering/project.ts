@@ -19,6 +19,8 @@ export const recordSchema=z.object({
     fold:z.boolean(),mirror:z.boolean()}).strict()).max(512),
   evidence:z.array(z.object({requirement:key,parts:z.array(key).max(512),joins:z.array(key).max(2048),
     actions:z.array(z.number().int()).max(300)}).strict()).max(512),
+  items:z.array(z.object({anchor:key,copies:z.array(key).max(4096)}).strict()).max(512).optional(),
+  checks:z.array(z.object({kind:key,part:key,fromMm:value,toMm:value,clearanceMm:value}).strict()).max(128).optional(),
   history:z.array(entrySchema).max(48), parentIssue:key.optional()
 }).strict();
 export type ProjectRecord=z.infer<typeof recordSchema>;
@@ -66,10 +68,40 @@ function inventoryFor(p:Pattern,locks:Locks){
   return {parts,measurements,evidence};
 }
 
+// Resolve actual item boundaries from the seam graph, including repeated
+// copies and separately worn layers. Names are never used as a classifier.
+export function itemEvidence(p:Pattern){
+  const graph=p.constructionGraph?.sizes[0];
+  const handle=(id:string,n:number)=>id+'#'+(n+1);
+  const copies=p.pieces.flatMap(c=>Array.from({length:c.cutQty},(_,i)=>handle(c.pieceKey,i)));
+  const edges=new Map(copies.map(id=>[id,new Set<string>()]));
+  for(const {a,b} of graph?.joins??[]){
+    const x=handle(a.piece,a.copy),y=handle(b.piece,b.copy);
+    if(!edges.has(x)||!edges.has(y))continue;
+    edges.get(x)!.add(y);edges.get(y)!.add(x);
+  }
+  const seen=new Set<string>();
+  const items=[];
+  const anchors=(graph?.separateItems??[]).map(r=>handle(r.piece,r.copy));
+  for(const anchor of [copies[0],...anchors,...copies]){
+    if(!anchor||!edges.has(anchor)||seen.has(anchor))continue;
+    const group=[anchor];
+    seen.add(anchor);
+    for(const part of group)for(const neighbour of edges.get(part)!)if(!seen.has(neighbour)){
+      seen.add(neighbour);group.push(neighbour);
+    }
+    items.push({anchor,copies:group.sort()});
+  }
+  const checks=(p.draftSpec?.componentDesign?.motion??[]).map(m=>({
+    kind:m.kind,part:handle(m.panel,m.copy),fromMm:m.minMm,toMm:m.maxMm,clearanceMm:m.clearanceMm
+  }));
+  return {items,checks};
+}
+
 export function buildRecord(p:Pattern,meta:Revision,request:string,brief:string,state:ProjectRecord['state'],
   pose:ProjectRecord['pose'],history:ProjectEvent[],prior?:Pattern):ProjectRecord{
   return recordSchema.parse({version:3,units:'mm',request,brief,state,pose,history:history.slice(-48),
-    issue:issueCode(p),paper:paperFacts(p),parentIssue:prior?.atelier?.record?.issue,...inventoryFor(p,meta.locks)});
+    issue:issueCode(p),paper:paperFacts(p),parentIssue:prior?.atelier?.record?.issue,...inventoryFor(p,meta.locks),...itemEvidence(p)});
 }
 
 // Older v1/v2 projects stay readable. Derive a record in memory only, never
@@ -89,6 +121,11 @@ export function projectProblems(p:Pattern){
   const title=p.title.replace(/(?: \(copy\))+$/,'');
   const same=r.issue===issueCode(p)||title!==p.title&&r.issue===issueCode({...p,title});
   if(!same || (r.paper!==undefined && r.paper!==paperFacts(p)))return ['The pieces, supplies or directions changed after review. Rebuild this revision before cutting.'];
+  if(r.items||r.checks){
+    const proof=itemEvidence(p);
+    if(canonicalJson(proof)!==canonicalJson({items:r.items,checks:r.checks}))
+      return ['The item connections or hardware positions changed after review. Rebuild the draft before cutting.'];
+  }
   const actual=inventoryFor(p,m.locks);
   if(canonicalJson(actual)!==canonicalJson({parts:r.parts,measurements:r.measurements,evidence:r.evidence}))
     return ['The saved measurements or seam references have changed. Rebuild the project before printing.'];
@@ -136,7 +173,8 @@ export function inspectionText(p:Pattern,selected?:string){
   const landmarks=typeof hem==='number'&&typeof waistToFloor==='number'?
     {waistToKneeMm:body?.waistToKnee,waistToFloorMm:waistToFloor,finishedHemAboveFloorMm:Math.round(waistToFloor-hem),
       profile:String(spec?.options?.confirmedFields??'').split(',').includes('waistToFloor')?'measured':'sample'}:undefined;
-  const core={selected,landmarks,partCount:d.parts.length,seamCount:d.seams.length,features:d.features,
+  const {items,checks}=itemEvidence(p);
+  const core={selected,landmarks,items:items.slice(0,8).map(i=>[i.anchor,i.copies.length]),travel:checks.slice(0,8),partCount:d.parts.length,seamCount:d.seams.length,features:d.features,
     openings:d.openings.slice(0,8),finishedMm:d.finish.slice(0,12)};
   for(const n of [20,10,5,2,0]){
     const report=JSON.stringify({...core,parts:order(d.parts).slice(0,n*2),seams:order(d.seams).slice(0,n),

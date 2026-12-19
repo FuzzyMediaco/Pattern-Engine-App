@@ -37,3 +37,13 @@ test('on-device lengths and locked measurements agree for mixed fractions', () =
     assert.equal(namedLength('Bust '+measurement+' in','bust','mm'), 317.5);
   }
 });
+
+test('Transcribed number words preserve explicit sizes through the same dimension parser',()=>{
+  const spoken='Make an octopus plush with extra arms and a green underside. Make the finished height twelve inches.';
+  assert.deepEqual(readLocks(spoken),{height:304.8});
+  assert.deepEqual(readLocks('Width two hundred and forty millimeters, height fourteen point five centimeters'),{width:240,height:145});
+  assert.deepEqual(readLocks('Approximately twelve inches high'),{});
+  assert.deepEqual(readLocks('Between ten and twelve inches tall'),{});
+  assert.equal(namedLength('Sleeve twenty-three and a half inches','sleeve','mm'),596.9);
+  assert.deepEqual(readLocks('Height twelve inches with two pockets, each six inches wide.'),{height:304.8});
+});

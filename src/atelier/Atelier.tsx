@@ -66,6 +66,8 @@ function Evidence({item}:{item:Pattern}){
     {m&&<EngineeringNotes record={m}/>}
     {record&&<details className="at-trace"><summary>Construction record · {record.issue}</summary>
       <p>{record.parts.reduce((n,c)=>n+c.quantity,0)} physical cuts · {record.state==='working'?'Working draft':'Digital draft'}</p>
+      {record.items&&record.items.length>1&&record.items.map((i,n)=><div key={i.anchor}>Item {n+1} · {i.copies.length} cuts · {item.pieces.find(p=>p.pieceKey===i.anchor.split('#')[0])?.name}</div>)}
+      {record.checks?.map((c,n)=><div key={n}>{c.part} · {c.kind} · {c.fromMm}–{c.toMm} mm · {c.clearanceMm} mm clearance</div>)}
       {record.measurements.filter(d=>d.locked).map(d=><div key={d.id}>{d.id.replace('body/','')} · {d.target} mm · confirmed</div>)}
       {record.parts.map(q=>{
         const ref=record.evidence.find(e=>e.requirement==='cut/'+q.id);

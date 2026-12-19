@@ -128,16 +128,19 @@ export function solveConstraints(parameters:Parameter[], measure:(values:Record<
   }
   let best = seed();
   if (free.length && !best.rows.length) throw Error('Give free parameters a measurable constraint.');
-  function conflict(rows:Check[]) {
+  function relatedParameters(rows:Check[]) {
     const reachable=new Set(rows.map(c=>'check.'+c.id));
     for (const key of reachable) for (const name of dependencies?.get(key)??[]) reachable.add(name);
-    const related=parameters.filter(p=>!dependencies||reachable.has('value.'+p.id));
+    return parameters.filter(p=>!dependencies||reachable.has('value.'+p.id));
+  }
+  function conflict(rows:Check[]) {
+    const related=relatedParameters(rows);
     return new ConstraintConflict(rows,related.filter(p=>free.includes(p)).map(p=>p.id),
       related.filter(p=>!free.includes(p)).map(p=>p.id));
   }
   // Do not nudge unrelated dimensions when a failed measurement has
   // no path to any of the free parameters in the dependency graph.
-  const fixed=best.rows.filter(c=>Math.abs(c.residual)>c.tolerance&&!conflict([c]).movable.length);
+  const fixed=best.rows.filter(c=>Math.abs(c.residual)>c.tolerance&&!relatedParameters([c]).some(p=>free.includes(p)));
   if (fixed.length) throw conflict(fixed);
   function trial(x:number[]) {
     if (evaluations >= budget || !x.every(Number.isFinite)) return;

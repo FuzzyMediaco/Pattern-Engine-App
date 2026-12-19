@@ -20,6 +20,10 @@ export const programFeaturesSchema=z.array(z.discriminatedUnion('kind',[
   z.object({...surface,kind:z.literal('pocket'),widthMm:mm.min(40),heightMm:mm.min(30)}).strict(),
   z.object({...surface,kind:z.literal('window'),...windowSchema.shape}).strict(),
   z.object({kind:z.literal('route'),panel:id.optional(),...routeSchema.shape}).strict(),
+  z.object({...surface,kind:z.literal('cableRun'),panel:id,portSpacingMm:mm.min(80).max(2000),
+    plugWidthMm:mm.min(5).max(60),plugHeightMm:mm.min(3).max(45),plugLengthMm:mm.min(6).max(130),
+    returnWidthMm:mm.min(5).max(60),returnHeightMm:mm.min(3).max(45),returnLengthMm:mm.min(6).max(130),
+    cableDiameterMm:mm.min(1).max(15),bendMm:mm.min(5).max(120),leadMm:mm.min(100),depthMm:mm.min(25).optional()}).strict(),
   z.object({kind:z.literal('organizer'),panel:id.optional(),...baysSchema.shape}).strict(),
   z.object({...surface,kind:z.literal('zip'),lengthMm:mm.min(55).max(1500),hingeMm:mm.min(18).optional()}).strict(),
   z.object({...surface,kind:z.literal('placket'),lengthMm:mm.min(75).max(1100),overlapMm:mm.min(15).max(80),
@@ -31,12 +35,14 @@ export const programFeaturesSchema=z.array(z.discriminatedUnion('kind',[
 export type ProgramFeature=z.infer<typeof programFeaturesSchema>[number];
 
 export const motionSchema=z.array(z.object({
-  kind:z.enum(['zip','hinge','button','snap','buckle','elastic','cord','pocket','port','bottle','refill','divider','placket']),
+  kind:z.enum(['zip','hinge','button','snap','buckle','elastic','cord','pocket','port','bottle','refill','divider','placket','leadPort','cable']),
   panel:id,copy:z.number().int().min(0).max(15),axis:z.tuple([z.number().finite(),z.number().finite()]),
   minMm:z.number().min(0),maxMm:mm,clearanceMm:z.number().min(0),
   positionsMm:z.array(z.number().min(0)).min(2).max(64),
   apertureMm:z.tuple([mm,mm]).optional(),
   hardwareMm:z.tuple([mm,mm]).optional(),
+  hardwareDepthMm:mm.optional(),
+  checks:z.array(z.object({label:z.string().max(120),clearanceMm:z.number().finite().min(0)}).strict()).max(8).optional(),
   bendRadiusMm:mm.optional(),overlapMm:mm.optional(),anchorMm:mm.optional(),
 }).strict()).max(128);
 export type Motion=z.infer<typeof motionSchema>[number];

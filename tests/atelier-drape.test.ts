@@ -6,6 +6,8 @@ import {unnamedDraft} from './fixtures/unnamedStudy';
 import {localDesign} from '../src/atelier/localDesign';
 import {draftLocalPattern} from '../src/local/construction';
 import {programSpec} from '../src/engineering/workspace';
+import type {ProgramTool} from '../src/engineering/program';
+import {walkLayeredShell} from '../src/engineering/placementLayers';
 import {assemblyStatus,buildAssemblyPiece,prepareAssembly,renderAssemblyReview} from '../src/utils/assemblyPreview';
 import {placement,ringMotion} from '../src/engineering/sewnSurface';
 import {placeRing,placeCushion} from '../src/engineering/placement';
@@ -159,4 +161,62 @@ test('missing cuff, detached sleeve and omitted hidden seam each prevent assembl
   }
   assert.equal(assemblyStatus(coat).kind,'sewn');
   assert.equal(assemblyStatus(unnamedDraft(32,24)).openings,2);
+});
+
+
+test('independent lined faces register to a continuous or segmented wall by joins, including after reload',()=>{
+  const points:[number,number][]=[[0,0],[44,0],[144,37],[206,0],[265,0],[265,155],[0,155]];
+  for(const split of [false,true]){
+    const tool:ProgramTool={
+      method:'program',
+      panels:[{id:'alpha',form:'path',points},{id:'beta',form:'path',points}],
+      joins:[],
+      features:[{kind:'lining',fabric:'cotton'},{kind:'zip',panel:'alpha',lengthMm:124,centerMm:130,topMm:67}],
+    };
+    if(split){
+      for(let i=0;i<points.length;i++){
+        const id='s'+i,e='e'+(i+1);
+        tool.panels.push({id,form:'rect',size:['walk(alpha.'+e+')','depth']});
+        tool.joins!.push(
+          {a:id+'.top',b:'alpha.'+e,orientation:'opposite'},
+          {a:id+'.bottom',b:'beta.'+e,orientation:'same'},
+          {a:id+'.left',b:'s'+((i+1)%points.length)+'.right'},
+        );
+      }
+    }else{
+      tool.panels.push({id:'delta',form:'band',profile:'alpha',size:['depth']});
+      tool.joins!.push(
+        {a:'delta.near',b:'alpha.all'},
+        {a:'delta.far',b:'beta.all',orientation:'same'},
+        {a:'delta.seamStart',b:'delta.seamEnd'},
+      );
+    }
+    const draft=draftLocalPattern(programSpec({width:265,height:155,depth:51,title:'Contour',material:'canvas',color:'#356262',tool},
+      'mm','prompt',8));
+    const p:typeof draft=JSON.parse(JSON.stringify(draft));
+    const result=assemblyStatus(p);
+    assert.equal(result.kind,'sewn',result.reason);
+    assert.equal(result.openings,1);
+    const surfaces=new Map(p.pieces.map(c=>[c.pieceKey,buildAssemblyPiece(p,c,1)]));
+    const mesh=(k:string)=>surfaces.get(k)!.geometry;
+    for(const view of surfaces.values())assert.equal(view.schematic,undefined);
+    for(const id of ['alpha','at-lining-alpha'])assert.equal(mesh(id).userData.holes.length,1);
+    for(const id of ['beta','at-lining-beta'])assert.equal(mesh(id).userData.holes.length,0);
+    near(mesh('alpha').userData.openings[0].mm,110);
+    const a=mesh('alpha').getAttribute('position'),b=mesh('beta').getAttribute('position');
+    for(let j=0;j<points.length;j++){
+      near(a.getZ(j)-b.getZ(j),51);
+      if(!split)continue;
+      const strip=mesh('s'+j).getAttribute('position');
+      for(const [k,edge] of [[j,1],[(j+1)%points.length,0]]){
+        near(a.getX(k),strip.getX(edge),.001);
+        near(a.getY(k),strip.getY(edge),.001);
+        near(a.getZ(k),strip.getZ(edge),.001);
+      }
+    }
+    const graph=p.constructionGraph!.sizes[0];
+    graph.joins=graph.joins.filter(j=>!(!j.overlay&&j.a.piece.startsWith('s')&&j.b.piece.startsWith('s')||j.a.piece==='delta'&&j.b.piece==='delta'));
+    assert.equal(walkLayeredShell(graph,tool.panels.map(panel=>({id:panel.id,quantity:1})),
+      new Map(p.pieces.map(c=>[c.pieceKey,c]))),undefined);
+  }
 });
