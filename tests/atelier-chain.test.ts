@@ -115,3 +115,41 @@ test('Named chain marks traverse the whole run and transfer onto both sides of a
  join.notches=[{id:'bad',at:120},{id:'later',at:110}];
  assert.throws(()=>compileProgram(tool,box,8),/increasing/);
 });
+
+test('an inferred cyclic walk follows joined corners and survives save, reload and assembly',async()=>{
+ const tool=radial(5);
+ tool.panels[1].size=[143.26,150];
+ const j=tool.joins![1];
+ j.a='wall.1.bottom';
+ j.chain='wall.2.bottom,wall.3.bottom,wall.4.bottom,wall.5.bottom';
+ const adopted=buildProgram({...box,tool},{request:'Sew the five panels around the base.',units:'mm',source:'prompt',proposalLocks:{}});
+ assert.match(adopted.notes.join(' '),/joined corners/);
+ const issued=readProjectJson(JSON.stringify(draftLocalPattern(adopted.spec)));
+ const joins=issued.constructionGraph!.sizes[0].joins.filter(j=>j.b.piece==='rim');
+ assert.deepEqual(joins.map(j=>j.a.copy),[0,4,3,2,1]);
+ assert.deepEqual(exportBlockers(issued),[]);
+ await prepareAssembly(issued);
+ const pose=assemblyStatus(issued);
+ assert.equal(pose.kind,'sewn',pose.reason);
+ assert.equal(pose.cloth!.intersections,0);
+ assert.equal(j.chain,'wall.2.bottom,wall.3.bottom,wall.4.bottom,wall.5.bottom');
+});
+
+test('orientation repair respects authored stations, twists, copy coverage and measured length',()=>{
+ const tool=radial(5);
+ const params={units:'mm' as const,source:'prompt' as const,proposalLocks:{}};
+ const build=(request='Attach the edges')=>buildProgram({...box,tool},{request,...params});
+ const j=tool.joins![1];
+ j.chain='copies';
+ assert.match(build().notes.join(' '),/joined corners/);
+ assert.doesNotMatch(build('Give it an intentional twist.').notes.join(' '),/joined corners/);
+ j.notches=[{id:'fixed',at:5}];
+ assert.doesNotMatch(build().notes.join(' '),/joined corners/);
+ delete j.notches;
+ j.a='wall.1.bottom';
+ j.chain='wall.1.bottom,wall.3.bottom,wall.4.bottom,wall.5.bottom';
+ assert.throws(()=>build(),/twice/);
+ j.chain='wall.2.bottom,wall.3.bottom,wall.4.bottom,wall.5.bottom';
+ tool.panels[1].size![0]=140;
+ assert.throws(()=>build(),/combined/);
+});

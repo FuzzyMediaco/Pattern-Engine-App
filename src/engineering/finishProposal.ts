@@ -54,6 +54,39 @@ function closeContinuousRim(tool:ProgramTool,e:unknown,notes:string[]){
   return true;
 }
 
+// A clockwise perimeter walks each bottom edge right to left. If the right
+// side is sewn to the next copy's left, the next bottom must therefore be
+// on the previous copy. Recognize only a full, uniformly reversed cycle.
+// Retain the first named corner. Never sort arbitrary or incomplete lists.
+function orientContinuousRims(t:ProgramTool,request:string,notes:string[]){
+  if(t.groups?.length||t.methods?.length||t.calls?.length||t.states?.length||t.features?.length||
+     /\b(?:twist\w*|spiral|rotate\w*|stagger\w*|offset|registration|numbered|copy order)\b/i.test(request))return;
+  for(const j of t.joins??[]){
+    if(!j.chain||j.kind&&j.kind!=='match'||j.orientation==='same'||j.notches?.length||
+       !j.b.endsWith('.all')||j.b.includes('.*.'))continue;
+    const [id,key,edge]=j.a.split('.');
+    if(edge!=='bottom'&&edge!=='top')continue;
+    const p=t.panels.find(p=>p.id===id);
+    if(!p||p.form!=='rect'||p.transforms||p.shape||!p.copies||p.copies<3)continue;
+    const n=p.copies;
+    if(!t.joins?.some(s=>s.a===id+'.*.right'&&s.b===id+'.next.left'&&
+       (!s.kind||s.kind==='match')&&s.orientation!=='same'&&!s.chain&&
+       s.opening===undefined&&s.zip===undefined&&s.gap===undefined))continue;
+    const step=edge==='bottom'?1:-1;
+    if(key==='*'){
+      if(j.chain!==(step===1?'copies':'reverse'))continue;
+      j.chain=step===1?'reverse':'copies';
+    }else{
+      const refs=j.chain.split(',');
+      const start=Number(key)-1;
+      if(refs.length!==n-1||!Number.isInteger(start)||start<0||start>=n||
+         !refs.every((r,i)=>r===id+'.'+((start+step*(i+1)+n)%n+1)+'.'+edge))continue;
+      j.chain=refs.reverse().join(',');
+    }
+    notes.push('Reversed the '+edge+' walk on '+id+' to follow the joined corners of the adjacent panels.');
+  }
+}
+
 function finish(tool:ProgramTool,compile:(t:ProgramTool)=>Design,request:string,notes:string[]){
   let failure:unknown;
   try{return compile(tool)}catch(e){failure=e}
@@ -158,6 +191,7 @@ function alignProfileBand(t:ProgramTool,request:string,notes:string[]){
 export function completeProposal(c:Proposal,locks:Locks,request:string,allowance:number,notes:string[]){
   const evaluate=(tool:ProgramTool)=>compileProgram(tool,c,allowance,c.material);
   alignProfileBand(c.tool,request,notes);
+  orientContinuousRims(c.tool,request,notes);
   let result=finish(c.tool,evaluate,request,notes);
   const fit=sizeProfile(c,result,locks,request);
   if(fit){
