@@ -98,7 +98,11 @@ function solve(A:number[][], b:number[]) {
   return b;
 }
 const dot = (a:number[],b:number[]) => a.reduce((sum,x,i)=>sum+x*b[i],0);
-const valid = (c:Candidate) => c.residual.every(r=>Math.abs(r)<=1+1e-8);
+// The conditioning scale of a numerical search is independent of the
+// promised precision. A zero tolerance requires an actual zero residual.
+const searchScale = (c:Check) => Math.max(c.tolerance,1e-5);
+export const meetsTarget = (c:Check) => Math.abs(c.residual)<=c.tolerance;
+const valid = (c:Candidate) => c.rows.every(meetsTarget);
 const outsideDomain=(error:unknown)=>error instanceof Error &&
   /collaps|crosses|coincident|dimensions for|clockwise|doubles back|[Cc]orner radius|divides by zero|calculation overflowed|station on the measured|outside the|margin on|offset around/.test(error.message);
 
@@ -113,7 +117,7 @@ export function solveConstraints(parameters:Parameter[], measure:(values:Record<
   const run = (x:number[]):Candidate => {
     ++evaluations;
     const rows = measure(values(x));
-    const residual = rows.map(c=>c.residual/c.tolerance);
+    const residual = rows.map(c=>c.residual/searchScale(c));
     return {x,rows,residual,score:dot(residual,residual)};
   };
   // Bounds may include a singular endpoint (zero radius, division by an
@@ -144,7 +148,7 @@ export function solveConstraints(parameters:Parameter[], measure:(values:Record<
   }
   // Do not nudge unrelated dimensions when a failed measurement has
   // no path to any of the free parameters in the dependency graph.
-  const fixed=best.rows.filter(c=>Math.abs(c.residual)>c.tolerance&&!relatedParameters([c]).some(p=>free.includes(p)));
+  const fixed=best.rows.filter(c=>!meetsTarget(c)&&!relatedParameters([c]).some(p=>free.includes(p)));
   if (fixed.length) throw conflict(fixed);
   function trial(x:number[]) {
     if (evaluations >= budget || !x.every(Number.isFinite)) return;
@@ -209,7 +213,7 @@ export function solveConstraints(parameters:Parameter[], measure:(values:Record<
     damping = best.score<base.score ? Math.max(1e-9,damping/4) : damping*10;
     if (damping>10000 || step.every(x=>Math.abs(x)<1e-12)) break;
   }
-  if (!valid(best)) throw conflict(best.rows.filter(c=>Math.abs(c.residual)>c.tolerance));
+  if (!valid(best)) throw conflict(best.rows.filter(c=>!meetsTarget(c)));
   const solved = values(best.x);
   return {evaluations,values:solved,variables:parameters.map(p=>({...p,value:solved[p.id]??p.value})),checks:best.rows};
 }

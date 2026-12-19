@@ -11,6 +11,7 @@ The owner subsequently authorized platform-wide release of the existing work. Th
 | Measured tape and collinear opening stops | [#20](https://github.com/FuzzyMediaco/Pattern-Engine-App/pull/20) · 7d27879 | 419e35e6-e38e-4587-beee-bddb36ffc0fb | 72bba548-65fb-4151-a5d2-d2035fb56ef2 |
 | Joined dimensions from assembled panel measurements | [#21](https://github.com/FuzzyMediaco/Pattern-Engine-App/pull/21) · 2ee2032 | 35644f95-575d-4a0d-8584-f50334223751 | 06b3d4da-115c-4885-96a4-447d7b5d6890 |
 | Reissue compatible saved guides | [#22](https://github.com/FuzzyMediaco/Pattern-Engine-App/pull/22) · 66781dd | 5b16c588-9a12-4836-9a38-4a341b389af3 | bb250343-60c8-4e89-9ab4-b78e6dd38de8 |
+| Separate turned faces and material motion | [#23](https://github.com/FuzzyMediaco/Pattern-Engine-App/pull/23) · e3b31f0 | 50aadd2d-abc5-4e58-97ba-aa525d909652 | dcb8ca72-6440-4b01-884b-87b8cecdfa81 |
 
 Public and private builds publish through the existing GitHub connections. Production uses main. The private branch is codex/provider-trial-deployment-manual-only. Match the deployed Worker version to the build receipt, compare the public response body with a clean main build, and verify GitHub and Relay refs. Different merge SHAs may share the very same Git tree. No account, grant, Stripe, AI key, budget, database, DNS or schema migrations were required. Membership remains required. Paid inference requires an eligible account.
 
@@ -60,6 +61,14 @@ For an issued, reviewed program with an intact record, the studio can now compil
 Release 121 reopened both zip cases, an older bin, a maxi and a flag with the same cut and seam paths. A new signed-in on-device session started with “maxi skirt”. Its first, second and third SVG files contained distinct hem arcs. The final four arcs each measured 800 mm and the 35 mm folded band plus 955 mm center drop remained 990 mm. Reopening reproduced the final SVG exactly.
 
 The next solver handles a shaped front and lining sewn together and turned through a checked gap. Both faces need congruent, registered seams and corresponding meshes. It preserves free edges on matching hemmed ends and fits the lining independently against the front. This is a gravity and cloth contact estimate at a supported top edge. It does not establish the existence of a rod casing, a clasp or any other mechanism. On the same retained proposals as above, two more arrangements from one request reached the sewn preview, giving 43/221. Their appearance does not establish that every requested feature was engineered.
+
+## Linked layers and constraint precision
+
+The signed-in release 124 run reproduced the same three hem sweeps. All six imports preserved their cutting contours and stitching paths. The separate real Claude flag trial reached 235, 256 and 291 mm. The bottom cutting contour stayed unchanged on the third turn.
+
+A new OpenAI trial failed on a feature field and then the minimum constraint tolerance. A turned lining had also been described to both providers as a flat backing. A zero equation tolerance now means an actual zero residual. The search rescales its steps separately. A panel with form `path` and a `profile` ID follows the referenced flat boundary, including named subedges. It keeps an independent material and still needs its own registered seam partners. The evidence check distinguishes permanent backing from a sewn, turned pair. Excluding several materials and finishes together must preserve positive requests elsewhere in the brief.
+
+The first eight saved follow-up proposals included six previously blocked by a false demand for padding and a failure to count sewn lining. They compiled and reached a sewn view in replay. One reversed contour and one insufficiently anchored gap still failed. These are retries on one design. The independent challenge score is unchanged.
 
 ## Recovery
 

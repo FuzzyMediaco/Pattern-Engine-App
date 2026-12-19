@@ -163,6 +163,52 @@ function sizeProfile(c:Proposal,design:Design,locks:Locks,request:string){
   return {face:face.id,scale};
 }
 
+// A turned, linked contour has one shared seam footprint. Its peak can
+// lie between two endpoints. Fit only the locked axes of a literal path.
+// Opening widths stay in physical units and the entire program is rechecked.
+function sizeLinkedSheet(c:Proposal,design:Design,locks:Locks,request:string){
+  const t=c.tool;
+  if(t.panels.length!==2||!design.joins.some(j=>j.turningGapMm)||
+     t.groups||t.methods||t.calls||t.features||t.fill||t.pocket||t.states||t.variables||t.constraints||
+     // A literal stock or seam constant cannot change the contour. Leave
+     // calculated bindings to their author and recheck equation-based work.
+     Object.values(t.lets??{}).some(v=>typeof v!=='number')||
+     t.panels.some(p=>p.form!=='path'||p.transforms||p.shape||p.mirror||(p.copies??1)!==1)||
+     t.joins?.some(j=>j.notches||j.zip!==undefined||j.opening!==undefined||j.chain||j.kind&&j.kind!=='match')||
+     /\b(?:chord|radius|diameter|notch|seam length|scale 1|exact coordinates|base (?:length|width))\b/i.test(request))return;
+  const back=t.panels.find(p=>p.profile&&p.material==='Lining');
+  const face=t.panels.find(p=>p.id===back?.profile);
+  if(!back||!face||face.profile||face.material&&face.material!=='Main')return;
+  const form=design.panels.find(p=>p.id===face.id)?.form;
+  if(form?.kind!=='outline')return;
+  const path=sampleGeometry(form.geometry).points;
+  const span=(k:'x'|'y')=>Math.max(...path.map(p=>p[k]))-Math.min(...path.map(p=>p[k]));
+  const factors=[span('x'),span('y')].map((mm,i)=>{
+    const target=i===0?locks.width:locks.height;
+    return target!==undefined&&Math.abs(target-mm)>.05?target/mm:1;
+  });
+  if(factors.every(k=>k===1))return;
+  if(factors.some(k=>k<.75||k>1.33))throw Error('Resize the actual stitch outline to the confirmed dimensions.');
+  const coords:(string|number)[][]=[];
+  if(face.points&&!face.points.some(p=>p.length===5))coords.push(...face.points);
+  else if(face.start&&face.path){
+    coords.push(face.start);
+    for(const step of face.path){
+      if(step.op==='line')coords.push(step.to);
+      else if(step.op==='quadratic')coords.push(step.control,step.to);
+      else if(step.op==='cubic')coords.push(step.control1,step.control2,step.to);
+      else if(step.op==='polyline')coords.push(...step.points);
+      else throw Error('Recheck the actual size of the linked seam against its locked dimensions.');
+    }
+  }else throw Error('Recheck the measured span of the linked profile.');
+  if(coords.some(row=>row.some(x=>typeof x!=='number')))
+    throw Error('Adjust the profile equation to meet the locked finished size.');
+  for(const row of coords)row.forEach((x,i)=>{
+    if(factors[i%2]!==1)row[i]=Number((Number(x)*factors[i%2]).toFixed(6));
+  });
+  return {face:face.id};
+}
+
 // A continuous band is walked in opposite directions on its two long
 // edges. Sewing both identical faces with the same correspondence puts
 // e.g. a tip on the front opposite the hollow on the back. On a plain
@@ -196,7 +242,8 @@ export function completeProposal(c:Proposal,locks:Locks,request:string,allowance
   alignProfileBand(c.tool,request,notes);
   orientContinuousRims(c.tool,request,notes);
   let result=finish(c.tool,evaluate,request,notes,initial);
-  const fit=sizeProfile(c,result,locks,request);
+  const layered=sizeLinkedSheet(c,result,locks,request);
+  const fit=layered??sizeProfile(c,result,locks,request);
   if(fit){
     result=evaluate(c.tool);
     const face=result.panels.find(p=>p.id===fit.face)!.form;
@@ -207,7 +254,8 @@ export function completeProposal(c:Proposal,locks:Locks,request:string,allowance
       if(target!==undefined&&Math.abs(Math.max(...values)-Math.min(...values)-target)>.5)
         throw Error('Recheck the measured '+axis+' along the actual curve.');
     }
-    notes.push('Fitted the actual curve to the confirmed size and walked the matching strip again.');
+    notes.push(layered?'Fitted the actual curve to the confirmed size and rechecked both layers.':
+      'Fitted the actual curve to the confirmed size and walked the matching strip again.');
   }
   return result;
 }

@@ -1,6 +1,7 @@
 import {hasBottle} from './carryChoice';
 import {flatRefillLimitMm,type StitchPlan} from './plan';
 import type {ConfirmedDraftSpec} from '../types/pattern';
+import type {Design} from '../local/developable/design';
 import {z} from 'zod';
 
 // Project v2 keeps a compact checklist separate from the geometry. Losing a
@@ -26,6 +27,34 @@ export function verifyInventory(p:StitchPlan|undefined,expected:string[]|undefin
  const actual=inventory(p);
  return !!expected&&actual.length===expected.length&&actual.every((entry,i)=>expected[i]===entry);
 }
+
+// Separate turned faces have no overlay operation. Require matching, fully
+// sewn outlines and a real opening in their shared perimeter. The draft and
+// simulator independently verify turning clearance and seam registration.
+export function turnedPair(d:Design){
+ const face=d.panels.find(p=>p.material==='Main'||p.material==='Contrast');
+ const back=d.panels.find(p=>p.material==='Lining');
+ if(!face||!back||d.panels.length!==2||d.fill||d.finishes.length||
+    face.quantity!==1||back.quantity!==1||face.mirror||back.mirror||
+    JSON.stringify(face.form)!==JSON.stringify(back.form)||
+    !d.joins.some(j=>j.turningGapMm))return false;
+ const edges=d.drafting?.inspection?.find(r=>r.panel===face.id)?.intervals
+   .filter(e=>e.name===e.edge&&!e.through).map(e=>e.name);
+ if(!edges?.length)return false;
+ const remaining=new Set(edges);
+ for(const j of d.joins){
+  const [a,b]=j.a.panel===face.id?[j.a,j.b]:[j.b,j.a];
+  if(a.panel!==face.id||b.panel!==back.id||a.copy||b.copy||j.mode!=='match'||
+     j.overlay||j.zipperMm||j.orientation!=='same'||a.edge!==b.edge||a.through!==b.through||
+     a.window||b.window||a.walk||b.walk)return false;
+  const i=edges.indexOf(a.edge),end=edges.indexOf(a.through??a.edge);
+  if(i<0||end<i)return false;
+  for(let k=i;k<=end;k++)if(!remaining.delete(edges[k]))return false;
+ }
+ return remaining.size===0;
+}
+export const attachedLining=(d:Design)=>turnedPair(d)||
+ d.panels.some(p=>p.material==='Lining'&&d.joins.some(j=>j.overlay&&j.a.panel===p.id));
 
 // Techniques which affect construction and cannot be fulfilled by a surface
 // line or a caption alone. Ask before simplifying, even if the output passes
@@ -60,7 +89,9 @@ export function unsupportedTechnique(spec:ConfirmedDraftSpec,description:string)
  if(/\b(?:back drawcord|ankle drawcords?|drawstrings?|drawcords?)\b/i.test(text)&&s?.kind!=='bag'&&!spec.stitch?.trousers&&
    (spec.componentDesign?.freeform||program)&&!fastening('cord'))pending.push('a casing and working cord path');
  if(program){
-   const lined=program.panels.some(p=>p.material==='Lining'&&program.joins.some(j=>j.overlay&&j.a.panel===p.id));
+   const lined=attachedLining(program);
+   if(/\bturn(?:ed|ing)? (?:it |the piece )?through (?:an? |the )?(?:gap|opening)\b/i.test(text)&&
+      !program.joins.some(j=>j.turningGapMm))pending.push('a marked turning gap');
    const pocket=/\b(?:zip(?:per(?:ed)?)?|zipped)[ -](?:inside |internal |inner |patch |front )?pockets?\b|\bpockets? with (?:a )?(?:zip|zipper)\b/i;
    if(/\b(?:lined|lining)\b/i.test(text)&&!lined)pending.push('lining pieces attached to the parent seams');
    if(/\b(?:padding|padded|batting|wadding)\b/i.test(text)&&!operations.some(f=>f.kind==='padding')&&!program.fill)pending.push('a measured padding layer');

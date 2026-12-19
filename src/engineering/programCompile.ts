@@ -15,7 +15,7 @@ import { distance, pt, sampleGeometry, type Edge, type Point } from '../local/de
 import { attachPatchPocket } from '../local/developable/patchPocket';
 import { hasCrossingBoundary } from '../local/offsetBoundaries';
 import { arithmetic } from './programArithmetic';
-import { checks, dependencyGraph, solveConstraints } from './constraints';
+import { checks, dependencyGraph, meetsTarget, solveConstraints } from './constraints';
 import { fitSeamDimensions } from './fitSeams';
 import { expandProgram } from './methods';
 import { programTool, type ProgramTool, type Drafting, type Shaping } from './programSchema';
@@ -363,7 +363,23 @@ function evaluate(input:ProgramTool,dimensions:Scope,allowanceMm:number,fabric:s
       if ((cuts += quantity) > maxCuts) throw Error('Limit the assembled groups to ' + maxCuts + ' physical cuts.');
       if (p.mirror && quantity % 2 !== 0) throw Error('Mirror ' + p.id + ' in complete pairs.');
       const names:Aliases = new Map();
-      let shape:ComponentForm = p.path || p.start ? {kind:'outline',geometry:namedPath(p,n,read,names)}
+      let shape:ComponentForm;
+      if (p.form==='path' && p.profile) {
+        // A material copy depends on the final boundary, including registered
+        // subedges. It never inherits stitching, folds or material implicitly.
+        if (p.path || p.start || p.points || p.size)
+          throw Error('Choose either a linked profile or an independent outline for '+p.id+'.');
+        const source=lookup(p.profile);
+        const boundary=source.piece.form;
+        if (shaping.some(s=>s.panel===p.profile) ||
+          !['panel','outline','circle','ellipse'].includes(boundary.kind))
+          throw Error('Link a flat unshaped profile. Give folded or developed parts a separate outline.');
+        shape=structuredClone(boundary);
+        for(const [key,group] of source.aliases) {
+          if(key!=='all' && (group.length!==1 || group[0].edge!==key))
+            names.set(key,group.map(e=>e.edge));
+        }
+      } else shape = p.path || p.start ? {kind:'outline',geometry:namedPath(p,n,read,names)}
         : form(p,n,tool.features);
       if (p.transforms||p.shape) {
         const formCheck=componentDesignSchema.shape.panels.element.shape.form.safeParse(shape);
@@ -464,7 +480,7 @@ function evaluate(input:ProgramTool,dimensions:Scope,allowanceMm:number,fabric:s
       call.values[key]={unit,value:n(call.as+'_'+key,unit)};
   }
   if (tool.constraints?.length) checks(tool.constraints,n).forEach(c=>{
-    if (Math.abs(c.residual)>c.tolerance+1e-8) throw Error('Recheck constraint '+c.id+' on the complete assembly.');
+    if (!meetsTarget(c)) throw Error('Recheck constraint '+c.id+' on the complete assembly.');
   });
 
   const mm3=(n:number)=>Number(n.toFixed(3));

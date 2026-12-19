@@ -1,7 +1,7 @@
 import {featureClauses} from './featureClauses';
 import {requestedPatch} from './patchRequest';
 import {wearableKind,skirtLengthNames,skirtLengthText,skirtText} from './wearables';
-import {unsupportedTechnique} from '../stitch/assurance';
+import {attachedLining,unsupportedTechnique} from '../stitch/assurance';
 import {mechanismGap,extraPocketText} from '../stitch/requirements';
 import type {Concept,Locks} from './contract';
 import type {ConfirmedDraftSpec,UnitSystem} from '../types/pattern';
@@ -15,6 +15,16 @@ export function constructionLocks({tool}:Concept,request:string,units:UnitSystem
   if(tool.method==='block'&&tool.style==='measured-skirt'){
     const length=namedLength(skirtLengthText(skirtText(plain)),skirtLengthNames,units);
     if(length!==undefined)locks.height=length;
+  }
+  // "Wider by" is relative. Only an absolute change on a linked sheet
+  // names an overall axis here. Other measurements belong to the part.
+  if(tool.method==='program'&&tool.panels.length===2&&tool.panels.some(p=>p.form==='path'&&p.profile)){
+    const set=/\b(wider|narrower|taller|shorter)\s+(?:at|to)\s+(?=\d)/i.exec(plain);
+    if(set&&!/\b(?:gap|opening|band|edge|seam|pocket|slot|by|about|roughly)\b/i.test(plain.slice(Math.max(0,set.index-28),set.index))){
+      const size=namedLength(plain.slice(set.index),'(?:wider|narrower|taller|shorter) (?:at|to)',units);
+      if(size!==undefined&&size>=20&&size<=1800)
+        locks[/^(wider|narrower)$/i.test(set[1])?'width':'height']=size;
+    }
   }
   if(tool.method==='outline'){
     const depth=namedLength(plain,'(?:gusset|sidewall)(?: depth| width)?',units);
@@ -71,8 +81,7 @@ export function missingConstruction(spec:ConfirmedDraftSpec,description:string){
     return {missing:['the additional skirt shaping or fastening details'],available:'a flared skirt with a fitted waistband and concealed zipper'};
   const intent=featureClauses(description);
   const custom=spec.options?.atelierKind==='program'&&spec.componentDesign;
-  if(intent.excludeLining&&custom&&custom.panels.some(p=>p.material==='Lining'&&
-    custom.joins.some(j=>j.overlay&&j.a.panel===p.id)))
+  if(intent.excludeLining&&custom&&attachedLining(custom))
     return {missing:['an unlined construction'],available:'a design with an attached lining'};
   if(custom){
     const one=/\b(?:one|1|single) (?:fabric |main )?piece\b/i.test(description)&&
@@ -84,6 +93,11 @@ export function missingConstruction(spec:ConfirmedDraftSpec,description:string){
     const parts=new Set(custom.features?.map(f=>f.kind));
     const without=(what:string,positive:RegExp)=>intent.omitted.has(what)&&!positive.test(intent.text);
     const conflicts:string[]=[];
+    const gap=namedLength(intent.text,
+      '(?:turn(?:ed|ing)? (?:it )?through (?:a |the )?|turning )(?:gap|opening) (?:of )?at least',spec.unitSystem);
+    if(gap!==undefined&&gap>0&&!custom.joins.some(j=>j.turningGapMm!==undefined&&j.turningGapMm>=gap))
+      return {missing:['a turning opening of at least '+gap+' mm'],available:'a shorter or missing opening'};
+    if(custom.finishes.some(f=>f.treatment==='bind')&&without('binding',/\b(?:binding|bind|bound)\b/i))conflicts.push('binding');
     if(parts.has('interfacing')&&without('interfacing',/\binterfacing\b/i))conflicts.push('interfacing');
     if(parts.has('padding')&&['batting','padding','wadding'].some(n=>without(n,/\b(?:padded|padding|wadding|batting)\b/i)))conflicts.push('padding');
     if((parts.has('pocket')||parts.has('window')||custom.patchPocket)&&without('pocket',/\bpockets?\b/i))conflicts.push('pockets');
