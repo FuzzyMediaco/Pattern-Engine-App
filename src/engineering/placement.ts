@@ -5,7 +5,7 @@ import {triangulateSeam} from '../local/developable/clothMesh';
 import {closedCandidate,placeClosed,type RegisteredPanel} from './placementClosed';
 import {splitSet,openSet,closedSet} from './placementSets';
 import {openCandidate,placeOpen} from './placementOpen';
-import {backingCandidate,placeBacked} from './placementBackings';
+import {backingCandidate,placeBacked,placeTurned,turnedCandidate} from './placementBackings';
 import {bodyContact, bodyLandmarks, bodySection, fitStudy} from './mannequin';
 
 type Rim = Extract<ConstructionRef, {kind:'rim'}>;
@@ -184,7 +184,7 @@ export function cushionCandidate(pattern:Pattern) {
 }
 export function placementCandidate(pattern:Pattern) {
   const spec=pattern.draftSpec,design=spec?.componentDesign;
-  return cushionCandidate(pattern)||openCandidate(pattern)||backingCandidate(pattern)||spec?.constructionId==='measured-skirt' ||
+  return cushionCandidate(pattern)||openCandidate(pattern)||backingCandidate(pattern)||turnedCandidate(pattern)||spec?.constructionId==='measured-skirt' ||
     Boolean(spec?.options?.atelierKind==='program' && design && !design.fill && design.joins.length &&
       design.panels.every(p=>p.form.kind==='outline'||p.form.kind==='panel'));
 }
@@ -579,6 +579,10 @@ export function solvePlacement(pattern:Pattern){
       if(settled.length===parts.length)return {open:openSet(settled)};
     }
     throw Error('A separate assembly could not be verified. Inspect the individual seams.');
+  }
+  if(turnedCandidate(pattern)){
+    const pair=placeTurned(pattern,swatchOf(pattern));
+    if(pair)return pair;
   }
   if(backingCandidate(pattern))return placeBacked(pattern,swatchOf(pattern),pairedCushion);
   const ring=placeRing(pattern);
