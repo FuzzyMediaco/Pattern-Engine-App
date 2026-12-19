@@ -145,3 +145,30 @@ test('sewn appearance is withheld on planar, incomplete, twisted or excessively 
   assert.equal(assemblyStatus(stressed).failure,'solver');
   assert.equal(renderAssemblyReview(stressed),undefined);
 });
+
+function wavedRing(pieces:number){
+  const width=492/pieces;
+  const panel:ProgramTool['panels'][number]={
+    id:'p',form:'path',copies:pieces,start:[0,0],path:[
+      {op:'line',id:'rim',to:[width,0]},
+      {op:'line',id:'east',to:[width,60]},
+      {op:'cubic',id:'drop',control1:[width*.75,60],control2:[width*.75,157],to:[width*.5,157]},
+      {op:'cubic',id:'lift',control1:[width*.25,157],control2:[width*.25,60],to:[0,60]},
+      {op:'line',id:'west',to:[0,0]}
+    ]
+  };
+  return draft({panels:[panel],joins:Array.from({length:pieces},(_,i)=>({
+    a:'p.'+(i+1)+'.east',b:'p.'+((i+1)%pieces+1)+'.west',orientation:'opposite' as const
+  })),finishes:['rim','drop','lift'].map(edge=>({edge:'p.*.'+edge,how:'open' as const}))});
+}
+
+test('a translated seam retains a deep curved free edge, including across panel copies',()=>{
+  for(const n of [1,2,3]){
+    const garment=wavedRing(n);
+    audit(garment,2);
+    const {rest,metrics}=placement(garment).open!;
+    const heights=Array.from(rest).filter((_,i)=>i%3===1);
+    assert.ok(Math.max(...heights)-Math.min(...heights)>140);
+    assert.ok(metrics.rmsStrain<.035);
+  }
+});

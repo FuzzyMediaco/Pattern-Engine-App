@@ -564,7 +564,18 @@ export type CushionPlacement=NonNullable<ReturnType<typeof placeCushion>>;
 // Keep the calibrated ring and enclosed-fill models ahead of the open solve.
 export function solvePlacement(pattern:Pattern){
   const ring=placeRing(pattern);
-  if(ring)return {ring};
+  if(ring){
+    // The fitted grid cannot represent a rim that doubles back or has
+    // a deep relief. Re-mesh from the registered cut when it fails.
+    // Never drop body constraints or a closure to obtain an easier pose.
+    const m=ring.metrics;
+    if(!ring.zipper&&!bodyLandmarks(pattern)&&!ring.depth&&openCandidate(pattern)&&
+      (m.intersections||m.rmsStrain>.09||m.maxStrain>.8)){
+      const open=placeOpen(pattern,swatchOf(pattern));
+      if(open)return {open};
+    }
+    return {ring};
+  }
   const cushion=placeCushion(pattern);
   if(cushion)return {cushion};
   return {open:placeOpen(pattern,swatchOf(pattern))};

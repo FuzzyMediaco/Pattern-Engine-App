@@ -162,6 +162,74 @@ function topology({panels,count}:Registered){
 }
 type Domain=NonNullable<ReturnType<typeof topology>>;
 
+// A joined strip with a scalloped rim cannot be initialized by stretching
+// both rims into circles. Unfold the registered panels along a spanning
+// tree of their actual seam edges. If every remaining cut in that plane
+// differs by precisely one translation, the translation (not either rim
+// length) is the period of an isometric cylindrical development.
+function periodicSeed({count,panels,rims}:Domain){
+  if(rims.length!==2||rims.some(r=>Math.abs(r.turn)>.002))return;
+  type Point={x:number;y:number};
+  type Link={owner:number;start:number;end:number};
+  const links=panels.map(()=>[] as {to:Link;from:Link}[]),seen=new Map<number,Link>();
+  for(const [owner,p] of panels.entries()){
+    for(let i=0;i<p.outline.length-1;i++){
+      let start=p.outline[i],end=p.outline[i+1];
+      if(p.particles[start]>p.particles[end])[start,end]=[end,start];
+      const id=p.particles[start]*count+p.particles[end];
+      const neighbour=seen.get(id),here={owner,start,end};
+      if(neighbour&&neighbour.owner!==owner){
+        links[owner].push({from:here,to:neighbour});
+        links[neighbour.owner].push({from:neighbour,to:here});
+      }
+      seen.set(id,here);
+    }
+  }
+  const planar:Point[][]=[panels[0].paper],queue=[0];
+  for(const i of queue)for(const {from,to} of links[i]){
+    if(planar[to.owner])continue;
+    const p=panels[to.owner],a=planar[i][from.start],b=planar[i][from.end];
+    const u=p.paper[to.start],v=p.paper[to.end];
+    const dx=v.x-u.x,dy=v.y-u.y,L=dx*dx+dy*dy;
+    if(!(L>.001)||Math.abs(Math.hypot(b.x-a.x,b.y-a.y)-Math.sqrt(L))>.001)return;
+    const c=((b.x-a.x)*dx+(b.y-a.y)*dy)/L,s=((b.y-a.y)*dx-(b.x-a.x)*dy)/L;
+    planar[to.owner]=p.paper.map(q=>({x:a.x+c*(q.x-u.x)-s*(q.y-u.y),y:a.y+s*(q.x-u.x)+c*(q.y-u.y)}));
+    queue.push(to.owner);
+  }
+  if(queue.length!==panels.length)return;
+  const plane:Point[]=[];
+  let shift:Point|undefined;
+  for(const [i,p] of panels.entries())for(const [j,id] of p.particles.entries()){
+    const a=plane[id],b=planar[i][j];
+    if(!a){plane[id]=b;continue;}
+    const dx=b.x-a.x,dy=b.y-a.y;
+    if(Math.hypot(dx,dy)<.001)continue;
+    shift??={x:dx,y:dy};
+    if(Math.min(Math.hypot(shift.x-dx,shift.y-dy),Math.hypot(shift.x+dx,shift.y+dy))>.001)return;
+  }
+  if(!shift||plane.length!==count)return;
+  const length=Math.hypot(shift.x,shift.y),radius=length/tau;
+  if(!(radius>2))return;
+  const u=shift.x/length,v=shift.y/length;
+  const height=plane.map(q=>q.y*u-q.x*v);
+  const level=(r:Rim)=>r.ids.reduce((s,id)=>s+height[id],0)/r.ids.length;
+  const sign=level(rims[1])>level(rims[0])?1:-1;
+  // Each rim must wind exactly once around the computed axis.
+  for(const rim of rims){
+    let winding=0;
+    for(const [i,id] of rim.ids.entries()){
+      const a=plane[id],b=plane[rim.ids[(i+1)%rim.ids.length]];
+      const cycle=((b.x-a.x)*u+(b.y-a.y)*v)/length;
+      winding+=cycle-Math.round(cycle);
+    }
+    if(Math.abs(Math.abs(winding)-1)>1e-5)return;
+  }
+  return plane.flatMap((q,i)=>{
+    const phase=(q.x*u+q.y*v)/radius;
+    return [sign*radius*Math.sin(phase),sign*height[i],-radius*Math.cos(phase)];
+  });
+}
+
 // Seed a disk from its actual free perimeter, with cap height estimated
 // by area. For an annulus, infer relative azimuth from a harmonic extension
 // across the fabric before constraining the other rim. No cap, tube or
@@ -277,7 +345,7 @@ function hasDepth(pose:Float32Array,{panels,rims,count}:Domain,swatch:Swatch){
 }
 
 function settle(pattern:Pattern,domain:Domain,swatch:Swatch,tolerance:number){
-  const {panels}=domain,initial=seed(domain);
+  const {panels}=domain,initial=periodicSeed(domain)??seed(domain);
   if(!initial.every(Number.isFinite))return 'Could not estimate an initial fold for this network.';
   const faces=panels.flatMap(p=>p.triangles.map(i=>p.particles[i]*3));
   let sewn=relaxCloth(initial,panels,swatch,{fixed:new Set(),ticks:38});
