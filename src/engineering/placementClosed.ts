@@ -8,7 +8,9 @@ import {surfaceContact} from './surfaceContact';
 type Sample={point:Point;id:number};
 type Segment={start:number;end:number;samples:Sample[];seam:string};
 type RecordPanel={piece:PatternPiece;copy:number;segments:Segment[]};
-export type SewnPanel=ClothPanel&{free:number[];piece:string;copy:number;outline:number[];seams:string[];side:number;area:number};
+export type Backing={host:string;hostCopy:number;level:number;thicknessMm:number;offsetMm:number};
+export type RegisteredPanel=ClothPanel&{backing?:Backing;piece:string;copy:number;outline:number[];seams:string[];side:number};
+export type SewnPanel=RegisteredPanel&{free:number[];area:number};
 const tag=(piece:string,copy:number)=>piece+':'+copy;
 const dist=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y);
 const invalid=(detail:string):never=>{throw Error(detail);};
@@ -312,12 +314,56 @@ function orient(x:Float32Array,cut:SewnPanel){
   }
 }
 
-export function placeClosed(pattern:Pattern,swatch:Swatch){
+// A matched pair on a continuous band can start at the measured seam
+// depth. Use only shared physical rim particles to place the band. Both
+// rails must describe the same path in the registration direction.
+function bandSeed(pattern:Pattern,panels:SewnPanel[],count:number){
+  const band=pattern.draftSpec!.componentDesign!.panels.find(p=>p.form.kind==='band');
+  if(!band||panels.length!==3)return;
+  const wall=panels.find(p=>p.piece===band.id);
+  if(!wall)return;
+  const h=Math.max(...wall.paper.map(p=>p.y));
+  const x=Array(3*count).fill(NaN) as number[];
+  const ends=new Map(wall.particles.map((k,i)=>[k,wall.paper[i].y]));
+  for(const p of panels)if(p!==wall){
+    const y=ends.get(p.particles[0]);
+    if(y===undefined||y!==0&&Math.abs(y-h)>.001)return;
+    for(const [i,k] of p.particles.entries()){
+      if(ends.has(k)&&Math.abs(ends.get(k)!-y)>.001)return;
+      x[3*k]=p.paper[i].x;x[3*k+1]=-p.paper[i].y;x[3*k+2]=h/2-y;
+    }
+  }
+  const rails=[0,h].map(y=>wall.outline.slice(0,-1).filter(i=>Math.abs(wall.paper[i].y-y)<.001)
+    .sort((a,b)=>wall.paper[a].x-wall.paper[b].x));
+  if(rails.some(r=>r.length<3))return;
+  const at=(r:number[],s:number,axis:number)=>{
+    const j=r.findIndex(i=>wall.paper[i].x>=s-.00001);
+    if(j<0)return NaN;
+    const b=r[j],a=r[j-1]??b;
+    const t=j?(s-wall.paper[a].x)/(wall.paper[b].x-wall.paper[a].x):0;
+    return x[3*wall.particles[a]+axis]*(1-t)+x[3*wall.particles[b]+axis]*t;
+  };
+  for(const [i,k] of wall.particles.entries()){
+    const {x:s,y}=wall.paper[i];
+    for(const axis of [0,1]){
+      const a=at(rails[0],s,axis),b=at(rails[1],s,axis);
+      if(Math.abs(a-b)>.3)return;
+      x[3*k+axis]=a+(b-a)*y/h;
+    }
+    x[3*k+2]=h/2-y;
+  }
+  if(!x.every(Number.isFinite))return;
+  if(volume(x,panels)<0)for(const p of panels)flip(p);
+  return x;
+}
+
+export function placeClosed(pattern:Pattern,swatch:Swatch,preferBand=false){
   if(!closedCandidate(pattern)||!pattern.validation.passed)return;
   const registered=registerCuts(pattern);
   if(!registered)return;
   const {panels,count}=registered,initial=seed(panels,count);
   if(!initial)return;
+  if(preferBand)initial.x=bandSeed(pattern,panels,count)??initial.x;
   const tris=panels.flatMap(p=>p.triangles.map(i=>p.particles[i]*3));
   const fixed=new Set<number>();
   // First remove the seed's angular distortion. The displayed pre-fill

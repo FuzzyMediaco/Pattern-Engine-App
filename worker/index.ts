@@ -1,3 +1,4 @@
+import {measureProgram} from '../src/engineering/programCompile';
 import {applyProgramPatch} from '../src/engineering/patches';
 import {repairClass} from './solutionLibrary';
 import {methodCards,matchesReview,programInventory,workshopContext} from './workshop';
@@ -308,6 +309,22 @@ export default {
           return json(failure,502);
         }
         if(turn.calls?.length){
+          if(turn.calls.some(c=>c.op==='measure')){
+            const plan=turn.concept??state.current;
+            if(!state.engineering||!plan||plan.tool.method!=='program'||turn.options?.length||
+               !['edit','create','alternative'].includes(turn.action)||state.intent==='question'||
+               (state.blind&&plan.operations?.length)||turn.calls.some(c=>c.op!=='measure'||c.group!=='panels'))
+              return complete({stage:'atelier',repair:'Measure an existing program or a provisional program alone. No simultaneous changes.'});
+            if((['width','height','depth'] as const).some(key=>state.locks[key]!=null&&state.locks[key]!==plan[key]))
+              return complete({stage:'atelier',repair:'Keep all confirmed dimensions in the measured proposal.'});
+            try{
+              const readings=measureProgram(plan.tool,plan,8,plan.material,turn.calls.map(({id,value})=>({id,edge:value})));
+              return complete({stage:'atelier',probe:plan,inspection:JSON.stringify(readings)});
+            }catch(e){
+              return complete({stage:'atelier',repair:'Could not measure these rails. '+
+                (e instanceof Error&&!(e instanceof z.ZodError)?e.message.slice(0,315):'Check the panel IDs and dimensions.')});
+            }
+          }
           if(!state.engineering||turn.concept||!state.current||state.current.tool.method!=='program'||!['edit','alternative'].includes(turn.action)){
             return complete({stage:'atelier',model:modelName(models.complex),repair:'A patch requires an active panel program, action edit, and concept null. Otherwise supply a complete concept and calls null.'});
           }

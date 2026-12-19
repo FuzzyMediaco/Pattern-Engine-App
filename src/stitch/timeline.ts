@@ -8,10 +8,10 @@ import type {
 } from '../types/pattern';
 import { traceRef } from '../local/graphBuilder';
 import { planCuttingLayout, type LayoutPlacement } from '../local/materialLayout';
-import { stockRows, type KitStock } from './shopping';
+import { stockRows, type KitStock } from './stockPlan';
 import { seamWalk } from '../local/sewingGuide';
 import { measurePath, planStitches, type StitchPlan, type ToolPath } from '../engineering/stitchMotion';
-import { lessons, type Lesson } from './lesson';
+import { lessons, type Lesson } from './operationLessons';
 import {
   pairedAdjustment,
   swatches,

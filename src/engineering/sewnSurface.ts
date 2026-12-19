@@ -4,6 +4,7 @@ import type {FabricPose} from '../utils/sewnForms';
 import {isRelaxedPose, type GarmentPoseInput} from '../utils/garmentPose';
 import {placementCandidate, solvePlacement, type CushionPlacement, type RingPlacement} from './placement';
 import {openCandidate,type OpenPlacement} from './placementOpen';
+import {backingCandidate,type LayerMetrics} from './placementBackings';
 import {polyhedralAssembly} from './polyhedral';
 
 export type CopyMesh = {
@@ -18,9 +19,34 @@ export type SewnSurface = CopyMesh & {
   schematic?:true;
   technical?:true;
 };
-type Solved = {ring?:RingPlacement; cushion?:CushionPlacement; open?:OpenPlacement; error?:string};
+type Solved = {ring?:RingPlacement; cushion?:CushionPlacement; open?:OpenPlacement; layers?:LayerMetrics; error?:string};
 const cache=new WeakMap<Pattern,Solved>();
 const pending=new WeakMap<Pattern,Promise<void>>();
+// Only local mesh inputs go to the worker. Exclude the saved transcript,
+// previews, lesson, papers and any external references.
+function meshInput(pattern:Pattern){
+  const {constructionId,componentDesign,options,measurements,fabricType,closures}=pattern.draftSpec??{};
+  return {baseSize:pattern.baseSize,validation:{passed:pattern.validation.passed},
+    draftSpec:{constructionId,componentDesign,options,measurements,fabricType,closures},
+    pieces:pattern.pieces.map(({gradedContours,catalogDrawing,seamAllowanceVerticesMm,...piece})=>piece),
+    constructionGraph:pattern.constructionGraph};
+}
+
+// A layer edit can change contact without changing the outside shape.
+// Never reuse a successful stack across an in-place registration edit,
+// including a worker response that predates that edit.
+const revisions=new WeakMap<Pattern,string>();
+export function backingRevision(pattern:Pattern){
+  if(!revisions.has(pattern)&&!backingCandidate(pattern))return;
+  const stamp=JSON.stringify([meshInput(pattern),pattern.techPack?.assemblySteps?.map(s=>s.joinIds)]);
+  if(revisions.get(pattern)!==stamp){
+    revisions.set(pattern,stamp);
+    cache.delete(pattern);
+    pending.delete(pattern);
+  }
+  return stamp;
+}
+
 // A measured rigid closure is already a pose. Use the more general open
 // fabric estimate only for networks without this exact realization.
 function rigid(pattern:Pattern){
@@ -31,6 +57,7 @@ function rigid(pattern:Pattern){
   return !!view;
 }
 export function placement(pattern:Pattern):Solved {
+  backingRevision(pattern);
   if(!placementCandidate(pattern))return {};
   const existing=cache.get(pattern);
   if(existing)return existing;
@@ -43,6 +70,7 @@ export function placement(pattern:Pattern):Solved {
 
 export async function prepareAssembly(pattern:Pattern,signal?:AbortSignal):Promise<void>{
   signal?.throwIfAborted();
+  const stamp=backingRevision(pattern);
   if(cache.has(pattern)||!placementCandidate(pattern))return;
   if(typeof Worker==='undefined'){placement(pattern);return;}
   if(rigid(pattern))return;
@@ -52,8 +80,10 @@ export async function prepareAssembly(pattern:Pattern,signal?:AbortSignal):Promi
       const finish=(value?:Solved)=>{
         clearTimeout(timer);
         worker?.terminate();
-        if(value)cache.set(pattern,value);
-        else placement(pattern);
+        if(stamp===backingRevision(pattern)){
+          if(value)cache.set(pattern,value);
+          else placement(pattern);
+        }
         resolve();
       };
       const timer=setTimeout(()=>finish({error:'Fabric calculation exceeded the time limit.'}),8500);
@@ -61,18 +91,11 @@ export async function prepareAssembly(pattern:Pattern,signal?:AbortSignal):Promi
         worker=new Worker(new URL('./placement.worker.ts',import.meta.url),{type:'module'});
         worker.onmessage=({data})=>finish(data);
         worker.onerror=()=>finish();
-        // Only the local mesh inputs go to the worker. Exclude the saved
-        // transcript, previews, lesson, papers and any external references.
-        const spec=pattern.draftSpec!;
-        const {constructionId,componentDesign,options,measurements,fabricType,closures}=spec;
-        worker.postMessage({baseSize:pattern.baseSize,validation:{passed:pattern.validation.passed},
-          draftSpec:{constructionId,componentDesign,options,measurements,fabricType,closures},
-          pieces:pattern.pieces.map(({gradedContours,catalogDrawing,seamAllowanceVerticesMm,...piece})=>piece),
-          constructionGraph:pattern.constructionGraph});
+        worker.postMessage(meshInput(pattern));
       }catch{finish();}
     });
     pending.set(pattern,task);
-    void task.finally(()=>pending.delete(pattern));
+    void task.finally(()=>{if(pending.get(pattern)===task)pending.delete(pattern);});
   }
   await pending.get(pattern);
   signal?.throwIfAborted();
@@ -313,11 +336,14 @@ export function sewnCushion(pattern:Pattern,piece:PatternPiece,unit:number,pose:
 }
 
 export function sewnFabric(pattern:Pattern,piece:PatternPiece,unit:number,pose:GarmentPoseInput):SewnSurface|undefined{
-  const {cushion,open}=placement(pattern);
+  const {cushion,open,layers}=placement(pattern);
   const solved=cushion??open;
   if(!solved)return;
   const instances:FabricPose[]=[];
   const positions=isRelaxedPose(pose)?(open?.draped??cushion!.filled):solved.rest;
+  const shell=layers?solved.panels.filter(p=>!p.backing):[];
+  const size=new T.Vector3();
+  if(layers)new T.Box3().setFromArray(positions).getSize(size).multiplyScalar(unit);
   const copies=solved.panels.filter(s=>s.piece===piece.pieceKey).sort((a,b)=>a.copy-b.copy).map(s=>{
     const points=s.particles.map(i=>new T.Vector3().fromArray(positions,i*3).multiplyScalar(unit));
     const geometry=textileGeometry(piece,s.copy,points,s.paper,s.triangles.slice(),s.seams);
@@ -330,6 +356,18 @@ export function sewnFabric(pattern:Pattern,piece:PatternPiece,unit:number,pose:G
     const explode='area' in s
       ?points.reduce((sum,p)=>sum.add(p),new T.Vector3()).normalize().multiplyScalar(.35)
       :new T.Vector3(s.side*.18,s.side?0:-.22,s.side*.32);
+    if(s.backing)geometry.userData.backing=s.backing;
+    // Fan out different sewing levels in distinct rows. A tiny vertical
+    // offset lets two concentric curved cuts pass straight through each other.
+    if(layers){
+      const row=layers.levels/2-(s.backing?.level??0);
+      if(shell.length<=5){
+        const column=shell.findIndex(p=>p.piece===(s.backing?.host??s.piece)&&p.copy===(s.backing?.hostCopy??s.copy));
+        const center=new T.Box3().setFromPoints(points).getCenter(new T.Vector3());
+        explode.set((column-(shell.length-1)/2)*(size.x+.55*size.z+.06),row*(size.y+.44*size.z+.06),0);
+        explode.sub(center).divideScalar(.86);
+      }else explode.y=explode.y*.6+row*(size.y/.86+.54);
+    }
     instances.push({position:new T.Vector3(),rotation:new T.Euler(),explode});
     return {geometry,seamLineGeometry};
   });

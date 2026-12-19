@@ -16,7 +16,7 @@ export async function executeDesign(original:Concept,input:Inputs,signal:AbortSi
       cleanup=()=>{clearTimeout(timeout);signal.removeEventListener('abort',abort)};
       signal.addEventListener('abort',abort,{once:true});
       worker.onerror=()=>reject(new Error('The design workspace could not start. Reopen the studio to retry.'));
-      worker.onmessage=({data})=>data.spec&&data.concept?resolve(data):reject(new Error(data.error||'Check the panel plan.'));
+      worker.onmessage=({data})=>data.spec&&data.concept?resolve(data):reject(readDiagnostic(data.error||'Check the panel plan.',data.report));
       worker.postMessage({concept,...programInput(input)});
     });
   }finally{cleanup();worker.terminate()}

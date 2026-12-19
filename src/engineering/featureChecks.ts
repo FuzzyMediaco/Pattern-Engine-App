@@ -22,7 +22,7 @@ export function programFeatureBlockers(p:UniversalPatternBundle):string[]{
     // the bounded source with the current dimensions and re-run the solver.
     if(design.drafting){
       const {width,height,depth}=spec.scaleMm;
-      const replay=compileProgram(design.drafting.source,{width,height,depth:depth??0},spec.seamAllowanceMm);
+      const replay=compileProgram(design.drafting.source,{width,height,depth:depth??0},spec.seamAllowanceMm,spec.fabricType);
       if(!equal(replay,design))errors.push('The saved cuts or checks differ from the panel program. Recompile the current revision.');
     }
     if(!equal(programPlan(design.features),spec.stitch))errors.push('The saved operations differ from the lining, window or insert measurements.');

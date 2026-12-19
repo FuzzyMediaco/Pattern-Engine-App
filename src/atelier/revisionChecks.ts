@@ -1,3 +1,5 @@
+import {numericRevision} from './localVariation';
+import {verifiedOrderChange,onlyWorkOrder} from '../stitch/workOrder';
 import {checkRetention} from '../engineering/retention';
 import {assertBomberRevision} from './bomberFit';
 import {assertSkirtRevision} from './wearables';
@@ -37,6 +39,7 @@ export function fitChanged(a:Pattern,b:Pattern){
 // style edit (e.g. a dye change) is allowed and explicitly identified.
 export function assertRevision(prior:Pattern|undefined,next:Pattern,request:string,force=false){
   if(!prior)return;
+  request=numericRevision(request);
   assertSkirtRevision(prior,next,request);
   checkRetention(prior,next,request);
   assertBomberRevision(prior,next,request);
@@ -55,6 +58,7 @@ export function assertRevision(prior:Pattern|undefined,next:Pattern,request:stri
      !/\b(remove|drop|without|no|single layer)\b/i.test(request))
     throw Error('Keep the separately cut overskirt attached at the waist.');
   const same=sameDraftGeometry(prior,next);
+  if(same&&!force&&!another.test(request)&&onlyWorkOrder(request)&&verifiedOrderChange(prior,next,request))return;
   if(same&&!force&&!another.test(request)&&!wantsChange.test(request)&&fitChanged(prior,next))return;
   const sameMaterials=['jacketFabric','waistcoatFabric','trousersFabric','jacketColor','waistcoatColor','trousersColor'].every(k=>prior.draftSpec?.options?.[k]===next.draftSpec?.options?.[k]) && prior.draftSpec?.componentDesign?.undersideColor===next.draftSpec?.componentDesign?.undersideColor && prior.draftSpec?.stitch?.lining===next.draftSpec?.stitch?.lining && prior.draftSpec?.stitch?.collar===next.draftSpec?.stitch?.collar && prior.primaryColor===next.primaryColor && prior.draftSpec?.fabricType===next.draftSpec?.fabricType;
   if(same && (force||another.test(request)||wantsChange.test(request)||sameMaterials))

@@ -71,7 +71,9 @@ export function localGarment(style:GarmentPlan['style'], text:string, color:stri
   const shape:GarmentPlan={kind:'garment',style,block,lengthMm,bustEaseMm,waistEaseMm,hipEaseMm,hemSweepMm};
   if(bomber) {
     shape.lining=/\b(?:unlined|no lining|without (?:a |the )?lining)\b/i.test(text)?'unlined':/\blined?\b/i.test(text)?'full':old?.lining??'full';
-    shape.pockets=/\b(?:without|no|remove)(?: (?:the|any|patch))* pockets?\b/i.test(text)?'none':/\bpockets?\b/i.test(text)?'patch':old?.pockets??'patch';
+    // An edit to the lining pocket does not create new exterior pieces.
+    const outside=/\b(?:patch|outside|exterior|hand|front) pockets?\b|\b(?:add|give me|include) (?:a |two |both )?pockets?\b/i.test(text);
+    shape.pockets=/\b(?:without|no|remove)(?: (?:the|any|patch))* pockets?\b/i.test(text)?'none':outside?'patch':old?.pockets??'patch';
     shape.collarHeightMm=namedLength(text,'collar height',units)??(direction?Math.round(37+10*direction):old?.collarHeightMm??38);
     shape.cuffDepthMm=namedLength(text,'cuff depth',units)??(direction?Math.round(63+15*direction):old?.cuffDepthMm??62);
     shape.waistbandDepthMm=namedLength(text,'waistband depth',units)??(direction?Math.round(60-16*direction):old?.waistbandDepthMm??60);

@@ -164,5 +164,52 @@ export function surfaceContact(x:Coordinates,faces:number[]){
     for(let i=0;i<edges.length;i+=2)query(edges[i],edges[i+1],x,0,crossing);
     return count;
   }
-  return {resolve,intersections};
+  // Once intersections have been excluded, two nonintersecting triangles
+  // reach their nearest separation at a vertex over a face or at two edges.
+  // Distinguish stack levels so incident bends within a single sheet do
+  // not spuriously consume the measured thickness of a neighbouring ply.
+  function layerPenetration(radii:number[],levels:number[]){
+    if(radii.length!==n||levels.length!==n||radii.some(r=>!(r>0&&Number.isFinite(r)))||
+      levels.some(d=>!Number.isInteger(d)||d<0))throw Error('Every fabric particle needs a layer thickness.');
+    refit(root);work=0;
+    const outer=Math.max(...radii);
+    let intrusion=0;
+    function vertex(p:number,_:number,a:number,b:number,c:number){
+      if(levels[p/3]===levels[a/3])return;
+      const ux=x[b]-x[a],uy=x[b+1]-x[a+1],uz=x[b+2]-x[a+2];
+      const vx=x[c]-x[a],vy=x[c+1]-x[a+1],vz=x[c+2]-x[a+2];
+      const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+      const square=nx*nx+ny*ny+nz*nz;
+      if(square<1e-14)return;
+      const px=x[p]-x[a],py=x[p+1]-x[a+1],pz=x[p+2]-x[a+2];
+      const gap=nx*px+ny*py+nz*pz,depth=radii[p/3]+radii[a/3];
+      if(gap*gap>=depth*depth*square)return;
+      const wb=(py*vz-pz*vy)*nx+(pz*vx-px*vz)*ny+(px*vy-py*vx)*nz;
+      if(wb<0||wb>square)return;
+      const wc=(uy*pz-uz*py)*nx+(uz*px-ux*pz)*ny+(ux*py-uy*px)*nz;
+      if(wc>=0&&wb+wc<=square)intrusion=Math.max(intrusion,depth-Math.abs(gap)/Math.sqrt(square));
+    }
+    const clamp=(s:number)=>Math.max(0,Math.min(1,s));
+    function pair(p:number,q:number,a:number,b:number){
+      const ux=x[q]-x[p],uy=x[q+1]-x[p+1],uz=x[q+2]-x[p+2];
+      const vx=x[b]-x[a],vy=x[b+1]-x[a+1],vz=x[b+2]-x[a+2];
+      const wx=x[p]-x[a],wy=x[p+1]-x[a+1],wz=x[p+2]-x[a+2];
+      const u=ux*ux+uy*uy+uz*uz,v=vx*vx+vy*vy+vz*vz,uv=ux*vx+uy*vy+uz*vz;
+      const uw=ux*wx+uy*wy+uz*wz,vw=vx*wx+vy*wy+vz*wz,det=u*v-uv*uv;
+      let s=det>u*v*1e-12?clamp((uv*vw-v*uw)/det):0;
+      const raw=(vw+s*uv)/v,t=clamp(raw);
+      if(raw!==t)s=clamp((t*uv-uw)/u);
+      const square=(wx+s*ux-t*vx)**2+(wy+s*uy-t*vy)**2+(wz+s*uz-t*vz)**2;
+      const depth=radii[p/3]+radii[a/3];
+      if(square<depth*depth)intrusion=Math.max(intrusion,depth-Math.sqrt(square));
+    }
+    function perimeter(p:number,q:number,a:number,b:number,c:number){
+      if(levels[p/3]>=levels[a/3])return;
+      pair(p,q,a,b);pair(p,q,b,c);pair(p,q,c,a);
+    }
+    for(let p=0;p<x.length;p+=3)query(p,p,x,radii[p/3]+outer,vertex);
+    for(let k=0;k<edges.length;k+=2)query(edges[k],edges[k+1],x,radii[edges[k]/3]+outer,perimeter);
+    return intrusion;
+  }
+  return {resolve,intersections,layerPenetration};
 }

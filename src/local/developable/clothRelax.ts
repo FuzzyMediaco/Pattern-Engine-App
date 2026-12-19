@@ -35,6 +35,8 @@ const dt = 1/240;
  * the estimated placement. Joined boundaries share degrees of freedom. */
 export function relaxCloth(initial: number[], panels: ClothPanel[], swatch: Swatch, options: {
   fixed: Set<number>; body?: Contact; stuffed?: boolean; ticks?: number; pressureScale?:number;
+  /** Project a free particle against its registered supporting surface. */
+  support?:(position:Float64Array,offset:number)=>void;
 }) {
   const position = Float64Array.from(initial), prior = position.slice(), count = initial.length/3;
   if (!Number.isInteger(count) || count > 24000 || count < 3) throw Error('Mesh resolution outside the drape budget.');
@@ -202,6 +204,7 @@ export function relaxCloth(initial: number[], panels: ClothPanel[], swatch: Swat
         repel();
         faceContacts+=cloth.resolve(prior,movable,thickness,swatch.friction);
       }
+      if(options.support)for(let i=0;i<count;i++)if(movable[i])options.support(position,3*i);
       if(options.body) for(let i=0;i<count;i++){
         const k=i*3;
         if(movable[i] && options.body(position,k,thickness/2,true)>0) {
@@ -229,6 +232,7 @@ export function relaxCloth(initial: number[], panels: ClothPanel[], swatch: Swat
     for(let i=0;i<count;i++)if(scale[i]&&movable[i]){
       for(let k=i*3;k<i*3+3;k++)position[k]+=(initial[k]-position[k])*scale[i];
       options.body?.(position,3*i,thickness/2,true);
+      options.support?.(position,3*i);
     }
     corrections++;
     touched.clear();

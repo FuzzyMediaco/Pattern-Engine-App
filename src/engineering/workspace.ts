@@ -1,3 +1,4 @@
+import {completeProposal} from './finishProposal';
 import {checkLapFit} from './fitLimits';
 import {lapDimensions} from './wrapClosure';
 import {conceptSchema,type Concept} from '../atelier/contract';
@@ -10,11 +11,11 @@ import {compileProgram,type ProgramTool} from './program';
 
 type Feature=NonNullable<ProgramTool['features']>[number];
 export type ProgramInput=Pick<Inputs,'units'|'source'|'allowance'|'request'|'program'> & {
-  previous?:StitchPlan;level?:number;
+  previous?:StitchPlan;level?:number;proposalLocks?:Inputs['locks'];
 };
 export function programInput(input:Inputs):ProgramInput{
   const {units,source,allowance,request,program,prior}=input;
-  return {units,source,allowance,request,program,level:prior?.proficiencyLevel,
+  return {units,source,allowance,request,program,proposalLocks:input.provider?input.locks:undefined,level:prior?.proficiencyLevel,
     previous:prior?.options?.atelierKind==='program'?prior.stitch:undefined};
 }
 
@@ -120,7 +121,9 @@ export function buildProgram(original:Concept,input:ProgramInput){
   else delete c.tool.features;
   delete c.operations;
   const {width,height,depth}=c,{units,source,allowance=8}=input;
-  const design=compileProgram(c.tool,{width,height,depth},allowance);
+  const design=input.proposalLocks?
+    completeProposal({...c,tool:c.tool},input.proposalLocks,input.request,allowance,notes):
+    compileProgram(c.tool,{width,height,depth},allowance,c.material);
   checkLapFit(design,input.request,input.units);
   const wraps=lapDimensions(design);
   const stitch=programPlan(design.features);

@@ -59,7 +59,7 @@ function plan(provider, request) {
   // Optional browser scenario. Leave an open shell, then have the review
   // request greater depth. Only the corrected third plan should be learned.
   const attempt = repair ? calls.filter(c=>!c.review).length : 0;
-  if (fixture === 'invalid-topology' || attempt===1) profile.joins.pop();
+  if (fixture === 'invalid-topology' || fixture==='probe' || attempt===1) profile.joins.pop();
   if (attempt===2) profile.panels[1].material='Main';
   let tool = legacy ? {
     method:'outline',build:'padded',smooth:false,details:[],contour:[[0,.2],[.5,0],[1,.2],[1,1],[0,1]],
@@ -87,7 +87,8 @@ function plan(provider, request) {
     }};
   }
   return {action:edit?'edit':'create',message:'A contrast band joins the two curved faces.',observed:[],inferred:[],
-    options:null,calls:null,concept:{title,...(blank?{}:{operations:[]}),width:407,height:271,
+    options:null,calls:fixture==='probe'?[{op:'measure',group:'panels',id:'surface',value:'all'},
+      {op:'measure',group:'panels',id:'rim',value:'near'}]:null,concept:{title,...(blank?{}:{operations:[]}),width:407,height:271,
       depth:edit?105:attempt===2?60:80,material:'cotton',color:'#146759',tool}};
 }
 
@@ -363,6 +364,23 @@ async function apiTests(ownerCookie,memberCookie) {
   assert(!calls.at(-1).prompt.includes('measured-skirt'));
   assert.equal(external.length,lookups);
   console.log('PASS isolated blank authoring on both providers and account-bound, duplicate-safe billing');
+  fixture='probe';
+  for(const provider of ['openai','anthropic']){
+    const req={...blank,provider,state:{...blank.state,billingKey:crypto.randomUUID()}};
+    const result=await good(memberCookie,req);
+    const measured=JSON.parse(result.inspection);
+    assert.equal(measured.candidate,'measure-only');
+    assert.equal(measured.rails.length,2);
+    assert.equal(measured.rails[0].rawMm,measured.rails[1].finishedMm);
+    assert(measured.rails[0].rawMm>1000);
+    assert(!result.turn&&!result.methodTicket&&!result.context);
+    assert.equal(result.probe.tool.joins.length,2);
+    assert.equal(external.length,lookups);
+    const count=calls.length;
+    assert.deepEqual(await good(memberCookie,req),result);
+    assert.equal(calls.length,count);
+  }
+  console.log('PASS provisional custom curves measured before all joins, no ticket and no duplicate provider call');
   fixture='invalid-topology';
   const bad=await post(ownerCookie,query);
   assert([200,400,409,422,502].includes(bad.status),bad.status);

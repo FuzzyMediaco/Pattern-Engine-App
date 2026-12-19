@@ -1,3 +1,5 @@
+import {numericRevision} from './localVariation';
+import {onlyWorkOrder,workOrderSpec,verifiedOrderChange,retainOrderGeometry} from '../stitch/workOrder';
 import {fitAnswer,fitNote} from './fitDialogue';
 import {runDraftJob} from '../local/draftClient';
 import {ConstructionHold,constructionCause,replanDirection} from '../engineering/recovery';
@@ -27,7 +29,7 @@ import {exportBlockers} from '../utils/exportReadiness';
 import {usesCatalogCutView} from '../utils/garmentPose';
 import type {ComposerEntry} from './Composer';
 import {conceptOf,construct} from './construct';
-import {contextSchema,designState,revisionSchema,turnSchema,visualSchema,type Concept,type DesignState,type Locks,type Provider,type Revision} from './contract';
+import {conceptSchema,contextSchema,designState,revisionSchema,turnSchema,visualSchema,type Concept,type DesignState,type Locks,type Provider,type Revision} from './contract';
 import {constructionLocks,correctedChange,missingConstruction} from './evidence';
 import {bodyFields} from './localGarment';
 import {classify,localDesign} from './localDesign';
@@ -83,10 +85,21 @@ export function traceConcept(entry:ComposerEntry,lock:Locks):Concept {
     material:flat?'cotton':'fleece',color:'#B86249',tool:{method:'outline',contour:entry.sketch,smooth:entry.smooth??false,build:flat?'flat':band?'gusset':'padded',details:[]}};
 }
 
+function reordered(before:Pattern|undefined,after:Pattern){
+  if(!before||!after.draftSpec?.options?.workOrder)return false;
+  const old=before.techPack.assemblySteps.map(s=>s.title);
+  const now=after.techPack.assemblySteps.map(s=>s.title);
+  return old.length===now.length&&old.some((s,i)=>s!==now[i])&&
+    JSON.stringify(old.sort())===JSON.stringify(now.sort());
+}
 function changes(before:Pattern|undefined,after:Pattern) {
   if(!before)return '';
   const changed=after.pieces.filter((p,i)=>p.pathD!==before.pieces[i]?.pathD||p.seamAllowancePathD!==before.pieces[i]?.seamAllowancePathD).length;
-  if(!changed&&sameDraftGeometry(before,after))return 'Fabric update only. The cuts are unchanged.';
+  if(!changed&&sameDraftGeometry(before,after)){
+    if(reordered(before,after))return 'Changed the sewing order. The cut lines stayed the same.';
+    if(fitChanged(before,after))return 'Fit information changed. The cut lines stayed the same.';
+    return 'The cut lines stayed the same.';
+  }
   const delta=after.pieces.length-before.pieces.length;
   const difference=constructionDifference(before,after);
   if(!changed&&difference.topology)return 'Reworked the seam partners and opening positions.';
@@ -105,7 +118,8 @@ async function renderEvidence(pattern:Pattern) {
 export async function design(order:Order,signal:AbortSignal,progress:Progress):Promise<Response>{
   const answer=fitAnswer(order);
   const original=order.entry.text.trim();
-  if(answer)order={...order,entry:{...order.entry,text:answer}};
+  const resolved=answer??numericRevision(order.entry.text);
+  if(resolved!==order.entry.text)order={...order,entry:{...order.entry,text:resolved}};
   const {entry,units,edit}=order;
   const requestId=order.id??crypto.randomUUID();
   const events:ProjectEvent[]=[];
@@ -139,7 +153,8 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
     Object.keys(latest).length>0&&/^(?:please )?(?:change|set|update|adjust) only (?:the )?(?:depth of (?:the )?(?:gusset|side[ -]?wall)|(?:gusset|side[ -]?wall) depth|width|height|depth) to \d+(?:\.\d+)?\s*(?:mm|cm|inches|in|inch|["″])\.?(?:\s+Keep (?:my |the )?(?:face dimensions and colors|rest unchanged|other dimensions|everything else the same)\.?)?$/i.test(entry.text.trim());
   const guided=!!entry.sketch&&entry.shareTrace&&!!order.provider;
   if(guided)state.sketch={aspect:entry.aspect??1,smooth:!!entry.smooth,contour:entry.sketch!};
-  const provider=edit||entry.sketch&&!guided||resize?null:order.provider;
+  const scheduleOnly=prior?.draftSpec&&!edit&&!entry.photos.length&&!entry.sketch&&onlyWorkOrder(entry.text);
+  const provider=edit||entry.sketch&&!guided||resize||scheduleOnly?null:order.provider;
   const prompt=entry.text.trim()||(entry.sketch?'Sew this outline':'Use my photo as a design reference');
   const privateContour=prior?.atelier?.privateContour??(prior?.atelier?.source==='drawing');
   if(provider&&privateContour&&entry.sharePriorWith!==provider)
@@ -155,11 +170,13 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
   const respond=(text:string):Thread=>[...(restart?[]:thread),{by:'maker' as const,text:original||prompt},
     {by:'studio' as const,text:text.slice(0,1500)}].slice(-30);
   const draft=async(spec:ConfirmedDraftSpec)=>{
+    spec=workOrderSpec(spec,prompt,restart?undefined:prior?.draftSpec);
     progress('Walking seams and preparing the pieces…');
     note('solve','Checking the actual cuts and seam network.');
     const p=await runDraftJob({type:'draft',spec},signal,progress);
     signal.throwIfAborted();
 
+    if(scheduleOnly&&prior)retainOrderGeometry(prior,p);
     const blocked=exportBlockers(p);
     if(blocked.length){
       // A failed offset also makes every downstream print path unavailable.
@@ -187,6 +204,7 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
         correction:'Change how the unresolved pieces attach, then rebuild the assembly.'}};
     }
     const rejected=extra.check?.verdict==='revise';
+    if(!scheduleOnly&&!rejected&&reordered(old,p))summary+=' I also updated the sewing order.';
     const turns=respond(rejected?'I kept the attempt as a working draft. '+extra.check!.note+' Cutting files are paused.':fitNote(summary,p.draftSpec,prompt,!!answer));
     const delta=changes(old,p);
     p.atelier=revisionSchema.parse({
@@ -201,6 +219,17 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
     if(rejected)return {working:p,turns};
     return {pattern:p,turns};
   };
+  if(scheduleOnly&&prior?.draftSpec){
+    const copy=structuredClone(prior.draftSpec);
+    const p=await draft(copy);
+    if(!verifiedOrderChange(prior,p,prompt))
+      return {turns:respond('I kept the current sequence. Those steps are already in order or depend on earlier work.')};
+    assertRevision(prior,p,prompt);
+    return commit(p,'I reordered the sewing steps and kept the same cutting lines.',{
+      source:'editor',current:baseline,assumptions:prior.atelier?.assumptions??[],
+      check:prior.atelier?.check
+    });
+  }
   if(edit||entry.sketch&&!guided){
     const current=edit?.concept??(entry.sketch?traceConcept(entry,locks):undefined);
     if(current && entry.sketch)locks=constructionLocks(current,prompt,units,locks);
@@ -273,6 +302,7 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
   // of the previous failed edit. Keep the attempted measurements as evidence.
   const anchored=!!(baseline&&prior&&state.intent!=='new'&&/\b(?:by\s+\d+|more|less|lower|raise|higher|deepen|increase|decrease|add|remove|narrower|shorter|wider|reduce|longer|further|thicker|rounder|taller|smaller|bigger|larger|double|halve)\b/i.test(prompt));
   const parentProgram=state.program,parentFit=state.fit;
+  let measured=false,probeUsed=false;
 
   // The fitter can apply an explicit dimensional edit to an existing measured
   // draft without accepting an invented replacement. The connected designer
@@ -296,7 +326,7 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
   let issue='',missing='';
   for(let attempt=0;attempt<4;attempt++){
     pose='pending';
-    if(attempt&&anchored&&!restart){
+    if(attempt&&anchored&&!restart&&!measured){
       state.current=baseline;
       state.program=parentProgram;
       state.fit=parentFit;
@@ -311,6 +341,20 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
       reuseFit=false;
       if(reuse)note('plan','Applied the requested dimensions to the approved body profile.');
       const data=reuse?{turn:{action:'edit',message:'I recalculated the pattern from the previous fit.',observed:[],inferred:[],concept:baseline},model:'Local measurement edit'}:await ask(state);
+      const probe=z.object({probe:conceptSchema,inspection:z.string().min(1).max(3400)}).safeParse(data);
+      if(probe.success){
+        const c=probe.data.probe;
+        if(probeUsed||c.tool.method!=='program'||state.intent==='question'||
+           order.blind&&c.operations?.length)throw Error('Complete the construction using the available measurements.');
+        measured=probeUsed=true;
+        state.current=c;
+        state.inspection=probe.data.inspection;
+        delete state.comparison;
+        state.feedback='The provisional panel measurements are in inspection. No joins or finishes have been validated. Complete the proposal with all required seams and functions. Do not apply the same relative change twice.';
+        note('inspect','Measured a provisional program before resolving its connections.');
+        continue;
+      }
+      measured=false;
       const toolReply=z.object({inspect:z.literal(true).optional(),repair:z.string().max(600).optional()}).safeParse(data);
       if(toolReply.success&&toolReply.data.inspect){
         const target=lastDraft??prior;

@@ -1,3 +1,4 @@
+import { workOrderProblem } from '../stitch/workOrderProof';
 import { componentContour } from './developable/draft';
 import { geometryMatches, geometryPath, polygonPath } from './developable/geometry';
 import { materialGroup } from './materialLayout';
@@ -363,6 +364,10 @@ export function checkConstruction(bundle: UniversalPatternBundle): ConstructionR
             p.seamAllowancePathD === (p.geometry ? polygonPath(p.seamAllowanceVerticesMm) : buildClosedPathD(p.seamAllowanceVerticesMm)),
         );
       }
+    }
+    if (saved?.options?.workOrder!==undefined) {
+      const problem=workOrderProblem(bundle);
+      check('instructions', problem ?? 'Reordered steps preserve seam access and lesson dependencies', !problem);
     }
     const stepByTitle = new Map(bundle.techPack.assemblySteps.map((step) => [step.title, step]));
     const piecesKeys = new Set(bundle.pieces.map((p) => p.pieceKey));

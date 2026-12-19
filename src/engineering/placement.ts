@@ -2,8 +2,9 @@ import type {ConstructionJoin, ConstructionRef, PatternPiece, Point2D as Point, 
 import {traceRef,measureRef} from '../local/graphBuilder';
 import {relaxCloth, fabricSwatch, type ClothPanel} from '../local/developable/clothRelax';
 import {triangulateSeam} from '../local/developable/clothMesh';
-import {closedCandidate,placeClosed} from './placementClosed';
+import {closedCandidate,placeClosed,type RegisteredPanel} from './placementClosed';
 import {openCandidate,placeOpen} from './placementOpen';
+import {backingCandidate,placeBacked} from './placementBackings';
 import {bodyContact, bodyLandmarks, bodySection, fitStudy} from './mannequin';
 
 type Rim = Extract<ConstructionRef, {kind:'rim'}>;
@@ -182,7 +183,7 @@ export function cushionCandidate(pattern:Pattern) {
 }
 export function placementCandidate(pattern:Pattern) {
   const spec=pattern.draftSpec,design=spec?.componentDesign;
-  return cushionCandidate(pattern)||openCandidate(pattern)||spec?.constructionId==='measured-skirt' ||
+  return cushionCandidate(pattern)||openCandidate(pattern)||backingCandidate(pattern)||spec?.constructionId==='measured-skirt' ||
     Boolean(spec?.options?.atelierKind==='program' && design && !design.fill && design.joins.length &&
       design.panels.every(p=>p.form.kind==='outline'||p.form.kind==='panel'));
 }
@@ -490,7 +491,7 @@ function pairedCushion(pattern:Pattern){
   const mirror=near.every((p,i)=>Math.abs(p.x+far[i].x-top[0].skin.piece.widthMm)<.05);
   if(!mirror&&near.some((p,i)=>Math.abs(p.x-far[i].x)>.05))return;
   const rig=triangulateSeam({lower:near,upper:far,fractions:stations.map(x=>x/width),lift:depth});
-  const initial:number[]=[],panels:(ClothPanel&{piece:string;copy:number;outline:number[];seams:string[];side:number})[]=[];
+  const initial:number[]=[],panels:RegisteredPanel[]=[];
   const particle=(x:number,y:number,z:number)=>{initial.push(x,y,z);return initial.length/3-1;};
   const seams=(piece:string,copy:number)=>graph.joins.filter(j=>[j.a,j.b].some(a=>a.piece===piece&&a.copy===copy)).map(j=>j.id);
   for(const [side,mesh,root] of [[1,rig.lower,top[0]],[-1,rig.upper,bottom[0]]] as const){
@@ -563,6 +564,7 @@ export type CushionPlacement=NonNullable<ReturnType<typeof placeCushion>>;
 // Worker and synchronous fallback must select the same sewn surface.
 // Keep the calibrated ring and enclosed-fill models ahead of the open solve.
 export function solvePlacement(pattern:Pattern){
+  if(backingCandidate(pattern))return placeBacked(pattern,swatchOf(pattern));
   const ring=placeRing(pattern);
   if(ring){
     // The fitted grid cannot represent a rim that doubles back or has

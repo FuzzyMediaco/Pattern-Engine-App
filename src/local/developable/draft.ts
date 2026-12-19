@@ -1,3 +1,4 @@
+import { orderAssemblySteps } from '../../stitch/workOrder';
 import {gapLocation,measureAccess} from './bomberAccess';
 import type { AssemblyStep, ConfirmedDraftSpec, PatternPiece, UniversalPatternBundle } from '../../types/pattern';
 import {suggestUndersideColor} from '../contrastFabric';
@@ -335,7 +336,7 @@ export function draftComponents(input: ConfirmedDraftSpec) {
   const work=replayFeatures(design,spec.seamAllowanceMm,{...spec.scaleMm,depth:spec.scaleMm.depth??0});
   work?.dress(pieces);
   dressShapes(design,pieces);
-  const steps = instructions(design, surfaces, spec.seamAllowanceMm,spec,work);
+  const steps = orderAssemblySteps(spec, pieces, instructions(design, surfaces, spec.seamAllowanceMm,spec,work));
   const garment=spec.cloudDesign?.proposal.shape;
   const body=garment?.kind==='garment'?(spec.cloudDesign?.garmentMeasurements??blocks[garment.block]):undefined;
   const stuffed = design.fill === 'loose-fiber' || design.panels.some(p => p.form.kind === 'gore');
@@ -553,12 +554,21 @@ export function draftComponents(input: ConfirmedDraftSpec) {
       function slice(ref: typeof a, from: number, to: number) {
         return rim(ref.piece, ref.copy, from === 0 ? ref.start : g.index(ref, from), to === 1 ? ref.end : g.index(ref, to));
       }
-      const paired = (from: number, to: number) =>
-        j.orientation === 'same' ? slice(b, from, to) : slice(b, 1 - to, 1 - from);
-      g.join(id + 'a', slice(a, 0, lo), paired(0, lo), step, options);
-      g.join(id + 'b', slice(a, hi, 1), paired(hi, 1), step, options);
+      // A small allowed difference in total seam walks must not scale
+      // either bank of a measured opening. Split each bank independently.
+      const measured=!!design.drafting && j.registerEnds;
+      const startB=measured ? .5-j.turningGapMm/(2*g.length(b)) : j.orientation==='same'?lo:1-hi;
+      const endB=measured?1-startB:hi;
+      const first=slice(b,0,startB),last=slice(b,endB,1);
+      const anchors=measured?{...options,registerEnds:false}:options;
+      g.join(id + 'a', slice(a, 0, lo), j.orientation==='same'?first:last, step, anchors);
+      g.join(id + 'b', slice(a, hi, 1), j.orientation==='same'?last:first, step, anchors);
       const final = 'Turn and close ' + id, gap = slice(a, lo, hi);
-      const mate=paired(lo,hi);
+      const mate=slice(b,startB,endB);
+      if(measured) {
+        g.dimension(id+' turning gap A',j.turningGapMm,[{ref:gap}]);
+        g.dimension(id+' turning gap B',j.turningGapMm,[{ref:mate}]);
+      }
       if(design.bomber)measureAccess(g,design.bomber,gap,mate,j.turningGapMm);
       g.join(id + ' gap', gap, mate, final, options);
       g.opening('Turning opening ' + id, [gap], j.turningGapMm, final);

@@ -1,7 +1,8 @@
+import { constructionRequest, onlyWorkOrder, workOrderSpec } from '../stitch/workOrder';
 import {extraPocket,carrier,unsupportedCarrier,carriedSize,portHelp,mountedPort} from '../stitch/requirements';
 import {resolvePlan,routeWanted,bayWanted,isActivity,novice,trouserSpec,isTailored,pants} from '../stitch/actions';
 import {construct,conceptOf} from './construct';
-import {styleShift} from './localVariation';
+import {numericRevision,styleShift} from './localVariation';
 import bodies from '../../docs/qa/campaign-bodies.json';
 import {buildCloudSpec} from '../ai/compile';
 import {savedDesignSchema,type Proposal} from '../ai/protocol';
@@ -195,6 +196,12 @@ function foundation(id:string,text:string,units:UnitSystem,prior:ConfirmedDraftS
  * Unknown constructions are refused so that a previous project is never passed
  * off as a newly invented object. */
 export function localDesign(text:string, prior?:ConfirmedDraftSpec, units:UnitSystem='in', variant=0):ConfirmedDraftSpec {
+  text=numericRevision(text);
+  if(prior && !variant && onlyWorkOrder(text))return workOrderSpec(prior,text,prior);
+  return workOrderSpec(localDraft(constructionRequest(text),prior,units,variant),text,prior);
+}
+
+function localDraft(text:string, prior:ConfirmedDraftSpec|undefined, units:UnitSystem, variant:number):ConfirmedDraftSpec {
   const request=text.trim().replaceAll('’',"'");
   if (!request&&!prior) throw Error('Describe a project, such as a lined tote or a T-shirt.');
   const isBag=routeWanted.test(request)||bayWanted.test(request);

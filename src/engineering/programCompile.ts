@@ -1,4 +1,6 @@
 import {gapPlan} from './turning';
+import {turningLoad,type TurningLoad} from './turningMaterial';
+import {continuous,drawingLength,pairSubdivisions,segmentRun} from './turningWalk';
 import {sector,developedLap} from './wrapClosure';
 import {DraftConstraint,type Reading} from './diagnostic';
 import {
@@ -243,7 +245,28 @@ export function compileProgram(
   input: ProgramTool,
   dimensions: { width: number; height: number; depth: number },
   allowanceMm: number,
+  fabric = '',
 ): Design {
+  return evaluate(input,dimensions,allowanceMm,fabric);
+}
+type Scope={width:number;height:number;depth:number};
+type Query={id:string;edge:string|null};
+type Inspection={
+  candidate:'measure-only';unit:'mm';allowanceMm:number;rails:Reading[];remaining:number
+};
+
+// Share the entire solver and curve walk with issuance. The probe exits
+// before claim/finish and never constructs a partial Design or print ticket.
+export function measureProgram(input:ProgramTool,dimensions:Scope,allowanceMm:number,fabric:string,queries:Query[]){
+  if(!Array.isArray(queries)||!queries.length||queries.length>12||queries.some(q=>
+    !q||typeof q.id!=='string'||!/^[A-Za-z][A-Za-z0-9_]{0,29}$/.test(q.id)||
+    q.edge!==null&&(typeof q.edge!=='string'||!/^[A-Za-z][\w-]{0,47}(?::[A-Za-z][\w-]{0,47})?$/.test(q.edge))))
+    throw Error('Choose 1 to 12 named panels and a local edge or null to list its rails.');
+  return evaluate(input,dimensions,allowanceMm,fabric,queries);
+}
+function evaluate(input:ProgramTool,dimensions:Scope,allowanceMm:number,fabric:string):Design;
+function evaluate(input:ProgramTool,dimensions:Scope,allowanceMm:number,fabric:string,queries:Query[]):Inspection;
+function evaluate(input:ProgramTool,dimensions:Scope,allowanceMm:number,fabric:string,queries?:Query[]):Design|Inspection {
   boundedTree(input);
   const source = programTool.parse(input);
   if (
@@ -449,6 +472,19 @@ export function compileProgram(
   const describe=(r:Rail)=>reading(label(r),r.parts);
   const available=(t:Table)=>[...t.aliases.entries()].slice(0,14).map(([edge,parts])=>
     reading(t.piece.id+'.'+edge,parts));
+  if(queries){
+    const seen=new Map<string,Reading>();
+    for(const q of queries){
+      const t=lookup(q.id);
+      const names=q.edge===null?[...t.aliases.keys()]:[q.edge];
+      for(const name of names){
+        const handle=q.id+'.'+name;
+        if(!seen.has(handle))seen.set(handle,reading(handle,spans(t,name)));
+      }
+    }
+    const rails=[...seen.values()].slice(0,14);
+    return {candidate:'measure-only',unit:'mm',allowanceMm,rails,remaining:seen.size-rails.length};
+  }
   function rails(handle: string, expandNext = false) {
     const [id, key, tail] = handle.split('.');
     const table = lookup(id),
@@ -497,6 +533,7 @@ export function compileProgram(
     if (design.joins.length >= 180) throw Error('Simplify the join groups.');
     design.joins.push(j);
   }
+  const pendingGaps:{host:Endpoint;resolve:(load:TurningLoad)=>void}[]=[];
   for (const [index, sew] of (tool.joins ?? []).entries()) {
     const cyclic=sew.a.includes('.*.');
     const partner=cyclic&&!map.has('next')&&/^next\.[^.]+$/.test(sew.b)
@@ -633,8 +670,9 @@ export function compileProgram(
         continue;
       }
       if (sew.opening !== undefined || sew.zip !== undefined) {
-        if (![a, b].every((p) => p.parts.length === 1 && p.parts[0].straight))
-          throw Error('Choose individual straight edges for a zipper or an access slot.');
+        if (![a,b].every(p=>p.parts.every((part,k)=>part.straight &&
+          (!k || sew.opening!==undefined && continuous(p.parts[k-1],part)))))
+          throw Error('Use individual straight edges for a zipper or a straight continuous run for an access slot.');
         if (sew.opening !== undefined) {
           const size = n(sew.opening,'mm'),
             center = sew.at !== undefined ? n(sew.at,'ratio') : 0.5;
@@ -707,26 +745,37 @@ export function compileProgram(
       const sections =
         a.parts.length === mates.length && a.parts.every((p, k) => Math.abs(p.mm - mates[k].mm * ratio) <= (sew.toleranceMm??1)+1e-6);
       const gapValue = i === left.length-1 ? sew.gap : undefined;
-      if (!sections && (gapValue !== undefined || overlay || (a.name === 'all' && b.name === 'all')))
-        throw Error('Match the corner sequence along ' + names + ' or name individual edges for the join.');
-      const pairs = sections
-        ? a.parts.map((p, k) => ({
-            a: [p],
-            b: [mates[k]],
-            length: p.mm,
-            straight: p.straight && mates[k].straight,
-          }))
-        : [{ a: a.parts, b: b.parts, length: l, straight: false }];
-      const plan=gapValue===undefined?undefined:gapPlan(a.id,index,pairs.map(p=>p.length),allowanceMm,
-        source.turning,!!tool.fill,gapValue==='auto',gapValue==='auto'?undefined:n(gapValue,'mm'));
-      const gap=plan?.size;
-      const candidates = pairs
-        .filter((p) => p.length >= (gap ?? 0) + 2*(plan?.reserve??6))
-        .sort((x, y) => Number(y.straight) - Number(x.straight) || y.length - x.length);
-      if(gap!==undefined&&!candidates.length)throw Error('The turning gap has no usable rail.');
-      for (const pair of pairs) {
-        const turning = gap !== undefined && pair === candidates[0];
-        stitch({ ...base, a: end(a, pair.a), b: end(b, pair.b), ...(turning && { turningGapMm: gap }) });
+      const opposite=orientation==='opposite',tolerance=sew.toleranceMm??1;
+      const pairs=sections?a.parts.map((p,k)=>({a:[p],b:[mates[k]]})):
+        gapValue!==undefined?pairSubdivisions(a.parts,b.parts,opposite,tolerance):
+        overlay||a.name==='all'&&b.name==='all'?undefined:[{a:a.parts,b:b.parts}];
+      if (!pairs) throw Error('Match the corner sequence along '+names+' or name individual edges for the join.');
+      const seams=pairs.map(pair=>({...base,a:end(a,pair.a),b:end(b,pair.b)}));
+      seams.forEach(stitch);
+      if (gapValue!==undefined) {
+        const requested=gapValue==='auto'?undefined:n(gapValue,'mm');
+        // Wait for physical copies, backing layers and working hardware.
+        // Resolve only this requested seam, retaining every unrelated join.
+        pendingGaps.push({host:seams[0].a,resolve(load){
+          const plan=gapPlan({panel:a.id,index,pairs,opposite,tolerance,allowance:allowanceMm,
+            input:source.turning,filled:!!tool.fill,load,rails:[describe(a),describe(b)],requested});
+          const {from,to,size}=plan;
+          const run=segmentRun(pairs,from,to,opposite);
+          const joint=design.joins.indexOf(seams[from]);
+          if (joint<0 || seams.slice(from,to+1).some((seam,j)=>design.joins[joint+j]!==seam))
+            throw Error('Keep the paired turning seams together.');
+          const multi=run.a.length>1||run.b.length>1;
+          // Preserve existing single-span records when the former
+          // opening and both banks remain unchanged.
+          const measured=multi||Math.abs(drawingLength(run.a)-drawingLength(run.b))>.000001||
+            requested===undefined&&plan.materialChange;
+          const instruction='Place '+a.id+' copy '+(a.copy+1)+' against '+b.id+' copy '+(b.copy+1)+
+            ' with right sides together. '+direction+' Sew at '+mm(allowanceMm)+
+            '. Backstitch at both stops. Test the folded cloth and actual fittings on a sample. Plan for '+
+            mm(plan.stack)+' of cloth around a tool or fitting up to '+mm(plan.rigid)+' across.';
+          design.joins.splice(joint,to-from+1,{...base,a:end(a,run.a),b:end(b,run.b),
+            turningGapMm:size,...(measured&&{registerEnds:true,instruction})});
+        }});
       }
     }
   }
@@ -798,6 +847,38 @@ export function compileProgram(
   for (const id of neighbors.keys())
     if (!connected.has(id)) throw Error(id + ' is detached. Connect its sewing edges to the assembly.');
 
+  // Baste the backing and insert zippers while their hosts are still flat.
+  // Preserve authored order within each phase, including paired slot seams.
+  const phase = (j: Design['joins'][number]) => (j.overlay ? 0 : j.zipperMm ? 1 : 2);
+  design.joins.sort((a, b) => phase(a) - phase(b));
+  if (tool.pocket) {
+    const q = tool.pocket;
+    attachPatchPocket(
+      design,
+      q.wall,
+      {
+        widthMm: n(q.width,'mm'),
+        heightMm: n(q.height,'mm'),
+        centerFraction: q.center === undefined ? 0.5 : n(q.center,'ratio'),
+        topInsetMm: n(q.top,'mm'),
+        contrast: q.contrast ?? false,
+      },
+      allowanceMm,
+    );
+  }
+  if (tool.features?.length) {
+    const features = programFeaturesSchema.parse(tool.features.map(f =>
+      Object.fromEntries(Object.entries(f).map(([k,v])=>[k,
+        k.endsWith('Mm') && typeof v==='string' ? n(v,'mm') : v]))));
+    applyProgramFeatures(design,features,allowanceMm,dimensions);
+  }
+  for (const members of components) {
+    const gaps=pendingGaps.filter(gap=>members.has(key(gap.host)));
+    if (!gaps.length) continue;
+    const load=turningLoad(design,members,fabric);
+    for (const gap of gaps) gap.resolve(load);
+  }
+
   // A transition belongs to the physical seam. Its two endpoints, an
   // interval name and the concrete segments all share a single state.
   if (tool.states) {
@@ -841,31 +922,6 @@ export function compileProgram(
       }
     }
     drafting.states=tool.states;
-  }
-  // Baste the backing and insert zippers while their hosts are still flat.
-  // Preserve authored order within each phase, including paired slot seams.
-  const phase = (j: Design['joins'][number]) => (j.overlay ? 0 : j.zipperMm ? 1 : 2);
-  design.joins.sort((a, b) => phase(a) - phase(b));
-  if (tool.pocket) {
-    const q = tool.pocket;
-    attachPatchPocket(
-      design,
-      q.wall,
-      {
-        widthMm: n(q.width,'mm'),
-        heightMm: n(q.height,'mm'),
-        centerFraction: q.center === undefined ? 0.5 : n(q.center,'ratio'),
-        topInsetMm: n(q.top,'mm'),
-        contrast: q.contrast ?? false,
-      },
-      allowanceMm,
-    );
-  }
-  if (tool.features?.length) {
-    const features = programFeaturesSchema.parse(tool.features.map(f =>
-      Object.fromEntries(Object.entries(f).map(([k,v])=>[k,
-        k.endsWith('Mm') && typeof v==='string' ? n(v,'mm') : v]))));
-    applyProgramFeatures(design,features,allowanceMm,dimensions);
   }
   // Each detachable item must have its own way to turn, even when
   // another component in the assembly already has an opening.

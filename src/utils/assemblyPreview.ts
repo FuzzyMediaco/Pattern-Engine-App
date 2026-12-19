@@ -4,7 +4,7 @@ import {polyhedralAssembly} from '../engineering/polyhedral';
 import {gatheredAssembly} from "../engineering/gatheredSurface";
 import * as THREE from 'three';
 import {closedCandidate} from '../engineering/placementClosed';
-import {placement, sewnRing, sewnFabric, type SewnSurface} from '../engineering/sewnSurface';
+import {backingRevision, placement, sewnRing, sewnFabric, type SewnSurface} from '../engineering/sewnSurface';
 import {checkConstruction, type ConstructionCheck} from '../local/constructionGraph';
 import {layeredAssembly} from '../engineering/layerPlacement';
 import {createOpenings} from '../engineering/openingHardware';
@@ -238,6 +238,12 @@ export function buildAssemblyPiece(pattern: UniversalPatternBundle, piece: Patte
   }
   const vest=waistcoatAssembly(pattern,piece,unit,pose);
   if(vest)return vest;
+  // A verified backing follows its settled host even when a flat
+  // technical view of the same single cut would also be available.
+  if(placement(pattern).layers){
+    const fabric=sewnFabric(pattern,piece,unit,pose);
+    if(fabric)return fabric;
+  }
   const layered=layeredAssembly(pattern,piece,unit);
   if(layered)return layered;
   const ring=sewnRing(pattern,piece,unit,pose)??sewnFabric(pattern,piece,unit,pose);
@@ -266,16 +272,17 @@ export interface AssemblyStatus {
   metrics?:import('../engineering/placement').RingPlacement['metrics'];
   pressure?:import('../engineering/placement').CushionPlacement['metrics'];
   cloth?:import('../engineering/placementOpen').OpenPlacement['metrics'];
+  layers?:import('../engineering/placementBackings').LayerMetrics;
 }
-const statuses=new WeakMap<UniversalPatternBundle,AssemblyStatus>();
+const statuses=new WeakMap<UniversalPatternBundle,{stamp?:string;status:AssemblyStatus}>();
 
 /** A graphic placement hint cannot make a physically missing copy pass.
  * Treat revisions as immutable, exactly as the draft and unfold caches do. */
 export function assemblyStatus(pattern:UniversalPatternBundle):AssemblyStatus {
-  const cached=statuses.get(pattern);
-  if(cached)return cached;
+  const stamp=backingRevision(pattern),cached=statuses.get(pattern);
+  if(cached&&cached.stamp===stamp)return cached.status;
   const result=inspectAssembly(pattern);
-  statuses.set(pattern,result);
+  statuses.set(pattern,{stamp,status:result});
   return result;
 }
 
@@ -301,7 +308,7 @@ function inspectAssembly(pattern:UniversalPatternBundle):AssemblyStatus {
       defects: defects.slice(0,12),
     };
   } else if(copies>1)return fail('topology','This project has no registered seam partners.');
-  const {ring,cushion,open,error}=placement(pattern);
+  const {ring,cushion,open,layers,error}=placement(pattern);
   if(error)return fail('solver',error);
   if(!cushion&&closedCandidate(pattern))
     return fail('solver','Could not verify a closed, consistently oriented fabric surface for these seams.');
@@ -321,8 +328,8 @@ function inspectAssembly(pattern:UniversalPatternBundle):AssemblyStatus {
     if(!(ring?.draped??open?.draped??cushion!.filled).every(Number.isFinite))
       return fail('solver','The drape did not settle to a finite shape.');
   }
-  if(open)return {kind:'sewn',reason:'Estimated cloth pose supported at the free rim.',missing:[],copies,cloth:open.metrics};
-  if(cushion)return {kind:'sewn',reason:'Filled after closing all seam intervals.',missing:[],copies,pressure:cushion.metrics};
+  if(open)return {kind:'sewn',reason:'Estimated cloth pose supported at the free rim.',missing:[],copies,layers,cloth:open.metrics};
+  if(cushion)return {kind:'sewn',reason:'Filled after closing all seam intervals.',missing:[],copies,layers,pressure:cushion.metrics};
   if(ring)return {kind:'sewn',reason:'Seams registered on the cut panels.',missing:[],copies,metrics:ring.metrics};
   const missing:string[]=[];
   const unit=scaleForPattern(pattern.pieces);
