@@ -1,6 +1,7 @@
 import {ConstructionHold,retryOrder,recoverFollowup} from '../engineering/recovery';
 import {rememberJob,forgetJob,interruptedJob} from '../engineering/checkpoint';
 import {issueCode,lessonIssue} from '../stitch/issue';
+import {refreshGuide,reissuedGuide} from '../engineering/reissue';
 import {projectRecord} from '../engineering/project';
 import {EngineeringNotes,MethodLibrary} from '../engineering/MethodLibrary';
 import {inventory,mayWriteProject} from '../stitch/assurance';
@@ -278,6 +279,42 @@ export default function Atelier(){
       }
     }finally{if(running.current===job){running.current=null;currentOrder.current=undefined;progress('')}}
   }
+  // Never replace a maker's archived issue. A repaired guide gets a new
+  // project entry only after the current compiler, cuts and assembly agree.
+  async function reopen(p:Pattern,token:number,importing:boolean){
+    if(currentImport.current!==token||running.current)return;
+    const oldProblems=exportBlockers(p);
+    const job=new AbortController();
+    running.current=job;
+    try{
+      let updated:Pattern|undefined;
+      if(oldProblems.length&&p.atelier?.record?.state!=='working'){
+        if(p.draftSpec?.componentDesign?.drafting){
+          progress('Rechecking the saved pieces and seams…');
+          updated=await refreshGuide(p,spec=>runDraftJob({type:'draft',spec},job.signal));
+          if(currentImport.current!==token||job.signal.aborted)return;
+        }
+        if(!updated&&importing)throw Error('I could not verify the saved cuts against the drafting instructions. Your original file is unchanged.');
+      }
+      if(!importing&&!updated){pick(p);return}
+      const saved=await importPattern(updated??p,workspace);
+      if(currentImport.current!==token||job.signal.aborted)return;
+      const restored=resumeImported(saved,workspace);
+      const requested=lessonIssue(location.hash);
+      files(l=>[saved,...l]);pick(saved);
+      const notices:string[]=updated?[reissuedGuide]:[];
+      if(requested){
+        if(!exportBlockers(saved).length&&requested===issueCode(saved))setMode('sew');
+        else notices.push('This file does not match the guide for issue '+requested+'. I opened the imported design separately.');
+      }
+      if(saved.work&&!restored)notices.push('Existing progress was kept, or browser storage could not restore the included work.');
+      if(notices.length)warn(notices.join(' '));
+    }catch(e){
+      if(currentImport.current===token&&!job.signal.aborted)warn((e as Error).message);
+    }finally{
+      if(running.current===job){running.current=null;progress('')}
+    }
+  }
   const submit=(entry:ComposerEntry,edit?:Change)=>{
     if(running.current)return;
     if(!edit&&!entry.sketch&&!entry.photos.length&&mountedPort(entry.text)){
@@ -307,7 +344,7 @@ export default function Atelier(){
     provider={provider} voice={!!service.status.transcriptionAvailable} placeholder={item?'Describe a change or ask about this design…':'Describe your idea or add a reference…'}/>;
   const providerSwitch=<button className="at-textlink" type="button" onClick={()=>open('options')} title="Designer and units">
     {titleFor(provider)} · {units}<ChevronDown size={13}/></button>;
-  const errorPanel=error&&<div className="at-error" role="alert"><p>{error}</p><div>
+  const errorPanel=error&&<div className="at-error" role={error.startsWith(reissuedGuide)?'status':'alert'}><p>{error}</p><div>
     {retry&&error===portHelp&&(carrier(retry.entry.text)||retry.prior?.draftSpec?.cloudDesign?.proposal.shape.kind==='bag')&&
       <button onClick={()=>void run({...retry,entry:{...retry.entry,text:retry.entry.text+' Use a removable USB-C cable pass-through instead.'}})}>Use a removable cable</button>}
     {retry&&error!==portHelp&&!retry.entry.photos.length&&!retry.entry.shareTrace&&!retry.entry.sharePriorWith&&!retry.prior?.atelier?.privateContour&&retry.prior?.atelier?.source!=='drawing'&&<button onClick={()=>void run(retry)}>{retry.replan&&!retry.id?'Try another construction':'Retry'}</button>}
@@ -435,7 +472,7 @@ export default function Atelier(){
       <small>Saved in this browser. Project JSON includes private measurements, conversation and sewing progress.</small><button className="at-button" onClick={()=>file.current?.click()}><Upload size={15}/> Import JSON</button></>}>
       {!library.length&&<p>Your designs and revisions will appear here.</p>}
       {library.map(p=><div className="at-file" key={p.id}>
-        <button type="button" onClick={()=>pick(p)}><i style={{backgroundColor:p.primaryColor}}/><span><b>{libraryTitle(p)}</b>
+        <button type="button" onClick={()=>{close();void reopen(p,++currentImport.current,false)}}><i style={{backgroundColor:p.primaryColor}}/><span><b>{libraryTitle(p)}</b>
         <small>{p.atelier?.record?.state==='working'?'Working draft · ':''}{new Date(p.createdAt).toLocaleString()} · {p.pieces.length} templates</small></span></button>
         <IconButton label={'Download project '+libraryTitle(p)} onClick={()=>downloadProject(p)}><Download/></IconButton>
       </div>)}
@@ -466,22 +503,8 @@ export default function Atelier(){
     <input hidden type="file" ref={file} accept="application/json,.json" onChange={e=>{
       const f=e.target.files?.[0];e.target.value='';if(!f)return;close();
       const token=++currentImport.current;
-      void readProjectFile(f).then(async p=>{
-        if(currentImport.current!==token)return;
-        const blockers=exportBlockers(p);if(blockers.length&&p.atelier?.record?.state!=='working')throw Error('This project needs further editing. Open it in the advanced drafting studio.');
-        const saved=await importPattern(p,workspace);
-        if(currentImport.current!==token)return;
-        const restored=resumeImported(saved,workspace);
-        const requested=lessonIssue(location.hash);
-        files(l=>[saved,...l]);pick(saved);
-        const notices:string[]=[];
-        if(requested){
-          if(!blockers.length&&requested===issueCode(saved))setMode('sew');
-          else notices.push('This file does not match the guide for issue '+requested+'. I opened the imported design separately.');
-        }
-        if(saved.work&&!restored)notices.push('Existing progress was kept, or browser storage could not restore the included work.');
-        if(notices.length)warn(notices.join(' '));
-      }).catch(e=>{if(currentImport.current===token)warn((e as Error).message)});
+      void readProjectFile(f).then(p=>reopen(p,token,true))
+        .catch(e=>{if(currentImport.current===token)warn((e as Error).message)});
     }}/>
   </div>;
 }
