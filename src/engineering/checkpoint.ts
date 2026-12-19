@@ -12,7 +12,7 @@ function key(workspace:Order['workspace']){return 'atelier:active:'+ (workspace?
 // the recovery journal. The parent is always reopened from the user's library.
 export function rememberJob(order:Order){
   if(order.workspace===null)return;
-  if(!order.provider||!order.id||order.entry.sharePriorWith||order.prior?.atelier?.privateContour||
+  if(!order.provider||!order.id||order.replan||order.entry.sharePriorWith||order.prior?.atelier?.privateContour||
       order.prior?.atelier?.source==='drawing'||order.carry||order.edit||order.entry.photos.length||order.entry.sketch){
     // The newest turn supersedes an older recoverable job even if this one
     // cannot be journalled safely. Never offer to resume stale user text.

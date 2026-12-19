@@ -268,7 +268,10 @@ export default {
         const payload=callId?await digest(JSON.stringify(data)):'';
         if(callId){
           const claim=await budget.claimDesign(callId,payload);
-          if(claim.state==='replay')return json(JSON.parse(claim.value));
+          if(claim.state==='replay'){
+            const replay=JSON.parse(claim.value);
+            return json(replay,replay.code==='incomplete-construction'?502:200);
+          }
           if(claim.state==='pending')throw new RequestError(409,'That design request has already started. No duplicate charge was made.');
           if(claim.state==='stale')throw new RequestError(409,'This project has changed. Make a fresh edit from the current revision.');
         }
@@ -293,7 +296,17 @@ export default {
         if(work)prompt.system+=work.supplement;
         if(state.blind&&(!state.engineering||state.current && (state.current.tool.method!=='program'||state.current.operations?.length)))
           throw new RequestError(400,'Blank sessions require an independent panel program.');
-        const turn=await run(models.complex,state.blind?blankTurnSchema:turnSchema,prompt,photos,3000);
+        let turn;
+        try {
+          turn=await run(models.complex,state.blind?blankTurnSchema:turnSchema,prompt,photos,3000);
+        } catch(error) {
+          if(!(error instanceof ShapeError))throw error;
+          // Final, schema-rejected replies are terminal. Replay their status
+          // rather than leaving the reservation pending or paying twice.
+          const failure={code:'incomplete-construction',error:'I couldn’t read a complete pattern from the designer. Your request is still available.'};
+          if(callId)await budget.finishDesign(callId,payload,JSON.stringify(failure));
+          return json(failure,502);
+        }
         if(turn.calls?.length){
           if(!state.engineering||turn.concept||!state.current||state.current.tool.method!=='program'||!['edit','alternative'].includes(turn.action)){
             return complete({stage:'atelier',model:modelName(models.complex),repair:'A patch requires an active panel program, action edit, and concept null. Otherwise supply a complete concept and calls null.'});

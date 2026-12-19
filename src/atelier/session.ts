@@ -1,3 +1,4 @@
+import {ConstructionHold,constructionCause,replanDirection} from '../engineering/recovery';
 import {repairReading} from '../engineering/diagnostic';
 import {optionFor,rankCandidates,selectAssembled} from '../engineering/candidates';
 import {buildRecord,inspectionText,type ProjectEvent,type ProjectRecord} from '../engineering/project';
@@ -9,7 +10,6 @@ import {another,assertRevision,fitChanged,orderState} from './revisionChecks';
 export {assertRevision,orderState} from './revisionChecks';
 import {inventory} from '../stitch/assurance';
 import {checkPosition} from '../stitch/changes';
-import {runDraftJob} from '../local/draftClient';
 import type {StitchPlan} from '../stitch/plan';
 import {hasCableRun} from '../stitch/requirements';
 import {isTailored,bayWanted,routeWanted,carrySummary} from '../stitch/actions';
@@ -37,7 +37,7 @@ type Progress=(stage:string)=>void;
 type Clarification={observations:string[];locks:Locks};
 type Response={carry?:Clarification;fresh?:boolean;pattern?:Pattern;working?:Pattern;turns:Thread};
 export type Change={program?:StitchPlan;concept?:Concept; spec?:ConfirmedDraftSpec; locks:Locks; measures?:Partial<GarmentMeasurements>};
-export type Order={carry?:Clarification;selected?:string;id?:string;blind?:boolean;workspace?:string|null;entry:ComposerEntry; prior?:Pattern; turns:Thread; units:UnitSystem; provider:Provider|null; edit?:Change};
+export type Order={replan?:ConstructionHold['causeId'];carry?:Clarification;selected?:string;id?:string;blind?:boolean;workspace?:string|null;entry:ComposerEntry; prior?:Pattern; turns:Thread; units:UnitSystem; provider:Provider|null; edit?:Change};
 const reply=z.object({turn:turnSchema,context:contextSchema.optional(),methodTicket:z.uuid().optional(),model:z.string().min(1).max(120)});
 const visual=z.object({check:visualSchema,learned:z.boolean().optional(),model:z.string().max(120).optional()});
 export class ServiceError extends Error {constructor(message:string,public status:number){super(message)}}
@@ -47,6 +47,8 @@ async function infer(provider:Provider,state:DesignState,photos:VisionImage[],si
     body:JSON.stringify({stage:'atelier',provider,state:designState.parse(state),photos,photoConsent:photos.length>0,preview})});
   const data:unknown=await response.json().catch(()=>null);
   const issue=z.object({error:z.string()}).safeParse(data);
+  if(response.status===502&&z.object({code:z.literal('incomplete-construction')}).safeParse(data).success)
+    throw new ConstructionHold('schema',!!state.current);
   if(!response.ok)throw new ServiceError(issue.success?issue.data.error:'Design service is temporarily unavailable.',response.status);
   return data;
 }
@@ -117,6 +119,7 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
     (baseline.tool.method==='block'||baseline.tool.method==='fitted')&&
     !/\b(?:start over|new (?:design|pattern|project)|different construction|from scratch|replace (?:the )?block)\b/i.test(entry.text);
   state.engineering=1;
+  if(order.replan)state.feedback=replanDirection(order.replan);
   if(order.blind)state.blind=true;
   note('plan',state.intent??'new');
   let cues:string[]=[];
@@ -149,6 +152,7 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
   const draft=async(spec:ConfirmedDraftSpec)=>{
     progress('Walking seams and preparing the pieces…');
     note('solve','Checking the actual cuts and seam network.');
+    const {runDraftJob}=await import('../local/draftClient');
     const p=await runDraftJob({type:'draft',spec},signal,progress);
     signal.throwIfAborted();
 
@@ -455,6 +459,7 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
       return commit(result,summary,info);
     } catch(e) {
       signal.throwIfAborted();
+      if(e instanceof ConstructionHold){if(rejected)return working();throw new ConstructionHold(e.causeId,!!order.prior)}
       if(e instanceof ServiceError||e instanceof TypeError||e instanceof DOMException){if(rejected)return working();throw e}
       issue=e instanceof z.ZodError?'Check the dimensions and tool parameters.':(e as Error).message;
       const reading=repairReading(e);
@@ -467,7 +472,5 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
   }
   if(rejected)return working();
   if(missing)return {turns:respond(missing),fresh:!!order.prior&&!prior,carry:{observations:state.observations,locks:confirmed}};
-  throw Error(/(height|room|width|measurement|length)/i.test(issue)?
-    'I could not fit all the pieces at this size. Try a larger size or adjust the proportions. Your previous version is safe.':
-    'I couldn’t verify this construction. Try a different silhouette or draw the outline to start with the exact shape.');
+  throw new ConstructionHold(constructionCause(issue),!!order.prior);
 }

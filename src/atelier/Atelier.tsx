@@ -1,3 +1,4 @@
+import {ConstructionHold,retryOrder,recoverFollowup} from '../engineering/recovery';
 import {rememberJob,forgetJob,interruptedJob} from '../engineering/checkpoint';
 import {issueCode,lessonIssue} from '../stitch/issue';
 import {projectRecord} from '../engineering/project';
@@ -272,7 +273,8 @@ export default function Atelier(){
       if(!job.signal.aborted){
         const message=err instanceof Error ? err.message:'Could not complete this draft.';
         warn(message.length>350?'Check the size and proportions. This combination could not be sewn as drawn.':message);
-        setRetry(order);if(!order.edit)restore(order.entry);
+        if(err instanceof ConstructionHold)forgetJob(workspace,order.id);
+        setRetry(retryOrder(order,err));if(!order.edit)restore(order.entry);
       }
     }finally{if(running.current===job){running.current=null;currentOrder.current=undefined;progress('')}}
   }
@@ -292,7 +294,7 @@ export default function Atelier(){
     }
     const pending=carry.current;
     const context=pending&&pending.provider===provider&&pending.parent===item?.id&&!edit?pending.data:undefined;
-    void run({entry,prior:item,selected:selected??undefined,turns,provider,edit,units,carry:context});
+    void run(recoverFollowup({entry,prior:item,selected:selected??undefined,turns,provider,edit,units,carry:context},retry));
   };
   function cancel(){
     const job=currentOrder.current;
@@ -308,7 +310,7 @@ export default function Atelier(){
   const errorPanel=error&&<div className="at-error" role="alert"><p>{error}</p><div>
     {retry&&error===portHelp&&(carrier(retry.entry.text)||retry.prior?.draftSpec?.cloudDesign?.proposal.shape.kind==='bag')&&
       <button onClick={()=>void run({...retry,entry:{...retry.entry,text:retry.entry.text+' Use a removable USB-C cable pass-through instead.'}})}>Use a removable cable</button>}
-    {retry&&error!==portHelp&&!retry.entry.photos.length&&!retry.entry.shareTrace&&!retry.entry.sharePriorWith&&!retry.prior?.atelier?.privateContour&&retry.prior?.atelier?.source!=='drawing'&&<button onClick={()=>void run(retry)}>Retry</button>}
+    {retry&&error!==portHelp&&!retry.entry.photos.length&&!retry.entry.shareTrace&&!retry.entry.sharePriorWith&&!retry.prior?.atelier?.privateContour&&retry.prior?.atelier?.source!=='drawing'&&<button onClick={()=>void run(retry)}>{retry.replan&&!retry.id?'Try another construction':'Retry'}</button>}
     {retry?.provider&&error!==portHelp&&!retry.entry.photos.length&&!retry.entry.shareTrace&&!retry.edit&&<button onClick={()=>void run({...retry,provider:null})}>Try on device</button>}
     <button onClick={()=>{warn('');setRetry(undefined)}}>Dismiss</button></div></div>;
   const pending=busy&&<div className="at-pending" role="status"><PatternMark animated/><span>{status}</span><IconButton label="Cancel design" onClick={cancel}><X/></IconButton></div>;
