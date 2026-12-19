@@ -49,10 +49,10 @@ function rail(points:Point[]){
 // Resolve registrations independently of the physical order of the pieces.
 // Both sides contribute stations. A shared particle joins both sides without
 // throwing away their independent paper coordinates or grain directions.
-export function registerCuts(pattern:Pattern,mode:'closed'|'open'|'fine'='closed'){
+export function registerCuts(pattern:Pattern,mode:'closed'|'open'|'fine'='closed',longBand?:()=>void){
   const open=mode!=='closed',tolerance=mode==='fine'?.06:.12;
   const g=pattern.constructionGraph?.sizes.find(s=>s.size===pattern.baseSize);
-  if(!g||g.blockers.length||g.separateItems?.length||!g.joins.length)return;
+  if(!g||g.blockers.length||g.separateItems?.length||(!g.joins.length&&!(open&&pattern.pieces.length===1&&pattern.pieces[0].cutQty===1&&g.finishes.length)))return;
   if(!open&&(g.finishes.length||!g.openings.length||!g.openings.every(o=>/turning/i.test(o.label))))return;
   const surfaces=new Map<string,RecordPanel>();
   let total=0;
@@ -154,7 +154,10 @@ export function registerCuts(pattern:Pattern,mode:'closed'|'open'|'fine'='closed
       samples.push(point);
     }
     const rim=samples.length;
-    if(rim<3||rim>260)return;
+    if(rim<3||rim>260){
+      if(rim>260&&pattern.draftSpec!.componentDesign!.panels.find(p=>p.id===piece.pieceKey)?.form.kind==='band')longBand?.();
+      return;
+    }
     const mesh=triangulateCut(samples.map(s=>s.point));
     const particles=samples.map(s=>number(root(s.id)));
     const paper=samples.map(s=>s.point);
@@ -200,7 +203,7 @@ function flip(p:SewnPanel){
   const t=p.triangles;
   for(let i=0;i<t.length;i+=3)[t[i],t[i+1]]=[t[i+1],t[i]];
 }
-function volume(x:ArrayLike<number>,panels:SewnPanel[]){
+export function volume(x:ArrayLike<number>,panels:SewnPanel[]){
   let six=0;
   for(const {particles,triangles:t} of panels)for(let i=0;i<t.length;i+=3){
     const a=3*particles[t[i]],b=3*particles[t[i+1]],c=3*particles[t[i+2]];
@@ -357,9 +360,9 @@ function bandSeed(pattern:Pattern,panels:SewnPanel[],count:number){
   return x;
 }
 
-export function placeClosed(pattern:Pattern,swatch:Swatch,preferBand=false){
+export function placeClosed(pattern:Pattern,swatch:Swatch,preferBand=false,longBand?:()=>void){
   if(!closedCandidate(pattern)||!pattern.validation.passed)return;
-  const registered=registerCuts(pattern);
+  const registered=registerCuts(pattern,'closed',longBand);
   if(!registered)return;
   const {panels,count}=registered,initial=seed(panels,count);
   if(!initial)return;

@@ -16,3 +16,45 @@ test('a stated overall measurement and explicit axis still win',()=>{
  assert.deepEqual(readLocks('My cable case is 300 mm wide.'),{width:300});
  assert.throws(()=>readLocks('A sculpture 17 mm wide overall.'),/between/);
 });
+
+test('a measurement on a named cut does not become an axis of the assembled project',()=>{
+  assert.deepEqual(readLocks('Two panels share a 240 mm width. The top rectangle is 80 mm tall.'),{width:240});
+  for(const text of [
+    'Make the top band 115 mm tall and leave the other pieces alone.',
+    'The lower piece is 80 mm high and 105 mm wide.',
+    'Set the upper quilted cotton panel height to 10½ inches.',
+    'The first section should be 120 mm wide, the second panel 65 mm wide.',
+    'A 15 mm wide side strip and a 9 mm deep inner insert.',
+    'Sew the bottom 12 mm high band to the lower edge.',
+    'Use 6 cm from left to right on each end piece.',
+    'The left-hand panel is 75 mm wide.',
+    'Height 8 cm on the back panel.',
+  ])assert.deepEqual(readLocks(text),{},text);
+});
+
+test('standalone cuts and actual outside dimensions still lock in both word orders',()=>{
+  for(const noun of ['band','rectangle','panel','piece','section','block','tab','strip']){
+    assert.deepEqual(readLocks('A '+noun+' 100 mm wide and 32 cm high.'),{width:100,height:320},noun);
+    assert.deepEqual(readLocks('Make a 100 mm wide '+noun+'.'),{width:100},noun);
+  }
+  for(const text of [
+    'The top rectangle is 8 cm tall. The assembly is 270 mm tall.',
+    'Keep the upper band 90 mm high and the assembled height 27 cm.',
+    'The lower panel is 125 mm high, the whole design is 270 mm tall.',
+    'The bottom section is 120 mm high. The finished project is 27 cm tall.',
+    'Make the front panel 270 mm high overall.',
+    'Overall height 270 mm with a 90 mm high top piece.',
+    'A single panel from bottom to top is 270 mm.',
+    'The straight left side is 27 cm high.',
+  ])assert.deepEqual(readLocks(text),{height:270},text);
+  assert.deepEqual(readLocks('The base is 240 mm wide. Left to right 24 cm. Front to back 60 mm.'),{width:240,depth:60});
+  assert.throws(()=>readLocks('A 12 mm wide band.'),/between/);
+});
+
+test('an attachment inside the subject does not steal measurements from the main verb',()=>{
+  assert.deepEqual(readLocks('A cover with two side panels measures 35 cm wide and 20 cm tall.'),{width:350,height:200});
+  assert.deepEqual(readLocks('The hanging with a top band is 240 mm tall.'),{height:240});
+  assert.deepEqual(readLocks('The hanging has a top band that is 80 mm tall.'),{});
+  assert.deepEqual(readLocks('A cover with two side panels 35 cm high.'),{});
+  assert.deepEqual(readLocks('The front panel with a top band is 240 mm high.'),{});
+});

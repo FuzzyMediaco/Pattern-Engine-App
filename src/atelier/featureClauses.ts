@@ -7,6 +7,7 @@ const separator=/^(?:\s*,\s*(?:(?:and|or|nor)\s+)?|\s+(?:and|or|nor)\s+)/i;
 
 export function featureClauses(input:string){
   let from=0,text='',excludeLining=false;
+  const omitted=new Set<string>();
   for(const m of input.matchAll(negative)){
     if(m.index<from)continue;
     let i=m.index+m[0].length;
@@ -15,6 +16,10 @@ export function featureClauses(input:string){
       const part=noun.exec(input.slice(i,i+160));
       if(!part)break;
       if(/\blining\b/i.test(part[0]))excludeLining=true;
+      // Do not interpret a qualified exclusion like "no extra pockets"
+      // as a request to delete every existing pocket.
+      const broad=part[0].replace(/^(?:(?:the|any|an?)\s+)?/i,'').toLowerCase();
+      if(!broad.includes(' '))omitted.add(broad.replace(/s$/,''));
       end=i+part[0].length;
       const sep=separator.exec(input.slice(end,end+32));
       if(!sep)break;
@@ -25,5 +30,5 @@ export function featureClauses(input:string){
     from=end;
   }
   text+=input.slice(from);
-  return {text,excludeLining:excludeLining&&!/\b(?:lining|lined)\b/i.test(text)};
+  return {text,omitted,excludeLining:excludeLining&&!/\b(?:lining|lined)\b/i.test(text)};
 }

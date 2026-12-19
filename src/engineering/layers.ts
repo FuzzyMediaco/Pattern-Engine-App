@@ -8,6 +8,7 @@ import {canonicalJson} from '../stitch/issue';
 import {patchPocketPlacement} from '../local/developable/patchPocket';
 import {makeWrapClosure} from './wrapClosure';
 import {makeLoops} from './loopTrack';
+import {layerDepth,minimumHem} from './turnDepth';
 import {type ProgramFeature,programFeaturesSchema} from './featureSchema';
 import {type Feature,FeatureWork,type Measurements} from './featureWork';
 import {makePlacket,makeTab,makeZip} from './mechanisms';
@@ -24,7 +25,7 @@ function layer(w:FeatureWork,f:Layer){
   const choices=fabrics[f.kind],fabric=f.fabric??choices[0];
   if(!choices.includes(fabric))throw Error('Choose '+choices.join(' or ')+' for the '+f.kind+'.');
   const lining=f.kind==='lining',padding=f.kind==='padding';
-  const thickness=f.thicknessMm??(padding?4:lining?.3:.6);
+  const thickness=layerDepth(f.kind,f.thicknessMm);
   const targets=w.hosts.filter(s=>!f.panel||s.panel.id===f.panel);
   if(!targets.length)throw Error('The '+f.kind+' needs a compatible shell panel. Check '+(f.panel??'the material')+'.');
   for(const {panel:p,ranges,width,height,points} of targets){
@@ -40,6 +41,9 @@ function layer(w:FeatureWork,f:Layer){
     if(lining)w.lining.set(p.id,id);
     // Reuse the original seam, including named curve groups. The backing
     // consumes only its own rim. A turning gap or unsewn mouth stays open.
+    const flush=w.base.finishes.some(f=>f.edge.panel===p.id&&f.treatment==='bind'&&f.allowanceMm===0);
+    const baste=flush?' Baste 3 mm in along bound edges, inside the allowance elsewhere.':
+      ' Baste inside the allowance.';
     const edges=[...ranges.entries()];
     const first=edges.find(([,r])=>r.start===0)![0];
     const last=edges.reduce((a,b)=>a[1].end>b[1].end?a:b)[0];
@@ -54,7 +58,7 @@ function layer(w:FeatureWork,f:Layer){
       const roll=stack*Math.PI/2;
       for(const {edge,allowanceMm} of hems){
         if((allowanceMm??w.allowance)<roll+3)
-          throw Error('The hem on '+p.id+' needs '+Math.ceil(roll+3)+' mm to clear the '+stack+' mm stack. Grade the layers or deepen the hem.');
+          throw Error('The hem on '+p.id+' needs '+minimumHem(stack)+' mm to clear the '+stack+' mm stack. Grade the layers or deepen the hem.');
         const start=ranges.get(edge.edge)!.start,end=ranges.get(edge.through??edge.edge)!.end;
         const n=Math.floor((start+end-1)/2);
         const a=points[n],b=points[(n+1)%points.length],length=distance(a,b);
@@ -66,7 +70,7 @@ function layer(w:FeatureWork,f:Layer){
       w.overlays.push({a:{...common,panel:id},b:{...common,panel:p.id},
         orientation:'same',mode:'match',overlay:true,registerEnds:true,
         instruction:noun+' on '+p.id+', copy '+(copy+1)+'. '+prep+
-          ' Match all edges. Baste inside the allowance. Keep openings free.'+trim+
+          ' Match the marked stitch lines.'+baste+' Keep openings free.'+trim+
           (hems.length?' Leave the last '+roll.toFixed(2)+' mm free at the hem so it can roll.':'')});
     }
   }

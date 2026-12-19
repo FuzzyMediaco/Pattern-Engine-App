@@ -1,5 +1,6 @@
 import {blankTurnSchema,turnSchema, conceptSchema,wireTool} from '../src/atelier/contract';
 import {programTool} from '../src/engineering/programSchema';
+import {modelCall} from '../src/engineering/patches';
 import { z } from 'zod';
 import {intakeDecisionSchema} from '../src/ai/protocol';
 import {packedIntakeSchema,unpackIntake} from './intakeWire';
@@ -75,9 +76,15 @@ export function providerSchema<T>(schema: z.ZodType<T>, provider: 'openai' | 'an
   // remains invalid, so it goes through the same single metered repair.
   const rowFailures=new WeakMap<object,string[]>();
   return {wire:convert(source),
-    locations:(error:z.ZodError, value:unknown)=>
-      (value && typeof value==='object' ? rowFailures.get(value) : undefined) ??
-      repairLocations(source,error,value,designer ? (blank ? programShape() : toolShape()) : undefined),
+    locations:(error:z.ZodError, value:unknown)=>{
+      const failures=value && typeof value==='object' ? rowFailures.get(value) : undefined;
+      const notes=failures ?? repairLocations(source,error,value,designer ? (blank ? programShape() : toolShape()) : undefined);
+      // The normal usage event only records valid=false. Record the schema
+      // location separately, never a value, record key, issue text or prompt.
+      if(designer)console.log(JSON.stringify({event:'atelier-validation',provider,blank,
+        stage:failures?'construction':'turn',issues:notes.map(validationTag)}));
+      return notes;
+    },
     decode:(value:unknown)=>{
       const normalized=decodeResponse(value,source,provider==='anthropic');
       if (atelier) {
@@ -95,23 +102,14 @@ export function providerSchema<T>(schema: z.ZodType<T>, provider: 'openai' | 'an
             (turn.action==='edit' || turn.action==='alternative' || turn.action==='create');
           if(!patchRequired && Array.isArray(list) && !list.length)delete turn[key];
         }
+        if(!proposal && (turn.action==='edit'||turn.action==='alternative') &&
+            Array.isArray(turn.calls) && turn.calls.length<=16)
+          turn.calls=turn.calls.map(call=>decodeTransaction(call,atelier));
         const t=proposal?.tool;
         if(proposal && t?.method==='program' && Object.hasOwn(t,'construction')){
-          const packedRows=atelier && Object.hasOwn(t,'encoding');
-          // Earlier fixtures used the same typed rows for both providers.
-          // Their explicit optional nulls require the old field vocabulary.
-          const legacy=atelier && !packedRows ? decodeResponse(t,previousRowShape(),true) : t;
-          const checked=packedRows ? anthropicProgramWire.safeParse(t) : programWire.safeParse(legacy);
-          if(!checked.success){
-            const shape=packedRows ? z.toJSONSchema(anthropicProgramWire) as JsonSchema : previousRowShape();
-            const notes=repairLocations(shape,checked.error,t).map(s=>('concept.tool.'+s).slice(0,240));
-            rowFailures.set(normalized,notes);
-            return normalized;
-          }
-          const expanded='encoding' in checked.data ?
-            expandAnthropicRows(checked.data.construction) : expandRows(checked.data.construction);
-          if('location' in expanded){
-            rowFailures.set(normalized,[expanded.location]);
+          const expanded=expandConstruction(t,atelier);
+          if('notes' in expanded){
+            rowFailures.set(normalized,expanded.notes);
             return normalized;
           }
           proposal.tool=expanded.tool;
@@ -139,6 +137,69 @@ let programJson: JsonSchema | undefined, toolJson: JsonSchema | undefined, previ
 const previousRowShape=()=>previousRows??=z.toJSONSchema(programWire) as JsonSchema;
 const programShape=()=>programJson??=z.toJSONSchema(programTool) as JsonSchema;
 const toolShape=()=>toolJson??=z.toJSONSchema(conceptSchema.shape.tool) as JsonSchema;
+
+// The provider and the patch compiler use two views of the same row. A
+// transaction replaces exactly one complete row. It never merges fields with
+// the current design, broadens read access or expands into several writes.
+const transactionRows={
+  panels:programTool.shape.panels.element,joins:programTool.shape.joins.unwrap().element,
+  finishes:programTool.shape.finishes.unwrap().element,features:programTool.shape.features.unwrap().element,
+};
+
+function expandConstruction(t:Record<string,unknown>,anthropic:boolean) {
+  const packed=anthropic && Object.hasOwn(t,'encoding');
+  // A single-row patch is parsed out of an encoded value. Normalise its
+  // optional transport fields exactly as for a full construction.
+  const checked=packed ? anthropicProgramWire.safeParse(t) :
+    programWire.safeParse(decodeResponse(t,previousRowShape(),anthropic));
+  if(!checked.success){
+    const shape=packed ? z.toJSONSchema(anthropicProgramWire) as JsonSchema : previousRowShape();
+    const notes=repairLocations(shape,checked.error,t).map(s=>('concept.tool.'+s).slice(0,240));
+    return {notes};
+  }
+  const expanded='encoding' in checked.data ?
+    expandAnthropicRows(checked.data.construction) : expandRows(checked.data.construction);
+  return 'location' in expanded ? {notes:[expanded.location]} : expanded;
+}
+
+function decodeTransaction(input:unknown,anthropic:boolean):unknown {
+  const parsed=modelCall.safeParse(input);
+  if(!parsed.success)return input;
+  const call=parsed.data;
+  if((call.op!=='set' && call.op!=='append') || call.value===null ||
+     !Object.hasOwn(transactionRows,call.group))return input;
+  const group=call.group as keyof typeof transactionRows;
+  let row:unknown;
+  try { row=boundedJson(call.value); } catch { return input; }
+  if(!row || typeof row!=='object' || Array.isArray(row) || transactionRows[group].safeParse(row).success)
+    return input;
+  // Reuse the exact same decoder for complete hosted rows. Preserve invalid
+  // calls verbatim so applyProgramPatch rejects the entire atomic transaction.
+  const packed=anthropic && Object.hasOwn(row,'json');
+  if(packed || Object.hasOwn(row,'fields') || Object.hasOwn(row,'extra')){
+    const wrapper={method:'program',...(packed?{encoding:'rows'}:{}),construction:{
+      panels:[],joins:[],finishes:[],features:[],settings:[],[group]:[row],
+    }};
+    const expanded=expandConstruction(wrapper,anthropic);
+    if('notes' in expanded)return input;
+    const list=expanded.tool[group];
+    if(!Array.isArray(list)||list.length!==1)return input;
+    row=list[0];
+  }
+  const schema=programShape().properties?.[group]?.items;
+  if(!schema || typeof schema!=='object')return input;
+  const checked=transactionRows[group].safeParse(decodeResponse(row,schema,anthropic,true));
+  if(!checked.success)return input;
+  const candidate={...call,value:JSON.stringify(checked.data)};
+  return modelCall.safeParse(candidate).success?candidate:input;
+}
+
+function validationTag(note:string) {
+  const [field,detail='']=note.split(' (',2);
+  const code=/^(invalid_type|invalid_value|invalid_union|invalid_format|too_big|too_small|unrecognized_keys|custom)\b/.exec(detail)?.[1]
+    ?? (detail.includes('6400')?'size':detail.includes('JSON')?'json':detail.includes('once')?'duplicate':'structure');
+  return {field:field.replace(/\.\d+\b/g,'.*').slice(0,120),code};
+}
 
 function alternatives(schema: JsonSchema): JsonSchema[] {
   const branches=schema.oneOf??schema.anyOf;
@@ -273,7 +334,10 @@ function repairLocations(source:JsonSchema,error:z.ZodError,value:unknown,tool?:
       }
     }
     const location=path.join('.')||'response';
-    const hint=issue.code==='unrecognized_keys'?'use only declared fields':constraints(leaves);
+    const edgeList=/^construction\.(?:joins\.\d+\.[ab]|finishes\.\d+\.edge)$/.test(location);
+    const hint=issue.code==='unrecognized_keys'?'use only declared fields':edgeList ?
+      'use full panel.edge or panel.copy.edge references, commas without spaces, one reference per operation' :
+      constraints(leaves);
     return (location+' ('+issue.code+(hint?', '+hint:'')+')').slice(0,240);
   });
 }

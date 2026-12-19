@@ -66,6 +66,26 @@ function seamMap(result:Pattern){
   return [...pairs.values()];
 }
 
+// Compare stitch and cutting bounds in one coordinate system. A turned
+// edge projects outside the finished silhouette. Do not ask a vision model
+// to guess that hidden material from a shaded garment thumbnail.
+function measuredEdges(result:Pattern){
+  const d=result.draftSpec?.componentDesign;
+  if(!d?.drafting||result.pieces.length>6)return;
+  function bounds(points:Point2D[]){
+    if(!points.length)return;
+    const x=points.map(p=>p.x),y=points.map(p=>p.y);
+    return [Math.min(...x),Math.min(...y),Math.max(...x),Math.max(...y)].map(v=>+v.toFixed(2));
+  }
+  const edges=result.pieces.map(p=>{
+    const rows=d.finishes.filter(f=>f.edge.panel===p.pieceKey);
+    const treatment=[...new Set(rows.map(f=>
+      [f.edge.edge+(f.edge.through?':'+f.edge.through:''),f.treatment,f.allowanceMm??''].join(' ')))];
+    return {id:p.pieceKey,stitch:bounds(p.verticesMm),cut:bounds(p.seamAllowanceVerticesMm??[]),treatment};
+  });
+  return JSON.stringify(edges).length<=1100?edges:undefined;
+}
+
 export function reviewPacket(result:Pattern,message:string){
   const joins=result.constructionGraph?.sizes.find(g=>g.size===result.baseSize)?.joins.length??0;
   const inventory=result.pieces.map(p=>[p.name,p.cutQty]);
@@ -77,7 +97,7 @@ export function reviewPacket(result:Pattern,message:string){
   const dyes=Object.fromEntries(Object.entries(result.draftSpec?.options??{}).filter(([k,v])=>
     /^shade[A-Z]/.test(k)&&typeof v==='string'&&v.length<=24));
   const dyeInfo=Object.keys(dyes).length?{dyes}:{};
-  const shape={inventory,joins,...closed,...dyeInfo};
+  const shape={inventory,joins,...closed,...dyeInfo,edgesMm:measuredEdges(result)};
   const details={...shape,notions,designerMessage:message};
   const mechanisms=result.draftSpec?.stitch;
   // Omission is explicit, so a reviewer cannot interpret an elided list as

@@ -84,6 +84,21 @@ export async function sendReview(data: Extract<DesignRequest, {stage: 'review'}>
   return reviewReplySchema.parse(await send(data, signal, connection));
 }
 
+// A rectangle, band or panel can itself be the project. Restrict the
+// component reading to words which locate one cut within a larger assembly.
+// Keep short material or shape modifiers ("upper quilted cotton panel").
+const locationWord='(?:upper|lower|top|bottom|left|right|side|front|back|rear|middle|cent(?:er|re)|central|inner|outer|inside|outside|end|first|second|third|last|each|both|attached|detachable)';
+const cutNoun='(?:panel|piece|section|segment|band|strip|insert|layer|patch|rectangle|triangle|trapezoid|wedge|block|tab)';
+const locatedCut=locationWord+'[ -]+(?:[a-z]{2,20}[ -]+){0,2}'+cutNoun;
+const beforeCut=new RegExp('\\b'+locationWord+'[ -]+$','i');
+const afterCut=new RegExp('^[ -]+'+cutNoun+'s?\\b','i');
+
+// In "a cover with two side panels measures ..." the subject is still
+// the cover. Without a main verb, or with "panels that measure ...",
+// the measurement stays on the panels. Keep the enclosing noun in scope.
+const descriptiveCut=new RegExp('\\s+(?:with|including|featuring)\\s+(?:[a-z0-9]{1,20}[ -]+){0,3}'+
+  locatedCut+'s?,?(?=\\s+(?:is|measures|should be|must be|will be)\\s)','gi');
+
 // Measurements for an attached part belong to its own construction. Clauses
 // retain that subject across a list ("pocket, 160 mm wide and 110 mm deep").
 function belongsToObject(text:string, start:number, end:number, jacket:boolean) {
@@ -102,10 +117,12 @@ function belongsToObject(text:string, start:number, end:number, jacket:boolean) 
   const connector='(?:(?:USB[- ]?[AC]|charging|power|barrel|cable|magnetic|male|female)\\s+){0,3}(?:plug|connector|socket|buckle|grommet|snap|button|rivet|eyelet)s?';
   if(new RegExp('\\b'+connector+'\\s*(?:(?:is|measures?|should be|will be)\\s+)?$','i').test(before)||
       new RegExp('^\\s*'+connector+'\\b','i').test(after))return false;
+  // In "the lower 20 mm high band" the measurement splits the noun phrase.
+  if(beforeCut.test(before)&&afterCut.test(after))return false;
   // A tab can be the complete object. Only give its width to a
   // garment component when a jacket is the subject of this brief or edit.
   const jacketTrim=jacket?'(?:woven |canvas |fabric |end ){0,3}tab|rib band|':'';
-  const part='(?:'+jacketTrim+'patch pocket|pocket|sleeve|strap|handle|arm|leg|limb|fin|tail|wing|eye|collar|cuff|gusset|waistband|zipper|flap|hem|armhole)s?';
+  const part='(?:'+locatedCut+'|'+jacketTrim+'patch pocket|pocket|sleeve|strap|handle|arm|leg|limb|fin|tail|wing|eye|collar|cuff|gusset|waistband|zipper|flap|hem|armhole)s?';
   if (new RegExp('^\\s*(?:[-–]\\s*)?(?:(?:of|on)\\s+(?:(?:the|its|each|a)\\s+)?)?(?:finished\\s+)?'+part+'\\b','i').test(after)) return false;
   // An explicit total height after a counted list of appendages often
   // resumes the main subject. Keep "X tall each" and dimensions inside
@@ -114,8 +131,8 @@ function belongsToObject(text:string, start:number, end:number, jacket:boolean) 
       !/^\s*(?:each|per|on each|apiece)\b/i.test(after)&&
       /\S\s+with\s+(?:\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:[a-z-]+\s+){0,3}(?:arms|legs|limbs|fins|wings|tails),\s*$/i.test(before))
     return true;
-  const subjects=new RegExp('\\b('+part+'|overall|entire|whole|body|mantle|cover|organizer|bag|dress|jacket|toy|octopus|object|project)\\b','gi');
-  const last=Array.from(before.matchAll(subjects)).at(-1)?.[1];
+  const subjects=new RegExp('\\b('+part+'|overall|entire|whole|body|mantle|cover|organizer|bag|dress|jacket|toy|octopus|object|project|design|assembly|assembled)\\b','gi');
+  const last=Array.from(before.replace(descriptiveCut,' ').matchAll(subjects)).at(-1)?.[1];
   return !last || !new RegExp('^'+part+'$','i').test(last);
 }
 

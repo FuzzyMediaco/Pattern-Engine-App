@@ -7,15 +7,27 @@ type Network={panels:SewnPanel[];count:number;rims:{ids:number[]}[]};
 // sweeping each registered edge station perpendicular to the end cap.
 // Recover that coordinate system only from the flat cuts and sewn
 // particle pairs. No object label, size preset or guessed cap radius.
-export function sweptSeed({panels,count,rims}:Network){
+export function sweptSeed(network:Network){
+  const {panels,rims}=network;
   if(rims.length!==1||panels.length<2)return;
   const caps=panels.filter(p=>!p.free.length);
-  if(caps.length!==1)return;
-  const end=caps[0],points=new Map<number,Point>();
+  if(caps.length===1)return sweepFrom(network,caps[0]);
+  // A cap may itself have a free span when walls run along only part
+  // of its perimeter. Demand an actual shared seam on every side panel
+  // and a consistent position for every corner shared by adjacent walls.
+  if(!caps.length&&panels.length>=3){
+    for(const cap of panels.slice().sort((a,b)=>b.area-a.area)){
+      const x=sweepFrom(network,cap);
+      if(x)return x;
+    }
+  }
+}
+function sweepFrom({panels,count,rims}:Network,end:SewnPanel){
+  const points=new Map<number,Point>();
   const x=Array<number>(3*count).fill(NaN);
   const lip=new Set(rims[0].ids);
   for(const [i,k] of end.particles.entries()){
-    if(points.has(k)||lip.has(k))return;
+    if(points.has(k)||!end.free.length&&lip.has(k))return;
     const q=end.paper[i];
     points.set(k,q);
     x[3*k]=q.x;x[3*k+1]=0;x[3*k+2]=q.y;

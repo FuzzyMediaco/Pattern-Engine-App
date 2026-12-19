@@ -1,3 +1,4 @@
+import {bindingMesh} from '../engineering/bindingMesh';
 import {lapDriver} from '../engineering/lapSurface';
 import {elasticGeometry, type LoopFilm} from '../engineering/loopMesh';
 import './assemblyAtelier.css';
@@ -522,6 +523,22 @@ const ReadyViewer: React.FC<Object3DViewerProps & {status:AssemblyStatus}> = ({
           if(individual)disposableMats.push(mesh.material,seamLine.material);
           seamLine.visible = showSeamRef.current;
           mesh.add(seamLine);
+          const d=pattern.draftSpec?.componentDesign;
+          if(d?.drafting&&geometry.userData.freeEdges?.length){
+            const edges=d.finishes.filter(f=>f.edge.panel===piece.pieceKey&&f.edge.copy===copy);
+            const trim=edges.length&&edges.every(f=>f.treatment==='bind'&&f.allowanceMm===0)?
+              bindingMesh(geometry,globalScaleFactor):undefined;
+            if(trim){
+              const tint=dye.clone().lerp(new THREE.Color('#ede0d4'),.09);
+              const face=new THREE.MeshStandardMaterial({color:tint,side:THREE.DoubleSide,roughness:.86});
+              const stitch=new THREE.LineBasicMaterial({color:tint.clone().lerp(new THREE.Color('#fbeade'),.32)});
+              const border=new THREE.Mesh(trim.tape,face),row=new THREE.LineSegments(trim.thread,stitch);
+              border.userData.detail=row.userData.detail=true;
+              mesh.add(border,row);
+              disposableMats.push(face,stitch);
+              disposableGeos.push(trim.tape,trim.thread);
+            }
+          }
           if ((index === 0 || mirrorZ || Boolean(pattern.draftSpec?.componentDesign?.bomber)) && details.length) {
             const threads=new Map<string,THREE.LineBasicMaterial>();
             const trims=new Map<string,THREE.MeshBasicMaterial>();

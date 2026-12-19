@@ -1,3 +1,4 @@
+import {repairFaces} from './repairFaces';
 import {compileProgram} from './programCompile';
 import type {ProgramTool} from './programSchema';
 import {DraftConstraint} from './diagnostic';
@@ -87,12 +88,14 @@ function orientContinuousRims(t:ProgramTool,request:string,notes:string[]){
   }
 }
 
-function finish(tool:ProgramTool,compile:(t:ProgramTool)=>Design,request:string,notes:string[]){
+function finish(tool:ProgramTool,compile:(t:ProgramTool)=>Design,request:string,notes:string[],initial:boolean){
   let failure:unknown;
   try{return compile(tool)}catch(e){failure=e}
   for(let i=0;i<2&&closeContinuousRim(tool,failure,notes);i++){
     try{return compile(tool)}catch(e){failure=e}
   }
+  const repaired=initial&&repairFaces(tool,failure,compile,request,notes);
+  if(repaired)return repaired;
   // No inferred pairing on loose faces, individual subgraphs, hemmed pieces
   // or intentional slits. A derived sidewall may have a single return seam.
   if(!tool.fill||tool.groups?.length||tool.finishes?.length||tool.methods?.length||
@@ -188,11 +191,11 @@ function alignProfileBand(t:ProgramTool,request:string,notes:string[]){
   notes.push('Reversed one seam walk on '+wall.id+' so both copies of '+face.id+' line up around the band.');
 }
 
-export function completeProposal(c:Proposal,locks:Locks,request:string,allowance:number,notes:string[]){
+export function completeProposal(c:Proposal,locks:Locks,request:string,allowance:number,notes:string[],initial=true){
   const evaluate=(tool:ProgramTool)=>compileProgram(tool,c,allowance,c.material);
   alignProfileBand(c.tool,request,notes);
   orientContinuousRims(c.tool,request,notes);
-  let result=finish(c.tool,evaluate,request,notes);
+  let result=finish(c.tool,evaluate,request,notes,initial);
   const fit=sizeProfile(c,result,locks,request);
   if(fit){
     result=evaluate(c.tool);

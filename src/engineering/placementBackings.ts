@@ -1,7 +1,7 @@
 import {Vector3} from 'three';
 import type {PatternPiece,UniversalPatternBundle as Pattern} from '../types/pattern';
-import {placeOpen,registeredCutsMatch} from './placementOpen';
-import {placeClosed,type SewnPanel} from './placementClosed';
+import {boundSheet,placeOpen,registeredCutsMatch,type OpenPlacement} from './placementOpen';
+import {placeClosed,volume,type SewnPanel,type RegisteredPanel} from './placementClosed';
 import {surfaceContact} from './surfaceContact';
 import {fabricSwatch,relaxCloth,type Swatch} from '../local/developable/clothRelax';
 
@@ -16,7 +16,7 @@ export function backingCandidate(pattern:Pattern){
   if(!d||d.freeform||d.bomber||d.fit||d.lofts?.length||d.motion?.length||d.insertFrame||d.patchPocket||
     d.ornaments?.length||d.embroidery?.length||d.drafting?.shaping?.length||d.drafting?.states?.length||
     d.features?.some(f=>!layerKinds.includes(f.kind))||pattern.draftSpec?.closures?.length||
-    !d.joins.some(j=>!j.overlay)||!(d.features?.length||d.joins.some(j=>j.overlay))||
+    (!d.joins.some(j=>!j.overlay)&&!boundSheet(pattern))||!(d.features?.length||d.joins.some(j=>j.overlay))||
     d.joins.some(j=>j.mode!=='match'||j.a.window||j.b.window||j.zipperMm||j.ratio!==undefined&&j.ratio!==1))return false;
   if(!d.fill&&(!d.finishes.length||d.panels.some(p=>p.form.kind==='band')))return false;
   return d.panels.every(p=>['outline','panel','circle','ellipse','band'].includes(p.form.kind));
@@ -112,23 +112,30 @@ function stackMesh(shell:SewnPanel[],count:number,plan:Plan,swatch:Swatch){
   let copies=0;
   const linings=new Map<SewnPanel,Swatch>();
   const previous=shell.slice();
+  const surface=Array.from({length:count},(_,i)=>i);
+  const stacks=[...plan.stacks.values()];
+  // A continuous lining is always the innermost layer. Where a support
+  // is omitted on a neighbouring panel, skip that depth without skipping
+  // the lining stitch shared by both sides.
+  const core=Math.max(...stacks.map(row=>row.filter(r=>r.piece.fabricZone!=='Lining').length));
   for(let level=1;level<=3;level++){
     const next:SewnPanel[]=[],stitch=new Map<number,number>();
     for(const [i,host] of shell.entries()){
-      const layer=plan.stacks.get(tag(host.piece,host.copy))?.[level-1];
+      const row=plan.stacks.get(tag(host.piece,host.copy));
+      const layer=row?.find((r,k)=>(r.piece.fabricZone==='Lining'?core+1:k+1)===level);
       if(!layer)continue;
       const {piece,copy,joins,mm}=layer,prior=previous[i];
       const offsetMm=prior.backing?prior.backing.offsetMm+(prior.backing.thicknessMm+mm)/2:(swatch.thicknessMm+mm)/2;
-      // Registered coincident seam stations on the same depth share the
-      // backing stitch. Unequal ply thickness would require a graded join.
-      const particles=prior.particles.map(id=>{
+      // Share the lining station using its original shell id. Different
+      // gauges at the same depth still require an explicit graded seam.
+      const particles=host.particles.map(id=>{
         const existing=stitch.get(id);
         if(existing!==undefined){
           if(radii[existing]!==mm/2)invalid('A backing changes thickness at a shared stitch.');
           return existing;
         }
         stitch.set(id,radii.length);
-        source.push(id);radii.push(mm/2);depths.push(level);
+        source.push(surface[id]);radii.push(mm/2);depths.push(level);
         return radii.length-1;
       });
       const panel:SewnPanel={...host,particles,piece:piece.pieceKey,copy,seams:joins.slice(),
@@ -139,6 +146,7 @@ function stackMesh(shell:SewnPanel[],count:number,plan:Plan,swatch:Swatch){
       host.seams.push(...joins);
       previous[i]=panel;panels.push(panel);next.push(panel);copies++;
     }
+    for(const [id,outer] of stitch)surface[id]=outer;
     if(next.length)levels.push(next);
   }
   if(copies!==[...plan.stacks.values()].flat().length||!copies||radii.length>15000)
@@ -217,16 +225,22 @@ function relaxLining(panel:SewnPanel,swatch:Swatch,mesh:Mesh,points:Vector3[],in
   return {travel,free:ids.length-fixed.size};
 }
 
-function fit(mesh:Mesh,x:Float32Array,closed:boolean,settle=false){
+function fit(mesh:Mesh,x:Float32Array,closed:boolean,settle=false,allowSlip=false,sheet=false){
   const {count,panels,source,levels,radii,depths,faces}=mesh;
   const points=Array.from({length:count},(_,i)=>new Vector3().fromArray(x,i*3));
-  const sign=inward(points,levels[0]);
+  // A cut suspended from a rail has no volume. Its registered front
+  // faces the viewer, so backings follow the negative-Z winding.
+  const sign=sheet?1:inward(points,levels[0]);
   let maxLiningTravelMm=0,freeLiningParticles=0;
   const pinned=new Map<number,Vector3>();
   for(let level=1;level<levels.length;level++){
-    const incident=normals(points,levels[level-1],sign);
+    const incident=normals(points,levels.slice(0,level).flat(),sign);
+    // On a paired wall each strip quad spans two independently walked
+    // faces. Start loose linings half a contact distance farther inside
+    // so their edges can settle without grazing intervening facets.
+    const loose=allowSlip&&levels[level].every(s=>mesh.linings.has(s));
     for(let i=points.length;depths[i]===level;i++){
-      const from=source[i-count],gap=radii[from]+radii[i];
+      const from=source[i-count],gap=(radii[from]+radii[i])*(loose?1.5:1);
       points.push(points[from].clone().addScaledVector(miter(incident[from]),gap));
     }
     if(settle)for(const panel of levels[level]){
@@ -281,16 +295,37 @@ function fit(mesh:Mesh,x:Float32Array,closed:boolean,settle=false){
   return {position,rmsStrain,maxStrain,layerPenetrationMm,maxLiningTravelMm,freeLiningParticles};
 }
 
-export function placeBacked(pattern:Pattern,swatch:Swatch){
-  const plan=register(pattern,swatch);
-  if(!plan)return invalid('Each backing needs one matching host copy and a complete registered perimeter.');
-  const closed=!!plan.base.draftSpec!.componentDesign!.fill;
-  const pose=closed?placeClosed(plan.base,swatch,true):placeOpen(plan.base,swatch);
-  if(!pose)return invalid('Could not verify a sewn host surface for the backing.');
+type ClosedPlacement=NonNullable<ReturnType<typeof placeClosed>>;
+type PairedSolver=(pattern:Pattern,pressureScale:number)=>{panels:RegisteredPanel[];rest:Float32Array;filled:Float32Array;
+  metrics:ReturnType<typeof relaxCloth>['metrics']}|undefined;
+
+// A long continuous wall can exhaust the cap triangulation budget even
+// when its two rails have a direct paired development. Verify that mesh
+// independently, before applying the same backing fit and contact tests.
+function pairedHost(base:Pattern,paired:PairedSolver):ClosedPlacement|undefined{
+  // Loose fill has no specified pressure. On the strip grid use a
+  // light, positive preload and require measurable volume gain.
+  const p=paired(base,.25);
+  if(!p||!p.metrics.pressure||p.metrics.intersections||p.metrics.rmsStrain>.09||p.metrics.maxStrain>.8)return;
+  const panels=p.panels.map(q=>{
+    let area=0;
+    for(let i=1;i<q.outline.length;i++){
+      const a=q.paper[q.outline[i-1]],b=q.paper[q.outline[i]];
+      area+=a.x*b.y-a.y*b.x;
+    }
+    return {...q,area:Math.abs(area/2),free:[] as number[]};
+  });
+  const volumeMm3=volume(p.filled,panels);
+  if(!(volumeMm3>volume(p.rest,panels)*1.001&&volumeMm3>panels.reduce((s,q)=>s+q.area,0)**1.5*.001))return;
+  return {panels,rest:Float32Array.from(p.rest),filled:Float32Array.from(p.filled),metrics:{...p.metrics,volumeMm3}};
+}
+function fitBacked(plan:Plan,swatch:Swatch,pose:ClosedPlacement|OpenPlacement,paired=false){
+  const closed='filled' in pose;
   const mesh=stackMesh(pose.panels,pose.rest.length/3,plan,swatch);
-  const start=fit(mesh,pose.rest,closed);
-  const end=fit(mesh,'filled' in pose?pose.filled:pose.draped,closed,true);
-  const layers={copies:mesh.copies,levels:mesh.levels.length-1,particles:mesh.radii.length,
+  const sheet='supportedSheet' in pose.metrics&&pose.metrics.supportedSheet===true;
+  const start=fit(mesh,pose.rest,closed,false,false,sheet);
+  const end=fit(mesh,'filled' in pose?pose.filled:pose.draped,closed,true,paired,sheet);
+  const layers={pressureScale:closed?(paired ? .25 : 1):undefined,copies:mesh.copies,levels:mesh.levels.length-1,particles:mesh.radii.length,
     maxLiningTravelMm:end.maxLiningTravelMm,freeLiningParticles:end.freeLiningParticles,
     layerPenetrationMm:Math.max(start.layerPenetrationMm,end.layerPenetrationMm),
     rmsStrain:Math.max(start.rmsStrain,end.rmsStrain),maxStrain:Math.max(start.maxStrain,end.maxStrain)};
@@ -298,5 +333,18 @@ export function placeBacked(pattern:Pattern,swatch:Swatch){
   return 'filled' in pose
     ?{cushion:{...pose,...data,filled:end.position,metrics:{...pose.metrics,particles:layers.particles}},layers}
     :{open:{...pose,...data,draped:end.position,metrics:{...pose.metrics,particles:layers.particles}},layers};
+}
+export function placeBacked(pattern:Pattern,swatch:Swatch,paired?:PairedSolver){
+  const plan=register(pattern,swatch);
+  if(!plan)return invalid('Each backing needs one matching host copy and a complete registered perimeter.');
+  const d=plan.base.draftSpec!.componentDesign!;
+  let longBand=false;
+  const pose=d.fill?placeClosed(plan.base,swatch,true,()=>{longBand=true;}):placeOpen(plan.base,swatch);
+  if(pose)return fitBacked(plan,swatch,pose);
+  if(paired&&longBand){
+    const other=pairedHost(plan.base,paired);
+    if(other)return fitBacked(plan,swatch,other,true);
+  }
+  return invalid('Could not verify a sewn host surface for the backing.');
 }
 export type LayerMetrics=ReturnType<typeof placeBacked>['layers'];

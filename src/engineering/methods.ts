@@ -155,7 +155,7 @@ export function expandProgram(source:ProgramTool, log:Drafting) {
         return [panel(key),...tail].join('.');
       }
       function expr(s:Scalar):Scalar {
-        if (typeof s === 'number') return s;
+        if (typeof s === 'number'||s==='fit()') return s;
         return s.replace(/[A-Za-z]\w*(?:\.(?:[1-9]\d?\.)?[A-Za-z][\w-]*(?::[A-Za-z][\w-]*)?)?/g,token=>{
           if (token.includes('.')) return edge(token);
           if (token==='i') return String(index);
