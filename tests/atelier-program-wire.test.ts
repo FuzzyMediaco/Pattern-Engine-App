@@ -28,24 +28,38 @@ for(const provider of ['anthropic','openai'] as const) for(const blank of [true,
       if(node.properties){
         const keys=Object.keys(node.properties);
         assert.equal(node.additionalProperties,false);
-        if(provider==='openai')assert.deepEqual(node.required,keys);
+        assert.deepEqual(node.required,keys);
         optionals+=keys.length-(node.required?.length??0);
         if(node.properties.construction){
           constructions++;
           assert.deepEqual(node.properties.method.enum,['program']);
           assert.deepEqual(node.properties.construction.required,['panels','joins','finishes','features','settings']);
+          if(provider==='anthropic'){
+            assert.deepEqual(node.properties.encoding.enum,['rows']);
+            assert.doesNotMatch(JSON.stringify(node.properties.construction),/"anyOf"|"type":\[/);
+            for(const [name,list] of Object.entries(node.properties.construction.properties!)){
+              assert.equal(list.type,'array',name);
+              assert.ok(list.items && typeof list.items==='object');
+              assert.equal(list.items.properties?.json.type,'string',name);
+            }
+          }else assert.equal(node.properties.encoding,undefined);
         }
         for(const child of Object.values(node.properties))check(child);
       }
       if(node.items && typeof node.items==='object')check(node.items);
-      if(node.anyOf){unions++;for(const branch of node.anyOf)check(branch);}
+      if(Array.isArray(node.type))unions++;
+      if(node.anyOf){
+        if(provider==='anthropic')assert(Object.keys(node).every(k=>['anyOf','description'].includes(k)));
+        unions++;
+        for(const branch of node.anyOf)check(branch);
+      }
     }
     check(wire);
     assert.equal(constructions,1);
     assert.doesNotMatch(JSON.stringify(wire),/"definition"|"preconditions"/);
     if(provider==='anthropic'){
-      assert.ok(optionals<=12);
-      assert.ok(unions<=14);
+      assert.equal(optionals,0);
+      assert.ok(unions<=(blank?4:6));
     }
     if(blank)assert.doesNotMatch(JSON.stringify(wire),/outline|carry|teagan|tote|measured-skirt/);
   });
@@ -167,6 +181,10 @@ test('hosted prompts distinguish direct authoring from genuine blockers, informa
   for(const provider of ['openai','anthropic']){
     const create=atelierPrompt({...state,blind:true},false,0,provider).system;
     assert.match(create,/five lists in construction/);
+    if(provider==='anthropic'){
+      assert.match(create,/encoding "rows"/);
+      assert.doesNotMatch(create,/each join has a, b, kind .*fields and notches/i);
+    }else assert.doesNotMatch(create,/encoding "rows"/);
     assert.match(create,/one workable draft/);
     assert.match(create,/consequential ambiguity/);
     assert.match(create,/No safety-critical use/);
@@ -192,3 +210,76 @@ test('an edit with no concept and an empty patch or malformed patch still fails 
     }
   }
 });
+
+const packedPanel={id:'P',form:'rect',copies:2,json:JSON.stringify({
+  size:['width','height'],mirror:true,transforms:[],
+})};
+const packedSeam={a:'P.1.all',b:'P.2.all',kind:'match',json:'{"gap":90}'};
+const packedRows={panels:[packedPanel],joins:[packedSeam],finishes:[],features:[],settings:[]};
+const packedTurn=(construction:unknown,blank:boolean)=>({...base,concept:{...info,...(blank?{}:{operations:[]}),
+  tool:{method:'program',encoding:'rows',construction}}});
+
+for(const blank of [true,false]){
+  const schema=blank?blankTurnSchema:turnSchema;
+  const mode=blank?'blank':'normal';
+  test('Anthropic '+mode+' packed rows and previous typed rows compile to the same physical cuts',()=>{
+    const {decode}=providerSchema(schema,'anthropic');
+    const input=packedTurn(packedRows,blank),snapshot=structuredClone(input);
+    const concept=schema.parse(decode(input)).concept;
+    assert.ok(concept);
+    assert.deepEqual(snapshot,input);
+    assert.deepEqual(concept.tool,schema.parse(decode(turn(rows,blank))).concept!.tool);
+    const inventory=programInventory(concept,'mm');
+    assert.deepEqual(inventory.inventory,[['P',2]]);
+    assert.ok(inventory.joins>0);
+  });
+
+  test('Anthropic '+mode+' expands structured row extensions without losing false, zero or formulas',()=>{
+    const {decode}=providerSchema(schema,'anthropic');
+    const parts={
+      ...packedRows,panels:[{...packedPanel,json:'{"size":["width","height"],"mirror":false}'}],
+      joins:[{...packedSeam,json:'{"orientation":"opposite","notches":[{"id":"E","at":0,"mate":null}]}'}],
+      finishes:[{edge:'P.1.top',how:'bind',json:'{"allowance":10}'},{edge:'P.2.top',how:'open',json:'{}'}],
+      features:[{kind:'lining',json:'{"panel":"P","fabric":"cotton"}'},
+        {kind:'zip',json:'{"panel":"P","copy":2,"lengthMm":"width"}'}],
+      settings:[{name:'fill',json:'false'},{name:'lets',json:'{"dx":0}'}],
+    };
+    const concept=schema.parse(decode(packedTurn(parts,blank))).concept;
+    assert.deepEqual(concept?.tool,{method:'program',panels:[{id:'P',form:'rect',copies:2,
+      size:['width','height'],mirror:false}],joins:[{a:'P.1.all',b:'P.2.all',kind:'match',orientation:'opposite',
+      notches:[{id:'E',at:0}]}],finishes:[{edge:'P.1.top',how:'bind',allowance:10},{edge:'P.2.top',how:'open'}],
+      features:[{kind:'lining',panel:'P',fabric:'cotton'},{kind:'zip',panel:'P',copy:2,lengthMm:'width'}],
+      fill:false,lets:{dx:0}});
+  });
+
+  test('Anthropic '+mode+' malformed packed data stays invalid and produces private-safe row feedback',()=>{
+    const {decode,locations}=providerSchema(schema,'anthropic');
+    const invalid:[unknown,RegExp][]=[
+      [{...packedRows,panels:[{...packedPanel,json:'{"id":"privateOverride"}'}]},/panels\.0\.json/],
+      [{...packedRows,panels:[{...packedPanel,json:'{"size":[120,90],"size":[90,80]}'}]},/panels\.0\.json/],
+      [{...packedRows,panels:[{...packedPanel,json:'{"__proto__":"privateKey"}'}]},/panels\.0\.json/],
+      [{...packedRows,panels:[{...packedPanel,json:'["privateField"]'}]},/panels\.0\.json/],
+      [{...packedRows,panels:[{...packedPanel,json:'{"size":["globalThis.fetch(\\"private\\")"]}'}]},/panels\.0\.size/],
+      [{...packedRows,panels:[{...packedPanel,form:'privateUnsupported'}]},/panels\.0\.form/],
+      [{...packedRows,panels:[{...packedPanel,copies:20}]},/panels\.0\.copies .*<=16/],
+      [{...packedRows,joins:[{...packedSeam,json:'{"a":"P.2.top"}'}]},/joins\.0\.json/],
+      [{...packedRows,finishes:[{edge:'P.top',how:'bind',json:'{"how":"private"}'}]},/finishes\.0\.json/],
+      [{...packedRows,features:[{kind:'lining',json:'{"widthMm":60}'}]},/features\.0\.json/],
+      [{...packedRows,features:[{kind:'lining',json:'{"privateKey":]'}]},/features\.0\.json/],
+      [{...packedRows,settings:[{name:'fill',json:'true'},{name:'fill',json:'false'}]},/settings\.1\.name/],
+      [{...packedRows,panels:[packedPanel,{...packedPanel,id:'Q',json:'{"label":"'+('q'.repeat(6320))+'"}'}]},/6400/],
+    ];
+    for(const [construction,want] of invalid){
+      const decoded=decode(packedTurn(construction,blank));
+      const check=schema.safeParse(decoded);
+      assert.equal(check.success,false);
+      const hints=locations(check.error!,decoded).join();
+      assert.match(hints,want);
+      assert.doesNotMatch(hints,/private|__proto__|globalThis|q{8}/i);
+    }
+    const wrong=packedTurn(packedRows,blank);
+    wrong.concept.tool.encoding='privateUnsupported';
+    assert.equal(schema.safeParse(decode(wrong)).success,false);
+    assert.equal(schema.safeParse(decode(packedTurn(rows,blank))).success,false);
+  });
+}

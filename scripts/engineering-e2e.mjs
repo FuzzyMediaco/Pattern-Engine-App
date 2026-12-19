@@ -40,7 +40,7 @@ let fixture = 'program';
 let verdict = 'consistent';
 function plan(provider, request) {
   if(fixture==='question')return {action:'answer',message:'Clip diagonally toward the corners.',
-    observed:[],inferred:[],concept:null};
+    observed:[],inferred:[],concept:null,options:null,calls:null};
   const edit = request.includes('thicker by 25');
   const legacy = fixture === 'legacy';
   const title = !bridge && request.includes(secret) ? secret : 'Amber & jade cushion';
@@ -64,13 +64,45 @@ function plan(provider, request) {
   let tool = legacy ? {
     method:'outline',build:'padded',smooth:false,details:[],contour:[[0,.2],[.5,0],[1,.2],[1,1],[0,1]],
   } : profile;
-  if (provider === 'anthropic') tool = JSON.stringify(tool);
-  else if (!legacy) {
-    const { method, ...definition } = tool;
-    tool = {method, definition:JSON.stringify(definition)};
+  const blank=JSON.parse(request).blind===true;
+  if(legacy || fixture==='old-program'){
+    if(provider==='anthropic')tool=JSON.stringify(tool);
+    else if(!legacy){
+      const {method,...definition}=tool;
+      tool={method,definition:JSON.stringify(definition)};
+    }
+  } else {
+    const settings=[{name:'contrastColor',json:JSON.stringify(profile.contrastColor)},
+      {name:'fill',json:JSON.stringify(profile.fill)}];
+    const common={finishes:[],features:[],settings};
+    if(provider==='anthropic')tool={method:'program',encoding:'rows',construction:{...common,
+      panels:profile.panels.map(({id,form,copies=1,...data})=>({id,form,copies,json:JSON.stringify(data)})),
+      joins:profile.joins.map(({a,b,...data})=>({a,b,kind:'match',json:JSON.stringify(data)})),
+    }};
+    else tool={method:'program',construction:{...common,
+      panels:profile.panels.map(({id,form,copies=1,profile=null,size,...data})=>
+        ({id,form,size,profile,points:null,copies,extra:JSON.stringify(data)})),
+      joins:profile.joins.map(({a,b,...params})=>({a,b,kind:'match',notches:[],
+        fields:Object.entries(params).map(([name,value])=>({name,value}))})),
+    }};
   }
   return {action:edit?'edit':'create',message:'A contrast band joins the two curved faces.',observed:[],inferred:[],
-    concept:{title,operations:[],width:407, height:271, depth:edit?105:attempt===2?60:80, material:'cotton', color:'#146759', tool}};
+    options:null,calls:null,concept:{title,...(blank?{}:{operations:[]}),width:407,height:271,
+      depth:edit?105:attempt===2?60:80,material:'cotton',color:'#146759',tool}};
+}
+
+// Check the actual strict subset emitted by the adapter. The old-program
+// compatibility test deliberately replays a response in the retired format.
+function matchesWire(node,value){
+  if(node.anyOf)return node.anyOf.some(branch=>matchesWire(branch,value));
+  if(node.enum&&!node.enum.includes(value))return false;
+  if(node.type==='null')return value===null;
+  if(node.type==='array')return Array.isArray(value)&&value.every(item=>matchesWire(node.items,item));
+  if(node.type==='integer')return Number.isInteger(value);
+  if(node.type==='object')return !!value&&typeof value==='object'&&!Array.isArray(value)&&
+    node.required.every(name=>Object.hasOwn(value,name))&&
+    Object.keys(value).every(name=>Object.hasOwn(node.properties,name)&&matchesWire(node.properties[name],value[name]));
+  return Array.isArray(node.type)?node.type.includes(typeof value):typeof value===node.type;
 }
 async function syntheticOutbound(request) {
   const openai = request.url === 'https://api.openai.com/v1/responses';
@@ -102,17 +134,28 @@ async function syntheticOutbound(request) {
     else {
       const concept = schema.properties.concept.anyOf.find(c=>c.type==='object');
       const wire = concept.properties.tool;
-      if (openai && fixture !== 'legacy') {
-        const program = wire.anyOf?wire.anyOf.find(c=>c.properties.method.enum.includes('program')):wire;
-        assert.equal(program.properties.definition.type,'string');
-      } else if (!openai) assert.equal(wire.type,'string');
+      const program=wire.anyOf?wire.anyOf.find(c=>c.properties?.method?.enum.includes('program')):wire;
+      assert.deepEqual(program.properties.method.enum,['program']);
+      const rows=program.properties.construction;
+      assert.deepEqual(rows.required,['panels','joins','finishes','features','settings']);
+      assert(!program.properties.definition);
+      const panel=rows.properties.panels.items;
+      assert(panel.properties.form.enum.includes('ellipse'));
+      if(openai)assert(panel.properties.size.anyOf.some(choice=>choice.type==='array'));
+      else {
+        assert.deepEqual(program.properties.encoding.enum,['rows']);
+        assert.deepEqual(panel.required,['id','form','copies','json']);
+        assert(!JSON.stringify(rows).includes('"anyOf"'));
+      }
     }
     const prompt = system + '\n' + received;
     calls.push({provider,review,prompt});
     if(repair && review)verdict=calls.filter(c=>c.review).length===1?'revise':'consistent';
-    const text = JSON.stringify(review
+    const reply=review
       ? {verdict,note:'Review fixture.',correction:verdict==='revise'?'Use the requested contrast fabric and increase depth to 80 mm.':''}
-      : plan(provider,received));
+      : plan(provider,received);
+    if(fixture!=='old-program')assert(matchesWire(schema,reply),'Synthetic reply must satisfy the emitted schema.');
+    const text=JSON.stringify(reply);
     const usage={input_tokens:930,output_tokens:210};
     return Response.json(openai ? {model:body.model,status:'completed',usage,
       output:[{type:'message',content:[{type:'output_text',text}]}]} :
@@ -157,6 +200,7 @@ const post=(session,data)=>send('/api/design',data,session);
 async function good(session,data) {
   const response=await post(session,data);
   const result=await response.json();
+  if(failures.length)throw failures[0];
   assert.equal(response.status,200,JSON.stringify(result));
   return result;
 }
@@ -205,6 +249,18 @@ async function apiTests(ownerCookie,memberCookie) {
   assert.equal(before.turn.concept.tool.method,'outline');
   assert(!before.methodTicket);
   console.log('PASS authenticated public/private routing, origin, photo consent, legacy client');
+
+  fixture='old-program';
+  for(const provider of ['openai','anthropic']){
+    const replay=design(provider,brief);
+    replay.state.blind=true;
+    const oldPlan=await good(ownerCookie,replay);
+    assert.equal(oldPlan.turn.concept.tool.method,'program');
+    assert.equal(oldPlan.turn.concept.tool.panels.length,2);
+    assert.equal(oldPlan.turn.concept.tool.joins.length,3);
+    assert(!oldPlan.methodTicket);
+  }
+  console.log('PASS compatibility with prior program responses from both providers');
 
   fixture='question';
   const answer=await good(memberCookie,design('anthropic','How do I sew a double welt pocket? '+secret));

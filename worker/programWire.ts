@@ -54,6 +54,23 @@ export const programWire=z.object({
   }).strict().describe('Use empty lists for unused collections. At most 6400 characters after expansion.'),
 }).strict();
 
+// Anthropic compiles alternatives inside each nested row combinatorially.
+// Keep all origins and references typed. One bounded, separately parsed
+// extension carries the non-uniform parameters of each row. None of the
+// construction fields is optional or union-typed in this provider grammar.
+const extension=z.string().min(2).max(6400).describe('One JSON object of remaining fields, {} if none.');
+export const anthropicProgramWire=z.object({
+  method:z.literal('program'),
+  encoding:z.literal('rows'),
+  construction:z.object({
+    panels:z.array(compactPanel.pick({id:true,form:true,copies:true}).extend({json:extension})).max(24),
+    joins:z.array(compactSeam.pick({a:true,b:true,kind:true}).extend({json:extension})).max(72),
+    finishes:z.array(finish.pick({edge:true,how:true}).extend({json:extension})).max(72),
+    features:z.array(feature.pick({kind:true}).extend({json:extension})).max(16),
+    settings:z.array(setting).max(settings.length),
+  }).strict().describe('Use [] for unused lists. Maximum 6400 expanded characters.'),
+}).strict();
+
 type Rows=z.infer<typeof programWire>['construction'];
 type RecordData=Record<string,unknown>;
 type Expanded={tool:RecordData}|{location:string};
@@ -85,7 +102,6 @@ export function boundedJson(text:string):unknown {
 const panelExtras=new Set(['material','mirror','label','start','path','transforms','shape']);
 export function expandRows(rows:Rows):Expanded {
   const panels:RecordData[]=[],joins:RecordData[]=[],features:RecordData[]=[];
-  const extra:RecordData={};
   let path='concept.tool.construction';
   const problem=(detail:string)=>({location:path+' ('+detail+')'});
   try{
@@ -117,7 +133,52 @@ export function expandRows(rows:Rows):Expanded {
         target.push(row);
       }
     }
-    for(const [index,{name,json}] of rows.settings.entries()) {
+  }catch(error){
+    if(error instanceof SyntaxError)return problem('one complete JSON value with unique keys and balanced brackets');
+    throw error;
+  }
+  return finishProgram(panels,joins,rows.finishes,features,rows.settings);
+}
+
+const extensionKeys={
+  panels:new Set(Object.keys(panel.shape).filter(key=>!['id','form','copies'].includes(key))),
+  joins:new Set([...seamFields,'notches']),
+  finishes:new Set(['allowance']),
+};
+// The expanded fields go through programTool after this conversion. A
+// provider extension cannot overwrite a typed origin or inject a new action.
+export function expandAnthropicRows(rows:z.infer<typeof anthropicProgramWire>['construction']):Expanded {
+  const expanded:Record<'panels'|'joins'|'finishes'|'features',RecordData[]>={
+    panels:[],joins:[],finishes:[],features:[],
+  };
+  for(const group of ['panels','joins','finishes','features'] as const) {
+    for(const [index,{json,...base}] of rows[group].entries()) {
+      const path='concept.tool.construction.'+group+'.'+index+'.json';
+      let fields:unknown;
+      try{fields=boundedJson(json);}catch(error){
+        if(error instanceof SyntaxError)return {location:path+' (one complete JSON object with unique keys)'};
+        throw error;
+      }
+      const allowed=group==='features' ?
+        new Set(['panel',...(parameters.get('kind' in base ? base.kind : '')??[])]) : extensionKeys[group];
+      if(!fields || typeof fields!=='object' || Array.isArray(fields) ||
+          Object.keys(fields).some(key=>!allowed.has(key))){
+        const list=[...allowed].join('|');
+        return {location:path+' ('+(list.length<=140?'allowed '+list:'only the remaining fields for this kind')+')'};
+      }
+      expanded[group].push({...base,...fields});
+    }
+  }
+  return finishProgram(expanded.panels,expanded.joins,expanded.finishes,expanded.features,rows.settings);
+}
+
+function finishProgram(panels:RecordData[],joins:RecordData[],finishes:RecordData[],features:RecordData[],
+  settings:Rows['settings']):Expanded {
+  const extra:RecordData={};
+  let path='concept.tool.construction.settings';
+  const problem=(detail:string)=>({location:path+' ('+detail+')'});
+  try{
+    for(const [index,{name,json}] of settings.entries()) {
       path='concept.tool.construction.settings.'+index+'.name';
       if(Object.hasOwn(extra,name))return problem('supply this program field once');
       path='concept.tool.construction.settings.'+index+'.json';
@@ -130,7 +191,7 @@ export function expandRows(rows:Rows):Expanded {
   // Enforce the old definition limit on the canonical, unescaped program.
   // No casts to a ProgramTool here. The strict local schema and compiler still
   // check every dimension, operation, reference and feature-specific field.
-  const body={panels,joins,finishes:rows.finishes,...(features.length ? {features} : {}),...extra};
+  const body={panels,joins,finishes,...(features.length ? {features} : {}),...extra};
   if(JSON.stringify(body).length>6400)
     return {location:'concept.tool.construction (expanded program exceeds 6400 characters, simplify repeated geometry)'};
   return {tool:{method:'program',...body}};

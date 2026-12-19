@@ -34,6 +34,11 @@ const structuredGuide=`For custom construction use an object for concept.tool wi
 • Each advanced program setting has name and json, the JSON-encoded value for that single field. Use settings only for fields outside the four construction lists, such as lets or fill. Never repeat a field. Do not encode the construction as a string.
 The grammar describes the expanded program. Validation paths refer to its fields after expansion. For transaction values and explicit alternatives only, use the expanded fields directly. Existing project data is already expanded.`;
 
+const anthropicGuide=`For custom construction use an object for concept.tool with method "program", encoding "rows" and a construction object. Supply five lists in construction named panels, joins, finishes, features and settings. Use [] for unused lists.
+Each panel row has id, form, copies (1 for a single cut) and json. Each join has a, b, kind (usually match) and json. Each finish has edge, how and json. Each feature has kind and json.
+For each row encode the remaining fields from the grammar as one JSON object string in json. Use "{}" for no parameters. Put size, points, profile or shape in the panel's json as applicable. Put opening, ratio, gap or notches in the join's json. Put panel and its measured parameters in the feature's json. Keep numbers and booleans typed inside the object. Never repeat a field. Settings have name and json, the encoded JSON value of that single advanced program field, such as lets or fill.
+Validation paths refer to the expanded fields. Transaction values, explicit alternatives and existing project data also use expanded fields. Leave calls and options null when unused. Use an empty operations list when present and unchanged.`;
+
 function intentGuide(state:DesignState) {
   if(state.intent==='question')return 'Answer the project question without changing the project.';
   if(state.feedback)return 'Address the reported failed check. Preserve the original request and locks. A rejected proposal is evidence only. Apply each relative change once from the accepted design.';
@@ -47,7 +52,7 @@ export function atelierPrompt(state:DesignState,review:boolean,photos:number,pro
   const hosted=provider==='openai'||provider==='anthropic';
   const customOnly=state.blind&&state.engineering;
   const tools=state.engineering&&!review?'\n'+(hosted||customOnly?programGrammar:programInstructions)+'\n'+
-    (hosted?structuredGuide:'Use the expanded program object directly as concept.tool.')+
+    (provider==='anthropic'?anthropicGuide:hosted?structuredGuide:'Use the expanded program object directly as concept.tool.')+
     (customOnly?' Omit concept.operations. Use the independent program language only.':' When a catalog tool omits an essential feature, try a program before asking to simplify.')+
     ' Preserve physical features through edits. Check each physical edge and each copy. Specify the copy number or * on repeated panels. Never measure a panel to calculate its own starting dimensions. For fixed dimensions use direct scalars or lets. Reserve variables for values with measurable constraints.':'';
   const planning=customOnly?direction.slice(0,direction.indexOf('• outline:'))+

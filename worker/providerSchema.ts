@@ -3,12 +3,12 @@ import {programTool} from '../src/engineering/programSchema';
 import { z } from 'zod';
 import {intakeDecisionSchema} from '../src/ai/protocol';
 import {packedIntakeSchema,unpackIntake} from './intakeWire';
-import {boundedJson,expandRows,programWire} from './programWire';
+import {anthropicProgramWire,boundedJson,expandAnthropicRows,expandRows,programWire} from './programWire';
 
 const openaiTool=z.union([...wireTool.options.filter(s=>s.shape.method.value!=='program'),programWire]);
 // Keep the catalog variants out of the Anthropic constrained grammar.
 // A custom construction always has its own typed object branch.
-const anthropicTool=z.union([programWire,z.string().max(6500).describe(
+const anthropicTool=z.union([anthropicProgramWire,z.string().max(6500).describe(
   'Only for a non-program catalog method. One JSON object, including method.')]);
 
 type JsonSchema = {
@@ -29,7 +29,7 @@ export function providerSchema<T>(schema: z.ZodType<T>, provider: 'openai' | 'an
   const designer=blank||schema===(turnSchema as z.ZodType);
   const atelier=provider==='anthropic' && designer;
   const compact=designer ? turnSchema.extend({concept:(blank?conceptSchema.omit({operations:true}):conceptSchema).extend({
-    tool:blank ? programWire : atelier ? anthropicTool : openaiTool
+    tool:atelier ? (blank ? anthropicProgramWire : anthropicTool) : (blank ? programWire : openaiTool)
   }).nullable()}) : schema;
   const source: JsonSchema = z.toJSONSchema(packed?packedIntakeSchema:compact) as JsonSchema;
   function convert(node: JsonSchema): JsonSchema {
@@ -55,7 +55,9 @@ export function providerSchema<T>(schema: z.ZodType<T>, provider: 'openai' | 'an
         }
         return [key,{anyOf:[item,{type:'null'}]}];
       }));
-      result.required = provider === 'openai' ? Object.keys(node.properties) : [...required];
+      // The Anthropic design envelope already has explicit nullable choices
+      // for calls and options. Requiring its keys removes optional permutations.
+      result.required = provider === 'openai' || atelier ? Object.keys(node.properties) : [...required];
       result.additionalProperties = false;
     }
     if (node.prefixItems) {
@@ -95,14 +97,19 @@ export function providerSchema<T>(schema: z.ZodType<T>, provider: 'openai' | 'an
         }
         const t=proposal?.tool;
         if(proposal && t?.method==='program' && Object.hasOwn(t,'construction')){
-          const checked=programWire.safeParse(t);
+          const packedRows=atelier && Object.hasOwn(t,'encoding');
+          // Earlier fixtures used the same typed rows for both providers.
+          // Their explicit optional nulls require the old field vocabulary.
+          const legacy=atelier && !packedRows ? decodeResponse(t,previousRowShape(),true) : t;
+          const checked=packedRows ? anthropicProgramWire.safeParse(t) : programWire.safeParse(legacy);
           if(!checked.success){
-            const shape=z.toJSONSchema(programWire) as JsonSchema;
+            const shape=packedRows ? z.toJSONSchema(anthropicProgramWire) as JsonSchema : previousRowShape();
             const notes=repairLocations(shape,checked.error,t).map(s=>('concept.tool.'+s).slice(0,240));
             rowFailures.set(normalized,notes);
             return normalized;
           }
-          const expanded=expandRows(checked.data.construction);
+          const expanded='encoding' in checked.data ?
+            expandAnthropicRows(checked.data.construction) : expandRows(checked.data.construction);
           if('location' in expanded){
             rowFailures.set(normalized,[expanded.location]);
             return normalized;
@@ -116,8 +123,8 @@ export function providerSchema<T>(schema: z.ZodType<T>, provider: 'openai' | 'an
           if(definition && typeof definition==='object' && !Array.isArray(definition) &&
              (!('method' in definition)||definition.method==='program'))proposal.tool={...definition,method:'program'};
         }
-        // The wire grammar only sees an encoded string. Walk the *expanded*
-        // schema too, before the original strict local validator runs.
+        // Normalize optionals in expanded rows and encode-only fields before
+        // the original strict local validator runs.
         if(proposal?.tool?.method==='program')
           proposal.tool=decodeResponse(proposal.tool,programShape(),atelier,true) as typeof proposal.tool;
       }
@@ -128,7 +135,8 @@ export function providerSchema<T>(schema: z.ZodType<T>, provider: 'openai' | 'an
 
 // Keep the large local grammar out of provider payloads and generate it at
 // most once per worker, only for turns that need it.
-let programJson: JsonSchema | undefined, toolJson: JsonSchema | undefined;
+let programJson: JsonSchema | undefined, toolJson: JsonSchema | undefined, previousRows:JsonSchema|undefined;
+const previousRowShape=()=>previousRows??=z.toJSONSchema(programWire) as JsonSchema;
 const programShape=()=>programJson??=z.toJSONSchema(programTool) as JsonSchema;
 const toolShape=()=>toolJson??=z.toJSONSchema(conceptSchema.shape.tool) as JsonSchema;
 
