@@ -193,6 +193,35 @@ export function drawingMarks(graph: ConstructionSize, pieces: PatternPiece[]) {
   }
   return result;
 }
+// An authored lining may have any ID. Propagate a bound edge or faced
+// turn-up only when the entire corresponding outline is demonstrably
+// coincident, for every copy. Never infer this from similarly named pieces
+// or from overlays on just part of a host (pockets, tabs and facings).
+function matchedBacking(p:PatternPiece,graph:ConstructionSize){
+  const d=graph.brief.componentDesign;
+  if(!d?.drafting||!['Lining','Interfacing'].includes(p.fabricZone))return;
+  const n=p.verticesMm.length;
+  const seams=graph.joins.filter(j=>j.a.piece===p.pieceKey);
+  const parent=seams[0]?.b.piece;
+  const host=d.panels.find(q=>q.id===parent);
+  if(!host||p.pieceKey===parent||host.quantity!==p.cutQty||!!host.mirror!==!!p.mirror||
+    !seams.length||seams.some(j=>j.overlay!=='b'||j.orientation!=='same'||j.easeRatio!==1||
+      j.b.piece!==parent||j.a.copy!==j.b.copy||j.a.kind!=='rim'||j.b.kind!=='rim'||
+      j.a.start!==j.b.start||j.a.end!==j.b.end))return;
+  for(let i=0;i<p.cutQty;i++){
+    let at=0;
+    const edges=seams.map(j=>j.a).filter(r=>r.kind==='rim'&&r.copy===i);
+    const spans=edges.flatMap(r=>r.kind==='rim'?[[r.start,r.end]]:[]).sort((a,b)=>a[0]-b[0]);
+    for(const [start,end] of spans){
+      if(Math.abs(start-at)>.0001||end<=start)return;
+      at=end;
+    }
+    if(Math.abs(at-n)>.0001)return;
+  }
+  const q=componentContour(host,d.panels,d.lofts).points;
+  if(q.length===n&&q.every((v,i)=>distance(v,p.verticesMm[i])<.0001))return parent;
+}
+
 export function cutForSurface(p: PatternPiece, graph: ConstructionSize) {
   const n = p.verticesMm.length,
     allowances = Array<number>(n).fill(graph.brief.seamAllowanceMm),
@@ -201,7 +230,7 @@ export function cutForSurface(p: PatternPiece, graph: ConstructionSize) {
   // the shell's turn-up. A bound raw edge must also stay flush.
   const design=graph.brief.componentDesign;
   const backing=design?.features&&p.pieceKey.startsWith('at-')
-    ?design.joins.find(j=>j.overlay&&j.a.panel===p.pieceKey)?.b.panel:undefined;
+    ?design.joins.find(j=>j.overlay&&j.a.panel===p.pieceKey)?.b.panel:matchedBacking(p,graph);
   for (const finish of graph.finishes) {
     const r = finish.ref;
     if(backing&&r.kind==='rim'&&r.piece===backing&&(finish.kind==='hem'||finish.allowanceMm===0)){

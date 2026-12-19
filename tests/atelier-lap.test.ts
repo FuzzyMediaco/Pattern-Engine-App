@@ -55,9 +55,9 @@ import {lapDriver} from '../src/engineering/lapSurface';
 test('a cheap layout cannot displace the next registered assembly and no valid alternative still holds',async()=>{
  const valid=wrap(280,305,192);
  const loose=draftLocalPattern(programSpec({
-   title:'Planar study',material:'cotton',color:'#A52D1D',width:280,height:192,depth:100,
+   title:'Unbound planar study',material:'cotton',color:'#A52D1D',width:280,height:192,depth:100,
    tool:{method:'program',panels:[{id:'outer',form:'rect',size:[280,192]}],
-     finishes:[{edge:'outer.all',how:'bind'}],
+     finishes:[{edge:'outer.all',how:'finish'}],
      features:[{kind:'interfacing',panel:'outer'}]}
  },'mm','prompt'));
  const rows=[loose,valid].map((result,index)=>({row:{result,index}}));

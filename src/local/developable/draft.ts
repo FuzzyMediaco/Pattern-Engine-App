@@ -294,7 +294,11 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
       continue;
     }
     if (j.overlay) {
-      step('Sew seam S' + (i + 1), `Lay ${cutLabel(j.a, a.piece)} against the wrong side of ${cutLabel(j.b, b.piece)}. Align the matching markings. Baste the backing edge within the seam allowance to hold both layers in place.`, [j.a.panel, j.b.panel]);
+      const edges=design.finishes.filter(f=>f.edge.panel===j.b.panel&&f.edge.copy===j.b.copy);
+      const bound=edges.length&&edges.every(f=>f.treatment==='bind'&&f.allowanceMm===0);
+      const tack=bound?'Align the raw edges. Baste 3 mm from the edge where the binding will cover the stitches.':
+        'Baste the backing edge within the seam allowance to hold both layers in place.';
+      step('Sew seam S' + (i + 1), `Lay ${cutLabel(j.a, a.piece)} against the wrong side of ${cutLabel(j.b, b.piece)}. Align the matching markings. ${tack}`, [j.a.panel, j.b.panel]);
       continue;
     }
     const ends = j.orientation === 'opposite'
@@ -399,7 +403,7 @@ export function draftComponents(input: ConfirmedDraftSpec) {
           {item:'Fusible stay tape',spec:'Stabilize both front zipper edges.',quantity:(2*(design.joins.find(j=>j.zipperStyle==='separating')?.zipperMm??0)+40)+' mm'},
         ]:[]),
         ...(design.finishes.some(f=>f.treatment==='bind') ? [{
-          item:'Bias binding',spec:'Lightweight folded binding',quantity:(Math.ceil(design.finishes.filter(f=>f.treatment==='bind').reduce((total,f)=>{
+          item:'Bias binding',spec:design.drafting?'Lightweight double-fold bias tape, 6 mm finished width':'Lightweight folded binding',quantity:(Math.ceil(design.finishes.filter(f=>f.treatment==='bind').reduce((total,f)=>{
             const edge=locate(f.edge,surfaces);
             return total+measureRef(edge.ref,edge.piece);
           },80)/50)*50)+' mm including ends',

@@ -336,7 +336,9 @@ export default {
             turn.concept=applyProgramPatch({source:state.current,locks:state.locks,calls:turn.calls});
           }catch(err){
             const detail=err instanceof z.ZodError?err.issues[0]?.path.join('.'):err instanceof SyntaxError?'JSON value':(err as Error).message.slice(0,120);
-            return complete({stage:'atelier',model:modelName(models.complex),repair:'The patch could not apply at '+detail+'. Keep the existing design and correct the invalid operation.'});
+            const hint=detail?.match(/(?:^|[.])finishes(?:[.]|$)/)?
+              ' Each finish is one {edge,how,allowance?} object. Use panel.edge, a single how (hem, bind, open or finish), and allowance in mm.':'';
+            return complete({stage:'atelier',model:modelName(models.complex),repair:'The patch could not apply at '+detail+'. Keep the existing design and correct the invalid operation.'+hint});
           }
         }
         if(state.blind&&turn.concept&&(turn.concept.tool.method!=='program'||turn.concept.operations?.length)){

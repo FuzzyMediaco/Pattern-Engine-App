@@ -10,11 +10,21 @@ import {registerCuts,type SewnPanel} from './placementClosed';
 import {surfaceContact} from './surfaceContact';
 
 const tau=2*Math.PI;
+
+// A bound disk of cloth is already a finished surface. A working layout
+// with unstitched edges, openings or an expected closure is not. Separate
+// those cases before permitting a supported, zero-volume solution.
+export function boundSheet(pattern:Pattern){
+  const d=pattern.draftSpec?.componentDesign;
+  return !!(d?.drafting&&!d.fill&&!d.drafting.separate.length&&!d.drafting.shaping?.length&&
+    !d.drafting.states?.length&&d.finishes.length&&d.finishes.every(f=>f.treatment==='bind')&&
+    d.joins.every(j=>!j.zipperMm&&!j.a.window&&!j.b.window)&&!pattern.draftSpec?.closures?.length);
+}
 export function openCandidate(pattern:Pattern){
   const d=pattern.draftSpec?.componentDesign;
   if(!d||pattern.draftSpec?.closures?.length||d.fill||d.freeform||d.features?.length||d.motion?.length||d.lofts?.length||d.patchPocket||
     d.fit||d.bomber||d.insertFrame||d.embroidery?.length||d.ornaments?.length||
-    d.drafting?.shaping?.length&&!revolvedCandidate(pattern)||d.drafting?.states?.length||!d.finishes.length||!d.joins.length||
+    d.drafting?.shaping?.length&&!revolvedCandidate(pattern)||d.drafting?.states?.length||!d.finishes.length||(!d.joins.length&&!boundSheet(pattern))||
     d.joins.some(j=>j.mode!=='match'||j.overlay||j.zipperMm||j.a.window||j.b.window||j.ratio!==undefined&&j.ratio!==1))return false;
   const n=d.panels.reduce((s,p)=>s+p.quantity,0);
   return n<=24&&(d.panels.every(p=>['outline','panel','circle','ellipse'].includes(p.form.kind))||!!revolvedCandidate(pattern));
@@ -163,9 +173,9 @@ function topology({panels,count}:Registered){
   let defect=0;
   for(const [i,angle] of angles.entries())if(!seen.has(i))defect+=Math.abs(tau-angle);
   // A planar annulus also has one full exterior turn at each free rim.
-  if(defect<.15&&rims.every(r=>Math.abs(Math.abs(r.turn)-tau)<.15))return;
+  const planar=defect<.15&&rims.every(r=>Math.abs(Math.abs(r.turn)-tau)<.15);
   rims.sort((a,b)=>b.length-a.length);
-  return {adj,rims,area,count,panels};
+  return {adj,rims,area,count,panels,planar};
 }
 type Domain=NonNullable<ReturnType<typeof topology>>;
 
@@ -174,8 +184,7 @@ type Domain=NonNullable<ReturnType<typeof topology>>;
 // tree of their actual seam edges. If every remaining cut in that plane
 // differs by precisely one translation, the translation (not either rim
 // length) is the period of an isometric cylindrical development.
-function periodicSeed({count,panels,rims}:Domain){
-  if(rims.length!==2||rims.some(r=>Math.abs(r.turn)>.002))return;
+function develop({count,panels}:Domain){
   type Point={x:number;y:number};
   type Link={owner:number;start:number;end:number};
   const links=panels.map(()=>[] as {to:Link;from:Link}[]),seen=new Map<number,Link>();
@@ -214,7 +223,16 @@ function periodicSeed({count,panels,rims}:Domain){
     shift??={x:dx,y:dy};
     if(Math.min(Math.hypot(shift.x-dx,shift.y-dy),Math.hypot(shift.x+dx,shift.y+dy))>.001)return;
   }
-  if(!shift||plane.length!==count)return;
+  if(plane.length!==count||Object.keys(plane).length!==count)return;
+  return {plane,shift};
+}
+
+function periodicSeed(d:Domain){
+  const {rims}=d;
+  if(rims.length!==2||rims.some(r=>Math.abs(r.turn)>.002))return;
+  const unfolded=develop(d);
+  if(!unfolded?.shift)return;
+  const {plane,shift}=unfolded;
   const length=Math.hypot(shift.x,shift.y),radius=length/tau;
   if(!(radius>2))return;
   const u=shift.x/length,v=shift.y/length;
@@ -382,6 +400,40 @@ function settle(pattern:Pattern,domain:Domain,swatch:Swatch,tolerance:number,ini
   }
   return {panels,rest,draped,tolerance,metrics:{...relaxed.metrics,seamGapMm:0,rims:domain.rims.length}};
 }
+// Support the top edge of the registered cut on a shallow curved rail.
+// The initial cylindrical placement is an isometry. All other particles
+// move under gravity. The laminate uses the same orientation as the cut.
+function hang(domain:Domain,swatch:Swatch,tolerance:number){
+  const net=develop(domain);
+  if(!net||net.shift||domain.rims.length!==1)return;
+  const {plane}=net,{panels}=domain;
+  const xs=plane.map(q=>q.x),ys=plane.map(q=>q.y);
+  const width=Math.max(...xs)-Math.min(...xs),height=Math.max(...ys)-Math.min(...ys);
+  if(!(width>1&&height>1))return;
+  const mid=Math.min(...xs)+width/2,level=Math.min(...ys)+height/2;
+  const rest=Float32Array.from(plane.flatMap(q=>[q.x-mid,level-q.y,0]));
+  const faces=panels.flatMap(p=>p.triangles.map(i=>p.particles[i]*3));
+  // Positive orientation on every triangle and shared edge alignment
+  // alone do not preclude overlap between non-neighbouring plies.
+  for(let i=0;i<faces.length;i+=3){
+    const a=faces[i],b=faces[i+1],c=faces[i+2];
+    if((rest[b]-rest[a])*(rest[c+1]-rest[a+1])-(rest[b+1]-rest[a+1])*(rest[c]-rest[a])>=-1e-6)return;
+  }
+  if(surfaceContact(rest,faces).intersections())return;
+  const radius=width*1.6;
+  const initial=plane.flatMap(q=>{
+    const angle=(q.x-mid)/radius;
+    return [radius*Math.sin(angle),level-q.y,radius*(Math.cos(angle)-1)];
+  });
+  const upper=domain.rims[0].ids.slice().sort((a,b)=>ys[a]-ys[b]);
+  const fixed=new Set(upper.filter(i=>ys[i]<=ys[upper[0]]+height*.12));
+  if(fixed.size<2)fixed.add(upper[1]);
+  const relaxed=relaxCloth(initial,panels,swatch,{fixed,ticks:24});
+  const draped=Float32Array.from(relaxed.position),m=relaxed.metrics;
+  if(!draped.every(Number.isFinite)||m.pressure||m.intersections||m.rmsStrain>.04||m.maxStrain>.25||
+     surfaceContact(draped,faces).intersections())return;
+  return {panels,rest,draped,tolerance,metrics:{...m,seamGapMm:0,rims:1,supportedSheet:true}};
+}
 export function placeOpen(pattern:Pattern,swatch:Swatch){
   if(!openCandidate(pattern)||!pattern.validation.passed||!registeredCutsMatch(pattern))return;
   // Tight radii can leave too few movable stations between exact notch
@@ -392,6 +444,12 @@ export function placeOpen(pattern:Pattern,swatch:Swatch){
     if(!registered)break;
     const domain=topology(registered);
     if(!domain)break;
+    if(domain.planar){
+      if(!boundSheet(pattern))return;
+      const sheet=hang(domain,swatch,registered.tolerance);
+      if(sheet)return sheet;
+      continue;
+    }
     // A measured period is an exact isometry. Prefer it to the looser
     // planar pairing, especially with several backing layers on a tube.
     const revolved=(network:Domain)=>revolvedSeed(pattern,network);

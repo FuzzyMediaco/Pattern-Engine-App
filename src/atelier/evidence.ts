@@ -74,6 +74,23 @@ export function missingConstruction(spec:ConfirmedDraftSpec,description:string){
   if(intent.excludeLining&&custom&&custom.panels.some(p=>p.material==='Lining'&&
     custom.joins.some(j=>j.overlay&&j.a.panel===p.id)))
     return {missing:['an unlined construction'],available:'a design with an attached lining'};
+  if(custom){
+    const one=/\b(?:one|1|single) (?:fabric |main )?piece\b/i.test(description)&&
+      /\b(?:no other (?:parts|pieces|cuts|layers)|one piece only|nothing else)\b/i.test(description);
+    if(one&&custom.panels.reduce((sum,p)=>sum+p.quantity,0)!==1)
+      return {missing:['one physical cut, without extra parts'],available:'additional cuts in this draft'};
+    // Negative requirements must survive a repair. Only flag actual
+    // supported construction evidence, never an inference from a title.
+    const parts=new Set(custom.features?.map(f=>f.kind));
+    const without=(what:string,positive:RegExp)=>intent.omitted.has(what)&&!positive.test(intent.text);
+    const conflicts:string[]=[];
+    if(parts.has('interfacing')&&without('interfacing',/\binterfacing\b/i))conflicts.push('interfacing');
+    if(parts.has('padding')&&['batting','padding','wadding'].some(n=>without(n,/\b(?:padded|padding|wadding|batting)\b/i)))conflicts.push('padding');
+    if((parts.has('pocket')||parts.has('window')||custom.patchPocket)&&without('pocket',/\bpockets?\b/i))conflicts.push('pockets');
+    if((parts.has('zip')||parts.has('window')||custom.joins.some(j=>j.zipperMm))&&
+      ['zip','zipper'].some(n=>without(n,/\bzip\w*\b/i)))conflicts.push('zippers');
+    if(conflicts.length)return {missing:['a construction without '+conflicts.join(' or ')],available:'unrequested '+conflicts.join(', ')};
+  }
   const missingMechanism=mechanismGap(spec,description)??unsupportedTechnique(spec,intent.text);
   if(missingMechanism)return missingMechanism;
   const s=spec.cloudDesign?.proposal.shape;

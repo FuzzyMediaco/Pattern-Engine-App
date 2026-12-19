@@ -1,6 +1,6 @@
 import {Vector3} from 'three';
 import type {PatternPiece,UniversalPatternBundle as Pattern} from '../types/pattern';
-import {placeOpen,registeredCutsMatch,type OpenPlacement} from './placementOpen';
+import {boundSheet,placeOpen,registeredCutsMatch,type OpenPlacement} from './placementOpen';
 import {placeClosed,volume,type SewnPanel,type RegisteredPanel} from './placementClosed';
 import {surfaceContact} from './surfaceContact';
 import {fabricSwatch,relaxCloth,type Swatch} from '../local/developable/clothRelax';
@@ -16,7 +16,7 @@ export function backingCandidate(pattern:Pattern){
   if(!d||d.freeform||d.bomber||d.fit||d.lofts?.length||d.motion?.length||d.insertFrame||d.patchPocket||
     d.ornaments?.length||d.embroidery?.length||d.drafting?.shaping?.length||d.drafting?.states?.length||
     d.features?.some(f=>!layerKinds.includes(f.kind))||pattern.draftSpec?.closures?.length||
-    !d.joins.some(j=>!j.overlay)||!(d.features?.length||d.joins.some(j=>j.overlay))||
+    (!d.joins.some(j=>!j.overlay)&&!boundSheet(pattern))||!(d.features?.length||d.joins.some(j=>j.overlay))||
     d.joins.some(j=>j.mode!=='match'||j.a.window||j.b.window||j.zipperMm||j.ratio!==undefined&&j.ratio!==1))return false;
   if(!d.fill&&(!d.finishes.length||d.panels.some(p=>p.form.kind==='band')))return false;
   return d.panels.every(p=>['outline','panel','circle','ellipse','band'].includes(p.form.kind));
@@ -225,10 +225,12 @@ function relaxLining(panel:SewnPanel,swatch:Swatch,mesh:Mesh,points:Vector3[],in
   return {travel,free:ids.length-fixed.size};
 }
 
-function fit(mesh:Mesh,x:Float32Array,closed:boolean,settle=false,allowSlip=false){
+function fit(mesh:Mesh,x:Float32Array,closed:boolean,settle=false,allowSlip=false,sheet=false){
   const {count,panels,source,levels,radii,depths,faces}=mesh;
   const points=Array.from({length:count},(_,i)=>new Vector3().fromArray(x,i*3));
-  const sign=inward(points,levels[0]);
+  // A cut suspended from a rail has no volume. Its registered front
+  // faces the viewer, so backings follow the negative-Z winding.
+  const sign=sheet?1:inward(points,levels[0]);
   let maxLiningTravelMm=0,freeLiningParticles=0;
   const pinned=new Map<number,Vector3>();
   for(let level=1;level<levels.length;level++){
@@ -320,8 +322,9 @@ function pairedHost(base:Pattern,paired:PairedSolver):ClosedPlacement|undefined{
 function fitBacked(plan:Plan,swatch:Swatch,pose:ClosedPlacement|OpenPlacement,paired=false){
   const closed='filled' in pose;
   const mesh=stackMesh(pose.panels,pose.rest.length/3,plan,swatch);
-  const start=fit(mesh,pose.rest,closed);
-  const end=fit(mesh,'filled' in pose?pose.filled:pose.draped,closed,true,paired);
+  const sheet='supportedSheet' in pose.metrics&&pose.metrics.supportedSheet===true;
+  const start=fit(mesh,pose.rest,closed,false,false,sheet);
+  const end=fit(mesh,'filled' in pose?pose.filled:pose.draped,closed,true,paired,sheet);
   const layers={pressureScale:closed?(paired ? .25 : 1):undefined,copies:mesh.copies,levels:mesh.levels.length-1,particles:mesh.radii.length,
     maxLiningTravelMm:end.maxLiningTravelMm,freeLiningParticles:end.freeLiningParticles,
     layerPenetrationMm:Math.max(start.layerPenetrationMm,end.layerPenetrationMm),

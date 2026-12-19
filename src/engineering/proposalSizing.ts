@@ -4,9 +4,9 @@ import {DraftConstraint} from './diagnostic';
 import {completeProposal} from './finishProposal';
 import {layerDepth,minimumHem} from './turnDepth';
 
-type Proposal=Concept & {tool:ProgramTool};
-
 import {axis,matched,asksForFit} from './fitSeams';
+
+type Proposal=Concept & {tool:ProgramTool};
 
 // Protect explicitly specified hem depths and all previous revisions.
 // The finishing turn is outside the stitch line. It never enlarges a body.

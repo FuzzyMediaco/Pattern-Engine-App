@@ -52,7 +52,7 @@ function rail(points:Point[]){
 export function registerCuts(pattern:Pattern,mode:'closed'|'open'|'fine'='closed',longBand?:()=>void){
   const open=mode!=='closed',tolerance=mode==='fine'?.06:.12;
   const g=pattern.constructionGraph?.sizes.find(s=>s.size===pattern.baseSize);
-  if(!g||g.blockers.length||g.separateItems?.length||!g.joins.length)return;
+  if(!g||g.blockers.length||g.separateItems?.length||(!g.joins.length&&!(open&&pattern.pieces.length===1&&pattern.pieces[0].cutQty===1&&g.finishes.length)))return;
   if(!open&&(g.finishes.length||!g.openings.length||!g.openings.every(o=>/turning/i.test(o.label))))return;
   const surfaces=new Map<string,RecordPanel>();
   let total=0;

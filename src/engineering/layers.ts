@@ -41,6 +41,9 @@ function layer(w:FeatureWork,f:Layer){
     if(lining)w.lining.set(p.id,id);
     // Reuse the original seam, including named curve groups. The backing
     // consumes only its own rim. A turning gap or unsewn mouth stays open.
+    const flush=w.base.finishes.some(f=>f.edge.panel===p.id&&f.treatment==='bind'&&f.allowanceMm===0);
+    const baste=flush?' Baste 3 mm in along bound edges, inside the allowance elsewhere.':
+      ' Baste inside the allowance.';
     const edges=[...ranges.entries()];
     const first=edges.find(([,r])=>r.start===0)![0];
     const last=edges.reduce((a,b)=>a[1].end>b[1].end?a:b)[0];
@@ -67,7 +70,7 @@ function layer(w:FeatureWork,f:Layer){
       w.overlays.push({a:{...common,panel:id},b:{...common,panel:p.id},
         orientation:'same',mode:'match',overlay:true,registerEnds:true,
         instruction:noun+' on '+p.id+', copy '+(copy+1)+'. '+prep+
-          ' Match all edges. Baste inside the allowance. Keep openings free.'+trim+
+          ' Match the marked stitch lines.'+baste+' Keep openings free.'+trim+
           (hems.length?' Leave the last '+roll.toFixed(2)+' mm free at the hem so it can roll.':'')});
     }
   }
