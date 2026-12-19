@@ -173,6 +173,73 @@ function trueSampledOffset(
   return inside?result:undefined;
 }
 
+// The intersection of two tangent lines at a real corner may lie several
+// short *sampling chords* past the end of one or both curves. Intersect
+// the two actual parallel runs instead. Keep each seam station intact.
+// A change of width is allowed only at the corner itself where a raw
+// bound edge meets the varying run. Hems and neighboring corners are inert.
+function trueCurveJunctions(points:Point2D[],widths:number[],direction:Point2D[],offset:Point2D[],corners:Corner[],area:number,hems:ReadonlySet<number>) {
+  const n=points.length;
+  if(n<12||n>8192)return;
+  const at=(i:number)=>(i+n)%n;
+  const reversed=(i:number)=>dot(minus(corners[at(i+1)].incoming,corners[i].outgoing),direction[i]) < -epsilon;
+  if(!corners.some((_,i)=>reversed(i)))return;
+  const simple=(i:number)=>!corners[i].between&&corners[i].incoming.x===corners[i].outgoing.x&&corners[i].incoming.y===corners[i].outgoing.y;
+  const protectedCorners=new Set<number>();
+  let attempts=0;
+  for(let i=0;i<n;i++) {
+    const prev=at(i-1),u=direction[prev],v=direction[i];
+    if(!(reversed(prev)||reversed(i))||!simple(i)||hems.has(i)||hems.has(prev))continue;
+    const w=widths[i],b=widths[prev],allowance=Math.max(w,b);
+    if(allowance<1||dot(u,v)>.87||dot(u,v)<-.67||++attempts>64)continue;
+    const outside=cross(u,v)*Math.sign(area)>0;
+    // A convex zero-width edge can require an extension to the new
+    // partner. A concave pair needs stock on both sides for clipping.
+    if(outside?((w===0)===(b===0)):(w!==b))continue;
+    const run=(step:-1|1,start:number)=>{
+      const result=[start];
+      if(!widths[start])return result;
+      for(let m=1;m<=Math.min(30,Math.floor(n/3));m++){
+        const j=at(start+step*m),t=step===1?j:at(j+1);
+        if(hems.has(j)||protectedCorners.has(t)||!simple(t)||widths[j]!==widths[start]||
+           dot(direction[j],direction[at(j-step)])<.985||dot(direction[start],direction[j])<.90||
+           Math.hypot(points[t].x-points[i].x,points[t].y-points[i].y)>2.5*allowance)break;
+        result.push(j);
+      }
+      return result;
+    };
+    const a=run(-1,prev),c=run(1,i);
+    outer:for(const l of a)for(const r of c){
+      if(l===prev&&r===i)continue;
+      const x=lineIntersection(offset[l],direction[l],offset[r],direction[r]);
+      if(!x||Math.hypot(x.x-points[i].x,x.y-points[i].y)>2.75*allowance)continue;
+      // The proposed corner must lie within both surviving finite rails.
+      const left=corners[l].outgoing,right=corners[at(r+1)].incoming;
+      if(dot(minus(x,left),direction[l])<epsilon||dot(minus(right,x),direction[r])<epsilon)continue;
+      if(l!==prev&&dot(minus(corners[at(l+1)].incoming,x),direction[l])<-epsilon)continue;
+      if(r!==i&&dot(minus(x,corners[r].outgoing),direction[r])<-epsilon)continue;
+      if(!outside&&((l===prev&&dot(minus(x,offset[l]),direction[l])>dot(minus(points[i],points[l]),direction[l])+epsilon)||
+                   (r===i&&dot(minus(x,offset[r]),direction[r])<-epsilon)))continue;
+      if(outside&&(w===0?dot(minus(x,points[i]),v)>epsilon:dot(minus(x,points[i]),u)<-epsilon))continue;
+      // Check clearance of the new miter against all nearby stations, even
+      // the chords that disappear from the *cut* walk. A slot cannot close.
+      let ok=true;
+      for(let j=0;j<n&&ok;j++){
+        const p=points[j],q=points[at(j+1)];
+        const len=dot(minus(q,p),direction[j]);
+        const foot=along(p,direction[j],Math.max(0,Math.min(len,dot(minus(x,p),direction[j]))));
+        if(Math.hypot(foot.x-x.x,foot.y-x.y)<Math.min(widths[j],allowance)-.0001)ok=false;
+      }
+      if(!ok)continue;
+      for(let j=at(l+1);j!==at(r+1);j=at(j+1)){
+        corners[j]={incoming:x,outgoing:x};
+        protectedCorners.add(j);
+      }
+      break outer;
+    }
+  }
+}
+
 /** Develop cut edges from stitch segments. Along a turn-up, the side edge of the hem
  * reflects across its fold so its width matches the garment when pressed up. */
 export function offsetBoundaries(
@@ -268,6 +335,7 @@ export function offsetBoundaries(
   const corners = [...rawCorners];
   for (const { i, step, hem } of turns)
     corners[i] = trueTurn(rawCorners, i, step, normal[hem], edgeAllowances[hem], mirroredHemEdges);
+  trueCurveJunctions(points,edgeAllowances,direction,offset,corners,area,mirroredHemEdges);
   const cut: Point2D[] = [];
   function append(point: Point2D) {
     const last = cut.at(-1);
@@ -280,6 +348,21 @@ export function offsetBoundaries(
       if(!mirroredHemEdges.size&&edgeAllowances.every(a=>a===edgeAllowances[0])){
         const trued=trueSampledOffset(points,edgeAllowances[0],direction,offset,corners,area);
         if(trued)return trued;
+        // A rounded intersection can lie a few microns short of full
+        // stock at an inflection. Add 5 microns of cutting stock and
+        // recheck clearance against the unaltered nominal width.
+        const extra=.005;
+        const extended=offset.map((p,j)=>along(p,normal[j],extra));
+        const hits=extended.map((p,j)=>{
+          const k=(j+n-1)%n;
+          return lineIntersection(extended[k],direction[k],p,direction[j])??
+            (dot(direction[k],direction[j])>0?p:undefined);
+        });
+        if(corners.every(c=>Math.hypot(c.incoming.x-c.outgoing.x,c.incoming.y-c.outgoing.y)<epsilon)&&hits.every(x=>!!x)){
+          const retry=trueSampledOffset(points,edgeAllowances[0],direction,extended,
+              hits.map(p=>({incoming:p!,outgoing:p!})),area);
+          if(retry)return retry;
+        }
       }
       throw new Error(
         'A cutting edge collapses at this allowance. Reduce the allowance or widen the curve.',
