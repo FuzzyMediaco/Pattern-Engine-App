@@ -344,11 +344,38 @@ export function compileProgram(
         const formCheck=componentDesignSchema.shape.panels.element.shape.form.safeParse(shape);
         if (!formCheck.success) throw Error('Check dimensions for '+p.id+'. '+formCheck.error.issues[0].message);
       }
+      if (shape.kind === 'band') {
+        const profile = lookup(shape.profile);
+        for (const [key,group] of profile.aliases) {
+          if (key === 'all' || group.length === 1 && group[0].edge === key) continue;
+          names.set('near-'+key,[...group].reverse().map(e=>'near-'+e.edge));
+          names.set('far-'+key,group.map(e=>'far-'+e.edge));
+        }
+      }
       let shaped:Shaping|undefined;
       if (p.transforms || p.path) {
-        if (!['panel','outline','circle','ellipse'].includes(shape.kind))
-          throw Error('Transform a flat panel or custom path before developing other pieces from it.');
-        const g = buildForm(shape).geometry;
+        // Once a surface has been flattened, allow editing its paper rails
+        // without pretending the modified sheet still has its native pose.
+        // Preserve named multi-segment seams by physical walk, not positions
+        // in the path array (a single arc produces many mesh samples).
+        const {geometry:g,edgeGroups}=buildForm(shape,design.panels);
+        if(shape.kind==='frustum'||shape.kind==='band'){
+          const set=(alias:string,prefix:string)=>{
+            const list=g.edges.map(e=>e.id).filter(name=>name.startsWith(prefix));
+            if(list.length)names.set(alias,list);
+          };
+          if(shape.kind==='frustum'){set('large','largeRim');set('small','smallRim');}
+          else {set('near','near-');set('far','far-');}
+        }
+        if(edgeGroups){
+          const spans=sampleGeometry(g).ranges;
+          for(const [alias,{start,end}] of edgeGroups){
+            const list=[...spans].filter(([,r])=>r.start>=start&&r.end<=end).map(([id])=>id);
+            if(!list.length||spans.get(list[0])!.start!==start||spans.get(list.at(-1)!)!.end!==end)
+              throw Error('Align '+alias+' to complete edges before transforming '+p.id+'.');
+            names.set(alias,list);
+          }
+        }
         // A self-walk is scoped to the last fully defined boundary. Keep
         // intermediate rails out of the final design, vertex budget and caches.
         const invalidate=()=>{stations.clear();crossings.clear()};
@@ -369,14 +396,6 @@ export function compileProgram(
         shape={kind:'outline',geometry:result.geometry};
         shaped=result.record;
         shaping.push(shaped);
-      }
-      if (shape.kind === 'band') {
-        const profile = lookup(shape.profile);
-        for (const [key,group] of profile.aliases) {
-          if (key === 'all' || group.length === 1 && group[0].edge === key) continue;
-          names.set('near-'+key,[...group].reverse().map(e=>'near-'+e.edge));
-          names.set('far-'+key,group.map(e=>'far-'+e.edge));
-        }
       }
       const next: ComponentPanel = {
         id: p.id,
@@ -479,8 +498,11 @@ export function compileProgram(
     design.joins.push(j);
   }
   for (const [index, sew] of (tool.joins ?? []).entries()) {
+    const cyclic=sew.a.includes('.*.');
+    const partner=cyclic&&!map.has('next')&&/^next\.[^.]+$/.test(sew.b)
+      ?sew.a.split('.')[0]+'.'+sew.b:sew.b;
     const left = rails(sew.a),
-      right = rails(sew.b, sew.a.includes('.*.'));
+      right = rails(partner, cyclic);
     if (left.length !== right.length)
       throw new DraftConstraint('Paired seam ' + (index + 1) + ' requires one partner for each physical copy.',{
         operation:'join',index,constraint:'paired-copies',piece:left[0].id,unit:'count',actual:left.length,expected:right.length,
@@ -550,7 +572,7 @@ export function compileProgram(
         const shaped=foldA?a:b;
         const primary=shaping.find(s=>s.panel===shaped.id)!;
         const record=primary.crossing?.intervals[0].edge===shaped.parts[0].edge?
-          {...primary,...primary.crossing}:primary;
+          {...primary,...primary.crossing,finishedMm:primary.crossing.intervals.reduce((sum,p)=>sum+p.foldedMm,0)}:primary;
         if (shaped.parts.length!==record.intervals.length ||
           shaped.parts.some((p,i)=>p.edge!==record.intervals[i].edge))
           throw Error('Match the whole shaped interval '+record.panel+'.'+record.edge+' to a dedicated mate.');
@@ -851,7 +873,7 @@ export function compileProgram(
     const seams=design.joins.filter(j=>members.has(key(j.a)));
     const gap=seams.some(j=>j.turningGapMm);
     const free=design.finishes.some(f=>members.has(key(f.edge)));
-    if (design.panels.some(p=>p.form.kind==='gore'&&members.has(p.id+'.1')) && !gap)
+    if (design.panels.some(p=>(p.form.kind==='gore'||panels.get(p.id)?.form==='gore')&&members.has(p.id+'.1')) && !gap)
       throw Error('Leave a marked turning gap on a gore seam for filling.');
     if (design.fill && (!gap || free))
       throw Error('A filled shell needs a closing turning gap and cannot have a free edge.');
