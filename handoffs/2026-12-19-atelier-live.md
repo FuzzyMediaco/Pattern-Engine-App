@@ -10,6 +10,7 @@ The owner subsequently authorized platform-wide release of the existing work. Th
 | Sizing, provider transactions, cloth, lining, fit evidence | [#19](https://github.com/FuzzyMediaco/Pattern-Engine-App/pull/19) · cf66598 | 9735be00-cd25-4419-8f01-e45690fcb0c5 | f436599d-d9ea-41db-9617-f1400265656f |
 | Measured tape and collinear opening stops | [#20](https://github.com/FuzzyMediaco/Pattern-Engine-App/pull/20) · 7d27879 | 419e35e6-e38e-4587-beee-bddb36ffc0fb | 72bba548-65fb-4151-a5d2-d2035fb56ef2 |
 | Joined dimensions from assembled panel measurements | [#21](https://github.com/FuzzyMediaco/Pattern-Engine-App/pull/21) · 2ee2032 | 35644f95-575d-4a0d-8584-f50334223751 | 06b3d4da-115c-4885-96a4-447d7b5d6890 |
+| Reissue compatible saved guides | [#22](https://github.com/FuzzyMediaco/Pattern-Engine-App/pull/22) · 66781dd | 5b16c588-9a12-4836-9a38-4a341b389af3 | bb250343-60c8-4e89-9ab4-b78e6dd38de8 |
 
 Public and private builds publish through the existing GitHub connections. Production uses main. The private branch is codex/provider-trial-deployment-manual-only. Match the deployed Worker version to the build receipt, compare the public response body with a clean main build, and verify GitHub and Relay refs. Different merge SHAs may share the very same Git tree. No account, grant, Stripe, AI key, budget, database, DNS or schema migrations were required. Membership remains required. Paid inference requires an eligible account.
 
@@ -53,6 +54,12 @@ The local pilot ledger now shows $14.315993 settled and $0.086248 reserved again
 On release 118, the signed-in browser loaded all 13 protected JavaScript files byte-for-byte against the main build and played an older maxi skirt through action 84. Its SVG layout changed, while all 145 paths stayed identical. An older lined case failed to import. The saved join directions said “match all edges” instead of specifying stitch lines and the compiler tracked a different byte count. The old proof correctly prevented a silent reprint.
 
 For an issued, reviewed program with an intact record, the studio can now compile its source into a separate guide. It compares physical pieces, material, join coordinates, finished edges, operations and item relationships, then repeats the assembly check and runs the new export checks. A revised guide gets its own issue and leaves the original alone. Working or modified drafts do not qualify. In local Chromium the recovered zip case kept all eight path and stitch pairs. Independent tests covered two older lined cases and the repeated-wall container. Recheck any already cut work against its original guide before mixing revisions.
+
+## Sewn pairs
+
+Release 121 reopened both zip cases, an older bin, a maxi and a flag with the same cut and seam paths. A new signed-in on-device session started with “maxi skirt”. Its first, second and third SVG files contained distinct hem arcs. The final four arcs each measured 800 mm and the 35 mm folded band plus 955 mm center drop remained 990 mm. Reopening reproduced the final SVG exactly.
+
+The next solver handles a shaped front and lining sewn together and turned through a checked gap. Both faces need congruent, registered seams and corresponding meshes. It preserves free edges on matching hemmed ends and fits the lining independently against the front. This is a gravity and cloth contact estimate at a supported top edge. It does not establish the existence of a rod casing, a clasp or any other mechanism. On the same retained proposals as above, two more arrangements from one request reached the sewn preview, giving 43/221. Their appearance does not establish that every requested feature was engineered.
 
 ## Recovery
 

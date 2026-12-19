@@ -1,7 +1,7 @@
 import {Vector3} from 'three';
 import type {PatternPiece,UniversalPatternBundle as Pattern} from '../types/pattern';
-import {boundSheet,placeOpen,registeredCutsMatch,type OpenPlacement} from './placementOpen';
-import {placeClosed,volume,type SewnPanel,type RegisteredPanel} from './placementClosed';
+import {boundSheet,hangRegistered,placeOpen,registeredCutsMatch,type OpenPlacement} from './placementOpen';
+import {placeClosed,registerCuts,volume,type SewnPanel,type RegisteredPanel} from './placementClosed';
 import {surfaceContact} from './surfaceContact';
 import {fabricSwatch,relaxCloth,type Swatch} from '../local/developable/clothRelax';
 
@@ -22,7 +22,7 @@ export function backingCandidate(pattern:Pattern){
   return d.panels.every(p=>['outline','panel','circle','ellipse','band'].includes(p.form.kind));
 }
 
-type Layer={piece:PatternPiece;copy:number;host:string;joins:string[];mm:number;intervals:[number,number][]};
+type Layer={free?:number[];piece:PatternPiece;copy:number;host:string;joins:string[];mm:number;intervals:[number,number][]};
 
 // Overlay A consumes its own perimeter. B remains available for the host
 // seam or finish. Match the authored spans to the actual graph before
@@ -139,11 +139,11 @@ function stackMesh(shell:SewnPanel[],count:number,plan:Plan,swatch:Swatch){
         return radii.length-1;
       });
       const panel:SewnPanel={...host,particles,piece:piece.pieceKey,copy,seams:joins.slice(),
-        paper:host.paper.map(p=>({...p})),triangles:host.triangles.slice(),
+        free:layer.free??[],paper:host.paper.map(p=>({...p})),triangles:host.triangles.slice(),
         grain:{x:piece.grainlineEnd.x-piece.grainlineStart.x,y:piece.grainlineEnd.y-piece.grainlineStart.y},
         backing:{host:host.piece,hostCopy:host.copy,level,thicknessMm:mm,offsetMm}};
       if(piece.fabricZone==='Lining')linings.set(panel,fabricSwatch(piece.materialSpec??'',{thicknessMm:mm}));
-      host.seams.push(...joins);
+      for(const id of joins)if(!host.seams.includes(id))host.seams.push(id);
       previous[i]=panel;panels.push(panel);next.push(panel);copies++;
     }
     for(const [id,outer] of stitch)surface[id]=outer;
@@ -204,7 +204,10 @@ function relaxLining(panel:SewnPanel,swatch:Swatch,mesh:Mesh,points:Vector3[],in
   const ids=[...new Set(panel.particles)];
   const local=new Map(ids.map((id,i)=>[id,i]));
   const particles=panel.particles.map(id=>local.get(id)!);
-  const fixed=new Set(panel.outline.map(i=>particles[i]));
+  // A hemmed slit on a turned pair stays open. At its ends the seam
+  // still pins both plies. Basted overlays keep their full perimeter.
+  const free=new Set(panel.free),rim=panel.outline.length-1;
+  const fixed=new Set(panel.outline.filter(i=>!free.has(i)||!free.has((i+rim-1)%rim)).map(i=>particles[i]));
   const initial=ids.flatMap(i=>points[i].toArray());
   const {source,count,radii}=mesh;
   const {position}=relaxCloth(initial,[{...panel,particles}],swatch,{fixed,ticks:5,support(x,k){
@@ -348,3 +351,52 @@ export function placeBacked(pattern:Pattern,swatch:Swatch,paired?:PairedSolver){
   return invalid('Could not verify a sewn host surface for the backing.');
 }
 export type LayerMetrics=ReturnType<typeof placeBacked>['layers'];
+
+// A turned two-ply cut is sewn at its boundary. It has no fill pressure.
+// Compare both independent meshes, including aperture endpoints, before
+// using the first sheet's material coordinates as the common reference.
+export function turnedCandidate(p:Pattern){
+  const d=p.draftSpec?.componentDesign;
+  if(!d?.drafting||d.panels.length!==2||d.panels.some(a=>a.quantity!==1||a.mirror)||
+    d.panels.filter(a=>a.material==='Lining').length!==1||!d.panels.some(a=>a.material==='Main')||
+    d.fill||d.features?.length||d.motion?.length||d.drafting.shaping?.length||d.drafting.states?.length||
+    d.drafting.separate.length||d.lofts?.length||d.freeform||d.fit||d.bomber||d.insertFrame||d.patchPocket||
+    d.embroidery?.length||d.ornaments?.length||p.draftSpec?.closures?.length)return false;
+  return d.joins.some(j=>j.turningGapMm)&&d.finishes.every(f=>f.treatment==='hem')&&d.joins.every(j=>
+    j.mode==='match'&&j.orientation==='same'&&j.a.panel!==j.b.panel&&!j.overlay&&!j.zipperMm&&
+    !j.a.window&&!j.b.window&&(!j.ratio||j.ratio===1));
+}
+export function placeTurned(p:Pattern,swatch:Swatch){
+  if(!turnedCandidate(p)||!p.validation.passed||!registeredCutsMatch(p,true))return;
+  const g=p.constructionGraph?.sizes.find(a=>a.size===p.baseSize);
+  if(!g||!g.openings.length||g.openings.some(o=>!/turning/i.test(o.label))||
+      g.joins.some(j=>j.a.kind!=='rim'||j.b.kind!=='rim'||j.a.start!==j.b.start||j.a.end!==j.b.end))return;
+  const lining=p.pieces.find(a=>a.fabricZone==='Lining');
+  const pair=registerCuts(p,'open');
+  if(!lining||!pair||pair.panels.length!==2)return;
+  const b=pair.panels.find(a=>a.piece===lining.pieceKey),a=pair.panels.find(x=>x!==b);
+  if(!a||!b||a.paper.length!==b.paper.length||a.outline.length!==b.outline.length||
+    a.free.length!==b.free.length||a.free.some((v,i)=>v!==b.free[i])||
+    a.triangles.length!==b.triangles.length||a.triangles.some((t,i)=>t!==b.triangles[i])||
+    a.paper.some(({x,y},i)=>Math.hypot(x-b.paper[i].x,y-b.paper[i].y)>.0001))return;
+  const rim=a.outline.slice(0,-1),free=new Set(a.free);
+  let sewn=0,perimeter=0;
+  for(const [k,i] of rim.entries()){
+    const j=rim[(k+1)%rim.length],v=a.paper[i],w=a.paper[j];
+    const length=Math.hypot(v.x-w.x,v.y-w.y);
+    perimeter+=length;
+    if(!free.has(i)){
+      if(a.particles[i]!==b.particles[i]||a.particles[j]!==b.particles[j])return;
+      sewn+=length;
+    }
+  }
+  // Independent faces which share only a short join can turn away from
+  // one another. Do not infer a flat double skin in that case.
+  if(sewn<.65*perimeter)return;
+  const face={...a,particles:a.paper.map((_,i)=>i)};
+  const pose=hangRegistered(face.paper,[face],rim,swatch,pair.tolerance);
+  if(!pose)return;
+  const key=tag(face.piece,face.copy);
+  const layer:Layer={piece:lining,copy:b.copy,host:key,free:b.free,joins:b.seams,mm:.3,intervals:[]};
+  return fitBacked({base:p,stacks:new Map([[key,[layer]]])},swatch,pose);
+}

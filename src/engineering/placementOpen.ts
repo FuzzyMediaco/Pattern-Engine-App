@@ -406,7 +406,11 @@ function settle(pattern:Pattern,domain:Domain,swatch:Swatch,tolerance:number,ini
 function hang(domain:Domain,swatch:Swatch,tolerance:number){
   const net=develop(domain);
   if(!net||net.shift||domain.rims.length!==1)return;
-  const {plane}=net,{panels}=domain;
+  return hangRegistered(net.plane,domain.panels,domain.rims[0].ids,swatch,tolerance);
+}
+
+export function hangRegistered(plane:{x:number;y:number}[],panels:SewnPanel[],rim:number[],swatch:Swatch,tolerance:number){
+
   const xs=plane.map(q=>q.x),ys=plane.map(q=>q.y);
   const width=Math.max(...xs)-Math.min(...xs),height=Math.max(...ys)-Math.min(...ys);
   if(!(width>1&&height>1))return;
@@ -425,7 +429,7 @@ function hang(domain:Domain,swatch:Swatch,tolerance:number){
     const angle=(q.x-mid)/radius;
     return [radius*Math.sin(angle),level-q.y,radius*(Math.cos(angle)-1)];
   });
-  const upper=domain.rims[0].ids.slice().sort((a,b)=>ys[a]-ys[b]);
+  const upper=rim.slice().sort((a,b)=>ys[a]-ys[b]);
   const fixed=new Set(upper.filter(i=>ys[i]<=ys[upper[0]]+height*.12));
   if(fixed.size<2)fixed.add(upper[1]);
   const relaxed=relaxCloth(initial,panels,swatch,{fixed,ticks:24});

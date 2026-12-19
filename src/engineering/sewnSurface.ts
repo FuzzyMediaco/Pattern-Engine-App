@@ -4,7 +4,7 @@ import type {FabricPose} from '../utils/sewnForms';
 import {isRelaxedPose, type GarmentPoseInput} from '../utils/garmentPose';
 import {placementCandidate, solvePlacement, type CushionPlacement, type RingPlacement} from './placement';
 import {boundSheet,openCandidate,type OpenPlacement} from './placementOpen';
-import {backingCandidate,type LayerMetrics} from './placementBackings';
+import {backingCandidate,turnedCandidate,type LayerMetrics} from './placementBackings';
 import {polyhedralAssembly} from './polyhedral';
 
 export type CopyMesh = {
@@ -37,7 +37,7 @@ function meshInput(pattern:Pattern){
 // including a worker response that predates that edit.
 const revisions=new WeakMap<Pattern,string>();
 export function backingRevision(pattern:Pattern){
-  if(!revisions.has(pattern)&&!boundSheet(pattern)&&!backingCandidate(pattern)&&!pattern.draftSpec?.componentDesign?.drafting?.separate?.length)return;
+  if(!revisions.has(pattern)&&!boundSheet(pattern)&&!turnedCandidate(pattern)&&!backingCandidate(pattern)&&!pattern.draftSpec?.componentDesign?.drafting?.separate?.length)return;
   const stamp=JSON.stringify([meshInput(pattern),pattern.techPack?.assemblySteps?.map(s=>s.joinIds)]);
   if(revisions.get(pattern)!==stamp){
     revisions.set(pattern,stamp);
