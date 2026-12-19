@@ -49,6 +49,7 @@ export function separatingZip(request:string,units:UnitSystem){
 }
 
 function ribPercent(text:string,category:'stretch'|'recovery'){
+  text=text.replace(/\b(tested|working|crosswise|reliable|recoverable) (rib(?:bing|bed)?) (stretch(?:ed)?)\b/gi,'$2 $1 $3');
   const amount='(\\d+(?:\\.\\d+)?)\\s*(?:%|percent\\b)';
   const feature=category==='recovery'?'(?:recovery|recovered|recovers)':'(?:(?:crosswise|tested|reliable|recoverable|working) )*stretch(?:ed)?';
   const number=text.match(new RegExp(amount+'\\s*(?:rib(?:bed|bing)? )?'+feature+'\\b','i'))?.[1]??

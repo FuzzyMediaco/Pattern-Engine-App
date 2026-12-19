@@ -22,6 +22,8 @@ export function fitChanged(a:Pattern,b:Pattern){
   if(prior&&next&&prior.constructionId===next.constructionId&&['measured-skirt','tailoring'].includes(next.constructionId??'')){
     return prior.options?.confirmedFields!==next.options?.confirmedFields||prior.options?.lengthConfirmed!==next.options?.lengthConfirmed;
   }
+  if(prior?.cloudDesign?.proposal.shape.kind==='garment'&&next?.cloudDesign?.proposal.shape.kind==='garment'&&
+     [...(prior.cloudDesign.garmentMeasuredFields??[])].sort().join()!==[...(next.cloudDesign.garmentMeasuredFields??[])].sort().join())return true;
   const left=prior?.componentDesign?.bomber,right=next?.componentDesign?.bomber;
   if(left&&right)return left.facingInterfacing!==right.facingInterfacing||left.waistTabFabric!==right.waistTabFabric||left.ribRecoveryPercent!==right.ribRecoveryPercent||
     left.declaredStretchPercent!==right.declaredStretchPercent||left.cuffThicknessMm!==right.cuffThicknessMm;

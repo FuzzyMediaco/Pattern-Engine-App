@@ -1,3 +1,4 @@
+import {fitAnswer,fitNote} from './fitDialogue';
 import {runDraftJob} from '../local/draftClient';
 import {ConstructionHold,constructionCause,replanDirection} from '../engineering/recovery';
 import {repairReading} from '../engineering/diagnostic';
@@ -102,6 +103,9 @@ async function renderEvidence(pattern:Pattern) {
 }
 
 export async function design(order:Order,signal:AbortSignal,progress:Progress):Promise<Response>{
+  const answer=fitAnswer(order);
+  const original=order.entry.text.trim();
+  if(answer)order={...order,entry:{...order.entry,text:answer}};
   const {entry,units,edit}=order;
   const requestId=order.id??crypto.randomUUID();
   const events:ProjectEvent[]=[];
@@ -148,7 +152,7 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
   };
   let locks=edit?.locks??state.locks;
   let restart=false;
-  const respond=(text:string):Thread=>[...(restart?[]:thread),{by:'maker' as const,text:prompt},
+  const respond=(text:string):Thread=>[...(restart?[]:thread),{by:'maker' as const,text:original||prompt},
     {by:'studio' as const,text:text.slice(0,1500)}].slice(-30);
   const draft=async(spec:ConfirmedDraftSpec)=>{
     progress('Walking seams and preparing the pieces…');
@@ -183,7 +187,7 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
         correction:'Change how the unresolved pieces attach, then rebuild the assembly.'}};
     }
     const rejected=extra.check?.verdict==='revise';
-    const turns=respond(rejected?'I kept the attempt as a working draft. '+extra.check!.note+' Cutting files are paused.':summary);
+    const turns=respond(rejected?'I kept the attempt as a working draft. '+extra.check!.note+' Cutting files are paused.':fitNote(summary,p.draftSpec,prompt,!!answer));
     const delta=changes(old,p);
     p.atelier=revisionSchema.parse({
       ...(p.draftSpec?.stitch||old?.atelier?.version===2?{version:2,features:inventory(p.draftSpec?.stitch)}:{version:1}),project:old?.atelier?.project??crypto.randomUUID(),parent:old?.id,turns,

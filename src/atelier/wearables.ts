@@ -282,7 +282,13 @@ function resolve(kind:Kind,request:string,color:string,units:UnitSystem,previous
   const prior=previous?.constructionId===kind?previous:undefined;
   const text=skirtText(request).replace(/\b\d+(?:\.\d+)?\s*(?:weeks?|lbs?|kg|pounds?|years?)\b/gi,'')
     .replace(/\b\d\s*['′]\s*\d+(?:\s*[\"″])?/g,'');
-  const reference=prior?.baseSize==='Reference B'?'B':prior?'A':block??((namedLength(text,'chest|bust',units)??0)>=1000||/\b(?:block B|large|XL)\b/i.test(text)?'B':'A');
+  // When the first actual chest arrives, fit the remaining unmeasured
+  // reference values to the same block we would have used on first intake.
+  // An already confirmed field is never exchanged for a block value.
+  const firstChest=kind==='tailoring'&&prior&&!prior.options?.confirmedFields&&
+    change(text,suitNames.chest,prior.measurements?.chest??900,units)===undefined
+    ?(fields.chest??namedLength(text,suitNames.chest,units)):undefined;
+  const reference=firstChest!==undefined?(firstChest>=1000?'B':'A'):prior?.baseSize==='Reference B'?'B':prior?'A':block??((namedLength(text,'chest|bust',units)??0)>=1000||/\b(?:block B|large|XL)\b/i.test(text)?'B':'A');
   const profile=bodies[reference], tailoringSet=kind==='tailoring';
   // Additional sample distances for fitting trousers are explicit examples.
   // No weight, height or guessed body proportions count as measurements.
@@ -292,7 +298,7 @@ function resolve(kind:Kind,request:string,color:string,units:UnitSystem,previous
   const confirmed=new Set(String(prior?.options?.confirmedFields??'').split(',').filter(Boolean));
   const measurements:Fields={};
   for(const [key,names] of Object.entries(tailoringSet?suitNames:bodyNames)){
-    const before=prior?.measurements?.[key]??base[key];
+    const before=firstChest===undefined?prior?.measurements?.[key]??base[key]:base[key];
     const parsed=key==='shoulderSlope'?text.match(/shoulder slope\s+(\d+(?:\.\d+)?)/i)?.[1]:undefined;
     const value=fields[key]??(key==='shoulderSlope'?parsed?Number(parsed):undefined:measurement(text,names,before,units));
     if(value!==undefined)confirmed.add(key);
