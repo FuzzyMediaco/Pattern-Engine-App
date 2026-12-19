@@ -557,7 +557,7 @@ function pairedCushion(pattern:Pattern){
 export function placeCushion(pattern:Pattern){
   const original=pairedCushion(pattern);
   if(original)return original;
-  return placeClosed(pattern,swatchOf(pattern));
+  return placeClosed(pattern,swatchOf(pattern),true);
 }
 export type CushionPlacement=NonNullable<ReturnType<typeof placeCushion>>;
 

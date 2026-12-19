@@ -56,3 +56,17 @@ test('no inferred mating for a missing side, an intentional opening or a flat un
   c.tool.joins!.pop();
   assert.throws(()=>buildProgram(c,params),/Join or finish/);
 });
+
+test('the two rails of a developed band register coincident lobes without changing a deliberate twist',()=>{
+  const c=make(),[a,b]=c.tool.joins!;
+  a.orientation=b.orientation='opposite';
+  const revised=buildProgram(c,params);
+  assert.ok(revised.concept.tool.method==='program');
+  assert.equal(revised.concept.tool.joins![1].orientation,'same');
+  assert.match(revised.notes.join(' '),/seam walk/);
+  assert.deepEqual(exportBlockers(draftLocalPattern(revised.spec)),[]);
+  assert.equal(b.orientation,'opposite');
+  // The twisted alternative cannot be trued through the automatic gap.
+  // Preserve the mismatch as an error instead of undoing the requested twist.
+  assert.throws(()=>buildProgram(c,{...params,request:'Twist the back face of this filled shape.'}),/corner sequence/);
+});

@@ -103,8 +103,37 @@ function sizeProfile(c:Proposal,design:Design,locks:Locks,request:string){
   return {face:face.id,scale};
 }
 
+// A continuous band is walked in opposite directions on its two long
+// edges. Sewing both identical faces with the same correspondence puts
+// e.g. a tip on the front opposite the hollow on the back. On a plain
+// two-copy proposal choose the coincident seam solution. Leave every
+// authored stop, additional interval and intentional twist to the designer.
+function alignProfileBand(t:ProgramTool,request:string,notes:string[]){
+  if(!t.fill||t.panels.length!==2||t.groups?.length||t.methods?.length||t.states?.length||
+     /\b(?:twist(?:ed)?|spiral|rotat\w*|stagger\w*|offset|asymmetric(?:al)? (?:seams?|registration)|misalign\w*)\b/i.test(request))return;
+  const wall=t.panels.find(p=>p.form==='band');
+  const face=t.panels.find(p=>p.id===wall?.profile);
+  if(!wall||!face||face.copies!==2||face.form!=='path'||wall.transforms||wall.shape||face.transforms||face.shape||
+      !pairedRims(t,wall.id))return;
+  function partner(rim:string){
+    const names=[wall!.id+'.'+rim,wall!.id+'.1.'+rim];
+    const rows=(t.joins??[]).filter(j=>names.includes(j.a)||names.includes(j.b));
+    if(rows.length!==1)return;
+    const j=rows[0],ref=names.includes(j.a)?j.b:j.a;
+    if(![face!.id+'.1.all',face!.id+'.2.all'].includes(ref)||j.zip||j.opening||
+       j.gap!==undefined&&j.gap!=='auto'||j.notches?.length||j.kind&&j.kind!=='match')return;
+    return j;
+  }
+  const a=partner('near'),b=partner('far');
+  if(!a||!b||(a.orientation??'opposite')!==(b.orientation??'same'))return;
+  if(b.orientation==='opposite')b.orientation='same';
+  else a.orientation='opposite';
+  notes.push('Reversed one seam walk on '+wall.id+' so both copies of '+face.id+' line up around the band.');
+}
+
 export function completeProposal(c:Proposal,locks:Locks,request:string,allowance:number,notes:string[]){
   const evaluate=(tool:ProgramTool)=>compileProgram(tool,c,allowance,c.material);
+  alignProfileBand(c.tool,request,notes);
   let result=finish(c.tool,evaluate,request,notes);
   const fit=sizeProfile(c,result,locks,request);
   if(fit){
