@@ -1,6 +1,8 @@
 import {test} from 'node:test';
 import {relaxCloth,fabricSwatch} from '../src/local/developable/clothRelax';
 import {localDesign} from '../src/atelier/localDesign';
+import {programSpec} from '../src/engineering/workspace';
+import {traceRef} from '../src/local/graphBuilder';
 import {strict as assert} from 'node:assert';
 import type {Design,Endpoint} from '../src/local/developable/design';
 import {draftLocalPattern} from '../src/local/construction';
@@ -131,4 +133,41 @@ test('dense continuous curves retain the rim registrations and enough interior f
   const [a,b]=shell.panels;
   assert.equal(a.outline.length,b.outline.length);
   assert.ok(a.outline.length>245&&a.particles.length>a.outline.length+24);
+});
+
+test('shallow gussets preserve exact fractional turning marks even next to a dense curve sample',()=>{
+  for(const [depth,material] of [[38,'Main'],[60,'Main'],[80,'Contrast']] as const){
+    const spec=programSpec({width:407,height:271,depth,title:'Oval study',material:'cotton',color:'#205056',
+      tool:{method:'program',panels:[
+        {id:'skin',form:'ellipse',size:['width','height'],copies:2,mirror:true},
+        {id:'strip',form:'band',size:['depth'],profile:'skin',material},
+      ],joins:[
+        {a:'strip.seamStart',b:'strip.seamEnd'},
+        {a:'skin.1.all',b:'strip.near'},
+        {a:'skin.2.all',b:'strip.far',gap:'width/4'},
+      ],fill:true}},'mm','prompt',10);
+    const p=draftLocalPattern(spec);
+    const status=assemblyStatus(p),shell=placement(p).cushion!;
+    assert.equal(status.kind,'sewn',status.reason);
+    assert.ok(shell.metrics.pressure);
+    assert.equal(shell.metrics.intersections,0);
+    assert.ok(shell.metrics.rmsStrain<.03&&shell.metrics.maxStrain<.25);
+    const closed=p.constructionGraph!.sizes[0].joins.find(j=>j.id.endsWith(' gap'))!;
+    const [near,far,wall]=shell.panels;
+    assert.equal(near.outline.length,far.outline.length);
+    const columns=near.outline.length;
+    for(let i=0;i<columns;i++){
+      const a=near.particles[near.outline[i]],b=far.particles[far.outline[i]];
+      assert.equal(wall.particles[i],a);
+      assert.equal(wall.particles[wall.particles.length-columns+i],b);
+      assert.equal(shell.rest[3*a+2]-shell.rest[3*b+2],depth);
+    }
+    for(const ref of [closed.a,closed.b]){
+      const panel=shell.panels.find(q=>q.piece===ref.piece&&q.copy===ref.copy)!;
+      const track=traceRef(ref,p.pieces.find(q=>q.pieceKey===ref.piece)!);
+      for(const end of [track[0],track.at(-1)!]){
+        assert.ok(panel.outline.some(i=>Math.hypot(panel.paper[i].x-end.x,panel.paper[i].y-end.y)<.001));
+      }
+    }
+  }
 });

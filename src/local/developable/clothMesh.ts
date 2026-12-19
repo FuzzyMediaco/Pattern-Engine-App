@@ -20,7 +20,7 @@ function fair(ring: Vector2[], faces: number[][]) {
         const a = face[j],
           b = face[(j + 1) % 3],
           c = face[(j + 2) % 3];
-        const key = Math.min(a, b) * 512 + Math.max(a, b),
+        const key = Math.min(a, b) * ring.length + Math.max(a, b),
           other = edge.get(key);
         if (!other) {
           edge.set(key, {face: i, point: c});
@@ -52,9 +52,9 @@ function fair(ring: Vector2[], faces: number[][]) {
  * vertices. A single midpoint belongs to both faces of each refined edge. */
 function panel(ring: Vector2[], lift: number): PinPanel {
   const rimCount = ring.length;
-  // Keep enough room for interior loads on dense curves. The local edge
-  // keys use a stride of 512, so refine strictly below that ceiling.
-  const limit=Math.min(490,Math.max(280,rimCount+150));
+  // Keep enough room for interior loads on dense curves. Edge keys use
+  // the current vertex count as their stride while each map is populated.
+  const limit=Math.max(280,rimCount+150);
   const source = ring.slice();
   const faces = ShapeUtils.triangulateShape(source, []);
   const area = Math.abs(ShapeUtils.area(ring));
@@ -95,7 +95,7 @@ function panel(ring: Vector2[], lift: number): PinPanel {
       ]) {
         const d = ring[a].distanceTo(ring[b]);
         if (d <= size || (a < rimCount && b < rimCount && [1, rimCount - 1].includes(Math.abs(a - b)))) continue;
-        leaders.set(Math.min(a, b) * 512 + Math.max(a, b), [a, b, d]);
+        leaders.set(Math.min(a, b) * ring.length + Math.max(a, b), [a, b, d]);
       }
     }
     for (const [u, v] of [...leaders.values()].sort((a, b) => b[2] - a[2])) {

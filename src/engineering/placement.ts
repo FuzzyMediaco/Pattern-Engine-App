@@ -456,17 +456,32 @@ function pairedCushion(pattern:Pattern){
     }
     if(Math.abs(d-width)>.02)return;
   }
-  const corners=stops.sort((a,b)=>a-b).filter((s,i,a)=>s<width-.02&&(!i||s-a[i-1]>.02));
+  const at=(side:Rail[],s:number)=>{
+    const r=side.find(r=>s<=r.to+.0001)!;
+    return r.curve.sample((s-r.from)/(r.to-r.from));
+  };
+  const swatch=swatchOf(pattern);
+  // Joining two cuts can put an exact registration a fraction of a mm
+  // from a disposable curve sample. Never collapse the registration.
+  // Remove a neighbouring sample only if both sides retain their shape
+  // within the same 0.015 mm chord tolerance as the source curves.
+  const marks=new Set([...top,...bottom].flatMap(r=>[r.from,r.to]));
+  const sorted=[...new Set(stops)].sort((a,b)=>a-b);
+  const corners=[0];
+  for(let i=1;i<sorted.length-1;i++){
+    const prev=corners.at(-1)!,s=sorted[i],next=sorted[i+1];
+    if(!marks.has(s)&&Math.min(s-prev,next-s)<swatch.thicknessMm&&
+      [top,bottom].every(side=>distance(at(side,s),mix(at(side,prev),at(side,next),(s-prev)/(next-prev)))<=.015))
+      continue;
+    if(s>prev+1e-8&&s<width-1e-8)corners.push(s);
+  }
   const stations=corners.flatMap((s,i)=>{
     const next=corners[i+1]??width;
     const n=Math.ceil((next-s)/Math.max(18,width/68));
     return Array.from({length:n},(_,j)=>lerp(s,next,j/n));
   });
-  if(stations.length<3||stations.length>360)return;
-  const rail=(side:Rail[])=>stations.map(s=>{
-    const r=side.find(r=>s<=r.to+.0001)!;
-    return r.curve.sample((s-r.from)/(r.to-r.from));
-  });
+  if(stations.length<3||stations.length>720)return;
+  const rail=(side:Rail[])=>stations.map(s=>at(side,s));
   const near=rail(top),far=rail(bottom);
   if(near.some((p,i)=>Math.abs(p.y-far[i].y)>.05))return;
   const mirror=near.every((p,i)=>Math.abs(p.x+far[i].x-top[0].skin.piece.widthMm)<.05);
@@ -531,7 +546,7 @@ function pairedCushion(pattern:Pattern){
     });
     panels.push({...wall,piece:band.pieceKey,copy:0,seams:seams(band.pieceKey,0),grain:grainOf(band),side:0});
   }
-  const result=relaxCloth(initial,panels,swatchOf(pattern),{fixed:new Set(),stuffed:true,ticks:28});
+  const result=relaxCloth(initial,panels,swatch,{fixed:new Set(),stuffed:true,ticks:28});
   if(!result.metrics.pressure)throw Error('Check the closed edges before applying fill.');
   return {panels,rest:Float32Array.from(initial),filled:Float32Array.from(result.position),metrics:result.metrics};
 }
