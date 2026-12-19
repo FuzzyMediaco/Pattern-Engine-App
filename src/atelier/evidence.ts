@@ -1,3 +1,4 @@
+import {featureClauses} from './featureClauses';
 import {requestedPatch} from './patchRequest';
 import {wearableKind,skirtLengthNames,skirtLengthText,skirtText} from './wearables';
 import {unsupportedTechnique} from '../stitch/assurance';
@@ -68,11 +69,16 @@ export function missingConstruction(spec:ConfirmedDraftSpec,description:string){
     return {missing:['the requested skirt hem landmark'],available:'a skirt measured from the waist'};
   if(skirt&&/\b(?:tiered|pleated|pockets?|elastic|drawstring|gathered|button placket)\b/i.test(description.replace(/\b(?:no|without|omit|remove) (?:any |the )?\w+\b/gi,'')))
     return {missing:['the additional skirt shaping or fastening details'],available:'a flared skirt with a fitted waistband and concealed zipper'};
-  const missingMechanism=mechanismGap(spec,description)??unsupportedTechnique(spec,description);
+  const intent=featureClauses(description);
+  const custom=spec.options?.atelierKind==='program'&&spec.componentDesign;
+  if(intent.excludeLining&&custom&&custom.panels.some(p=>p.material==='Lining'&&
+    custom.joins.some(j=>j.overlay&&j.a.panel===p.id)))
+    return {missing:['an unlined construction'],available:'a design with an attached lining'};
+  const missingMechanism=mechanismGap(spec,description)??unsupportedTechnique(spec,intent.text);
   if(missingMechanism)return missingMechanism;
   const s=spec.cloudDesign?.proposal.shape;
   if(!s||s.kind!=='bag'&&s.kind!=='garment')return;
-  const text=description.replace(/\b(?:no|without|omit|remove)(?: a| any| the)? (?:extra )?(?:padding|insulation|lining|pockets?|sling|zipper|straps?)\b/gi,'');
+  const text=intent.text.replace(/\b(?:no|without|omit|remove)(?: a| any| the)? (?:extra )?(?:padding|insulation|lining|pockets?|sling|zipper|straps?)\b/gi,'');
   const missing=[];
   if(zipPocket.test(text)&&!spec.stitch?.window)missing.push('a pocket with its own opening finish');
   if(s.kind==='bag'){

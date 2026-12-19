@@ -95,3 +95,23 @@ test('a proposal may concatenate only a registered ring and must still meet the 
  tool.joins!.shift();
  assert.throws(()=>buildProgram({...box,tool},params),/one partner/);
 });
+
+test('Named chain marks traverse the whole run and transfer onto both sides of a junction',()=>{
+ const tool=radial(4);
+ const join=tool.joins![1];
+ join.notches=[{id:'local',at:22},{id:'junction',at:'walk(rim.all)/4'}];
+ const p=readProjectJson(JSON.stringify(draft(tool)));
+ assert.deepEqual(exportBlockers(p),[]);
+ const wall=p.pieces.find(i=>i.pieceKey==='wall')!;
+ const base=p.pieces.find(i=>i.pieceKey==='rim')!;
+ for(const [name,indices]of [['local',[3]],['junction',[3,2]]]as const){
+   assert.deepEqual(wall.constructionMarks!.filter(m=>m.label===name).map(m=>m.copy),indices);
+   assert.equal(base.constructionMarks!.filter(m=>m.label===name).length,1);
+ }
+ const marks=p.draftSpec!.componentDesign!.drafting!.notches;
+ assert.ok(Math.abs(marks.find(m=>m.id==='junction'&&m.panel==='rim')!.fraction-.75)<.001);
+ join.notches[0].mate=60;
+ assert.throws(()=>compileProgram(tool,box,8),/Rewalk/);
+ join.notches=[{id:'bad',at:120},{id:'later',at:110}];
+ assert.throws(()=>compileProgram(tool,box,8),/increasing/);
+});

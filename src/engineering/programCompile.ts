@@ -540,8 +540,8 @@ function evaluate(input:ProgramTool,dimensions:Scope,allowanceMm:number,fabric:s
       // boundary. An inverse traversal reverses both the interval order
       // on B and the sewing direction inside each interval.
       if((sew.kind&&sew.kind!=='match')||sew.ratio!==undefined||sew.opening!==undefined||
-         sew.gap!==undefined||sew.zip!==undefined||sew.at!==undefined||sew.notches?.length)
-        throw Error('Give openings, take-up and intermediate notches a dedicated edge outside the chain.');
+         sew.gap!==undefined||sew.zip!==undefined||sew.at!==undefined)
+        throw Error('Give openings and take-up a dedicated edge outside the chain.');
       const b=rails(sew.b);
       const a=rails(sew.a);
       if(sew.chain==='reverse')a.reverse();
@@ -565,6 +565,33 @@ function evaluate(input:ProgramTool,dimensions:Scope,allowanceMm:number,fabric:s
           choices:['Set the final run to the remaining measured length.', 'Split at a separate shaping seam.']
         });
       const orientation=sew.orientation??'opposite';
+      // Measure all stations along the concatenated source. The target
+      // uses the same walk in its own orientation. A transfer exactly on
+      // a junction belongs to both adjoining pieces and one target.
+      let previous=0;
+      const named=new Set<string>();
+      for(const mark of sew.notches??[]){
+        const x=n(mark.at,'mm'),y=x*goal/total;
+        if(named.has(mark.id)||x<=previous||x>=total)
+          throw Error('Use distinct, increasing internal chain stations at '+mark.id+'.');
+        if(mark.mate!==undefined&&Math.abs(n(mark.mate,'mm')-y)>.01)
+          throw Error('Rewalk '+mark.id+' at '+mm(y)+' on the matched continuous edge.');
+        named.add(mark.id);
+        previous=x;
+        const record=(side:Rail,distance:number)=>{
+          if(drafting.notches.length>=512)throw Error('Split the registration marks into smaller groups.');
+          const span=length(side.parts);
+          const position=Math.max(0,Math.min(span,distance));
+          drafting.notches.push({id:mark.id,...end(side),distanceMm:position,fraction:position/span});
+        };
+        let offset=0;
+        for(const side of a){
+          const span=length(side.parts);
+          if(x>=offset-.01&&x<=offset+span+.01)record(side,x-offset);
+          offset+=span;
+        }
+        record(target,orientation==='same'?y:goal-y);
+      }
       let cursor=0;
       for(const [k,side] of a.entries()){
         const start=cursor/total;

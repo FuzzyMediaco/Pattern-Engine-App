@@ -123,3 +123,21 @@ test('A dense lining keeps its own dye and exposes collar and body joins even wh
   assert.equal(packet.links.reduce((sum:number,row:number[])=>sum+row[2],0),packet.joins);
   assert.deepEqual(exportBlockers(restored),[]);
 });
+
+import {missingConstruction} from '../src/atelier/evidence';
+import {featureClauses} from '../src/atelier/featureClauses';
+test('A coordinated list of exclusions stops at a new instruction and keeps actual requirements',()=>{
+  const p=draft(strip,'Make the strip.').draftSpec!;
+  for(const phrase of ['No pockets, lining or handles.', 'Without any lining, snaps, zippers, or buttons.',
+    'I left out lining, pockets and handles as you asked.','Omit the padding and the lining.']){
+    assert.equal(featureClauses(phrase).excludeLining,true);
+    assert.equal(missingConstruction(p,phrase),undefined);
+  }
+  for(const phrase of ['No patch pockets, but add a lining.', 'No handles. Use a cotton lining.',
+    'No handles, lining required.', 'I left out pockets and added a lining.']){
+    assert.match(missingConstruction(p,phrase)!.missing.join(' '),/lining/);
+  }
+  assert.match(missingConstruction(p,'No lining, but attach a zipper.')!.missing.join(' '),/zip/);
+  const backed=draft({...strip,operations:[{op:'cotton-lining',mm:null}]},'Add cotton lining.');
+  assert.match(missingConstruction(backed.draftSpec!,'No handles, pockets or lining.')!.missing[0],/unlined/);
+});
