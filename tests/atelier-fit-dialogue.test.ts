@@ -30,6 +30,8 @@ test('a label can start a sample. A single explicit answer fits the next draft a
   assert.equal(s.baseSize,'Reference B');
   assert.equal(next.turns.at(-2)?.text,'48 inches');
   assert.match(next.turns.at(-1)!.text,/waist circumference.*\?$/);
+  assert.match(next.turns.at(-1)!.text,/chest.*48 in.*sample dimensions/);
+  assert.doesNotMatch(next.turns.at(-1)!.text,/body waist from|full hip from/);
   assert.deepEqual(exportBlockers(next.pattern),[]);
   assert.notDeepEqual(next.pattern.pieces[0].verticesMm,first.pattern.pieces[0].verticesMm);
   assert.equal(first.pattern.draftSpec?.measurements?.chest,900);

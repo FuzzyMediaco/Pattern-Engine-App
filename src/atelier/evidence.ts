@@ -100,8 +100,11 @@ export function correctedChange(before:ConfirmedDraftSpec|undefined,after:Confir
   if(before&&after&&before.constructionId===after.constructionId&&
       (after.constructionId==='measured-skirt'||after.constructionId==='tailoring')){
     if(after.constructionId==='measured-skirt')differences.push(delta('waist to hem',before.scaleMm.height,after.scaleMm.height));
+    const resizedSample=before.baseSize!==after.baseSize&&after.constructionId==='tailoring';
+    const measured=new Set(String(after.options?.confirmedFields??'').split(','));
     for(const [key,name] of [['waist','body waist'],['hip','full hip'],['hips','full hip'],['chest','chest'],['seat','seat'],['inseam','inseam']])
-      differences.push(delta(name,before.measurements?.[key],after.measurements?.[key]));
+      if(!resizedSample||measured.has(key))
+        differences.push(delta(name,before.measurements?.[key],after.measurements?.[key]));
     for(const [key,name] of [['hemSweepMm','hem sweep'],['openingMm','zipper travel'],['leftLapelMm','left lapel extension'],
       ['rightLapelMm','right lapel extension'],['vestEaseMm','waistcoat chest ease'],['vestWaistEaseMm','waistcoat waist ease'],
       ['trouserHemMm','leg opening'],['trouserTravelMm','trouser adjustment'],['trouserPitchMm','tab hole spacing'],
@@ -126,7 +129,8 @@ export function correctedChange(before:ConfirmedDraftSpec|undefined,after:Confir
         ['vestEaseMm','vestWaistEaseMm'].every(k=>before.options?.[k]===after.options?.[k])&&
         Object.keys(before.measurements??{}).every(k=>before.measurements?.[k]===after.measurements?.[k]);
       const vest=sameVest?' The waistcoat keeps its original cut.':'';
-      const note=lapel?' The front, facing and canvas now meet along the revised lapel edge.'+vest:
+      const note=resizedSample?' I switched the other sample dimensions to '+after.baseSize+'.':
+        lapel?' The front, facing and canvas now meet along the revised lapel edge.'+vest:
         changedWaist?' I shaped the jacket waist to fit over the waistcoat.'+vest:
         keepLength?' Waist to hem stays at '+length(after.scaleMm.height)+'.':'';
       return 'I changed '+new Intl.ListFormat('en').format(differences.filter(Boolean).slice(0,3))+'.'+note;
