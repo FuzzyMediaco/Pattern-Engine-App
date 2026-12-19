@@ -64,7 +64,48 @@ export function hasCrossingBoundary(points: Point2D[]) {
   return false;
 }
 
-type Corner = { incoming: Point2D; outgoing: Point2D };
+type Corner = { incoming: Point2D; outgoing: Point2D; between?: Point2D[] };
+
+/** Reflect the actual offset side up to the turn depth. A single reflected
+ * endpoint tangent only fits when the whole turn fits on one straight span.
+ * Use the unmodified corners so one turn cannot become another's side. */
+function trueTurn(
+  corners: Corner[],
+  i: number,
+  step: 1 | -1,
+  outward: Point2D,
+  depth: number,
+  hems: ReadonlySet<number>,
+): Corner {
+  const n = corners.length, corner = corners[i];
+  const pivot = step === 1 ? corner.outgoing : corner.incoming;
+  const height = (q: Point2D) => dot(minus(pivot, q), outward);
+  const between: Point2D[] = [];
+  let previous = pivot, h = 0;
+  for (let m = 1; m < n; m++) {
+    const j = (i + step * m + n) % n;
+    const { incoming, outgoing } = corners[j];
+    const points = step === 1 ? [incoming, outgoing] : [outgoing, incoming];
+    for (const q of points) {
+      const y = height(q);
+      if (Math.hypot(q.x - previous.x, q.y - previous.y) < epsilon) continue;
+      if (y <= h + epsilon)
+        throw Error('The side turns back inside the hem allowance. Reduce the turn depth.');
+      if (y >= depth - epsilon) {
+        const hit = along(previous, minus(q, previous), (depth - h) / (y - h));
+        const tip = along(hit, outward, 2 * depth);
+        return step === 1
+          ? { incoming: tip, between: between.reverse(), outgoing: pivot }
+          : { incoming: pivot, between, outgoing: tip };
+      }
+      between.push(along(q, outward, 2 * y));
+      previous = q;
+      h = y;
+    }
+    if (hems.has(step === 1 ? j : (j + n - 1) % n)) break;
+  }
+  throw Error('Shorten the turn-up to stay clear of the next hem.');
+}
 
 /** Develop cut edges from stitch segments. Along a turn-up, the side edge of the hem
  * reflects across its fold so its width matches the garment when pressed up. */
@@ -93,7 +134,8 @@ export function offsetBoundaries(
   const normal = direction.map((u) => (area > 0 ? { x: u.y, y: -u.x } : { x: -u.y, y: u.x }));
   const offset = points.map((p, i) => along(p, normal[i], edgeAllowances[i]));
 
-  const corners = points.map((p, i): Corner => {
+  const turns: {i: number; hem: number; side: number; step: 1 | -1}[] = [];
+  const rawCorners = points.map((p, i): Corner => {
     const prev = (i + n - 1) % n;
     const first = along(p, normal[prev], edgeAllowances[prev]),
       second = offset[i];
@@ -106,9 +148,8 @@ export function offsetBoundaries(
         v = direction[side];
       const pivot = lineIntersection(p, u, offset[side], v);
       if (!pivot) throw new Error('A turned hem needs a distinct side seam at its end.');
-      const reflected = { x: 2 * dot(v, u) * u.x - v.x, y: 2 * dot(v, u) * u.y - v.y };
-      const tip = lineIntersection(pivot, reflected, offset[hem], u)!;
-      return previousHem ? { incoming: tip, outgoing: pivot } : { incoming: pivot, outgoing: tip };
+      turns.push({ i, hem, side, step: previousHem ? 1 : -1 });
+      return { incoming: pivot, outgoing: pivot };
     }
     const meet = lineIntersection(first, direction[prev], second, direction[i]);
     if (!meet) {
@@ -129,6 +170,38 @@ export function offsetBoundaries(
     return { incoming: meet, outgoing: meet };
   });
 
+  // A curved offset can meet the fold several samples past the side's
+  // endpoint. Clip only a monotone run of the same allowance outside the
+  // fold. Otherwise a tangent extension could reverse a short cut segment.
+  for (const { i, side, hem, step } of turns) {
+    const height = (q: Point2D) => dot(minus(points[i], q), normal[hem]);
+    let p = along(points[i], normal[side], edgeAllowances[side]);
+    if (height(p) >= -epsilon) continue;
+    const clipped = [i];
+    for (let m = 1; m < n; m++) {
+      const j = (i + step * m + n) % n;
+      const { incoming, outgoing } = rawCorners[j];
+      const q = step === 1 ? incoming : outgoing;
+      const y = height(q), h = height(p);
+      if (y <= h + epsilon)
+        throw Error('A cutting edge collapses where the side meets the turn-up.');
+      if (y >= 0) {
+        const pivot = along(p, minus(q, p), -h / (y - h));
+        for (const index of clipped) rawCorners[index] = { incoming: pivot, outgoing: pivot };
+        break;
+      }
+      const beyond = step === 1 ? j : (j + n - 1) % n;
+      if (mirroredHemEdges.has(beyond) || edgeAllowances[beyond] !== edgeAllowances[side] ||
+          Math.hypot(incoming.x - outgoing.x, incoming.y - outgoing.y) > epsilon ||
+          height(points[j]) >= edgeAllowances[hem])
+        throw Error('Keep changes in the side allowance clear of the turn-up.');
+      clipped.push(j);
+      p = q;
+    }
+  }
+  const corners = [...rawCorners];
+  for (const { i, step, hem } of turns)
+    corners[i] = trueTurn(rawCorners, i, step, normal[hem], edgeAllowances[hem], mirroredHemEdges);
   const cut: Point2D[] = [];
   function append(point: Point2D) {
     const last = cut.at(-1);
@@ -142,8 +215,11 @@ export function offsetBoundaries(
         'A cutting edge collapses at this allowance. Reduce the allowance or widen the curve.',
       );
     append(corner.incoming);
+    corner.between?.forEach(append);
     append(corner.outgoing);
   }
+  // A clipped span may wrap through the starting vertex.
+  if (cut.length > 1 && cut[0] === cut.at(-1)) cut.pop();
   if (
     cut.some((p) => !Number.isFinite(p.x) || !Number.isFinite(p.y)) ||
     signedArea(cut) * area <= 0 ||
