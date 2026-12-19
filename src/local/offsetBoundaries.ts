@@ -6,6 +6,14 @@ const minus = (a: Point2D, b: Point2D) => ({ x: a.x - b.x, y: a.y - b.y });
 const along = (a: Point2D, d: Point2D, t: number) => ({ x: a.x + d.x * t, y: a.y + d.y * t });
 const dot = (a: Point2D, b: Point2D) => a.x * b.x + a.y * b.y;
 
+// A slit can end in a seam on the very same straight run. In that case
+// the two raw widths meet at a step perpendicular to the stitch line.
+// A reversal or a merely shallow corner is not a continuation.
+export function straightStation(points:Point2D[],i:number){
+  const n=points.length,p=points[i%n],a=minus(p,points[(i+n-1)%n]),b=minus(points[(i+1)%n],p);
+  return dot(a,b)>0&&Math.abs(cross(a,b))<=epsilon*Math.hypot(a.x,a.y)*Math.hypot(b.x,b.y);
+}
+
 function lineIntersection(a: Point2D, u: Point2D, b: Point2D, v: Point2D) {
   const det = cross(u, v);
   return Math.abs(det) < epsilon ? undefined : along(a, u, cross(minus(b, a), v) / det);
@@ -280,6 +288,11 @@ export function offsetBoundaries(
       const u = direction[hem],
         v = direction[side];
       const pivot = lineIntersection(p, u, offset[side], v);
+      if(!pivot&&straightStation(points,i)){
+        if(edgeAllowances[side]<3||edgeAllowances[hem]<5)
+          throw Error('Keep material for reinforcement on both sides of a straight hem stop.');
+        return {incoming:first,outgoing:second};
+      }
       if (!pivot) throw new Error('A turned hem needs a distinct side seam at its end.');
       turns.push({ i, hem, side, step: previousHem ? 1 : -1 });
       return { incoming: pivot, outgoing: pivot };

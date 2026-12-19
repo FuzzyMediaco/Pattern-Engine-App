@@ -2,6 +2,7 @@ import {walkRange} from './walk';
 import { orderAssemblySteps } from '../../stitch/workOrder';
 import {gapLocation,measureAccess} from './bomberAccess';
 import type { AssemblyStep, ConfirmedDraftSpec, PatternPiece, UniversalPatternBundle } from '../../types/pattern';
+import {bindingSchedule} from './binding';
 import {suggestUndersideColor} from '../contrastFabric';
 import { blocks } from '../../ai/garmentPlan';
 import { stitchMarksPath } from '../../utils/stitchMarks';
@@ -9,7 +10,7 @@ import { computePolygonAreaSigned } from '../geometryTools';
 import { freeformInstructions } from './freeform';
 import { containsPlacement } from '../surfaceContainment';
 import { GraphBuilder, line, locateRef, measureRef, rim, traceRef } from '../graphBuilder';
-import { hasCrossingBoundary } from '../offsetBoundaries';
+import { hasCrossingBoundary, straightStation } from '../offsetBoundaries';
 import { componentDesignSchema, type ComponentPanel, type Design, type Endpoint } from './design';
 import { loftCircumferenceLoss, type Loft } from './loft';
 import { buildForm } from './forms';
@@ -322,7 +323,16 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
   for (const [i, f] of design.finishes.entries()) {
     if (f.treatment !== 'hem' && (f.treatment !== 'bind' || design.fit)) continue;
     if (garment?.paneling==='princess') continue;
-    const { piece } = locate(f.edge,surfaces);
+    const {piece,ref} = locate(f.edge,surfaces);
+    if(f.treatment==='hem'&&Number.isInteger(ref.start)&&ref.end===ref.start+1&&
+      (straightStation(piece.verticesMm,ref.start)||straightStation(piece.verticesMm,ref.end))){
+      step('Finish edge '+(i+1),cutLabel(f.edge,piece)+'. Transfer each hem stop before sewing. '+
+        'Stop the adjoining seam at the mark and backstitch. Finish the raw edges separately and press the seam open. '+
+        'Continue the fold along the opening with '+(f.allowanceMm??allowance)+' mm turned in. '+
+        'Stitch each lip separately near its inner edge. Reinforce the stop across the closed seam. Keep the opening clear.',
+        [f.edge.panel]);
+      continue;
+    }
     const turn=design.drafting?.shaping?.find(s=>s.allowanceMm && s.panel===f.edge.panel &&
       s.intervals[0].edge===f.edge.edge);
     if (turn) {
@@ -377,6 +387,7 @@ export function draftComponents(input: ConfirmedDraftSpec) {
   const work=replayFeatures(design,spec.seamAllowanceMm,{...spec.scaleMm,depth:spec.scaleMm.depth??0});
   work?.dress(pieces);
   dressShapes(design,pieces);
+  const binding=design.drafting?bindingSchedule(design,e=>locate(e,surfaces)):undefined;
   const steps = orderAssemblySteps(spec, pieces, instructions(design, surfaces, spec.seamAllowanceMm,spec,work));
   const garment=spec.cloudDesign?.proposal.shape;
   const body=garment?.kind==='garment'?(spec.cloudDesign?.garmentMeasurements??blocks[garment.block]):undefined;
@@ -403,7 +414,9 @@ export function draftComponents(input: ConfirmedDraftSpec) {
           {item:'Fusible stay tape',spec:'Stabilize both front zipper edges.',quantity:(2*(design.joins.find(j=>j.zipperStyle==='separating')?.zipperMm??0)+40)+' mm'},
         ]:[]),
         ...(design.finishes.some(f=>f.treatment==='bind') ? [{
-          item:'Bias binding',spec:design.drafting?'Lightweight double-fold bias tape, 6 mm finished width':'Lightweight folded binding',quantity:(Math.ceil(design.finishes.filter(f=>f.treatment==='bind').reduce((total,f)=>{
+          item:'Bias binding',spec:binding?'6 mm double-fold. '+binding.lengthMm+' mm of edge + '+binding.endsMm+
+            ' mm for ends (80 mm per run). Round up to 50 mm.':'Lightweight folded binding',
+          quantity:(binding?.stockMm??Math.ceil(design.finishes.filter(f=>f.treatment==='bind').reduce((total,f)=>{
             const edge=locate(f.edge,surfaces);
             return total+measureRef(edge.ref,edge.piece);
           },80)/50)*50)+' mm including ends',

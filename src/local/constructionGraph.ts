@@ -20,7 +20,7 @@ import {
   distance,
   planCuttingLayout,
 } from './geometryTools.ts';
-import { hasCrossingBoundary, offsetBoundaries } from './offsetBoundaries.ts';
+import { hasCrossingBoundary, offsetBoundaries, straightStation } from './offsetBoundaries.ts';
 import { GraphBuilder, locateRef, measureRef, rangeEnd } from './graphBuilder.ts';
 export * from './graphBuilder.ts';
 
@@ -114,6 +114,14 @@ export function drawingMarks(graph: ConstructionSize, pieces: PatternPiece[]) {
       });
   }
   const design = graph.brief.componentDesign;
+  for(const f of graph.finishes){
+    const r=f.ref;
+    if(f.kind!=='hem'||r.kind!=='rim'||!Number.isInteger(r.start)||r.end!==r.start+1)continue;
+    const p=byKey.get(r.piece);
+    if(!p)continue;
+    for(const at of [0,1])if(straightStation(p.verticesMm,at?r.end:r.start))
+      mark(r,'placement','Hem stop',at);
+  }
   if (design?.drafting?.notches.length) {
     const contours = new Map(design.panels.map(p => [p.id, componentContour(p,design.panels,design.lofts)]));
     for (const notch of design.drafting.notches) {

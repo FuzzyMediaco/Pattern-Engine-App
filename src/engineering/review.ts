@@ -97,7 +97,9 @@ export function reviewPacket(result:Pattern,message:string){
   const dyes=Object.fromEntries(Object.entries(result.draftSpec?.options??{}).filter(([k,v])=>
     /^shade[A-Z]/.test(k)&&typeof v==='string'&&v.length<=24));
   const dyeInfo=Object.keys(dyes).length?{dyes}:{};
-  const shape={inventory,joins,...closed,...dyeInfo,edgesMm:measuredEdges(result)};
+  const binding=result.techPack.notions.find(n=>n.item==='Bias binding');
+  const measured=binding&&d?.drafting?{binding:{calculation:binding.spec,stock:binding.quantity}}:{};
+  const shape={inventory,...measured,joins,...closed,...dyeInfo,edgesMm:measuredEdges(result)};
   const details={...shape,notions,designerMessage:message};
   const mechanisms=result.draftSpec?.stitch;
   // Omission is explicit, so a reviewer cannot interpret an elided list as
