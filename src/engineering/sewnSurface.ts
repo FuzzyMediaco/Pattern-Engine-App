@@ -37,7 +37,7 @@ function meshInput(pattern:Pattern){
 // including a worker response that predates that edit.
 const revisions=new WeakMap<Pattern,string>();
 export function backingRevision(pattern:Pattern){
-  if(!revisions.has(pattern)&&!backingCandidate(pattern))return;
+  if(!revisions.has(pattern)&&!backingCandidate(pattern)&&!pattern.draftSpec?.componentDesign?.drafting?.separate?.length)return;
   const stamp=JSON.stringify([meshInput(pattern),pattern.techPack?.assemblySteps?.map(s=>s.joinIds)]);
   if(revisions.get(pattern)!==stamp){
     revisions.set(pattern,stamp);
@@ -50,7 +50,7 @@ export function backingRevision(pattern:Pattern){
 // A measured rigid closure is already a pose. Use the more general open
 // fabric estimate only for networks without this exact realization.
 function rigid(pattern:Pattern){
-  if(!openCandidate(pattern)||!pattern.pieces.length)return false;
+  if(!openCandidate(pattern)||!pattern.pieces.length||pattern.draftSpec?.componentDesign?.drafting?.separate?.length)return false;
   const view=polyhedralAssembly(pattern,pattern.pieces[0],1);
   for(const copy of view?.copies??[]){copy.geometry.dispose();copy.seamLineGeometry.dispose();}
   if(view)cache.set(pattern,{});

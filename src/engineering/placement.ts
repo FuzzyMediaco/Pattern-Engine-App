@@ -3,6 +3,7 @@ import {traceRef,measureRef} from '../local/graphBuilder';
 import {relaxCloth, fabricSwatch, type ClothPanel} from '../local/developable/clothRelax';
 import {triangulateSeam} from '../local/developable/clothMesh';
 import {closedCandidate,placeClosed,type RegisteredPanel} from './placementClosed';
+import {splitSet,openSet,closedSet} from './placementSets';
 import {openCandidate,placeOpen} from './placementOpen';
 import {backingCandidate,placeBacked} from './placementBackings';
 import {bodyContact, bodyLandmarks, bodySection, fitStudy} from './mannequin';
@@ -564,6 +565,21 @@ export type CushionPlacement=NonNullable<ReturnType<typeof placeCushion>>;
 // Worker and synchronous fallback must select the same sewn surface.
 // Keep the calibrated ring and enclosed-fill models ahead of the open solve.
 export function solvePlacement(pattern:Pattern){
+  const design=pattern.draftSpec?.componentDesign;
+  if(design?.drafting?.separate.length){
+    if(!closedCandidate(pattern)&&!openCandidate(pattern))return {};
+    const parts=splitSet(pattern);
+    if(design.fill){
+      const all=parts.map(item=>placeCushion(item));
+      const settled=all.filter(q=>!!q);
+      if(settled.length===parts.length)return {cushion:closedSet(settled)};
+    }else{
+      const all=parts.map(item=>placeOpen(item,swatchOf(pattern)));
+      const settled=all.filter(q=>!!q);
+      if(settled.length===parts.length)return {open:openSet(settled)};
+    }
+    throw Error('A separate assembly could not be verified. Inspect the individual seams.');
+  }
   if(backingCandidate(pattern))return placeBacked(pattern,swatchOf(pattern));
   const ring=placeRing(pattern);
   if(ring){
