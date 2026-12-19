@@ -1,0 +1,137 @@
+import {z} from 'zod';
+import {programFeaturesSchema} from '../src/engineering/featureSchema';
+import {programTool} from '../src/engineering/programSchema';
+
+// Keep the common CAD rows structural without putting the entire recursive
+// expression and method language into either provider's constrained grammar.
+const panel=programTool.shape.panels.element;
+const seam=programTool.shape.joins.unwrap().element;
+const finish=programTool.shape.finishes.unwrap().element;
+const kinds=programFeaturesSchema.element.options;
+const parameters=new Map<string,string[]>();
+for(const {shape} of kinds) {
+  const names=Object.keys(shape).filter(key=>key!=='kind' && key!=='panel');
+  const tags=shape.kind instanceof z.ZodLiteral ? shape.kind.values : shape.kind.options;
+  for(const key of tags)parameters.set(key,names);
+}
+const featureKinds=[...parameters.keys()];
+const featureFields=[...new Set([...parameters.values()].flat())];
+const settings=Object.keys(programTool.shape)
+  .filter(key=>!['method','panels','joins','finishes','features'].includes(key));
+
+const compactPanel=panel.pick({
+  id:true,form:true,size:true,profile:true,points:true,copies:true,
+}).required({copies:true}).extend({extra:z.string().max(6400).optional().describe(
+  'Only if needed, one JSON object for mirror, material, label, start, path, transforms or shape.')}).strict();
+// A sparse list avoids enumerating every permutation of opening, ratio,
+// orientation and tolerance options in the constrained decoder.
+const seamFields=Object.keys(seam.shape).filter(key=>!['a','b','kind','notches'].includes(key));
+const compactSeam=seam.pick({a:true,b:true,kind:true}).required({kind:true}).extend({
+  fields:z.array(z.object({name:z.enum(seamFields),value:z.union([z.string(),z.number()])}).strict())
+    .max(seamFields.length).describe('One named value per join option. Use [] if none.'),
+  notches:z.array(seam.shape.notches.unwrap().element).max(20),
+}).strict();
+const feature=z.object({
+  kind:z.enum(featureKinds),
+  panel:z.string().max(48).optional(),
+  fields:z.array(z.object({
+    name:z.enum(featureFields),value:z.union([z.number(),z.string(),z.boolean()]),
+  }).strict()).max(featureFields.length).describe('One named value per feature parameter. Use [] if none.'),
+}).strict();
+const setting=z.object({
+  name:z.enum(settings),
+  json:z.string().min(1).max(6400).describe('One JSON value for this program field only.'),
+}).strict();
+
+export const programWire=z.object({
+  method:z.literal('program'),
+  construction:z.object({
+    panels:z.array(compactPanel).max(24),
+    joins:z.array(compactSeam).max(72),
+    finishes:z.array(finish).max(72),
+    features:z.array(feature).max(16),
+    settings:z.array(setting).max(settings.length),
+  }).strict().describe('Use empty lists for unused collections. At most 6400 characters after expansion.'),
+}).strict();
+
+type Rows=z.infer<typeof programWire>['construction'];
+type RecordData=Record<string,unknown>;
+type Expanded={tool:RecordData}|{location:string};
+
+// JSON.parse silently accepts duplicate keys and keeps only the last one.
+// Reject ambiguous extension objects, including escaped spellings of the same
+// key. The scanner sees only complete JSON tokens after syntax validation.
+export function boundedJson(text:string):unknown {
+  if(text.length>6500)throw new SyntaxError('Oversized JSON value.');
+  let value:unknown;
+  try{value=JSON.parse(text);}catch{throw new SyntaxError('Invalid JSON value.');}
+  const objects:Set<string>[]=[];
+  for(const match of text.matchAll(/"(?:[^"\\]|\\.)*"|[{}\[\]]/g)) {
+    const token=match[0];
+    if(token==='{'||token==='[') {
+      if(objects.length>=24)throw new SyntaxError('Too many nested levels.');
+      objects.push(new Set());
+    } else if(token==='}'||token===']')objects.pop();
+    else if(/^\s*:/.test(text.slice(match.index!+token.length))) {
+      const key=JSON.parse(token) as string;
+      const keys=objects[objects.length-1];
+      if(keys.has(key))throw new SyntaxError('Repeated JSON field.');
+      keys.add(key);
+    }
+  }
+  return value;
+}
+
+const panelExtras=new Set(['material','mirror','label','start','path','transforms','shape']);
+export function expandRows(rows:Rows):Expanded {
+  const panels:RecordData[]=[],joins:RecordData[]=[],features:RecordData[]=[];
+  const extra:RecordData={};
+  let path='concept.tool.construction';
+  const problem=(detail:string)=>({location:path+' ('+detail+')'});
+  try{
+    for(const [index,{extra,...panel}] of rows.panels.entries()) {
+      if(extra===undefined){panels.push(panel);continue;}
+      path='concept.tool.construction.panels.'+index+'.extra';
+      const fields=boundedJson(extra);
+      if(!fields || typeof fields!=='object'||Array.isArray(fields)||
+         Object.keys(fields).some(key=>!panelExtras.has(key)))
+        return problem('only mirror, material, label, start, path, transforms or shape belong here');
+      panels.push({...panel,...fields});
+    }
+    for(const [group,entries,target] of [
+      ['joins',rows.joins,joins],['features',rows.features,features],
+    ] as const){
+      for(const [index,{fields,...base}] of entries.entries()) {
+        const row:RecordData={...base};
+        const allowed=group==='features'?parameters.get(base.kind):seamFields;
+        if(group==='joins' && Array.isArray(row.notches) && !row.notches.length)delete row.notches;
+        for(const [i,{name,value}] of fields.entries()) {
+          path='concept.tool.construction.'+group+'.'+index+'.fields.'+i+'.name';
+          if(Object.hasOwn(row,name))return problem('supply this parameter once');
+          if(!allowed?.includes(name)){
+            const list=allowed?.join('|');
+            return problem(list && list.length<=140?'allowed '+list:'choose a parameter for this kind');
+          }
+          row[name]=value;
+        }
+        target.push(row);
+      }
+    }
+    for(const [index,{name,json}] of rows.settings.entries()) {
+      path='concept.tool.construction.settings.'+index+'.name';
+      if(Object.hasOwn(extra,name))return problem('supply this program field once');
+      path='concept.tool.construction.settings.'+index+'.json';
+      extra[name]=boundedJson(json);
+    }
+  }catch(error){
+    if(error instanceof SyntaxError)return problem('one complete JSON value with unique keys and balanced brackets');
+    throw error;
+  }
+  // Enforce the old definition limit on the canonical, unescaped program.
+  // No casts to a ProgramTool here. The strict local schema and compiler still
+  // check every dimension, operation, reference and feature-specific field.
+  const body={panels,joins,finishes:rows.finishes,...(features.length ? {features} : {}),...extra};
+  if(JSON.stringify(body).length>6400)
+    return {location:'concept.tool.construction (expanded program exceeds 6400 characters, simplify repeated geometry)'};
+  return {tool:{method:'program',...body}};
+}

@@ -3,6 +3,13 @@ import {programTool} from '../src/engineering/programSchema';
 import { z } from 'zod';
 import {intakeDecisionSchema} from '../src/ai/protocol';
 import {packedIntakeSchema,unpackIntake} from './intakeWire';
+import {boundedJson,expandRows,programWire} from './programWire';
+
+const openaiTool=z.union([...wireTool.options.filter(s=>s.shape.method.value!=='program'),programWire]);
+// Keep the catalog variants out of the Anthropic constrained grammar.
+// A custom construction always has its own typed object branch.
+const anthropicTool=z.union([programWire,z.string().max(6500).describe(
+  'Only for a non-program catalog method. One JSON object, including method.')]);
 
 type JsonSchema = {
   type?: string; description?: string; enum?: unknown[]; const?: unknown;
@@ -22,7 +29,7 @@ export function providerSchema<T>(schema: z.ZodType<T>, provider: 'openai' | 'an
   const designer=blank||schema===(turnSchema as z.ZodType);
   const atelier=provider==='anthropic' && designer;
   const compact=designer ? turnSchema.extend({concept:(blank?conceptSchema.omit({operations:true}):conceptSchema).extend({
-    tool:atelier?z.string().max(6500).describe('One compact JSON-encoded object, including the method field, as specified in the tool guide.'):blank?z.object({method:z.literal('program'),definition:z.string().max(6400)}).strict():wireTool
+    tool:blank ? programWire : atelier ? anthropicTool : openaiTool
   }).nullable()}) : schema;
   const source: JsonSchema = z.toJSONSchema(packed?packedIntakeSchema:compact) as JsonSchema;
   function convert(node: JsonSchema): JsonSchema {
@@ -39,7 +46,14 @@ export function providerSchema<T>(schema: z.ZodType<T>, provider: 'openai' | 'an
       const required = new Set(node.required);
       result.properties = Object.fromEntries(Object.entries(node.properties).map(([key,child])=>{
         const item = convert(child);
-        return [key,provider === 'openai' && !required.has(key) ? {anyOf:[item,{type:'null'}]} : item];
+        if(provider!=='openai'||required.has(key))return [key,item];
+        // Avoid duplicating a null branch when the local field is already
+        // nullish. Keep scalar unions flat for the strict hosted decoder.
+        if(item.anyOf) {
+          if(!item.anyOf.some(branch=>branch.type==='null'))item.anyOf.push({type:'null'});
+          return [key,item];
+        }
+        return [key,{anyOf:[item,{type:'null'}]}];
       }));
       result.required = provider === 'openai' ? Object.keys(node.properties) : [...required];
       result.additionalProperties = false;
@@ -55,20 +69,50 @@ export function providerSchema<T>(schema: z.ZodType<T>, provider: 'openai' | 'an
     if (description) result.description = description;
     return result;
   }
+  // Associate safe diagnostics with this decoded response only. A bad row
+  // remains invalid, so it goes through the same single metered repair.
+  const rowFailures=new WeakMap<object,string[]>();
   return {wire:convert(source),
-    locations:(error:z.ZodError, value:unknown)=>repairLocations(source,error,value,
-      designer ? (blank ? programShape() : toolShape()) : undefined),
+    locations:(error:z.ZodError, value:unknown)=>
+      (value && typeof value==='object' ? rowFailures.get(value) : undefined) ??
+      repairLocations(source,error,value,designer ? (blank ? programShape() : toolShape()) : undefined),
     decode:(value:unknown)=>{
       const normalized=decodeResponse(value,source,provider==='anthropic');
       if (atelier) {
         const proposal=(normalized as {concept?:{tool?:unknown}})?.concept;
-        if (proposal && typeof proposal.tool==='string' && proposal.tool.length<=6500) proposal.tool=JSON.parse(proposal.tool);
+        if (proposal && typeof proposal.tool==='string' && proposal.tool.length<=6500) proposal.tool=boundedJson(proposal.tool);
       }
-      if(designer){
-        const proposal=(normalized as {concept?:{tool?:{method?:unknown,definition?:unknown}}})?.concept;
+      if(designer && normalized && typeof normalized==='object'){
+        const turn=normalized as {action?:unknown,concept?:{tool?:Record<string,unknown>},calls?:unknown,options?:unknown};
+        const proposal=turn.concept;
+        // Empty optional lists encode no alternatives or patches. Never
+        // filter entries or turn a malformed list into a successful patch.
+        for(const key of ['calls','options'] as const){
+          const list=turn[key];
+          const patchRequired=key==='calls' && !proposal &&
+            (turn.action==='edit' || turn.action==='alternative' || turn.action==='create');
+          if(!patchRequired && Array.isArray(list) && !list.length)delete turn[key];
+        }
         const t=proposal?.tool;
-        if(proposal&&t?.method==='program'&&typeof t.definition==='string'&&t.definition.length<=6400&&Object.keys(t).length===2){
-          const definition:unknown=JSON.parse(t.definition);
+        if(proposal && t?.method==='program' && Object.hasOwn(t,'construction')){
+          const checked=programWire.safeParse(t);
+          if(!checked.success){
+            const shape=z.toJSONSchema(programWire) as JsonSchema;
+            const notes=repairLocations(shape,checked.error,t).map(s=>('concept.tool.'+s).slice(0,240));
+            rowFailures.set(normalized,notes);
+            return normalized;
+          }
+          const expanded=expandRows(checked.data.construction);
+          if('location' in expanded){
+            rowFailures.set(normalized,[expanded.location]);
+            return normalized;
+          }
+          proposal.tool=expanded.tool;
+        }
+        // Read previous structured-provider responses as well as the
+        // compact row format. Never merge two conflicting representations.
+        else if(proposal&&t?.method==='program'&&typeof t.definition==='string'&&t.definition.length<=6400&&Object.keys(t).length===2){
+          const definition:unknown=boundedJson(t.definition);
           if(definition && typeof definition==='object' && !Array.isArray(definition) &&
              (!('method' in definition)||definition.method==='program'))proposal.tool={...definition,method:'program'};
         }
@@ -107,8 +151,11 @@ function canonical(value:unknown,node:JsonSchema,anthropic:boolean) {
 // A nullable object may enclose a discriminated union, including another
 // union of concrete and expression-valued features with the same kind.
 function choices(node:JsonSchema,value:unknown,anthropic=false):JsonSchema[] {
-  const all=alternatives(node).filter(x=>x.type!=='null');
-  if (all.length<2 || !value || typeof value!=='object' || Array.isArray(value)) return all;
+  const variants=alternatives(node).filter(x=>x.type!=='null');
+  if (variants.length<2 || !value || typeof value!=='object' || Array.isArray(value)) return variants;
+  const objects=variants.filter(branch=>branch.type==='object');
+  const all=objects.length ? objects : variants;
+  if(all.length===1)return all;
   const fields=value as Record<string,unknown>;
   const tag=Object.keys(all[0].properties??{}).find(key=>
     all.every(branch=>members(branch.properties?.[key])?.length));
