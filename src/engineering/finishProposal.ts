@@ -169,7 +169,10 @@ function sizeProfile(c:Proposal,design:Design,locks:Locks,request:string){
 function sizeLinkedSheet(c:Proposal,design:Design,locks:Locks,request:string){
   const t=c.tool;
   if(t.panels.length!==2||!design.joins.some(j=>j.turningGapMm)||
-     t.groups||t.methods||t.calls||t.features||t.fill||t.pocket||t.states||t.lets||t.variables||t.constraints||
+     t.groups||t.methods||t.calls||t.features||t.fill||t.pocket||t.states||t.variables||t.constraints||
+     // A literal stock or seam constant cannot change the contour. Leave
+     // calculated bindings to their author and recheck equation-based work.
+     Object.values(t.lets??{}).some(v=>typeof v!=='number')||
      t.panels.some(p=>p.form!=='path'||p.transforms||p.shape||p.mirror||(p.copies??1)!==1)||
      t.joins?.some(j=>j.notches||j.zip!==undefined||j.opening!==undefined||j.chain||j.kind&&j.kind!=='match')||
      /\b(?:chord|radius|diameter|notch|seam length|scale 1|exact coordinates|base (?:length|width))\b/i.test(request))return;

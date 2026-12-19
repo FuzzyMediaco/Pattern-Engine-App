@@ -101,6 +101,7 @@ import {sampleGeometry} from '../src/local/developable/geometry';
 
 test('a width revision measures overshooting curved boundaries and preserves both opening and height',()=>{
   const tool=twoPly();
+  tool.lets={seamStock:7};
   tool.panels[0]={id:'shell',form:'path',start:[0,0],path:[
     {op:'line',id:'e1',to:[320,0]},
     {op:'cubic',id:'e2',control1:[374,30],control2:[247,126],to:[280,161]},
@@ -122,4 +123,5 @@ test('a width revision measures overshooting curved boundaries and preserves bot
   assert.ok(Math.abs(Math.max(...pts.map(p=>p.x))-320)<.04);
   assert.equal(Math.max(...pts.map(p=>p.y)),161);
   assert.match(notes.join(' '),/curve/);
+  assert.deepEqual(concept.tool.lets,{seamStock:7});
 });
