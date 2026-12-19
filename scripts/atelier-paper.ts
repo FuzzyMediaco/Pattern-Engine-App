@@ -1,3 +1,4 @@
+import {programSpec} from '../src/engineering/workspace';
 // Browser fixture. Use the production renderers and reopen the actual serialized
 // project for checks. All requests stay inside the local Playwright harness.
 import { draftLocalPattern } from '../src/local/construction';
@@ -24,6 +25,18 @@ Object.assign(window,{
   make(label:string){
     options.multiSize=label==='graded';
     if(options.multiSize)pattern=graded();
+    else if(label==='walk'){
+      pattern=draftLocalPattern(programSpec({
+        width:228,height:150,depth:125,title:'Walked rims',material:'canvas',color:'#446688',
+        tool:{method:'program',panels:[
+          {id:'rim',form:'disc',size:['width']},
+          {id:'wall',form:'rect',copies:5,size:['walk(rim.all)/5','height']}
+        ],joins:[
+          {a:'wall.*.right',b:'wall.next.left'},
+          {a:'wall.*.bottom',b:'rim.all',chain:'reverse'}
+        ],finishes:[{edge:'wall.*.top',how:'bind'}]}
+      },'mm','prompt'));
+    }
     else if(label==='window'||label==='short'){
       const jacket=draftLocalPattern(localDesign('A tan canvas bomber jacket with corduroy collar, silk lining and inside zip pocket'));
       pattern=label==='short'?draftLocalPattern(localDesign('Make the inside zipper window half an inch shorter',jacket.draftSpec)):jacket;

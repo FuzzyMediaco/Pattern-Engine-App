@@ -1,3 +1,4 @@
+import {walkRange} from './walk';
 import { orderAssemblySteps } from '../../stitch/workOrder';
 import {gapLocation,measureAccess} from './bomberAccess';
 import type { AssemblyStep, ConfirmedDraftSpec, PatternPiece, UniversalPatternBundle } from '../../types/pattern';
@@ -125,7 +126,8 @@ function locate(e: Endpoint, surfaces: Map<string, Surface>) {
   const last = e.through ? surface.ranges.get(e.through) : range;
   if (!last || last.start < range.start || last.end < range.end)
     throw Error('The end of a seam run must follow its start on '+surface.piece.name+'.');
-  const complete = rim(e.panel, e.copy, range.start, last.end);
+  const limitsOnPaper=walkRange(e,surface.piece,range.start,last.end);
+  const complete = rim(e.panel, e.copy, limitsOnPaper.start, limitsOnPaper.end);
   if (!e.window) return { ref:complete, piece:surface.piece };
   const size = measureRef(complete,surface.piece);
   const from=e.window.center-e.window.spanMm/size/2, to=e.window.center+e.window.spanMm/size/2;

@@ -1,6 +1,6 @@
 """Run real client exports in a local Chromium fixture, with no model or external requests.
 
-Usage: python scripts/atelier-paper.py DIR [straight curved hinge window short graded]
+Usage: python scripts/atelier-paper.py DIR [straight curved hinge window short graded walk]
 Pass --measure after DIR to reread the existing fixture downloads.
 """
 import importlib.util
@@ -352,7 +352,7 @@ def inspect(folder):
 if __name__=='__main__':
     output=Path(sys.argv[1])
     cases=[arg for arg in sys.argv[2:] if arg!='--measure'] or ['straight','curved','hinge','window','short','graded']
-    assert all(label in ('straight','curved','hinge','window','short','graded') for label in cases)
+    assert all(label in ('straight','curved','hinge','window','short','graded','walk') for label in cases)
     if '--measure' not in sys.argv:
         generate(output,cases)
     for case in cases:

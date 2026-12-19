@@ -41,6 +41,7 @@ export function programAssembly(pattern: UniversalPatternBundle, piece: PatternP
     design = spec?.componentDesign;
   if (!design || !spec || !pattern.validation.passed || !piece.geometry) return;
   const { panels, joins } = design;
+  if(joins.some(j=>j.a.walk||j.b.walk))return;
   const flat = flatAssembly(pattern, piece, unit, design);
   if (flat) return {...flat,technical:true as const};
   if (panels.length === 1 && panels[0].form.kind === 'developed-strip' && panels[0].quantity === 1 && !joins.length)

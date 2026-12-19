@@ -1,3 +1,4 @@
+import {walkRange} from '../local/developable/walk';
 import {Vector3} from 'three';
 import type {ConstructionRef, UniversalPatternBundle as Pattern} from '../types/pattern';
 import type {Endpoint} from '../local/developable/design';
@@ -48,8 +49,11 @@ export function registeredCutsMatch(pattern:Pattern,backed=false){
   function span(e:Endpoint){
     const first=ranges.get(e.panel)?.get(e.edge),last=ranges.get(e.panel)?.get(e.through??e.edge);
     if(!first||!last||last.end<=first.start)return;
-    return {length:last.end-first.start,contains:(r:ConstructionRef)=>r.kind==='rim'&&r.piece===e.panel&&
-      r.copy===e.copy&&r.start>=first.start-1e-7&&r.end<=last.end+1e-7&&r.start<r.end};
+    const piece=pattern.pieces.find(p=>p.pieceKey===e.panel);
+    if(!piece||e.walk&&(!(e.walk.from>=0&&e.walk.from<e.walk.to&&e.walk.to<=1)||e.window))return;
+    const {start,end}=walkRange(e,piece,first.start,last.end);
+    return {length:end-start,contains:(r:ConstructionRef)=>r.kind==='rim'&&r.piece===e.panel&&
+      r.copy===e.copy&&r.start>=start-1e-7&&r.end<=end+1e-7&&r.start<r.end};
   }
   const used=new Set<string>();
   for(const j of design.joins){
@@ -356,8 +360,10 @@ function settle(pattern:Pattern,domain:Domain,swatch:Swatch,tolerance:number){
     sewn=relaxCloth([...sewn.position],panels,swatch,{fixed:new Set(),ticks:30});
   const rest=centered(sewn.position);
   const support=new Set(domain.rims[domain.rims.length===2?1:0].ids);
-  if(domain.rims.length===1&&pattern.constructionGraph?.sizes.find(g=>g.size===pattern.baseSize)?.finishes
-    .some(f=>f.kind==='opening')){
+  const exposed=pattern.draftSpec?.componentDesign?.finishes;
+  const topRim=!!exposed?.length&&exposed.every(f=>f.edge.edge==='top'&&!f.edge.through);
+  if(domain.rims.length===1&&(topRim||pattern.constructionGraph?.sizes.find(g=>g.size===pattern.baseSize)?.finishes
+    .some(f=>f.kind==='opening'))){
     for(let i=0;i<rest.length;i+=3){rest[i+1]*=-1;rest[i+2]*=-1;}
   }
   const relaxed=relaxCloth([...rest],panels,swatch,{fixed:support,ticks:16});

@@ -535,6 +535,52 @@ function evaluate(input:ProgramTool,dimensions:Scope,allowanceMm:number,fabric:s
   }
   const pendingGaps:{host:Endpoint;resolve:(load:TurningLoad)=>void}[]=[];
   for (const [index, sew] of (tool.joins ?? []).entries()) {
+    if(sew.chain!==undefined){
+      // Match an ordered list of independent edges to a single walked
+      // boundary. An inverse traversal reverses both the interval order
+      // on B and the sewing direction inside each interval.
+      if((sew.kind&&sew.kind!=='match')||sew.ratio!==undefined||sew.opening!==undefined||
+         sew.gap!==undefined||sew.zip!==undefined||sew.at!==undefined||sew.notches?.length)
+        throw Error('Give openings, take-up and intermediate notches a dedicated edge outside the chain.');
+      const b=rails(sew.b);
+      const a=rails(sew.a);
+      if(sew.chain==='reverse')a.reverse();
+      else if(sew.chain!=='copies')for(const ref of sew.chain.split(',')){
+        a.push(...rails(ref));
+        if(a.length>32)throw Error('Join at most 32 physical edges in a single walk.');
+      }
+      if(b.length!==1||a.length<2)throw Error('Match a chain of at least two edges to a single continuous run.');
+      const target=b[0];
+      for(const side of [target,...a]){
+        if(Math.abs(folded(side.parts)-length(side.parts))>.00001||length(side.parts)<3)
+          throw Error('Resolve shaping separately and allow at least 3 mm per chain interval.');
+        claim(side);
+      }
+      const total=a.reduce((sum,row)=>sum+length(row.parts),0),goal=length(target.parts);
+      const tolerance=sew.toleranceMm??1;
+      if(Math.abs(total-goal)>tolerance+1e-6)throw new DraftConstraint(
+        'The combined run measures '+mm(total)+' against '+mm(goal)+' on '+label(target)+'. Recalculate the individual edge lengths to match.',{
+          operation:'join',index,constraint:'length',piece:target.id,unit:'mm',actual:mm3(total),expected:mm3(goal),
+          rails:[describe(target),...a.slice(0,2).map(describe)],
+          choices:['Set the final run to the remaining measured length.', 'Split at a separate shaping seam.']
+        });
+      const orientation=sew.orientation??'opposite';
+      let cursor=0;
+      for(const [k,side] of a.entries()){
+        const start=cursor/total;
+        cursor+=length(side.parts);
+        const stop=k===a.length-1?1:cursor/total;
+        const walk=orientation==='same'?{from:start,to:stop}:{from:1-stop,to:1-start};
+        stitch({
+          a:end(side),b:{...end(target),walk},mode:'match',registerEnds:true,orientation,
+          ...(sew.toleranceMm!==undefined&&{toleranceMm:tolerance}),
+          instruction:'With right sides together, join '+side.id+' copy '+(side.copy+1)+' to section '+(k+1)+' of '+a.length+
+            ' on '+target.id+' copy '+(target.copy+1)+'. Follow the continuous seam from '+mm(cursor-length(side.parts))+' to '+
+            mm(cursor)+' measured from the '+(orientation==='same'?'start':'end')+' mark. Match the registration marks and sew at '+mm(allowanceMm)+'.'
+        });
+      }
+      continue;
+    }
     const cyclic=sew.a.includes('.*.');
     const partner=cyclic&&!map.has('next')&&/^next\.[^.]+$/.test(sew.b)
       ?sew.a.split('.')[0]+'.'+sew.b:sew.b;

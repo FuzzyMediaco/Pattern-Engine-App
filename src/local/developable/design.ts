@@ -32,6 +32,8 @@ const endpoint = z.object({
   panel: id, copy: z.number().int().min(0).max(15),
   edge: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/),
   through: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/).optional(),
+  walk:z.object({from:z.number().min(0).lt(1),to:z.number().positive().max(1)})
+    .strict().refine(r=>r.from<r.to).optional(),
   window: z.object({ center: z.number().min(0.1).max(0.9), spanMm: z.number().min(15).max(1000),
     part: z.enum(['before','opening','first-quarter','second-quarter','after']) }).strict().optional(),
 }).strict();

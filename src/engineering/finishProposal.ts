@@ -33,9 +33,33 @@ function needsOpening(e:unknown){
   return e instanceof Error&&/^(?:A filled shell needs a closing turning gap|Leave a marked turning gap on a gore seam)/.test(e.message);
 }
 
+// A panel run can be named with a wildcard even when its other side
+// has only one edge. Infer concatenation only from an explicitly joined
+// ring of identical panels, never from a count or a title alone.
+function closeContinuousRim(tool:ProgramTool,e:unknown,notes:string[]){
+  if(!(e instanceof DraftConstraint)||e.report.constraint!=='paired-copies'||e.report.index===undefined||
+     tool.groups?.length||tool.methods?.length||tool.calls?.length)return false;
+  const sew=tool.joins?.[e.report.index];
+  if(!sew||sew.chain||sew.gap!==undefined||sew.opening!==undefined||sew.zip!==undefined||
+     sew.kind&&sew.kind!=='match'||!sew.b.endsWith('.all')||sew.b.includes('.*.'))return false;
+  const [id,count,edge]=sew.a.split('.');
+  if(count!=='*'||!['top','bottom'].includes(edge))return false;
+  const panel=tool.panels.find(p=>p.id===id);
+  if(!panel||!['rect','sector'].includes(panel.form)||(panel.copies??1)<2||panel.transforms||panel.shape)return false;
+  const around=tool.joins?.find(j=>j.a===id+'.*.right'&&j.b===id+'.next.left'&&
+    (!j.kind||j.kind==='match')&&(!j.orientation||j.orientation==='opposite'));
+  if(!around)return false;
+  sew.chain=edge==='top'?'copies':'reverse';
+  notes.push('Walked the '+panel.copies+' joined edges of '+id+' in sequence against '+sew.b+'.');
+  return true;
+}
+
 function finish(tool:ProgramTool,compile:(t:ProgramTool)=>Design,request:string,notes:string[]){
   let failure:unknown;
   try{return compile(tool)}catch(e){failure=e}
+  for(let i=0;i<2&&closeContinuousRim(tool,failure,notes);i++){
+    try{return compile(tool)}catch(e){failure=e}
+  }
   // No inferred pairing on loose faces, individual subgraphs, hemmed pieces
   // or intentional slits. A derived sidewall may have a single return seam.
   if(!tool.fill||tool.groups?.length||tool.finishes?.length||tool.methods?.length||
