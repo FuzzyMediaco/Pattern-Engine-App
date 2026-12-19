@@ -391,9 +391,12 @@ export function placeOpen(pattern:Pattern,swatch:Swatch){
     if(!registered)break;
     const domain=topology(registered);
     if(!domain)break;
-    for(const oriented of [true,false]){
-      const initial=oriented?sweptSeed(domain)??pairedSeed(domain):periodicSeed(domain)??seed(domain);
+    // A measured period is an exact isometry. Prefer it to the looser
+    // planar pairing, especially with several backing layers on a tube.
+    for(const method of [periodicSeed,sweptSeed,pairedSeed,seed]){
+      const initial=method(domain);
       if(!initial)continue;
+      const oriented=method===sweptSeed||method===pairedSeed;
       const result=settle(pattern,domain,swatch,registered.tolerance,initial,oriented);
       if(typeof result!=='string')return result;
       failure=result;
