@@ -99,6 +99,23 @@ const afterCut=new RegExp('^[ -]+'+cutNoun+'s?\\b','i');
 const descriptiveCut=new RegExp('\\s+(?:with|including|featuring)\\s+(?:[a-z0-9]{1,20}[ -]+){0,3}'+
   locatedCut+'s?,?(?=\\s+(?:is|measures|should be|must be|will be)\\s)','gi');
 
+// In "attach a new ... . The ... should be 10 mm high", the repeated
+// subject identifies the addition, even for a hand-coined name. Limit the
+// reference to this turn. Stop at a preposition instead of treating the
+// object of "to the ..." as another added part.
+function namesRecentAddition(text:string,start:number,before:string){
+  const clause=before.slice(-180).toLowerCase();
+  const subject=Array.from(clause.matchAll(/\b(?:the|this|that|each|both)\s+([\p{L}][\p{L}'’-]*(?:\s+[\p{L}][\p{L}'’-]*){0,6})/gu)).at(-1);
+  if(!subject)return false;
+  const head=(words:string)=>words.split(/\s+(?:is|are|should|must|will|at|for|to|on|that|with|along|of|over|through|in|into|inside|across|under|from|and|or|but|using|measures?|needs?|has|have|can|so|be|by)\b/u)[0].trim().split(/\s+/).at(-1);
+  const noun=head(subject[1]);
+  if(!noun||/^(?:whole|overall|total|project|object|assembly|height|length|width|depth)$/.test(noun))return false;
+  const end=start-clause.length+subject.index;
+  const earlier=text.slice(Math.max(0,end-560),end).toLowerCase();
+  return Array.from(earlier.matchAll(/\b(?:add|attach|insert|mount|sew on)\s+(?:(?:a|an|some|another|two|the)\s+)?([\p{L}][\p{L}'’-]*(?:\s+[\p{L}][\p{L}'’-]*){0,7})/gu))
+    .some(m=>head(m[1])===noun);
+}
+
 // Measurements for an attached part belong to its own construction. Clauses
 // retain that subject across a list ("pocket, 160 mm wide and 110 mm deep").
 function belongsToObject(text:string, start:number, end:number, jacket:boolean) {
@@ -106,6 +123,7 @@ function belongsToObject(text:string, start:number, end:number, jacket:boolean) 
   const after=text.slice(end).split(/[,.!?;\n]/)[0];
   if (/^\s*(?:overall|in total|for the whole (?:object|project))\b/i.test(after)) return true;
   if (/\b(?:overall|entire|whole|total)\s+(?:(?:finished\s+)?[\p{L}-]+\s+){0,3}$/iu.test(before)) return true;
+  if(namesRecentAddition(text,start,before))return false;
   // Additions and material instructions can name a previously unknown part.
   // Its measurement belongs to the part even if its noun is outside the catalog.
   if (/(?:^|[,–—])\s*(?:with|featuring|including|add|attach|insert|sew on|use)\s+(?:[\p{L}\d'-]+\s+){1,12}$/iu.test(before))

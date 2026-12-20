@@ -58,3 +58,18 @@ test('an attachment inside the subject does not steal measurements from the main
   assert.deepEqual(readLocks('A cover with two side panels 35 cm high.'),{});
   assert.deepEqual(readLocks('The front panel with a top band is 240 mm high.'),{});
 });
+
+test('refer back to a newly named addition across sentences without locking the entire project',()=>{
+  for (const part of ['loop','quill catcher','spiral glide','flat kite-runner']){
+    const add='Add a fabric '+part+' on the outside. Catch both ends in a seam. ';
+    assert.deepEqual(readLocks(add+'The '+part+' should be 2 cm tall with 5 cm between stitches.'),{});
+    assert.deepEqual(readLocks(add+'The '+part+' is 13 mm high and 8 mm wide.'),{});
+    assert.deepEqual(readLocks(add+'Make the '+part+' 30 mm wide and the whole project 42 cm tall.'),{height:420});
+    assert.deepEqual(readLocks(add+'The assembled piece should be 90 mm high.'),{height:90});
+  }
+  assert.deepEqual(readLocks('Add a second holder. Make the whole assembly 11 cm tall.'),{height:110});
+  assert.deepEqual(readLocks('Fit a scarf. The scarf should be 44 cm wide.'),{width:440});
+  assert.deepEqual(readLocks('The spiral glide should be 54 mm wide.'),{width:54});
+  assert.deepEqual(readLocks('Add a pocket to the tool roll. The roll is 20 cm high.'),{height:200});
+  assert.deepEqual(readLocks('Attach a sky runner. The runner is 4 cm wide. Now set the finished height to 32 cm.'),{height:320});
+});
