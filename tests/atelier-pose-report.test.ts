@@ -18,7 +18,7 @@ test('an odd reversal returns its actual cycle, not the incoming branch or an un
 });
 test('repair evidence targets the failed copies and never includes screenshots, full prompts or unrelated labels',()=>{
   const status={kind:'unavailable' as const,reason:'No pose.',missing:['hidden name'],copies:5};
-  const p={baseSize:'test',pieces:[{pieceKey:'side',name:'hidden name',catalogDrawing:true,
+  const p={baseSize:'test',pieces:[{pieceKey:'side',name:'hidden name',catalogDrawing:{svg:'<svg/>',cutInstructions:'Sample'},
     verticesMm:[{x:0,y:0},{x:480,y:0},{x:480,y:320},{x:0,y:320}]}],
     constructionGraph:{sizes:[{size:'test',joins:[start,{...seam('rail','b','side'),b:rim('side',2)}]}]}} as Pattern;
   const out=poseEvidence(p,status,['No pose']);
