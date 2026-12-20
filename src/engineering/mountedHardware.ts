@@ -1,3 +1,4 @@
+import {drawcordHardware} from './drawcordSurface';
 import * as T from 'three';
 import type {PatternPiece} from '../types/pattern';
 import type {Backing,SewnPanel} from './placementClosed';
@@ -7,7 +8,7 @@ import type {Backing,SewnPanel} from './placementClosed';
 // relaxed pose: find the material triangle, then lift its paper position
 // onto the three corresponding draped vertices.
 export function mountedHardware(g:T.BufferGeometry,unit:number){
-  const result:{geometry:T.BufferGeometry;color:string}[]=[];
+  const result=drawcordHardware(g,unit);
   const zips=g.userData.zippers as SewnPanel['zippers'];
   const positions=g.getAttribute('position');
   // A zipper occupies the actual stitched span in its engaged pose. Each

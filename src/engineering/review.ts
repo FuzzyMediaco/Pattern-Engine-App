@@ -103,7 +103,10 @@ export function reviewPacket(result:Pattern,message:string){
   }
   const dyeInfo=Object.keys(dyes).length?{dyes}:{};
   const binding=result.techPack.notions.find(n=>n.item==='Bias binding');
-  const measured=binding&&d?.drafting?{binding:{calculation:binding.spec,stock:binding.quantity}}:{};
+  const cord=d?.drafting?.drawcord;
+  const measured=binding&&d?.drafting?{binding:{calculation:binding.spec,stock:binding.quantity},...(cord?{
+    drawcord:{openRimMm:cord.mm,legs:cord.legs.length,diameterMm:cord.diameterMm,tailMm:cord.tailMm,
+      display:'Fully released. Gathered fit is unverified.'}}:{})}:{};
   // The concept envelope has a required third axis even for 2D panels.
   // Report the actual stock, shape landmarks and access for a checked
   // perimeter pair. Never convert its display extent into padded thickness.

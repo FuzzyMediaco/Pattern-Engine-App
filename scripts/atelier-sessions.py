@@ -175,7 +175,8 @@ async def run(browser, args):
         return dict(geometry=fingerprint(sorted(map(fingerprint,outlines))),
             topology=fingerprint(sorted(fingerprint((side(j["a"]),side(j["b"]),j.get("orientation"),
                       j.get("mechanics"),j.get("easeRatio"))) for j in joins)),
-            mechanism=fingerprint(p.get("draftSpec",{}).get("componentDesign",{}).get("motion")))
+            mechanism=fingerprint([p.get("draftSpec",{}).get("componentDesign",{}).get("motion"),
+                p.get("draftSpec",{}).get("componentDesign",{}).get("drafting",{}).get("drawcord")]))
     async def export(name,previous=None):
         await click("My projects")
         async with page.expect_download() as dl:
@@ -264,7 +265,11 @@ async def run(browser, args):
             contents=await page.locator("body").inner_text()
             (out/(name+"-screen.txt")).write_text(contents)
             info=dict(brief=brief,seconds=delay)
-            if await page.locator(".at-error").count() or not await page.locator(".at-project").count() or await page.locator(".at-rejected").count():
+            if await page.locator("dialog[open]").count():
+                # A pending question or a held proposal can overlay a prior approved issue.
+                # Do not dismiss it to access an unrelated export behind the dialog.
+                info["interrupted"]=(await page.locator("dialog[open]").last.inner_text())[:650] or "Pending decision"
+            elif await page.locator(".at-error").count() or not await page.locator(".at-project").count() or await page.locator(".at-rejected").count():
                 info["interrupted"]=contents[:650]
             else:
                 info.update(await export(name,actual[-1] if actual else None))

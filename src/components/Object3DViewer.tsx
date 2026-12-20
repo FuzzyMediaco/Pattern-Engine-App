@@ -568,7 +568,9 @@ const ReadyViewer: React.FC<Object3DViewerProps & {status:AssemblyStatus}> = ({
           }
 
           for(const part of mountedHardware(geometry,globalScaleFactor)){
-            const material=new THREE.MeshStandardMaterial({color:part.color,roughness:.36,metalness:.45});
+            const material=new THREE.MeshStandardMaterial(part.geometry.userData.drawcordKind?
+              {color:part.color,roughness:.85,side:THREE.DoubleSide}:
+              {color:part.color,roughness:.36,metalness:.45});
             const detail=new THREE.Mesh(part.geometry,material);
             detail.castShadow=true;detail.userData.detail=true;mesh.add(detail);
             disposableMats.push(material);disposableGeos.push(part.geometry);

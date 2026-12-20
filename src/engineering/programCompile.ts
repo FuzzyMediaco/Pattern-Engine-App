@@ -1,3 +1,4 @@
+import {resolveCord} from './drawcord';
 import {gapPlan} from './turning';
 import {turningLoad,type TurningLoad} from './turningMaterial';
 import {continuous,drawingLength,pairSubdivisions,segmentRun} from './turningWalk';
@@ -1102,6 +1103,10 @@ function evaluate(input:ProgramTool,dimensions:Scope,allowanceMm:number,fabric:s
     : budget.vertices;
   drafting.resources.cuts = design.panels.reduce((sum,p)=>sum+p.quantity,0);
   spend(design.joins.length + design.finishes.length + drafting.notches.length);
+  if(source.drawcord){
+    drafting.drawcord=resolveCord({...design,drafting},source.drawcord);
+    spend(drafting.drawcord.legs.length*2);
+  }
   drafting.resources.expandedBytes=new TextEncoder().encode(JSON.stringify({drafting,design})).length;
   if (drafting.resources.expandedBytes>700000)
     throw Error('Reduce the expanded intervals or method calls before saving the program.');

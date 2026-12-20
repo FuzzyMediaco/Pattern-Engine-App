@@ -9,7 +9,7 @@ const names:Record<string,string>={
   facing:'facings?',pocket:'pockets?',zip:'zip(?:per)?s?',window:'welt|window|pocket',
   route:'cable|route|lead',cableRun:'cable|route|lead|ports?',organizer:'organizer|divider|insert',
   wrapClosure:'lap|wrap closure|closure',loops:'loops?|keepers?|holders?',placket:'placket',tab:'tabs?|adjuster',fill:'stuffing|fill|padding',
-  hinge:'hinge',button:'buttons?',snap:'snaps?',elastic:'elastic',cord:'cord',buckle:'buckles?',
+  hinge:'hinge',button:'buttons?',snap:'snaps?',elastic:'elastic',drawcord:'draw[ -]?(?:string|cord)|cinch cord',cord:'cord',buckle:'buckles?',
 };
 function removing(text:string,kind:string){
   const ref=names[kind];
@@ -26,6 +26,7 @@ function inventory(p:Pattern){
     if(f.kind==='zip'&&f.hingeMm)add('hinge');
     if('fastener' in f)add(f.fastener);
   }
+  if(design?.drafting?.drawcord)add('drawcord');
   if(design?.fill)add('fill');
   for(const join of design?.joins??[])if(join.zipperMm)add('zip');
   return counts;

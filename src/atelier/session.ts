@@ -1,3 +1,4 @@
+import {cordEdit} from '../engineering/drawcord';
 import {poseEvidence} from '../engineering/poseEvidence';
 import {openingRevision,verifyOpening} from '../engineering/reposition';
 import {numericRevision} from './localVariation';
@@ -294,7 +295,17 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
     if(!provider)throw Error('The opening needs a longer smooth seam. Try another length or change the edge shape.');
     state.feedback='No individual existing seam carries this exact gap safely. Try a continuous walk across tangent edges of both pieces. Keep the approved silhouette. Ask before changing the outline.';
   }
+  const cord=prior&&!restart&&!entry.photos.length&&!entry.sketch&&state.intent!=='question'
+    ?cordEdit(prompt,baseline,prior.draftSpec?.componentDesign):undefined;
+  const cordNote='I added a drawcord to the bound rim. The new marks show the casing and both exits. The cutting lines stayed the same. Test the gathered fit on a sample.';
   if(!provider){
+    if(cord&&prior){
+      const revised=await executeDesign(cord,{request:prompt,units,locks,source:'prompt',prior:prior.draftSpec},signal);
+      const p=await draft(revised.spec);
+      if(!p.draftSpec?.componentDesign?.drafting?.drawcord)throw Error('Check the casing path around the opening.');
+      assertRevision(prior,p,prompt);
+      return commit(p,cordNote,{current:revised.concept,source:'editor'});
+    }
     if(entry.photos.length)throw Error('Choose a connected designer or trace the image locally.');
     let spec:ConfirmedDraftSpec;
     if(state.current?.tool.method==='program'&&prior&&(resize||!classify(prompt))){
@@ -423,10 +434,12 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
     }
     progress(measured?'Connecting the measured pieces…':attempt?'Refining the construction…':entry.photos.length?'Reading the silhouette…':'Designing your pattern…');
     try {
-      const reuse=reuseFit;
+      const rimEdit=attempt===0?cord:undefined;
+      const reuse=reuseFit||!!rimEdit;
       reuseFit=false;
-      if(reuse)note('plan','Applied the requested dimensions to the approved body profile.');
-      const data=reuse?{turn:{action:'edit',message:'I recalculated the pattern from the previous fit.',observed:[],inferred:[],concept:baseline},model:'Local measurement edit'}:await ask(state);
+      if(rimEdit)note('plan','Walk the selected rim and preserve all cutting curves.');
+      else if(reuse)note('plan','Applied the requested dimensions to the approved body profile.');
+      const data=reuse?{turn:{action:'edit',message:rimEdit?cordNote:'I recalculated the pattern from the previous fit.',observed:[],inferred:[],concept:rimEdit??baseline},model:rimEdit?'Measured rim edit':'Local measurement edit'}:await ask(state);
       const probe=z.object({probe:conceptSchema,inspection:z.string().min(1).max(3400),observed:turnSchema.shape.observed.optional(),inferred:turnSchema.shape.inferred.optional(),context:contextSchema.optional()}).safeParse(data);
       if(probe.success){
         const c=probe.data.probe;

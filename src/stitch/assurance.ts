@@ -73,7 +73,7 @@ export function unsupportedTechnique(spec:ConfirmedDraftSpec,description:string)
  const hinge=checked('hinge')&&operations.some(f=>f.kind==='zip'&&f.hingeMm)&&checked('zip');
  const fastening=(kind:'button'|'snap'|'buckle'|'elastic'|'cord')=>
    operations.some(f=>(f.kind==='tab'||f.kind==='placket'||f.kind==='wrapClosure')&&f.fastener===kind&&checked(f.kind==='tab'?kind:f.kind==='wrapClosure'?'lap':'placket'));
- const casing=program?.drafting?.shaping?.some(s=>s.op==='casing')||fastening('cord')||fastening('elastic');
+ const casing=program?.drafting?.drawcord||program?.drafting?.shaping?.some(s=>s.op==='casing')||fastening('cord')||fastening('elastic');
  if(/\b(?:boned|boning)\b/i.test(text)||/\b(?:stiffened|stiffeners?)\b/i.test(text)&&!support)
    pending.push('shaped support and reinforcement');
  if(/\b(?:articulated|articulating|pivoting|opening shutters?|bellows[- ]shaped)\b/i.test(text)||
@@ -87,7 +87,7 @@ export function unsupportedTechnique(spec:ConfirmedDraftSpec,description:string)
  if(/\b(?:eyelets?|grommets?|rod pockets?|rods? in .{0,14}casings?|tie cords?)\b/i.test(text)||
    /\bsewn casings?\b/i.test(text)&&!casing)pending.push('channel dimensions and reinforced exits');
  if(/\b(?:back drawcord|ankle drawcords?|drawstrings?|drawcords?)\b/i.test(text)&&s?.kind!=='bag'&&!spec.stitch?.trousers&&
-   (spec.componentDesign?.freeform||program)&&!fastening('cord'))pending.push('a casing and working cord path');
+   (spec.componentDesign?.freeform||program)&&!program?.drafting?.drawcord&&!fastening('cord'))pending.push('a casing and working cord path');
  if(program){
    const lined=attachedLining(program);
    if(/\bturn(?:ed|ing)? (?:it |the piece )?through (?:an? |the )?(?:gap|opening)\b/i.test(text)&&

@@ -2,6 +2,7 @@ import {walkRange} from './walk';
 import { orderAssemblySteps } from '../../stitch/workOrder';
 import {gapLocation,measureAccess} from './bomberAccess';
 import type { AssemblyStep, ConfirmedDraftSpec, PatternPiece, UniversalPatternBundle } from '../../types/pattern';
+import {cordSteps,cordStock,declareCord,orderBoundBanks} from '../../engineering/drawcord';
 import {bindingSchedule} from './binding';
 import {suggestUndersideColor} from '../contrastFabric';
 import { blocks } from '../../ai/garmentPlan';
@@ -320,7 +321,7 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
       (stuff ? 'Push out the ends and add filling a little at a time. Distribute it evenly and check that the seams are smooth. ' : '') +
       'Fold the allowance inward and close the gap with small alternating hand stitches between the folded edges.', [j.a.panel, j.b.panel]);
   }
-  for (const [i, f] of design.finishes.entries()) {
+  for (const {i,f,binding} of orderBoundBanks(design)) {
     if (f.treatment !== 'hem' && (f.treatment !== 'bind' || design.fit)) continue;
     if (garment?.paneling==='princess') continue;
     const {piece,ref} = locate(f.edge,surfaces);
@@ -348,7 +349,7 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
     }
     const hem=f.allowanceMm ? f.allowanceMm+' mm' : 'marked';
     const finish=f.treatment==='bind'
-      ? 'Start away from a seam. Open one fold of the bias tape and align the raw edges, right sides together. Sew in the crease, continuing across joined sections without cutting the tape. On a closed edge, turn under the starting end and overlap it with the tail. On an open edge, tuck both ends inside. Wrap the tape over the edge and stitch down the other fold.'
+      ? binding || 'Start away from a seam. Open one fold of the bias tape and align the raw edges, right sides together. Sew in the crease, continuing across joined sections without cutting the tape. On a closed edge, turn under the starting end and overlap it with the tail. On an open edge, tuck both ends inside. Wrap the tape over the edge and stitch down the other fold.'
       : (garment?'Let the garment hang, then check the hem is level. ':'')+
         'Finish the raw edge. Press the '+hem+' allowance to the inside on the fold line. Match the folds where sections meet. Stitch close to the finished inner edge without stretching it.';
     step('Finish edge '+(i+1),cutLabel(f.edge,piece)+'. '+finish,[f.edge.panel]);
@@ -357,6 +358,7 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
   if (garment?.style==='bridal-slip') layerSteps(garment,allowance,step);
   if (design.fit) step('Bind the stitched waist', 'Press the folded darts and seam allowances toward the centre. Match the waist edges and bind the complete rim with lightweight bias binding. Enclose the cut edge and fold the tape ends away from the zipper teeth, then check that the closure still opens freely.',design.panels.map(p=>p.id));
   work?.steps('after',step);
+  if(design.drafting?.drawcord)cordSteps(design.drafting.drawcord,step);
   if(steps.length>300)throw Error('Split the sewing plan into sections of at most 300 steps.');
   return steps;
 }
@@ -403,6 +405,7 @@ export function draftComponents(input: ConfirmedDraftSpec) {
       fabricSummary: fabric, estimatedYardage: '', materials: [],
       notions: [
         ...(work?.hardware??[]),
+        ...(design.drafting?.drawcord?cordStock(design.drafting.drawcord):[]),
         ...design.joins.filter(j=>j.zipperMm).map(j=>({item:j.zipperStyle==='separating'?'Separating front zipper':'Invisible zipper',spec:'Usable teeth: '+j.zipperMm+' mm',quantity:'1'})),
         ...(garment?.kind==='garment' && garment.overskirt && body ? [{
           item:'Organza waist stay tape',spec:'6 mm wide, non-stretch, matching the overlay',
@@ -434,6 +437,7 @@ export function draftComponents(input: ConfirmedDraftSpec) {
     for (const panel of design.drafting?.separate ?? []) g.separateItem(panel);
     work?.declare(g);
     declareShapes(design,g);
+    if(design.drafting?.drawcord)declareCord(design.drafting.drawcord,g,e=>locate(e,surfaces));
     if (design.bomber) declareBomber(g,design.bomber);
     else if (garment?.kind==='garment' && body){
       // Both endpoints are existing sewing-line vertices in the actual flat
