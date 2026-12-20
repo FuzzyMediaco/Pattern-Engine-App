@@ -8,6 +8,9 @@ export type ClothPanel = {
   paper: Point2D[];
   triangles: number[];
   grain: Point2D;
+  /** Compacted length of the gathered first course divided by the raw length.
+   * Applies only to horizontal stitches at y=0, never to the free cloth. */
+  gatheredTop?:number;
 };
 export interface Swatch {
   warp: number; weft: number; shear: number; bend: number;
@@ -50,7 +53,7 @@ export function relaxCloth(initial: number[], panels: ClothPanel[], swatch: Swat
   const patch = new Float64Array(count);
   const key = (a:number,b:number)=> a < b ? a*count+b : b*count+a;
   const faces: number[] = [];
-  for (const {particles, paper, triangles, grain} of panels) {
+  for (const {particles, paper, triangles, grain, gatheredTop} of panels) {
     if(particles.length!==paper.length||triangles.length%3||particles.some(id=>!Number.isInteger(id)||id<0||id>=count)||
       triangles.some(local=>!Number.isInteger(local)||local<0||local>=particles.length))throw Error('Invalid cloth mesh indices.');
     const opposites = new Map<number,number>();
@@ -62,7 +65,9 @@ export function relaxCloth(initial: number[], panels: ClothPanel[], swatch: Swat
       const cos = (dx*grain.x + dy*grain.y)/grainLength/rest;
       const w = cos*cos, bias = 4*w*(1-w);
       const alpha = fold ? swatch.bend : swatch.warp*w + swatch.weft*(1-w) + swatch.shear*bias;
-      (fold ? bend : bias>.48 ? cross : links).push({a:particles[a]*3,b:particles[b]*3,rest,alpha,lambda:0});
+      const sewn=gatheredTop!==undefined&&!fold&&paper[b].y===0&&paper[a].y===0;
+      if(sewn&&!(gatheredTop>=.25&&gatheredTop<=1))throw Error('Invalid measured gather.');
+      (fold ? bend : bias>.48 ? cross : links).push({a:particles[a]*3,b:particles[b]*3,rest:sewn?rest*gatheredTop:rest,alpha,lambda:0});
     }
     for(let i=0;i<triangles.length;i+=3) for(let j=0;j<3;j++) {
       const a = triangles[i+j], b = triangles[i+(j+1)%3], c = triangles[i+(j+2)%3];

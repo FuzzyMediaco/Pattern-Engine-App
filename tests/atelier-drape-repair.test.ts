@@ -121,3 +121,36 @@ test('long paired rails support a lined band when a single triangulated wall exc
   assert.equal(layers?.pressureScale,.25);
   assert.notDeepEqual(cushion.rest,cushion.filled);
 });
+
+function courses(copies:number,ratio=1.5){
+  return draft({panels:[
+    {id:'a',form:'rect',copies,size:[390,190],shape:{op:'casing',edge:'top',amount:28}},
+    {id:'b',form:'rect',copies,size:[390*ratio,230]}],
+    joins:[
+      {a:'a.*.right',b:copies===1?'a.*.left':'a.next.left',orientation:'opposite'},
+      {a:'b.*.right',b:copies===1?'b.*.left':'b.next.left',orientation:'opposite'},
+      {a:'a.*.bottom',b:'b.*.top',kind:'gather',ratio:'auto',orientation:'opposite'}],
+    finishes:[{edge:'a.*.top',how:'finish',allowance:0},{edge:'b.*.bottom',how:'hem',allowance:18}]});
+}
+test('gathered courses share seam particles while preserving the raw paper and shaped turn',async()=>{
+  for(const count of [1,2]){
+    const p=courses(count);
+    const {open}=await verify(p);
+    assert.ok(open);
+    assert.equal(open.metrics.seamGapMm,0);
+    for(let i=0;i<count;i++){
+      const a=open.panels.find(q=>q.piece==='a'&&q.copy===i)!;
+      const b=open.panels.find(q=>q.piece==='b'&&q.copy===i)!;
+      assert.equal(b.gatheredTop,2/3);
+      const run=(q:typeof a,y:number)=>q.paper.flatMap((v,j)=>v.y===y?[q.particles[j]]:[]);
+      assert.deepEqual(run(a,190),run(b,0));
+      assert.equal(Math.max(...b.paper.map(v=>v.x)),585);
+      assert.ok(p.draftSpec!.componentDesign!.finishes.some(f=>f.edge.panel==='a'&&f.edge.copy===i&&f.allowanceMm===28));
+    }
+  }
+});
+test('a broken or falsified gathering ratio never produces a joined surface',()=>{
+  const p=courses(1);
+  p.constructionGraph!.sizes[0].joins.find(j=>j.mechanics==='gather')!.easeRatio=1.1;
+  assert.equal(assemblyStatus(p).kind,'unavailable');
+});

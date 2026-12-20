@@ -32,12 +32,12 @@ export function openCandidate(pattern:Pattern){
 
 // Verify that the construction graph still refers to the issued cuts. A
 // split seam (notches or a turning gap) must cover the full authored span.
-export function registeredCutsMatch(pattern:Pattern,backed=false){
+export function registeredCutsMatch(pattern:Pattern,backed=false,gathered=false){
   const design=pattern.draftSpec!.componentDesign!;
   const graph=pattern.constructionGraph?.sizes.find(g=>g.size===pattern.baseSize);
   if(!graph||(!backed&&!graph.finishes.length)||graph.finishes.length!==design.finishes.length||
       design.panels.length!==pattern.pieces.length||graph.joins.some(j=>(j.overlay&&(!backed||j.overlay!=='b'))||j.lane||!j.id||
-        j.mechanics&&j.mechanics!=='match'||!['same','opposite'].includes(j.orientation)))return false;
+        j.mechanics&&j.mechanics!=='match'&&!(gathered&&j.mechanics==='gather')||!['same','opposite'].includes(j.orientation)))return false;
   // An incision through a face requires actual cutout geometry. Only
   // boundary finishes and registered, subsequently closed gaps are here.
   for(const opening of graph.openings)for(const ref of opening.refs){
@@ -77,6 +77,7 @@ export function registeredCutsMatch(pattern:Pattern,backed=false){
       if(seam.toleranceMm!==undefined&&!(seam.toleranceMm>0&&seam.toleranceMm<=1.5))return false;
       if(seam.a.kind!=='rim'||seam.b.kind!=='rim'||seam.orientation!==j.orientation||used.has(seam.id)||
         !!j.overlay!==!!seam.overlay)return false;
+      if(gathered&&((seam.mechanics??'match')!==j.mode||Math.abs((j.ratio??1)-seam.easeRatio)>1e-6))return false;
       used.add(seam.id);
       left+=seam.a.end-seam.a.start;right+=seam.b.end-seam.b.start;
     }
