@@ -158,3 +158,16 @@ test('arc tools recover radii and seam walks without conflating angles and lengt
   assert.throws(()=>calculate('width','rad'));
   assert.throws(()=>calculate('width*height','rad'));
 });
+
+test('mixed unit literals retain length in a scale factor and never count a measured rail twice',()=>{
+  const {calculate}=arithmetic({width:400,height:200,depth:100},10,
+    {fixed:'inches(3/8)',share:'fixed/height',cm:4},()=>180,{typed:true});
+  assert.equal(calculate('cm','mm'),4);
+  assert.equal(calculate('cm(2.5)','mm'),25);
+  assert.ok(Math.abs(calculate('width*share','mm')-19.05)<1e-10);
+  assert.equal(calculate('sweep(mm(12),height)','rad'),.06);
+  assert.equal(calculate('width-mm(10)*width/height','mm'),380);
+  assert.throws(()=>calculate('width-10*width/height','mm'),/width-10.*mm\(n\)/);
+  for(const input of ['cm(width)','mm(inches(4))','inches(walk(strip.top))','mm(radians(30))','inches(1/0)','mm(1,2)'])
+    assert.throws(()=>calculate(input,'mm'),input);
+});

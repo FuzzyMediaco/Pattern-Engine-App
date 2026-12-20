@@ -15,6 +15,7 @@ import json
 import subprocess
 import sys
 import time
+from atelier_playback import lesson_evidence
 
 
 def encoded(data):
@@ -135,7 +136,7 @@ def report(out):
                 t.get('measured') and not t.get('interrupted') for t in turns)
             edits=len(turns)==3 and 'geometry' in turns[1].get('changes',[]) and bool(turns[2].get('changes'))
             browser=any(e.get('type')=='browser' and not e.get('errors') for e in logs)
-            playback=any(e.get('type')=='lesson' and e.get('canvas') and e.get('clock') for e in logs)
+            opened,playback=lesson_evidence(logs)
             clean=paid and not any(e.get('http')!=200 or e['info'].get('mode',('blank' if row['blank'] else 'normal'))!=
                         ('blank' if row['blank'] else 'normal') for e in paid)
             status='needs review' if passed and edits and browser and playback and clean else 'incomplete'
@@ -145,7 +146,7 @@ def report(out):
                         seconds=sum(t.get('seconds',0) for t in turns),
                         repairs=sum(bool(e.get('feedback')) for e in logs if e.get('type')=='request'),
                         reason=next((e.get('interrupted') or e.get('issues') for e in turns if e.get('interrupted') or e.get('issues')),None),
-                        playback=bool(playback),edits=edits,browser=browser,measured=sum(bool(t.get('measured')) for t in turns))
+                        lessonOpened=opened,playback=playback,edits=edits,browser=browser,measured=sum(bool(t.get('measured') and not t.get('interrupted')) for t in turns))
         rows.append(state)
     counts=dict(Counter(x['status'] for x in rows))
     save(out/'summary.json',dict(build=seal['build'],set=seal['set'],counts=counts,

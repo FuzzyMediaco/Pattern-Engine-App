@@ -1,3 +1,4 @@
+import {registerPairedRails} from './pairedRails';
 import {separateRepeats} from './pairedItems';
 import type {ProgramTool} from './programSchema';
 import type {Concept,Locks} from '../atelier/contract';
@@ -93,7 +94,13 @@ export function sizeProposal(c:Proposal,locks:Locks,request:string,allowance:num
   for(let round=0;round<=6;round++){
     const proposal=structuredClone(trial),changes:string[]=[];
     try{
-      const design=completeProposal(proposal,locks,request,allowance,changes,true);
+      let design=completeProposal(proposal,locks,request,allowance,changes,true);
+      const aligned=registerPairedRails(proposal.tool,design,request);
+      if(aligned){
+        proposal.tool=aligned;
+        design=completeProposal(proposal,locks,request,allowance,changes,true);
+        changes.push('Matched the starts and ends along the paired curves so shared corners meet without twisting.');
+      }
       Object.assign(c.tool,proposal.tool);
       notes.push(...edits,...changes);
       return design;

@@ -1,3 +1,4 @@
+import {resolveAssemblyRows} from './assemblyRows';
 import {blankTurnSchema,turnSchema, conceptSchema,wireTool} from '../src/atelier/contract';
 import {programTool} from '../src/engineering/programSchema';
 import {modelCall} from '../src/engineering/patches';
@@ -126,7 +127,7 @@ export function providerSchema<T>(schema: z.ZodType<T>, provider: 'openai' | 'an
         // Normalize optionals in expanded rows and encode-only fields before
         // the original strict local validator runs.
         if(proposal?.tool?.method==='program')
-          proposal.tool=decodeResponse(proposal.tool,programShape(),atelier,true) as typeof proposal.tool;
+          proposal.tool=decodeResponse(resolveAssemblyRows(proposal.tool),programShape(),atelier,true) as typeof proposal.tool;
       }
       return packed?unpackIntake(normalized):normalized;
     },

@@ -14,7 +14,8 @@ import { DOMParser, DOMImplementation, XMLSerializer } from '@xmldom/xmldom';
 const pilot=process.argv[2]==='--atelier-pilot';
 const bridge = pilot||process.argv[2] === '--bridge';
 const repair = bridge && process.argv[4] === '--repair';
-assert(!process.argv.slice(2).length || bridge && process.argv.length === (repair?5:4));
+const slowFixture = !pilot && bridge && process.argv[4]==='--check-heartbeat';
+assert(!process.argv.slice(2).length || bridge && process.argv.length === (repair||slowFixture?5:4));
 const dist = resolve(process.argv[3] || 'dist');
 const origin = 'https://studio.example';
 const owner = 'owner@example.invalid';
@@ -151,6 +152,9 @@ async function syntheticOutbound(request) {
     }
     const prompt = system + '\n' + received;
     calls.push({provider,review,prompt});
+    // Span the real 60s heartbeat plus its 15s timeout. Only the first
+    // in-process fixture waits. No delay or mock is allowed in paid runs.
+    if(slowFixture&&calls.length===1)await new Promise(done=>setTimeout(done,76_000));
     if(repair && review)verdict=calls.filter(c=>c.review).length===1?'revise':'consistent';
     const reply=review
       ? {verdict,note:'Review fixture.',correction:verdict==='revise'?'Use the requested contrast fabric and increase depth to 80 mm.':''}
@@ -399,13 +403,10 @@ const emit=message=>process.stdout.write(JSON.stringify(message)+'\n');
 async function browserBridge(session){
   await grant(session);
   emit({origin,member,password});
-  for await (const line of createInterface({input:process.stdin})) {
-    const req=JSON.parse(line);
-    if(req.done){
-      assert.deepEqual(failures,[]);
-      emit({plans:calls.filter(c=>!c.review).length,reviews:calls.filter(c=>c.review).length});
-      return;
-    }
+  // One pipe, correlated replies. Keep legacy unnumbered clients serial.
+  // Design and session requests both traverse the same real Worker pair.
+  const pending=new Map();
+  async function dispatch(req){
     const url=new URL(req.url);
     assert.equal(url.origin,origin);
     assert(['GET','POST'].includes(req.method));
@@ -415,8 +416,25 @@ async function browserBridge(session){
     delete headers['content-length'];
     delete headers['transfer-encoding'];
     const body=Buffer.from(await result.arrayBuffer()).toString('base64');
-    emit({status:result.status,headers,body});
+    emit({rpcId:req.rpcId,status:result.status,headers,body});
   }
+  for await (const line of createInterface({input:process.stdin})) {
+    const req=JSON.parse(line);
+    if(req.done){
+      await Promise.all(pending.values());
+      assert.deepEqual(failures,[]);
+      emit({rpcId:req.rpcId,plans:calls.filter(c=>!c.review).length,reviews:calls.filter(c=>c.review).length});
+      return;
+    }
+    if(req.rpcId===undefined){await dispatch(req);continue;}
+    const {rpcId}=req;
+    assert(Number.isSafeInteger(rpcId)&&rpcId>0&&!pending.has(rpcId)&&pending.size<128);
+    pending.set(rpcId,dispatch(req).catch(err=>{
+      failures.push(err);
+      emit({rpcId,failed:true});
+    }).finally(()=>pending.delete(rpcId)));
+  }
+  await Promise.all(pending.values());
 }
 try {
   const memberCookie=await signup(member);
