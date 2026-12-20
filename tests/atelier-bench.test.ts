@@ -5,6 +5,7 @@ import {compileProgram} from '../src/engineering/programCompile';
 import {conceptSchema} from '../src/atelier/contract';
 import {type ModelCall} from '../src/engineering/patches';
 import {rememberJob,interruptedJob,saveMeasuredStage} from '../src/engineering/checkpoint';
+import {ConstructionHold,retryOrder} from '../src/engineering/recovery';
 import {design, type Order} from '../src/atelier/session';
 import {shadeOptions} from '../src/engineering/materialShade';
 import {openingRevision} from '../src/engineering/reposition';
@@ -62,11 +63,12 @@ test('repeat probes return fresh readings, resume skips already billed work, pro
   Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:{
     setItem:(k:string,v:string)=>cache.set(k,v),removeItem:(k:string)=>cache.delete(k),getItem:(k:string)=>cache.get(k)
   }});
-  const rounds:number[]=[];
+  const rounds:number[]=[],requests:string[]=[];
   try{
     rememberJob(order);
     const p1=runBench(seed,[inspect],{}),p2=runBench(seed,[mate,inspect],{});
     globalThis.fetch=async(_,req)=>{
+      requests.push(String(req!.body));
       const s=JSON.parse(String(req!.body)).state;
       rounds.push(s.bench.round);
       if(rounds.length<=2){
@@ -82,8 +84,21 @@ test('repeat probes return fresh readings, resume skips already billed work, pro
     assert.equal(interruptedJob('different',[]),undefined);
     const restored=interruptedJob(order.workspace,[])!;
     assert.equal(restored.checkpoint?.steps,2);
-    await run(restored);
+    const failure=new TypeError('lost network');
+    for(const other of [{...order,id:crypto.randomUUID()},{...order,workspace:'different'},
+        {...order,provider:'anthropic' as const},{...order,entry:{...order.entry,text:'another design'}}])
+      assert.equal(retryOrder(other,failure,[]),other);
+    const retry=retryOrder(order,failure,[]);
+    assert.equal(retry.id,order.id);
+    assert.deepEqual(retry.checkpoint,restored.checkpoint);
+    rememberJob(retry);
+    assert.deepEqual(interruptedJob(order.workspace,[])?.checkpoint,restored.checkpoint);
+    await run(retry);
     assert.deepEqual(rounds,[1,2,3,3]);
+    assert.equal(requests[2],requests[3],'same payload and billing key');
+    const replan=retryOrder(retry,new ConstructionHold('shape',false),[]);
+    assert.equal(replan.id,undefined);
+    assert.equal(replan.checkpoint,undefined);
     const next={...order,entry:{...order.entry,photos:[{mimeType:'image/jpeg' as const,base64:'test'}]}};
     rememberJob(next);
     saveMeasuredStage(next,restored.checkpoint!);

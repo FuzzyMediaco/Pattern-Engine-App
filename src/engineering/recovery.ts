@@ -1,3 +1,5 @@
+import {interruptedJob} from './checkpoint';
+import type {UniversalPatternBundle as Pattern} from '../types/pattern';
 import type {Order} from '../atelier/session';
 
 // A service retry is the same billable request. An explicit maker decision
@@ -26,9 +28,18 @@ export class ConstructionHold extends Error{
  }
 }
 export function replanDirection(id:Cause){return recovery[id][1]}
-export function retryOrder(order:Order,error:unknown):Order{
- return error instanceof ConstructionHold&&order.provider&&!order.edit?
-   {...order,id:undefined,checkpoint:undefined,replan:error.causeId}:order;
+export function retryOrder(order:Order,error:unknown,library:Pattern[]=[]):Order{
+ if(error instanceof ConstructionHold&&order.provider&&!order.edit)
+   return {...order,id:undefined,checkpoint:undefined,replan:error.causeId};
+ // The async designer journals measured steps without mutating the order
+ // that the Retry button holds. Carry the latest one through rememberJob.
+ if(order.workspace==null||!order.id||!order.provider||order.edit||order.replan||order.blind||
+    order.entry.photos.length||order.entry.sketch||order.entry.sharePriorWith||order.carry)return order;
+ const saved=interruptedJob(order.workspace,library);
+ if(saved?.id!==order.id||!saved.checkpoint||saved.provider!==order.provider||
+    saved.prior?.id!==order.prior?.id||saved.entry.text!==order.entry.text||
+    saved.units!==order.units||saved.selected!==order.selected)return order;
+ return {...order,checkpoint:saved.checkpoint};
 }
 
 // Carry only an explicitly relative text follow-up from an unissued draft.

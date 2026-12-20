@@ -275,7 +275,7 @@ export default function Atelier(){
         const message=err instanceof Error ? err.message:'Could not complete this draft.';
         warn(message.length>350?'Check the size and proportions. This combination could not be sewn as drawn.':message);
         if(err instanceof ConstructionHold)forgetJob(workspace,order.id);
-        setRetry(retryOrder(order,err));if(!order.edit)restore(order.entry);
+        setRetry(retryOrder(order,err,library));if(!order.edit)restore(order.entry);
       }
     }finally{if(running.current===job){running.current=null;currentOrder.current=undefined;progress('')}}
   }
