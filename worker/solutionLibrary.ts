@@ -220,6 +220,7 @@ function sketch(tool: ProgramTool, tags: Set<string>, dims: Pick<Concept, 'width
       edge: edge(f.edge),
       how: f.how,
       allowance: f.allowance != null ? expr(f.allowance) : undefined,
+      folds: f.folds,
     })),
     fill: tool.fill,
     pocket: tool.pocket && {
@@ -278,13 +279,14 @@ function abstractMethod(c: Concept, brief: string) {
       // An extended program cannot be reconstructed from a legacy sketch.
       // Return only a controlled vocabulary of techniques. Never serialize an
       // author's variables, numerical dimensions or free-text identifiers.
-      if(t.methods||t.calls||t.features||t.variables||t.constraints||t.groups||t.states||
+      if(t.allowanceMm!==undefined||t.methods||t.calls||t.features||t.variables||t.constraints||t.groups||t.states||
         t.panels.some(p=>Object.keys(p).some(k=>!['id','form','size','profile','points','copies','mirror','label','material'].includes(k)))||
         t.joins?.some(j=>j.notches||j.toleranceMm)){
         const kinds=[...new Set(t.features?.map(f=>f.kind))].sort();
         for(const k of kinds)if(k in terms)tags.add(k);
         const forms=[...new Set(t.panels.map(p=>p.form))].sort();
         method='Recompute '+forms.join(', ')+' surfaces. Walk the seam partners, check clearances'+
+          (t.allowanceMm!==undefined?', recalculate seam allowance from the new brief':'')+
           (kinds.length?' and derive '+kinds.join(', ')+' after fitting':'')+'.';
       }else method = sketch(t, tags, c);
       break;

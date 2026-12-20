@@ -49,7 +49,7 @@ const feature=z.object({
 }).strict();
 const setting=z.object({
   name:z.enum(settings),
-  json:z.string().min(1).max(6400).describe('One JSON value for this program field only.'),
+  json:z.string().min(1).max(6400).describe('One JSON value for this program field only. For allowanceMm encode a number in mm from 0 to 35.'),
 }).strict();
 
 export const programWire=z.object({
@@ -128,7 +128,7 @@ export function expandRows(rows:Rows):Expanded {
 const extensionKeys={
   panels:new Set(Object.keys(panel.shape).filter(key=>!['id','form','copies'].includes(key))),
   joins:new Set([...seamFields,'notches']),
-  finishes:new Set(['allowance']),
+  finishes:new Set(['allowance','folds']),
 };
 // The expanded fields go through programTool after this conversion. A
 // provider extension cannot overwrite a typed origin or inject a new action.
@@ -186,6 +186,10 @@ function finishProgram(panels:RecordData[],joinRows:RecordData[],finishRows:Reco
       if(Object.hasOwn(extra,name))return problem('supply this program field once');
       path='concept.tool.construction.settings.'+index+'.json';
       extra[name]=boundedJson(json);
+      // A stated allowance is never a nullable placeholder. Invalid or
+      // out-of-range values must not silently become the default cut.
+      if(name==='allowanceMm'&&!programTool.shape.allowanceMm.unwrap().safeParse(extra[name]).success)
+        return problem('allowanceMm must be one numeric value in mm from 0 to 35');
     }
   }catch(error){
     if(error instanceof SyntaxError)return problem('one complete JSON value with unique keys and balanced brackets');

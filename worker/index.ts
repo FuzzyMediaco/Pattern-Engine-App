@@ -345,7 +345,7 @@ export default {
             if((['width','height','depth'] as const).some(key=>state.locks[key]!=null&&state.locks[key]!==plan[key]))
               return complete({stage:'atelier',repair:'Keep all confirmed dimensions in the measured proposal.'});
             try{
-              const readings=measureProgram(plan.tool,plan,8,plan.material,turn.calls.map(({id,value})=>({id,edge:value})));
+              const readings=measureProgram(plan.tool,plan,plan.tool.allowanceMm??8,plan.material,turn.calls.map(({id,value})=>({id,edge:value})));
               return complete({stage:'atelier',probe:plan,inspection:JSON.stringify(readings)});
             }catch(e){
               return complete({stage:'atelier',repair:'Could not measure these rails. '+
@@ -364,7 +364,7 @@ export default {
           }catch(err){
             const detail=err instanceof z.ZodError?err.issues[0]?.path.join('.'):err instanceof SyntaxError?'JSON value':(err as Error).message.slice(0,120);
             const hint=detail?.match(/(?:^|[.])finishes(?:[.]|$)/)?
-              ' Each finish is one {edge,how,allowance?} object. Use panel.edge, a single how (hem, bind, open or finish), and allowance in mm.':'';
+              ' Each finish is one {edge,how,allowance?,folds?:2} object. Use panel.edge, a single how (hem, bind, open or finish), and allowance in mm.':'';
             return complete({stage:'atelier',model:modelName(models.complex),repair:'The patch could not apply at '+detail+'. Keep the existing design and correct the invalid operation.'+hint});
           }
         }
