@@ -365,6 +365,9 @@ export function pieceColor(piece: PatternPiece, pattern: UniversalPatternBundle)
     if (pattern.draftSpec.constructionId==='tailoring'&&piece.fabricZone==='Contrast'&&!pattern.draftSpec.componentDesign?.undersideColor)
       return '#'+new THREE.Color(pattern.primaryColor).lerp(new THREE.Color('#9e9592'),.2).getHexString();
     if (piece.fabricZone === 'Contrast') return pattern.draftSpec.componentDesign?.undersideColor ?? suggestUndersideColor(pattern.primaryColor);
+    if (piece.fabricZone==='Lining'&&pattern.draftSpec.options?.atelierKind==='program'&&
+        pattern.draftSpec.componentDesign?.undersideColor&&!pattern.pieces.some(p=>p.fabricZone==='Contrast'))
+      return pattern.draftSpec.componentDesign.undersideColor;
     if (piece.fabricZone === 'Lining') return '#' + new THREE.Color(pattern.primaryColor).lerp(new THREE.Color('#ddd2c5'), pattern.draftSpec.constructionId==='tailoring'?.11:.34).getHexString();
     if (piece.fabricZone === 'Interfacing') return '#f3f0e9';
   }

@@ -97,6 +97,10 @@ export function reviewPacket(result:Pattern,message:string){
   const links=seamMap(result);
   const dyes=Object.fromEntries(Object.entries(result.draftSpec?.options??{}).filter(([k,v])=>
     /^shade[A-Z]/.test(k)&&typeof v==='string'&&v.length<=24));
+  if(d?.undersideColor&&result.draftSpec?.options?.atelierKind==='program'){
+    if(result.pieces.some(p=>p.fabricZone==='Contrast'))dyes.shadeContrast=d.undersideColor;
+    else if(result.pieces.some(p=>p.fabricZone==='Lining'))dyes.shadeLining??=d.undersideColor;
+  }
   const dyeInfo=Object.keys(dyes).length?{dyes}:{};
   const binding=result.techPack.notions.find(n=>n.item==='Bias binding');
   const measured=binding&&d?.drafting?{binding:{calculation:binding.spec,stock:binding.quantity}}:{};
