@@ -115,40 +115,72 @@ function trueTurn(
   throw Error('Shorten the turn-up to stay clear of the next hem.');
 }
 
+// miter reach = stock / cos(turn / 2). Keep the recess open, even
+// where this demands a larger reach than a convex bevel would permit.
+const maxMiter=8;
+const maxTurn=2*Math.acos(1/maxMiter);
+
 // A concave curve can have several consecutive tessellation chords shorter
 // than their two offset mitres. Their *offset* intersections reverse locally.
 // Trim back to the intersection of the two surviving tangent rails, never
 // modify the paper stitch curve or pinch a full-width seam into less stock.
-// Width steps, folds, sharp returns and actual channels are not eligible.
+// Genuine cuts, width steps and folds are never deleted. For a sharp
+// recess, the two offset arms must still intersect on separate, finite
+// rails. A second sharp corner would signal a slot instead of one return.
 function trueSampledOffset(
   points:Point2D[],width:number,direction:Point2D[],offset:Point2D[],corners:Corner[],area:number,
 ):Point2D[]|undefined{
   const n=points.length;
-  if(n<12||n>1800||width<.1)return;
+  if(n<5||n>1800||width<.1)return;
   if(corners.some(c=>c.between?.length||dot(minus(c.incoming,c.outgoing),minus(c.incoming,c.outgoing))>epsilon))return;
   const keep=points.map((_,i)=>i),cut=corners.map(c=>c.outgoing);
   const turn=(i:number)=>dot(direction[(i+n-1)%n],direction[i]);
+  const returns=new Set<Point2D>();
   let trims=0;
   for(;;){
     const k=cut.findIndex((p,i)=>dot(minus(cut[(i+1)%cut.length],p),direction[keep[i]])<epsilon);
     if(k<0)break;
     if(++trims>300||cut.length<=3)return;
     const left=keep[(k+cut.length-1)%cut.length],right=keep[(k+1)%cut.length];
-    // Never shortcut a designed corner, skip more than a short arc,
-    // or merge across opposing walls of an inward-facing slot.
-    if(dot(direction[left],direction[right])<.15)return;
-    let run=0;
+    // Tangents can intersect well beyond a short chord on either
+    // side of a V or a tight fillet. Walk the entire original run on
+    // each trim. Limit its signed turn and reject two opposing walls,
+    // a second designed corner, a widening pocket or a full curl.
+    let run=0,sharp=0,inward=0,outward=0;
     for(let i=(left+1)%n;;i=(i+1)%n){
-      if(turn(i)<.965)return;
+      const angle=Math.atan2(cross(direction[(i+n-1)%n],direction[i])*Math.sign(area),turn(i));
+      if(angle>0)outward+=angle;
+      else inward-=angle;
+      if(turn(i)<.965)sharp++;
       if(i===right)break;
       run+=Math.hypot(points[(i+1)%n].x-points[i].x,points[(i+1)%n].y-points[i].y);
-      if(run>1.7*width)return;
     }
     const meet=lineIntersection(offset[left],direction[left],offset[right],direction[right]);
-    if(!meet||Math.hypot(meet.x-points[keep[k]].x,meet.y-points[keep[k]].y)>1.35*width)return;
+    if(!meet)return;
+    const reach=Math.hypot(meet.x-points[keep[k]].x,meet.y-points[keep[k]].y);
+    const short=!sharp&&dot(direction[left],direction[right])>=.15&&run<=1.7*width&&reach<=1.35*width;
+    if(!short){
+      if(sharp>1||inward<=outward||outward>8*Math.PI/180||inward>maxTurn||
+         run>2*maxMiter*width||reach>maxMiter*width)return;
+      // Both surviving cut rails must lead towards the outside of
+      // the recess. Never intersect their backward extensions.
+      const end=along(offset[left],minus(points[(left+1)%n],points[left]),1);
+      if(dot(minus(meet,end),direction[left])>epsilon||
+         dot(minus(meet,offset[right]),direction[right])<-epsilon)return;
+    }
+    if(!short||returns.has(cut[k])||returns.has(cut[(k+1)%cut.length]))returns.add(meet);
     cut[(k+1)%cut.length]=meet;
     cut.splice(k,1);
     keep.splice(k,1);
+  }
+  // Check the remaining ends once all intermediate chords are gone.
+  // A cut that bridges the mouth of a slot can look simple yet remove
+  // the opening. Both rails must reach this turn before either ends.
+  for(let i=0;i<cut.length;i++)if(returns.has(cut[i])){
+    const l=keep[(i+cut.length-1)%cut.length],r=keep[i];
+    const end=along(offset[r],minus(points[(r+1)%n],points[r]),1);
+    if(dot(minus(cut[i],offset[l]),direction[l])<-epsilon||
+       dot(minus(cut[i],end),direction[r])>epsilon)return;
   }
   const result=cut.map(p=>({x:+p.x.toFixed(4),y:+p.y.toFixed(4)}));
   if(!trims||hasCrossingBoundary(result)||signedArea(result)/area<=1)return;
@@ -188,7 +220,7 @@ function trueSampledOffset(
 // bound edge meets the varying run. Hems and neighboring corners are inert.
 function trueCurveJunctions(points:Point2D[],widths:number[],direction:Point2D[],offset:Point2D[],corners:Corner[],area:number,hems:ReadonlySet<number>) {
   const n=points.length;
-  if(n<12||n>8192)return;
+  if(n<5||n>8192)return;
   const at=(i:number)=>(i+n)%n;
   const reversed=(i:number)=>dot(minus(corners[at(i+1)].incoming,corners[i].outgoing),direction[i]) < -epsilon;
   if(!corners.some((_,i)=>reversed(i)))return;
@@ -199,11 +231,51 @@ function trueCurveJunctions(points:Point2D[],widths:number[],direction:Point2D[]
     const prev=at(i-1),u=direction[prev],v=direction[i];
     if(!(reversed(prev)||reversed(i))||!simple(i)||hems.has(i)||hems.has(prev))continue;
     const w=widths[i],b=widths[prev],allowance=Math.max(w,b);
-    if(allowance<1||dot(u,v)>.87||dot(u,v)<-.67||++attempts>64)continue;
     const outside=cross(u,v)*Math.sign(area)>0;
+    // A straight arm split into named subedges must cut exactly like its
+    // unsplit equivalent. Even on a panel with a separate hem, discard
+    // collinear *cut* stations strictly inside one recessed miter.
+    const straightOnly=n<12||dot(u,v)<-.67;
+    if(allowance<1||dot(u,v)>.87||(straightOnly&&outside)||++attempts>64)continue;
     // A convex zero-width edge can require an extension to the new
     // partner. A concave pair needs stock on both sides for clipping.
     if(outside?((w===0)===(b===0)):(w!==b))continue;
+    const enoughStock=(x:Point2D)=>{
+      for(let j=0;j<n;j++){
+        const p=points[j],q=points[at(j+1)];
+        const len=dot(minus(q,p),direction[j]);
+        const foot=along(p,direction[j],Math.max(0,Math.min(len,dot(minus(x,p),direction[j]))));
+        if(Math.hypot(foot.x-x.x,foot.y-x.y)<Math.min(widths[j],allowance)-.0001)return false;
+      }
+      return true;
+    };
+    if(straightOnly){
+      const x=corners[i].incoming;
+      if(Math.hypot(x.x-points[i].x,x.y-points[i].y)>maxMiter*allowance)continue;
+      const walk=(step:-1|1)=>{
+        let j=step===1?i:prev;
+        for(let m=0;m<Math.min(n,512);m++,j=at(j+step)){
+          const t=step===1?at(j+1):j;
+          const end=step===1?corners[t].incoming:corners[t].outgoing;
+          const axis=step===1?v:u;
+          if(Math.abs(cross(minus(points[t],points[i]),axis))>epsilon)break;
+          if(dot(minus(end,x),axis)*step>epsilon){
+            if(dot(minus(points[t],x),axis)*step>=-epsilon)return j;
+            break;
+          }
+          if(hems.has(at(j+step))||protectedCorners.has(t)||corners[t].between||
+             widths[at(j+step)]!==allowance||!straightStation(points,t))break;
+        }
+      };
+      const l=walk(-1),r=walk(1);
+      if(l!==undefined&&r!==undefined&&l!==r&&enoughStock(x)){
+        for(let j=at(l+1);j!==at(r+1);j=at(j+1)){
+          corners[j]={incoming:x,outgoing:x};
+          protectedCorners.add(j);
+        }
+      }
+      continue;
+    }
     const run=(step:-1|1,start:number)=>{
       const result=[start];
       if(!widths[start])return result;
@@ -231,14 +303,7 @@ function trueCurveJunctions(points:Point2D[],widths:number[],direction:Point2D[]
       if(outside&&(w===0?dot(minus(x,points[i]),v)>epsilon:dot(minus(x,points[i]),u)<-epsilon))continue;
       // Check clearance of the new miter against all nearby stations, even
       // the chords that disappear from the *cut* walk. A slot cannot close.
-      let ok=true;
-      for(let j=0;j<n&&ok;j++){
-        const p=points[j],q=points[at(j+1)];
-        const len=dot(minus(q,p),direction[j]);
-        const foot=along(p,direction[j],Math.max(0,Math.min(len,dot(minus(x,p),direction[j]))));
-        if(Math.hypot(foot.x-x.x,foot.y-x.y)<Math.min(widths[j],allowance)-.0001)ok=false;
-      }
-      if(!ok)continue;
+      if(!enoughStock(x))continue;
       for(let j=at(l+1);j!==at(r+1);j=at(j+1)){
         corners[j]={incoming:x,outgoing:x};
         protectedCorners.add(j);

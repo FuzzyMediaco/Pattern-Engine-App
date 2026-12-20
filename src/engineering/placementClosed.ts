@@ -6,11 +6,11 @@ import {relaxCloth,type ClothPanel,type Swatch} from '../local/developable/cloth
 import {surfaceContact} from './surfaceContact';
 
 type Sample={point:Point;id:number};
-type Segment={start:number;end:number;samples:Sample[];seam:string};
+type Segment={zipperMm?:number;start:number;end:number;samples:Sample[];seam:string};
 type RecordPanel={piece:PatternPiece;copy:number;segments:Segment[]};
 export type Backing={host:string;hostCopy:number;level:number;thicknessMm:number;offsetMm:number};
 export type RegisteredPanel=ClothPanel&{backing?:Backing;piece:string;copy:number;outline:number[];seams:string[];side:number};
-export type SewnPanel=RegisteredPanel&{free:number[];area:number};
+export type SewnPanel=RegisteredPanel&{free:number[];area:number;zippers?:{seam:string;mm:number;stations:number[]}[]};
 const tag=(piece:string,copy:number)=>piece+':'+copy;
 const dist=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y);
 const invalid=(detail:string):never=>{throw Error(detail);};
@@ -49,7 +49,7 @@ function rail(points:Point[]){
 // Resolve registrations independently of the physical order of the pieces.
 // Both sides contribute stations. A shared particle joins both sides without
 // throwing away their independent paper coordinates or grain directions.
-export function registerCuts(pattern:Pattern,mode:'closed'|'open'|'fine'='closed',longBand?:()=>void){
+export function registerCuts(pattern:Pattern,mode:'closed'|'open'|'fine'='closed',longBand?:()=>void,zips?:Map<string,number>){
   const open=mode!=='closed',tolerance=mode==='fine'?.06:.12;
   const g=pattern.constructionGraph?.sizes.find(s=>s.size===pattern.baseSize);
   if(!g||g.blockers.length||g.separateItems?.length||(!g.joins.length&&!(open&&pattern.pieces.length===1&&pattern.pieces[0].cutQty===1&&g.finishes.length)))return;
@@ -125,7 +125,17 @@ export function registerCuts(pattern:Pattern,mode:'closed'|'open'|'fine'='closed
     const x=marks(a,false),y=marks(b,flip);
     if(x.length!==y.length||x.some((v,i)=>Math.abs(v-y[i])*a.path.length>.15))return;
     const {samples,partner}=sample(a.path,b.path,flip,x);
-    a.panel.segments.push({start:a.start,end:a.end,samples,seam:join.id});
+    const zipperMm=zips?.get(join.id);
+    if(zipperMm!==undefined){
+      // Both ends must correspond to the physical placement marks on both
+      // cuts. An engaged coil shares the sewn particles, never a floating rail.
+      const marked=(side:typeof a,pts:Sample[])=>[0,1].every(stop=>
+        side.panel.piece.constructionMarks?.some(m=>m.copy===side.panel.copy&&m.kind==='placement'&&
+          m.label===join.id+(stop?' B':' A')&&m.points.length&&dist(m.points[0],pts[stop?pts.length-1:0].point)<.01));
+      if(Math.abs(a.path.length-zipperMm)>1.5||Math.abs(b.path.length-zipperMm)>1.5||
+        !marked(a,samples)||!marked(b,partner))return;
+    }
+    a.panel.segments.push({start:a.start,end:a.end,samples,seam:join.id,zipperMm});
     b.panel.segments.push({start:b.start,end:b.end,samples:flip?partner.reverse():partner,seam:join.id});
   }
   for(const entry of surfaces.values()){
@@ -149,11 +159,17 @@ export function registerCuts(pattern:Pattern,mode:'closed'|'open'|'fine'='closed
   for(const {piece,copy,segments} of surfaces.values()){
     const free:number[]=[];
     const samples:Sample[]=[];
-    for(const segment of segments)for(const point of segment.samples.slice(0,-1)){
-      if(!segment.seam)free.push(samples.length);
-      samples.push(point);
+    const zippers:NonNullable<SewnPanel['zippers']>=[];
+    for(const segment of segments){
+      if(segment.zipperMm)zippers.push({seam:segment.seam,mm:segment.zipperMm,
+        stations:segment.samples.map((_,i)=>samples.length+i)});
+      for(const point of segment.samples.slice(0,-1)){
+        if(!segment.seam)free.push(samples.length);
+        samples.push(point);
+      }
     }
     const rim=samples.length;
+    for(const z of zippers)if(z.stations.at(-1)===rim)z.stations[z.stations.length-1]=0;
     if(rim<3||rim>260){
       if(rim>260&&pattern.draftSpec!.componentDesign!.panels.find(p=>p.id===piece.pieceKey)?.form.kind==='band')longBand?.();
       return;
@@ -191,7 +207,7 @@ export function registerCuts(pattern:Pattern,mode:'closed'|'open'|'fine'='closed
       const a=paper[i],b=paper[(i+1)%rim];
       area+=a.x*b.y-b.x*a.y;
     }
-    panels.push({particles,paper,triangles,piece:piece.pieceKey,copy,area:Math.abs(area/2),
+    panels.push({particles,paper,triangles,piece:piece.pieceKey,copy,...(zippers.length&&{zippers}),area:Math.abs(area/2),
       grain:{x:piece.grainlineEnd.x-piece.grainlineStart.x,y:piece.grainlineEnd.y-piece.grainlineStart.y},
       free,seams:[...new Set(segments.map(s=>s.seam).filter(Boolean))],outline:[...samples.keys(),0],side:0});
   }

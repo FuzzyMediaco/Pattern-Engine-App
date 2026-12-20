@@ -177,3 +177,34 @@ test('editing a backing invalidates both the cached cloth and the viewer decisio
   assert.equal(placement(p).layers,undefined);
   assert.equal(assemblyStatus(p).kind,'unavailable');
 });
+
+test('different backing gauges at one sewn bend retain their own thickness and shared stations',()=>{
+  const p=draft({panels:[
+    {id:'base',form:'rect',size:[378,180,18]},
+    {id:'rim',form:'band',size:[55],profile:'base'},
+    {id:'bottom',form:'rect',size:[378,180,18],material:'Lining'},
+  ],joins:[{a:'rim.seamStart',b:'rim.seamEnd'},{a:'base.all',b:'rim.near'},
+    {a:'bottom.all',b:'rim.far',gap:100}],fill:true,
+    features:[{kind:'padding',panel:'base'},{kind:'interfacing',panel:'rim'}]});
+  const {layers,cushion,error}=placement(p);
+  assert.ok(layers&&cushion,error);
+  assert.equal(layers.copies,2);
+  assert.ok(cushion.metrics.pressure&&layers.pressureScale!>0);
+  assert.ok(layers.rmsStrain<.09&&layers.maxStrain<.8&&layers.layerPenetrationMm<=.015);
+  const top=cushion.panels.find(q=>q.backing?.host==='base')!;
+  const rim=cushion.panels.find(q=>q.backing?.host==='rim')!;
+  assert.equal(top.backing!.thicknessMm,4);
+  assert.equal(rim.backing!.thicknessMm,.6);
+  const shared=new Set(rim.particles);
+  assert.ok(top.outline.every(i=>shared.has(top.particles[i])));
+  for(const pose of [cushion.rest,cushion.filled]){
+    assert.equal(surfaceContact(pose,cushion.panels.flatMap(q=>q.triangles.map(i=>3*q.particles[i]))).intersections(),0);
+    for(const child of [top,rim]){
+      const host=cushion.panels.find(q=>q.piece===child.backing!.host)!;
+      for(const [i,id] of child.particles.entries()){
+        const distance=Math.hypot(...[0,1,2].map(k=>pose[3*id+k]-pose[3*host.particles[i]+k]));
+        assert.ok(distance>=child.backing!.offsetMm-.015);
+      }
+    }
+  }
+});

@@ -330,7 +330,12 @@ function inspectAssembly(pattern:UniversalPatternBundle):AssemblyStatus {
     if(!(ring?.draped??open?.draped??cushion!.filled).every(Number.isFinite))
       return fail('solver','The drape did not settle to a finite shape.');
   }
-  if(open)return {kind:'sewn',reason:'supportedSheet' in open.metrics?'Cloth held at the top. Relaxed view estimates its hang.':'Estimated cloth pose supported at the free rim.',missing:[],copies,layers,cloth:open.metrics};
+  if(open){
+    const high='supportedSheet' in open.metrics||('upperSupport' in open.metrics&&open.metrics.upperSupport);
+    const support=high?'Cloth held at the top. Relaxed view estimates its hang.':'Estimated cloth pose supported at the free rim.';
+    const closure=open.panels.some(s=>s.zippers?.length)?' Zipper shown closed.':'';
+    return {kind:'sewn',reason:support+closure,missing:[],copies,layers,cloth:open.metrics};
+  }
   if(cushion)return {kind:'sewn',reason:'Filled after closing all seam intervals.',missing:[],copies,layers,pressure:cushion.metrics};
   if(ring)return {kind:'sewn',reason:'Seams registered on the cut panels.',missing:[],copies,metrics:ring.metrics};
   const missing:string[]=[];

@@ -1,5 +1,5 @@
-import {revolvedCandidate,revolvedSeed} from './placementRevolved';
-import {sweptSeed,pairedSeed} from './surfaceSeeds';
+import {revolvedCandidate,revolvedSeed,unchangedRims} from './placementRevolved';
+import {sweptSeed,pairedSeed,rolledSeed} from './surfaceSeeds';
 import {walkRange} from '../local/developable/walk';
 import {Vector3} from 'three';
 import type {ConstructionRef, UniversalPatternBundle as Pattern} from '../types/pattern';
@@ -11,33 +11,44 @@ import {surfaceContact} from './surfaceContact';
 
 const tau=2*Math.PI;
 
-// A bound disk of cloth is already a finished surface. A working layout
+// A bound or hemmed disk of cloth is already a finished surface. A working layout
 // with unstitched edges, openings or an expected closure is not. Separate
 // those cases before permitting a supported, zero-volume solution.
 export function boundSheet(pattern:Pattern){
   const d=pattern.draftSpec?.componentDesign;
-  return !!(d?.drafting&&!d.fill&&!d.drafting.separate.length&&!d.drafting.shaping?.length&&
-    !d.drafting.states?.length&&d.finishes.length&&d.finishes.every(f=>f.treatment==='bind')&&
+  return !!(d?.drafting&&!d.fill&&!d.drafting.separate.length&&unchangedRims(pattern)&&
+    !d.drafting.states?.length&&d.finishes.length&&d.finishes.every(f=>f.treatment==='bind'||f.treatment==='hem'&&(f.allowanceMm??0)>=5)&&
     d.joins.every(j=>!j.zipperMm&&!j.a.window&&!j.b.window)&&!pattern.draftSpec?.closures?.length);
+}
+// An open mesh can include zipped spans only in the engaged pose. A
+// window, free slider state, unapplied fastener or elastic rail still
+// requires a separate model.
+function fixedFasteners(pattern:Pattern){
+  const closures=pattern.draftSpec?.closures??[];
+  const zips=pattern.draftSpec?.componentDesign?.joins.filter(j=>j.zipperMm!==undefined)??[];
+  if(!zips.length)return !closures.length;
+  return closures.length>0&&closures.every(c=>c==='Zipper')&&zips.every(j=>
+    j.registerEnds&&!j.turningGapMm&&(j.zipperStyle==='invisible'||j.zipperStyle==='separating')&&
+    j.zipperMm!>=100&&j.zipperMm!<=900);
 }
 export function openCandidate(pattern:Pattern){
   const d=pattern.draftSpec?.componentDesign;
-  if(!d||pattern.draftSpec?.closures?.length||d.fill||d.freeform||d.features?.length||d.motion?.length||d.lofts?.length||d.patchPocket||
+  if(!d||!fixedFasteners(pattern)||d.fill||d.freeform||d.features?.length||d.motion?.length||d.lofts?.length||d.patchPocket||
     d.fit||d.bomber||d.insertFrame||d.embroidery?.length||d.ornaments?.length||
-    d.drafting?.shaping?.length&&!revolvedCandidate(pattern)||d.drafting?.states?.length||!d.finishes.length||(!d.joins.length&&!boundSheet(pattern))||
-    d.joins.some(j=>j.mode!=='match'||j.overlay||j.zipperMm||j.a.window||j.b.window||j.ratio!==undefined&&j.ratio!==1))return false;
+    !unchangedRims(pattern)||d.drafting?.states?.length||!d.finishes.length||(!d.joins.length&&!boundSheet(pattern))||
+    d.joins.some(j=>j.mode!=='match'||j.overlay||j.a.window||j.b.window||j.ratio!==undefined&&j.ratio!==1))return false;
   const n=d.panels.reduce((s,p)=>s+p.quantity,0);
   return n<=24&&(d.panels.every(p=>['outline','panel','circle','ellipse'].includes(p.form.kind))||!!revolvedCandidate(pattern));
 }
 
 // Verify that the construction graph still refers to the issued cuts. A
 // split seam (notches or a turning gap) must cover the full authored span.
-export function registeredCutsMatch(pattern:Pattern,backed=false){
+export function registeredCutsMatch(pattern:Pattern,backed=false,zips?:Map<string,number>,gathered=false){
   const design=pattern.draftSpec!.componentDesign!;
   const graph=pattern.constructionGraph?.sizes.find(g=>g.size===pattern.baseSize);
   if(!graph||(!backed&&!graph.finishes.length)||graph.finishes.length!==design.finishes.length||
       design.panels.length!==pattern.pieces.length||graph.joins.some(j=>(j.overlay&&(!backed||j.overlay!=='b'))||j.lane||!j.id||
-        j.mechanics&&j.mechanics!=='match'||!['same','opposite'].includes(j.orientation)))return false;
+        j.mechanics&&j.mechanics!=='match'&&!(gathered&&j.mechanics==='gather')||!['same','opposite'].includes(j.orientation)))return false;
   // An incision through a face requires actual cutout geometry. Only
   // boundary finishes and registered, subsequently closed gaps are here.
   for(const opening of graph.openings)for(const ref of opening.refs){
@@ -77,6 +88,12 @@ export function registeredCutsMatch(pattern:Pattern,backed=false){
       if(seam.toleranceMm!==undefined&&!(seam.toleranceMm>0&&seam.toleranceMm<=1.5))return false;
       if(seam.a.kind!=='rim'||seam.b.kind!=='rim'||seam.orientation!==j.orientation||used.has(seam.id)||
         !!j.overlay!==!!seam.overlay)return false;
+      if(gathered&&((seam.mechanics??'match')!==j.mode||Math.abs((j.ratio??1)-seam.easeRatio)>1e-6))return false;
+      if(j.zipperMm!==undefined){
+        if(!seam.registerEnds||Math.abs(seam.a.end-seam.a.start-a.length)>1e-6||
+            Math.abs(seam.b.end-seam.b.start-b.length)>1e-6)return false;
+        zips?.set(seam.id,j.zipperMm);
+      }
       used.add(seam.id);
       left+=seam.a.end-seam.a.start;right+=seam.b.end-seam.b.start;
     }
@@ -85,7 +102,7 @@ export function registeredCutsMatch(pattern:Pattern,backed=false){
   return used.size===graph.joins.length&&design.finishes.every(f=>{
     const edge=span(f.edge);
     const kind=f.treatment==='open'?'opening':f.treatment==='bind'?'finish':f.treatment;
-    return edge&&graph.finishes.some(({ref,kind:k})=>kind===k&&ref.kind==='rim'&&edge.contains(ref)&&
+    return edge&&graph.finishes.some(({ref,kind:k,allowanceMm})=>kind===k&&(k!=='hem'||allowanceMm===f.allowanceMm)&&ref.kind==='rim'&&edge.contains(ref)&&
       Math.abs(ref.end-ref.start-edge.length)<1e-6);
   });
 }
@@ -369,36 +386,68 @@ function hasDepth(pose:Float32Array,{panels,rims,count}:Domain,swatch:Swatch){
   return true;
 }
 
-function settle(pattern:Pattern,domain:Domain,swatch:Swatch,tolerance:number,initial:number[],oriented:boolean){
+function settle(pattern:Pattern,domain:Domain,swatch:Swatch,tolerance:number,initial:number[],oriented:boolean,facesOppose:boolean){
   const {panels}=domain;
   if(!initial.every(Number.isFinite))return 'Could not estimate an initial fold for this network.';
   const faces=panels.flatMap(p=>p.triangles.map(i=>p.particles[i]*3));
-  let sewn=relaxCloth(initial,panels,swatch,{fixed:new Set(),ticks:38});
+  const rails=panels.flatMap(p=>(p.zippers??[]).map(z=>({...z,ids:z.stations.map(i=>p.particles[i])})));
+  if(rails.some(r=>new Set(r.ids).size!==r.ids.length))return 'The zipper stops coincide.';
+  let sewn=relaxCloth(initial,panels,swatch,{fixed:new Set(),ticks:38,rails});
   // Restart at zero velocity if contact correction left residual stress.
   // This also prevents momentum from the seed distorting the supported pose.
   if(sewn.metrics.intersections||sewn.metrics.rmsStrain>.03||sewn.metrics.maxStrain>.25)
-    sewn=relaxCloth([...sewn.position],panels,swatch,{fixed:new Set(),ticks:30});
+    sewn=relaxCloth([...sewn.position],panels,swatch,{fixed:new Set(),ticks:30,rails});
   const rest=centered(sewn.position);
   // Paper Y grows downwards on paired cuts. Hold the upper opening
   // during gravity relaxation even if a lower hem has a longer perimeter.
   const level=({ids}:Rim)=>ids.reduce((s,i)=>s+rest[3*i+1],0)/ids.length;
   const rim=oriented?domain.rims.reduce((a,b)=>level(a)>level(b)?a:b):domain.rims[domain.rims.length===2?1:0];
   const support=new Set(rim.ids);
+  // A free hem may sit below all the stitch supports, or run from
+  // collar down both sides of an unbuttoned front. Pinning that entire
+  // loop suspends the cloth upside down. Hold its highest stations
+  // instead, using the shared upper seam when the rim is at the foot.
+  let upperSupport=false;
+  if(facesOppose){
+    const ys=Array.from({length:domain.count},(_,i)=>rest[3*i+1]);
+    const top=Math.max(...ys),limit=top-.06*(top-Math.min(...ys));
+    const high=new Set(domain.rims.flatMap(r=>r.ids).filter(i=>ys[i]>=limit));
+    if(high.size<3){
+      const seen=new Set<number>();
+      for(const p of panels)for(const i of p.particles){
+        if(seen.has(i)&&ys[i]>=limit)high.add(i);
+        seen.add(i);
+      }
+    }
+    if(high.size>2){
+      upperSupport=true;
+      support.clear();
+      for(const i of high)support.add(i);
+    }
+  }
   const exposed=pattern.draftSpec?.componentDesign?.finishes;
   const topRim=!!exposed?.length&&exposed.every(f=>f.edge.edge==='top'&&!f.edge.through);
   if(!oriented&&domain.rims.length===1&&(topRim||pattern.constructionGraph?.sizes.find(g=>g.size===pattern.baseSize)?.finishes
     .some(f=>f.kind==='opening'))){
     for(let i=0;i<rest.length;i+=3){rest[i+1]*=-1;rest[i+2]*=-1;}
   }
-  const relaxed=relaxCloth([...rest],panels,swatch,{fixed:support,ticks:16});
+  const relaxed=relaxCloth([...rest],panels,swatch,{fixed:support,ticks:16,rails,refine:facesOppose});
   const draped=Float32Array.from(relaxed.position);
   for(const [pose,m] of [[rest,sewn.metrics],[draped,relaxed.metrics]] as const){
     if(!pose.every(Number.isFinite)||m.pressure)return 'The open fabric did not settle to a stable pose.';
     if(m.intersections||surfaceContact(pose,faces).intersections())return 'The fabric still intersects itself after sewing.';
     if(!(m.rmsStrain<.06&&m.maxStrain<.5))return 'The joined panels would have to stretch too far to hold this pose.';
+    for(const {ids,mm} of rails){
+      let run=0;
+      for(let i=1;i<ids.length;i++){
+        const a=3*ids[i-1],b=3*ids[i];
+        run+=Math.hypot(pose[b]-pose[a],pose[b+1]-pose[a+1],pose[b+2]-pose[a+2]);
+      }
+      if(Math.abs(run-mm)>1.5)return 'The closed zipper would distort the edge in this pose.';
+    }
     if(!hasDepth(pose,domain,swatch))return 'A panel or opening collapsed while fitting these seams.';
   }
-  return {panels,rest,draped,tolerance,metrics:{...relaxed.metrics,seamGapMm:0,rims:domain.rims.length}};
+  return {panels,rest,draped,tolerance,metrics:{...relaxed.metrics,seamGapMm:0,rims:domain.rims.length,...(upperSupport&&{upperSupport})}};
 }
 // Support the top edge of the registered cut on a shallow curved rail.
 // The initial cylindrical placement is an isometry. All other particles
@@ -444,12 +493,13 @@ export function hangRegistered(plane:{x:number;y:number}[],panels:SewnPanel[],ri
   return {panels,rest,draped,tolerance,metrics:{...m,seamGapMm:0,rims:1,supportedSheet:true}};
 }
 export function placeOpen(pattern:Pattern,swatch:Swatch){
-  if(!openCandidate(pattern)||!pattern.validation.passed||!registeredCutsMatch(pattern))return;
+  const zips=new Map<string,number>();
+  if(!openCandidate(pattern)||!pattern.validation.passed||!registeredCutsMatch(pattern,false,zips))return;
   // Tight radii can leave too few movable stations between exact notch
   // constraints. Retry at half the chord error, with unchanged fit limits.
   let failure:string|undefined;
   for(const pass of ['open','fine'] as const){
-    const registered=registerCuts(pattern,pass);
+    const registered=registerCuts(pattern,pass,undefined,zips);
     if(!registered)break;
     const domain=topology(registered);
     if(!domain)break;
@@ -462,12 +512,13 @@ export function placeOpen(pattern:Pattern,swatch:Swatch){
     // A measured period is an exact isometry. Prefer it to the looser
     // planar pairing, especially with several backing layers on a tube.
     const revolved=(network:Domain)=>revolvedSeed(pattern,network);
-    const methods=revolvedCandidate(pattern)?[revolved]:[periodicSeed,sweptSeed,pairedSeed,seed];
+    const methods=pattern.draftSpec!.componentDesign!.panels.some(p=>p.form.kind==='frustum')?[revolved]
+      :[...(revolvedCandidate(pattern)?[revolved]:[]),periodicSeed,sweptSeed,pairedSeed,rolledSeed,seed];
     for(const method of methods){
       const initial=method(domain);
       if(!initial)continue;
-      const oriented=method===sweptSeed||method===pairedSeed||method===revolved;
-      const result=settle(pattern,domain,swatch,registered.tolerance,initial,oriented);
+      const oriented=method===sweptSeed||method===pairedSeed||method===rolledSeed||method===revolved;
+      const result=settle(pattern,domain,swatch,registered.tolerance,initial,oriented,method===pairedSeed||method===rolledSeed);
       if(typeof result!=='string')return result;
       failure=result;
     }

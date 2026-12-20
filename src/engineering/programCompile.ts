@@ -889,6 +889,18 @@ function evaluate(input:ProgramTool,dimensions:Scope,allowanceMm:number,fabric:s
     for (const r of rails(row.edge)) {
       claim(r,'finishes['+index+']');
       const turn=shaping.find(s=>s.panel===r.id&&s.allowanceMm&&r.parts.some(p=>p.edge===s.intervals[0].edge));
+      // A generic finish on a row of edges can include an already shaped
+      // hem. Split the run at the turn and keep its full measured extension.
+      // A contradictory finish or an explicit nonzero mismatch still fails.
+      if(turn&&((row.how==='finish'&&(row.allowance===undefined||n(row.allowance,'mm')===0))||
+          (row.how==='hem'&&r.parts.length>1&&row.allowance===undefined))){
+        for(const edge of r.parts){
+          const foldedEdge=edge.edge===turn.intervals[0].edge;
+          const stock=foldedEdge?turn.allowanceMm:row.allowance===undefined?allowanceMm:0;
+          finish(end(r,[edge]),foldedEdge?'hem':row.how,stock);
+        }
+        continue;
+      }
       const allowance = row.allowance !== undefined ? n(row.allowance,'mm') : turn?.allowanceMm ?? (row.how === 'bind' ? 0 : allowanceMm);
       if (turn && (r.parts.length!==1||row.how!=='hem'||Math.abs(allowance-turn.allowanceMm)>1e-6))
         throw Error('Finish '+turn.panel+'.'+turn.edge+' separately with a '+mm(turn.allowanceMm)+' turn-up.');

@@ -8,6 +8,9 @@ export type ClothPanel = {
   paper: Point2D[];
   triangles: number[];
   grain: Point2D;
+  /** Compacted length of the gathered first course divided by the raw length.
+   * Applies only to horizontal stitches at y=0, never to the free cloth. */
+  gatheredTop?:number;
 };
 export interface Swatch {
   warp: number; weft: number; shear: number; bend: number;
@@ -37,6 +40,8 @@ export function relaxCloth(initial: number[], panels: ClothPanel[], swatch: Swat
   fixed: Set<number>; body?: Contact; stuffed?: boolean; ticks?: number; pressureScale?:number;
   /** Extra constraint sweeps for a dense or highly curved mesh. */
   refine?: boolean;
+  /** Closed, inextensible chains along registered seam particles. */
+  rails?: {ids:number[];mm:number}[];
   /** Project a free particle against its registered supporting surface. */
   support?:(position:Float64Array,offset:number)=>void;
 }) {
@@ -50,7 +55,7 @@ export function relaxCloth(initial: number[], panels: ClothPanel[], swatch: Swat
   const patch = new Float64Array(count);
   const key = (a:number,b:number)=> a < b ? a*count+b : b*count+a;
   const faces: number[] = [];
-  for (const {particles, paper, triangles, grain} of panels) {
+  for (const {particles, paper, triangles, grain, gatheredTop} of panels) {
     if(particles.length!==paper.length||triangles.length%3||particles.some(id=>!Number.isInteger(id)||id<0||id>=count)||
       triangles.some(local=>!Number.isInteger(local)||local<0||local>=particles.length))throw Error('Invalid cloth mesh indices.');
     const opposites = new Map<number,number>();
@@ -62,7 +67,9 @@ export function relaxCloth(initial: number[], panels: ClothPanel[], swatch: Swat
       const cos = (dx*grain.x + dy*grain.y)/grainLength/rest;
       const w = cos*cos, bias = 4*w*(1-w);
       const alpha = fold ? swatch.bend : swatch.warp*w + swatch.weft*(1-w) + swatch.shear*bias;
-      (fold ? bend : bias>.48 ? cross : links).push({a:particles[a]*3,b:particles[b]*3,rest,alpha,lambda:0});
+      const sewn=gatheredTop!==undefined&&!fold&&paper[b].y===0&&paper[a].y===0;
+      if(sewn&&!(gatheredTop>=.25&&gatheredTop<=1))throw Error('Invalid measured gather.');
+      (fold ? bend : bias>.48 ? cross : links).push({a:particles[a]*3,b:particles[b]*3,rest:sewn?rest*gatheredTop:rest,alpha,lambda:0});
     }
     for(let i=0;i<triangles.length;i+=3) for(let j=0;j<3;j++) {
       const a = triangles[i+j], b = triangles[i+(j+1)%3], c = triangles[i+(j+2)%3];
@@ -178,6 +185,34 @@ export function relaxCloth(initial: number[], panels: ClothPanel[], swatch: Swat
   }
   let faceContacts=0;
   const stretch = cross.concat(links), all=bend.concat(stretch);
+  // The thread stretches a little with fabric. A closed zipper limits
+  // total travel independently of its bend. Project the arc-length
+  // constraint along the two neighbouring tangents at each station.
+  const rails=options.rails?.map(({ids,mm})=>({ids,mm,gradient:new Float64Array(3*ids.length)}));
+  function projectRails(){
+    for(const {ids,mm,gradient} of rails!){
+      gradient.fill(0);
+      let length=0,weight=0;
+      for(let i=1;i<ids.length;i++){
+        const a=ids[i-1]*3,b=ids[i]*3;
+        const span=Math.hypot(position[b]-position[a],position[b+1]-position[a+1],position[b+2]-position[a+2]);
+        length+=span;
+        if(span<1e-8)continue;
+        for(let j=0;j<3;j++){
+          const tangent=(position[b+j]-position[a+j])/span;
+          gradient[3*i+j]+=tangent;
+          gradient[3*i+j-3]-=tangent;
+        }
+      }
+      for(let j=0;j<gradient.length;j++)weight+=movable[ids[Math.floor(j/3)]]*gradient[j]**2;
+      if(weight<1e-5)continue;
+      const delta=Math.max(-1,Math.min(1,(mm-length)/weight));
+      for(let j=0;j<gradient.length;j++){
+        const id=ids[Math.floor(j/3)];
+        if(movable[id])position[3*id+j%3]+=delta*gradient[j];
+      }
+    }
+  }
   const ticks = Math.min(64, options.ticks ?? 18);
   for(let step=0;step<ticks;step++) {
     if(pressure)inflate();
@@ -201,6 +236,7 @@ export function relaxCloth(initial: number[], panels: ClothPanel[], swatch: Swat
         position[a]+=wa*f*dx; position[a+1]+=wa*f*dy; position[a+2]+=wa*f*dz;
         position[b]-=wb*f*dx; position[b+1]-=wb*f*dy; position[b+2]-=wb*f*dz;
       }
+      if(rails?.length)projectRails();
       if(pass===passes-1 && (step%4===0 || step===ticks-1)){
         bodySamples(true);
         repel();

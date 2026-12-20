@@ -1,3 +1,4 @@
+import {placeCourses} from './placementCourses';
 import type {ConstructionJoin, ConstructionRef, PatternPiece, Point2D as Point, UniversalPatternBundle as Pattern} from '../types/pattern';
 import {traceRef,measureRef} from '../local/graphBuilder';
 import {relaxCloth, fabricSwatch, type ClothPanel} from '../local/developable/clothRelax';
@@ -587,6 +588,10 @@ export function solvePlacement(pattern:Pattern){
     if(pair)return pair;
   }
   if(backingCandidate(pattern))return placeBacked(pattern,swatchOf(pattern),pairedCushion);
+  if(design?.joins.some(j=>j.mode==='gather')){
+    const open=placeCourses(pattern,swatchOf(pattern),quadMesh);
+    if(open)return {open};
+  }
   const ring=placeRing(pattern);
   if(ring){
     // The fitted grid cannot represent a rim that doubles back or has

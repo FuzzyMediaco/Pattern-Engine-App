@@ -102,7 +102,9 @@ export function providerSchema<T>(schema: z.ZodType<T>, provider: 'openai' | 'an
             (turn.action==='edit' || turn.action==='alternative' || turn.action==='create');
           if(!patchRequired && Array.isArray(list) && !list.length)delete turn[key];
         }
-        if(!proposal && (turn.action==='edit'||turn.action==='alternative') &&
+        // A measured stage can add rows to a provisional concept in the
+        // same turn. Decode those rows just as on a later standalone edit.
+        if((turn.action==='create'||turn.action==='edit'||turn.action==='alternative') &&
             Array.isArray(turn.calls) && turn.calls.length<=16)
           turn.calls=turn.calls.map(call=>decodeTransaction(call,atelier));
         const t=proposal?.tool;
