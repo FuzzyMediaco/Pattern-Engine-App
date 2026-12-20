@@ -1,5 +1,6 @@
 import * as T from 'three';
 import type { UniversalPatternBundle as Pattern } from '../types/pattern';
+import { machineThread } from './LessonThread';
 import { measurePath } from '../engineering/stitchMotion';
 import type { ConstructionAction } from '../stitch/timeline';
 import {
@@ -29,6 +30,11 @@ function machine(parent: T.Group, zipFoot = 0) {
     enamel = mat(0xf2eadd, 0.1, 0.25),
     charcoal = mat(dark, 0.28, 0.36);
   const gold = mat(brass, 0.55, 0.3);
+  // Enamel bed and curved rim of the free arm. Keep the lower half
+  // open as a teaching cutaway through the bobbin.
+  box(parent, enamel, [204, 31, 89], [2, -18, -56], 5);
+  box(parent, enamel, [50, 27, 141], [74, -15, 17], 4);
+  box(parent, enamel, [45, 27, 141], [-72, -15, 17], 4);
   const axle = group(parent);
   box(parent, enamel, [50, 68, 42], [3, 73, -8], 7);
   box(parent, charcoal, [43, 3, 34], [3, 40, -8], 1.2);
@@ -49,7 +55,7 @@ function machine(parent: T.Group, zipFoot = 0) {
   }
   // Omit the front half of the bed so the bobbin, point of the hook,
   // lock loop and return stroke stay inspectable from below.
-  box(parent, charcoal, [99, 3, 55], [0, -3, -39], 1.4);
+  box(parent, nickel, [99, 3, 55], [0, -3, -39], 1.4);
   for (const side of [-1, 1]) {
     box(parent, nickel, [37, 2, 24], [side * 29, -2, 0], 0.6);
     for (let n = 0; n < 6; n++) box(parent, charcoal, [0.3, 0.2, 18], [side * (15 + n * 5), -1, 0]);
@@ -79,44 +85,15 @@ function machine(parent: T.Group, zipFoot = 0) {
   mesh(hook, new T.TorusGeometry(10.4, 1.4, 8, 42, Math.PI * 1.61), nickel).rotation.z = Math.PI * 0.62;
   rod(hook, nickel, v(-4, 9.6), v(0, 10.4), 1.65, 0.05);
   rod(hook, gold, v(0, 10.4), v(1.2, 10.1), 0.26, 0.05);
-  tube(parent, [v(5, -16, 4), v(9, -10, 4), v(3, -2, 2), v(0, -1)], 0.19, 0xe0a238);
-  const needleThread = line(parent, [v(), v(), v(), v(), v(), v()], thread);
-  const loop = line(
-    parent,
-    Array.from({ length: 43 }, () => v()),
-    0xe01d63,
-  );
+  tube(parent, [v(5, -16, 4), v(9, -10, 4), v(3, -2, 2), v(0, -1)], 0.28, 0xe0a238);
+  const spool = machineThread(parent);
   return (pose: NonNullable<import('../stitch/playback').Frame['machine']>) => {
     axle.position.y = pose.height;
     foot.position.y = pose.foot;
     dogs.position.set(0, -2.55 + pose.feedLift * 2.7, -pose.feed);
     hook.rotation.z = -pose.hook;
     bobbin.rotation.z = -pose.distance * 0.045;
-    const top = needleThread.geometry.attributes.position;
-    top.setXYZ(0, 17, 48, 11);
-    top.setXYZ(1, 9, 36, 5);
-    top.setXYZ(2, 4, pose.height + 18, 3.2);
-    top.setXYZ(3, 0.6, pose.height + 2.1, 0.4);
-    top.setXYZ(4, 0, pose.height + 1.7, 0.43);
-    top.setXYZ(5, 0, 0.4, -0.4);
-    top.needsUpdate = true;
-    needleThread.frustumCulled = false;
-    const p = loop.geometry.attributes.position;
-    loop.visible = pose.loop > 0.001;
-    loop.frustumCulled = false;
-    const sweep = Math.min(1, Math.max(0, (pose.phase - 0.48) / 0.15));
-    for (let i = 0; i < 43; i++) {
-      const angle = (i / 42) * Math.PI * 2;
-      const r = pose.loop * (1.75 + sweep * 10);
-      const y = pose.loop * (3.5 + sweep * 9);
-      p.setXYZ(
-        i,
-        Math.sin(angle) * r,
-        -0.45 - (1 - Math.cos(angle)) * y,
-        Math.sin(angle) * pose.loop * 4 + pose.loop * 1.3,
-      );
-    }
-    p.needsUpdate = true;
+    spool(pose);
   };
 }
 
@@ -130,6 +107,7 @@ function hand(parent: T.Group, side: number) {
   sphere(palm, skin, [31, 10, 35], [0, 0, 0]);
   sphere(palm, skin, [18, 9, 24], [-side * 14, -0.5, 6]);
   rod(palm, skin, v(0, 0, 12), v(side * 4, 4, 335), 15, 27);
+  const fingers: { lengths: number[]; tipRadius: number }[] = [];
   const joints: { obj: T.Group; weight: number }[] = [];
   for (let finger = 0; finger < 5; finger++) {
     const thumb = finger === 4;
@@ -141,6 +119,7 @@ function hand(parent: T.Group, side: number) {
           [21, 14, 12],
           [15, 10, 10],
         ][finger];
+    fingers.push({ lengths, tipRadius: (thumb ? 7.15 : finger === 3 ? 4.6 : 5.9) - 0.96 });
     const base = group(
       palm,
       side * (thumb ? -20 : -20 + finger * 13.5),
@@ -154,14 +133,29 @@ function hand(parent: T.Group, side: number) {
       const r = (thumb ? 7.15 : finger === 3 ? 4.6 : 5.9) - n * 0.48;
       rod(joint, skin, v(), v(0, 0, -d), r + 0.2, r - 0.28);
       sphere(joint, skin, [r, r - 0.25, r], [0, 0, -d]);
-      if (n === 2) sphere(joint, nail, [r * 0.74, 0.7, r * 1.08], [0, r - 0.46, -d + 1.5]);
+      if (n === 2) {
+        const plate = sphere(joint, nail, [r * 0.72, 1.08, r * 1.03], [0, r - 0.88, -d + 2.8]);
+        plate.rotation.x = -0.09;
+      }
       joints.push({ obj: joint, weight: [1, 0.75, 0.45][n] });
       previous = group(joint, 0, 0, -d);
     }
   }
   return (grip: { x: number; y: number; curl: number; yaw: number }) => {
     const bend = T.MathUtils.clamp(grip.curl, 0.1, 0.34);
-    wrist.position.set(side * Math.max(31, Math.abs(grip.x) + 4), bend * 45, grip.y - 2);
+    // Solve for lowest fingertip in the nested joint frame. Contact is
+    // maintained throughout the feed; both hands ease up during a pivot.
+    let contact = 0;
+    for (const { lengths, tipRadius } of fingers) {
+      const depth =
+        lengths[0] * Math.sin(bend) + lengths[1] * Math.sin(1.75 * bend) + lengths[2] * Math.sin(2.2 * bend);
+      contact = Math.max(contact, depth + tipRadius - 8);
+    }
+    wrist.position.set(
+      side * Math.max(31, Math.abs(grip.x) + 4),
+      contact + 0.08 + Math.max(0, bend - 0.14) * 21,
+      grip.y - 2,
+    );
     wrist.rotation.y = grip.yaw;
     joints.forEach(({ obj, weight }) => (obj.rotation.x = -bend * weight));
   };
@@ -179,7 +173,7 @@ export function machineStage(pattern: Pattern, a: ConstructionAction, under = fa
   }
   const root = new T.Group(),
     rig = machine(root, zipFoot);
-  const hands = [hand(root, -1), hand(root, 1)];
+  const hands = under ? [] : [hand(root, -1), hand(root, 1)];
   const plan = a.stitches!;
   const layers = a.copies.slice(0, 2).map((c, i) => {
     const pivot = group(root),
@@ -189,6 +183,29 @@ export function machineStage(pattern: Pattern, a: ConstructionAction, under = fa
     const closed = path[0].x === path.at(-1)!.x && path[0].y === path.at(-1)!.y;
     const mirror = !!(c.piece.mirror && c.copy % 2 !== 0) !== (wrong && !closed);
     const surface = cloth(panel, pattern, c, wrong, false, a.window?.outlines[i]);
+    // Local work light, foot contact and operator shadows. Evaluate in
+    // table coordinates so both plies pass through the same pool of light.
+    surface.material.onBeforeCompile = (shader) => {
+      shader.vertexShader =
+        'varying vec3 tablePoint;\n' +
+        shader.vertexShader.replace(
+          '#include <project_vertex>',
+          '#include <project_vertex>\ntablePoint=(modelMatrix*vec4(transformed,1.0)).xyz;',
+        );
+      shader.fragmentShader =
+        'varying vec3 tablePoint;\n' +
+        shader.fragmentShader.replace(
+          '#include <color_fragment>',
+          `
+        #include <color_fragment>
+        vec2 pos = tablePoint.xz;
+        vec2 footDist=(vec2(abs(pos.x)-4.,pos.y)-vec2(.4,-2.))/vec2(4.7,12.);
+        vec2 gripDist=(vec2(abs(pos.x)-50.,pos.y-22.))/vec2(20.,21.);
+        float occlusion=.52*exp(-dot(footDist,footDist))+.53*exp(-dot(gripDist,gripDist));
+        diffuseColor.rgb *= (1.0-occlusion)*(.76+.7*exp(-dot(pos,pos)/1250.0));
+      `,
+        );
+    };
     if (i === 0 && a.window) windowCoil(panel, a.window.coil, under);
     if (under) {
       surface.material.transparent = true;

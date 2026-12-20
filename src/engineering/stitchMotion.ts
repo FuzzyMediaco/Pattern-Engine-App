@@ -102,8 +102,14 @@ export function stitchMotion(plan: StitchPlan, seconds: number) {
   // before the raised dogs move cloth for the next penetration.
   const needle = 1.5 + 10.5 * Math.cos(Math.PI * Math.min(1, phase / 0.4));
   const height = phase <= 0.4 ? needle : 1.5 - 10.5 * Math.cos(Math.PI * clamp01((phase - 0.4) / 0.4));
-  const hook = (phase - 0.48) * Math.PI * 2;
-  const loop = smooth((phase - 0.4) / 0.12) * (1 - smooth((phase - 0.6) / 0.13));
+  // The swept loop follows the hook around the bobbin before take-up.
+  // Match angular position and velocity at the cycle boundary.
+  const hook = phase <= .48
+    ? -.16 * Math.PI * (1 - smooth(phase / .48))
+    : phase < .665
+      ? Math.PI * 1.69 * smooth((phase - .48) / .185)
+      : Math.PI * (1.69 + .15 * smooth((phase - .665) / .335));
+  const loop = smooth((phase - 0.4) / 0.12) * (1 - smooth((phase - 0.64) / 0.1));
   const feedLift = smooth((phase - 0.69) / 0.05) * (1 - smooth((phase - 0.96) / 0.04));
   const feed = (progress + 1 - smooth(phase / 0.3) - 0.5) * (b - a);
   const foot = pivot

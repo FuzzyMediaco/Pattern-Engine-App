@@ -203,12 +203,14 @@ const StepOptions = memo(function StepOptions({ list, completed }: { list: Lesso
 // caption. Seeking or changing direction cancels the previous utterance.
 function Coach({
   line,
+  speaking,
   event,
   running,
   enabled,
   toggle,
 }: {
   line: string;
+  speaking: {current: boolean};
   event: string;
   running: boolean;
   enabled: boolean;
@@ -218,20 +220,48 @@ function Coach({
   const local = typeof speechSynthesis !== 'undefined' && typeof SpeechSynthesisUtterance !== 'undefined';
   useEffect(() => {
     if (!local || !enabled || !running) return;
-    const voice = speechSynthesis.getVoices().find((v) => v.localService && /^en\b/i.test(v.lang));
-    if (!voice) {
-      report('No English voice is installed on this device.');
-      return;
+    // Chromium can populate local voices asynchronously on first use.
+    // A cue may outlast the clip. The clock parks at its boundary until
+    // the voice finishes, with a watchdog for broken speech engines.
+    let phrase: SpeechSynthesisUtterance | undefined, disposed = false;
+    let timer: ReturnType<typeof setTimeout>;
+    speaking.current = false;
+    function finish(message='') {
+      if (disposed) return;
+      disposed = true;
+      clearTimeout(timer);
+      speechSynthesis.removeEventListener('voiceschanged', start);
+      if (phrase) {
+        phrase.onerror = phrase.onend = null;
+        if (message) speechSynthesis.cancel();
+      }
+      speaking.current = false;
+      if (message) report(message);
     }
-    const phrase = new SpeechSynthesisUtterance(line);
-    phrase.voice = voice;
-    phrase.onerror = () => report('Voice unavailable. Follow the captions.');
-    speechSynthesis.speak(phrase);
+    function start() {
+      if (disposed || phrase) return;
+      const voice = speechSynthesis.getVoices().find((v) => v.localService && /^en\b/i.test(v.lang));
+      if (!voice) return;
+      report('');
+      clearTimeout(timer);
+      speaking.current = true;
+      phrase = new SpeechSynthesisUtterance(line);
+      phrase.voice = voice;
+      phrase.onend = () => finish();
+      phrase.onerror = () => finish('Voice unavailable. Follow the captions.');
+      timer = setTimeout(()=>finish('Speech timed out. Follow the captions.'), Math.max(10000,line.length*150));
+      speechSynthesis.speak(phrase);
+    }
+    speechSynthesis.addEventListener('voiceschanged',start);
+    timer = setTimeout(()=>finish('No English voice is installed on this device.'),1800);
+    start();
     return () => {
-      phrase.onerror = null;
-      speechSynthesis.cancel();
+      if (!disposed) {
+        finish();
+        if (phrase) speechSynthesis.cancel();
+      }
     };
-  }, [local, line, event, enabled, running]);
+  }, [local, line, event, enabled, running, speaking]);
   if (!local) return null;
   return (
     <>
@@ -538,6 +568,7 @@ function Course({
   const [privateOnly, privacy] = useState(false),
     [physicalError, report] = useState(false);
   const position = useRef(time);
+  const speaking=useRef(false);
   const view = useRef({ id: state.watch?.id, camera: state.watch?.camera });
   const top = useRef<HTMLDivElement>(null);
   const pose = frameAt(timeline, time);
@@ -618,6 +649,14 @@ function Course({
         loop,
         pauseEach,
       });
+      if (direction === 1 && speaking.current) {
+        const active = actionAt(timeline,position.current);
+        if (result.time < position.current || result.time >= active.start+active.duration ||
+            active.events.some(e=>active.start+e.at>position.current && active.start+e.at<=result.time)) {
+          request = requestAnimationFrame(move);
+          return;
+        }
+      }
       position.current = result.time;
       tick(result.time);
       if (result.stopped) return run(0);
@@ -782,6 +821,7 @@ function Course({
           <LessonScene
             {...{ pattern, timeline, paper, pause }}
             playing={!!direction}
+            still={still}
             frame={pose}
             adjustmentMm={a.adjustment ? delta : 0}
             selected={selection}
@@ -968,7 +1008,7 @@ function Course({
                 {a.kind === 'sew' || a.kind === 'baste' ? ' · ' + pose.machine?.event : ''}
                 {a.kind === 'baste' && ' · 4 mm'}
               </span>
-              {a.kind === 'sew' && (
+              {a.kind === 'sew' && (a.fixedStitchMm ? <span>{a.stitches.stitchMm} mm</span> :
                 <select
                   aria-label="Stitch length"
                   value={stitchMm}
@@ -1029,8 +1069,9 @@ function Course({
           )}
           <div className="ls-tools">
             <Coach
+              speaking={speaking}
               line={[caption, warning].filter(Boolean).join(' ')}
-              event={[a.id, pose.cueIndex, direction].join('/')}
+              event={[a.id, pose.cueIndex].join('/')}
               running={!!direction || reading}
               enabled={voice}
               toggle={(on) => {

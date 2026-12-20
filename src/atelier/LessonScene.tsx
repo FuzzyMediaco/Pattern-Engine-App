@@ -6,7 +6,7 @@ import { pocketWindow } from '../stitch/lesson';
 
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { ZoomIn, ZoomOut, RotateCcw, Layers } from 'lucide-react';
+import { Hand, ZoomIn, ZoomOut, RotateCcw, Layers } from 'lucide-react';
 import { IconButton } from '../components/StudioControls';
 import { actionNames, copyId, copyName, type Copy, type Timeline } from '../stitch/timeline';
 import { actionPose, type Frame } from '../stitch/playback';
@@ -17,6 +17,7 @@ import { assemblyStage, disposeStage, v, type Stage } from './LessonRig';
 import { ringStage, ladderStage } from './LessonFinishes';
 import { fusingStage, gradingStage, turningEdgeStage } from './LessonEdges';
 import { crossingStage, turnStage } from './LessonAccess';
+import { LessonDrive } from './LessonDrive';
 import { machineStage } from './MachineStage';
 import { paperStage, paperPlan, layoutStage, workStage, swatchStage, adjustmentStage } from './Worktable';
 
@@ -533,6 +534,7 @@ type SceneProps = {
   frame: Frame;
   adjustmentMm?: number;
   playing: boolean;
+  still: boolean;
   selected?: Copy;
   pause: () => void;
   pick: (c: Copy) => void;
@@ -728,7 +730,14 @@ export function LessonScene(props: SceneProps) {
   const [timer, setTimer] = useState(0);
   const [running, run] = useState(false);
   const drill = studyId === a.id && !props.playing ? rehearsal : undefined;
-  const lessonPose = drill ? actionPose(drill.practice, timer) : frame;
+  const [manual, practice] = useState<Frame['action']>();
+  const [head, advance] = useState(0);
+  const [bobbin, cutaway] = useState(false);
+  const driving = manual === a && !props.playing && !!a.stitches;
+  useLayoutEffect(() => {
+    if (!driving && manual) practice(undefined);
+  }, [manual, driving]);
+  const lessonPose = drill ? actionPose(drill.practice, timer) : driving ? actionPose(a, head) : frame;
   useLayoutEffect(() => {
     if (!drill) {
       study('');
@@ -768,8 +777,8 @@ export function LessonScene(props: SceneProps) {
     };
   });
   const same = view.action === a.id;
-  const shot = same ? view.shot : 'work';
-  const peel = same && view.peel;
+  const shot = driving ? (bobbin ? 'under' : 'work') : same ? view.shot : 'work';
+  const peel = !driving && same && view.peel;
   const around = ringId === a.id && shot === 'work' && a.kind === 'sew' ? cuff : undefined;
   useLayoutEffect(() => {
     if (!around) follow('');
@@ -806,7 +815,7 @@ export function LessonScene(props: SceneProps) {
     renderer.setPixelRatio(detail);
     let prior = 0,
       slowFrames = 0;
-    renderer.setClearColor(0xf3ece4, 1);
+    renderer.setClearColor(0xf3ece4, 0);
     const scene = new T.Scene(),
       camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.01, 10000);
     const controls = new OrbitControls(camera, el);
@@ -982,6 +991,7 @@ export function LessonScene(props: SceneProps) {
   useLayoutEffect(() => {
     const viewer = api.current;
     if (!viewer || lines) {
+      if (driving) practice(undefined);
       viewer?.clear();
       return;
     }
@@ -993,16 +1003,16 @@ export function LessonScene(props: SceneProps) {
           : buildLessonStage(pattern, timeline, paper, a, shot, props.adjustmentMm);
       // Selecting a preset clears the bookmark even when playback is paused
       // and the parent does not repaint. Read its current value at this point.
-      const saved = drill || around ? undefined : callbacks.current.recall();
+      const saved = drill || around || driving ? undefined : callbacks.current.recall();
       const savedShot = saved?.shot ?? (saved?.under ? 'under' : 'work');
       viewer.set(stage, shot, savedShot === shot ? saved : undefined);
-      if (shot !== 'work') viewer.save();
+      if (shot !== 'work' && !driving) viewer.save();
     } catch {
       skip(a.id);
       callbacks.current.pause();
     }
     return viewer.clear;
-  }, [pattern, timeline, paper, a, lines, shot, view.reset, retry, props.adjustmentMm, drill, around]);
+  }, [pattern, timeline, paper, a, lines, shot, view.reset, retry, props.adjustmentMm, drill, around, driving]);
   useLayoutEffect(() => {
     if (!lines)
       api.current?.pose(lessonPose, (!drill && peel) || (shot === 'under' && !isMachine(a)), selected);
@@ -1025,7 +1035,7 @@ export function LessonScene(props: SceneProps) {
           data-action={a.id}
           data-kind={a.kind}
           data-needle={lessonPose.machine?.index}
-          data-practice={drill ? 'corner' : undefined}
+          data-practice={drill ? 'corner' : driving ? 'seam' : undefined}
           data-around={around ? 'cuff' : undefined}
           hidden={lines}
         />
@@ -1047,7 +1057,18 @@ export function LessonScene(props: SceneProps) {
           )}
         </div>
       )}
-      {!unavailable && !a.incomplete && !drill && (
+      {!lines && driving && (
+        <LessonDrive
+          action={a}
+          pose={lessonPose}
+          seek={advance}
+          still={props.still}
+          under={shot==='under'}
+          changeView={()=>cutaway(!bobbin)}
+          close={()=>practice(undefined)}
+        />
+      )}
+      {!unavailable && !a.incomplete && !drill && !driving && (
         <div className="ls-camera">
           <select aria-label="Camera view" value={shot} onChange={(e) => choose(e.target.value as Shot)}>
             <option value="work">{around ? 'Cuff' : isMachine(a) ? 'Needle' : 'Work view'}</option>
@@ -1100,7 +1121,18 @@ export function LessonScene(props: SceneProps) {
           </IconButton>
         </div>
       )}
-      {!lines && shot === 'work' && cuff && a.kind === 'sew' && (
+      {!lines && !drill && !driving && isMachine(a) && a.stitches && !!a.copies.length && (
+        <button className="mk-text ls-trace-button" type="button" onClick={()=>{
+          pause();
+          follow('');
+          cutaway(false);
+          advance(0);
+          practice(a);
+        }}>
+          <Hand size={17}/> Sew this seam yourself
+        </button>
+      )}
+      {!lines && !driving && shot === 'work' && cuff && a.kind === 'sew' && (
         <div className="ls-note">
           {around && <span>Remove each pin before the needle reaches it.</span>}
           <button type="button" className="mk-text" onClick={() => follow(around ? '' : a.id)}>
@@ -1126,7 +1158,7 @@ export function LessonScene(props: SceneProps) {
         </div>
       )}
       {!lines &&
-        shot === 'work' &&
+        shot === 'work' && !driving &&
         rehearsal &&
         (drill ? (
           <div className="ls-measures">
