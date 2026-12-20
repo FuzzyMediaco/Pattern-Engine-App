@@ -1,3 +1,4 @@
+import {partitionSheet} from './placementPartition';
 import {Vector3} from 'three';
 import type {PatternPiece,UniversalPatternBundle as Pattern} from '../types/pattern';
 import {boundSheet,hangRegistered,placeOpen,registeredCutsMatch,type OpenPlacement} from './placementOpen';
@@ -323,8 +324,10 @@ function pairedHost(base:Pattern,paired:PairedSolver):ClosedPlacement|undefined{
   return {panels,rest:Float32Array.from(p.rest),filled:Float32Array.from(p.filled),metrics:{...p.metrics,volumeMm3}};
 }
 function fitBacked(plan:Plan,swatch:Swatch,pose:ClosedPlacement|OpenPlacement,paired=false){
+  return fitMesh(stackMesh(pose.panels,pose.rest.length/3,plan,swatch),pose,paired);
+}
+function fitMesh(mesh:Mesh,pose:ClosedPlacement|OpenPlacement,paired=false){
   const closed='filled' in pose;
-  const mesh=stackMesh(pose.panels,pose.rest.length/3,plan,swatch);
   const sheet='supportedSheet' in pose.metrics&&pose.metrics.supportedSheet===true;
   const start=fit(mesh,pose.rest,closed,false,false,sheet);
   const end=fit(mesh,'filled' in pose?pose.filled:pose.draped,closed,true,paired,sheet);
@@ -357,18 +360,41 @@ export type LayerMetrics=ReturnType<typeof placeBacked>['layers'];
 // using the first sheet's material coordinates as the common reference.
 export function turnedCandidate(p:Pattern){
   const d=p.draftSpec?.componentDesign;
-  if(!d?.drafting||d.panels.length!==2||d.panels.some(a=>a.quantity!==1||a.mirror)||
-    d.panels.filter(a=>a.material==='Lining').length!==1||!d.panels.some(a=>a.material==='Main')||
+  if(!d?.drafting||d.panels.length<2||d.panels.length>24||d.panels.some(a=>a.quantity!==1||a.mirror)||
+    d.panels.filter(a=>a.material==='Lining').length!==d.panels.length-1||!d.panels.some(a=>a.material==='Main')||
     d.fill||d.features?.length||d.motion?.length||d.drafting.shaping?.length||d.drafting.states?.length||
     d.drafting.separate.length||d.lofts?.length||d.freeform||d.fit||d.bomber||d.insertFrame||d.patchPocket||
     d.embroidery?.length||d.ornaments?.length||p.draftSpec?.closures?.length)return false;
+  const front=d.panels.find(p=>p.material==='Main')!.id;
   return d.joins.some(j=>j.turningGapMm)&&d.finishes.every(f=>f.treatment==='hem')&&d.joins.every(j=>
-    j.mode==='match'&&j.orientation==='same'&&j.a.panel!==j.b.panel&&!j.overlay&&!j.zipperMm&&
+    j.mode==='match'&&j.orientation===(j.a.panel===front||j.b.panel===front?'same':'opposite')&&j.a.panel!==j.b.panel&&!j.overlay&&!j.zipperMm&&
     !j.a.window&&!j.b.window&&(!j.ratio||j.ratio===1));
 }
 export function placeTurned(p:Pattern,swatch:Swatch){
   if(!turnedCandidate(p)||!p.validation.passed||!registeredCutsMatch(p,true))return;
   const g=p.constructionGraph?.sizes.find(a=>a.size===p.baseSize);
+  if(g&&p.pieces.length>2&&g.openings.length&&g.openings.every(o=>/turning/i.test(o.label))){
+    const raw=registerCuts(p,'open');
+    const id=p.pieces.find(q=>q.fabricZone==='Main')?.pieceKey;
+    const front=raw?.panels.find(q=>q.piece===id);
+    if(!raw||!front)return;
+    const net=partitionSheet(front,raw.panels.filter(q=>q!==front));
+    if(!net)return;
+    const {face,parts}=net;
+    const pose=hangRegistered(face.paper,[face],face.outline.slice(0,-1),swatch,raw.tolerance);
+    if(!pose)return;
+    const count=face.paper.length,source=face.particles.slice(),mm=.3;
+    const linings=new Map<SewnPanel,Swatch>();
+    for(const panel of parts){
+      panel.backing={host:face.piece,hostCopy:0,level:1,thicknessMm:mm,offsetMm:(swatch.thicknessMm+mm)/2};
+      linings.set(panel,fabricSwatch(p.pieces.find(q=>q.pieceKey===panel.piece)?.materialSpec??'',{thicknessMm:mm}));
+    }
+    const panels=[face,...parts];
+    return fitMesh({count,source,panels,levels:[[face],parts],linings,copies:parts.length,
+      depths:source.map(()=>0).concat(source.map(()=>1)),
+      radii:source.map(()=>swatch.thicknessMm/2).concat(source.map(()=>mm/2)),
+      faces:panels.flatMap(p=>p.triangles.map(i=>3*p.particles[i]))},pose);
+  }
   if(!g||!g.openings.length||g.openings.some(o=>!/turning/i.test(o.label))||
       g.joins.some(j=>j.a.kind!=='rim'||j.b.kind!=='rim'||j.a.start!==j.b.start||j.a.end!==j.b.end))return;
   const lining=p.pieces.find(a=>a.fabricZone==='Lining');
