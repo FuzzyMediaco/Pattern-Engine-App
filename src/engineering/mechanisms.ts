@@ -85,7 +85,7 @@ export function makeZip(w:FeatureWork,f:Feature<'zip'>,index:number){
 
 /** Straight, surface-mounted adjuster. A fastened pleat stores exactly the
  * difference between the loose anchor spacing and the selected setting. */
-export function makeTab(w:FeatureWork,f:Feature<'tab'>,index:number){
+export function makeTab(w:FeatureWork,f:Feature<'tab'>,index:number,foldedBand=false){
   const {fastener,hardwareMm:hardware,travelMm:travel,widthMm:width,overlapMm:overlap}=f;
   const indexed=fastener==='button'||fastener==='snap';
   const pitch=f.pitchMm??travel,intervals=Math.round(travel/pitch);
@@ -99,8 +99,11 @@ export function makeTab(w:FeatureWork,f:Feature<'tab'>,index:number){
   if(elastic&&(!f.stretchPct||overlap*f.stretchPct/100<travel))throw Error('The measured elastic must extend '+travel+' mm over '+overlap+' mm. Confirm stretch and recovery or lengthen the elastic section.');
   if(!elastic&&f.stretchPct!==undefined)throw Error('Stretch applies only to elastic.');
   const anchor=indexed?Math.max(20,hardware+8):20,tail=overlap,run=overlap+travel,length=anchor+run+tail;
-  const {host,copy,left,top}=w.place('Adjuster',f,length+12,width+12,8);
-  const id='at-'+index;
+  const {host,copy,left,top}=w.place('Adjuster',f,length+12,width+12,foldedBand?2:8);
+  // A folded band has a reserved face entirely inside the seam line and
+  // no through operations. The pad projects 4 mm beyond the finished tab,
+  // leaving at least 4 mm clear of the fold and waist stitch line.
+  const id=(foldedBand?'rail-':'at-')+index;
   const tab=w.rect(id+'-tab','Adjustment '+(cord||elastic?'casing':'tab')+' '+index,length,width,'Main');
   const pads=w.rect(id+'-anchors','Anchor reinforcement '+index,anchor+8,width+8,'Interfacing',2);
   const keeper=buckle?w.rect(id+'-keeper','Folded buckle keeper '+index,2*anchor+width,width):undefined;

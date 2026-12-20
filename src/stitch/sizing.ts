@@ -1,3 +1,4 @@
+import {readAdjustment} from '../engineering/bandAttachment';
 import type {ConfirmedDraftSpec,UniversalPatternBundle} from '../types/pattern';
 import {measureRef} from '../local/graphBuilder';
 
@@ -23,7 +24,7 @@ export const skirtLandmarks={
 export function skirtFit(spec:ConfirmedDraftSpec) {
   const body=spec.measurements!, o=spec.options!;
   const length=spec.scaleMm.height, band=Number(o.bandDepthMm), sweep=Number(o.hemSweepMm);
-  const waist=body.waist+Number(o.waistEaseMm), hip=body.hip+Number(o.hipEaseMm);
+  const waist=body.waist+Number(o.waistEaseMm)+(readAdjustment(o)?.travel??0), hip=body.hip+Number(o.hipEaseMm);
   const drop=length-band, hipDrop=body.waistToHip-band, circle=o.circle===true;
   const opening=Number(o.openingMm), fabricWidth=Number(o.fabricWidthMm), sa=spec.seamAllowanceMm;
   if(![waist,hip,drop,hipDrop,sweep,band,opening,fabricWidth,sa,body.waistToKnee,body.waistToFloor].every(Number.isFinite))

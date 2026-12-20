@@ -81,6 +81,7 @@ test('staystitching uses single-layer transfer marks, and registered curves are 
   const stays = actions.filter((a) => a.kind === 'sew' && a.reference?.startsWith('Staystitch'));
   assert.ok(stays.length > 0);
   for (const a of stays) {
+    assert.equal(a.stitches?.stitchMm,2);
     const c = a.copies[0];
     assert.equal(a.copies.length, 1);
     assert.ok(

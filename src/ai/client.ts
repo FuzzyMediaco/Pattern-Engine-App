@@ -119,6 +119,10 @@ function belongsToObject(text:string, start:number, end:number, jacket:boolean) 
       new RegExp('^\\s*'+connector+'\\b','i').test(after))return false;
   // In "the lower 20 mm high band" the measurement splits the noun phrase.
   if(beforeCut.test(before)&&afterCut.test(after))return false;
+  // A relational phrase can locate a part AFTER its dimension and cloth
+  // modifiers. The raw brief still carries the part measurement to the CAD.
+  if(new RegExp('^[ -]+(?:[a-z]{2,20}[ -]+){0,3}'+cutNoun+
+      's?\\s+(?:above|below|under|beneath|beside|between|across|attached to|inside|along)\\b','i').test(after))return false;
   // A tab can be the complete object. Only give its width to a
   // garment component when a jacket is the subject of this brief or edit.
   const jacketTrim=jacket?'(?:woven |canvas |fabric |end ){0,3}tab|rib band|':'';

@@ -1,3 +1,5 @@
+import {mountedCandidate,placeMounted} from './placementMounts';
+import {partitionSheet} from './placementPartition';
 import {Vector3} from 'three';
 import type {PatternPiece,UniversalPatternBundle as Pattern} from '../types/pattern';
 import {boundSheet,hangRegistered,placeOpen,registeredCutsMatch,type OpenPlacement} from './placementOpen';
@@ -7,11 +9,13 @@ import {fabricSwatch,relaxCloth,type Swatch} from '../local/developable/clothRel
 
 const tag=(piece:string,copy:number)=>piece+':'+copy;
 const invalid=(reason:string):never=>{throw Error(reason);};
+class FoldContactError extends Error {}
 const layerKinds=['lining','padding','interfacing'];
 
 // Surface-mounted pockets, windows, edge facings and moving closures
 // require their actual cut-outs or hinges. Never strip them to fit a pose.
 export function backingCandidate(pattern:Pattern){
+  if(mountedCandidate(pattern))return true;
   const d=pattern.draftSpec?.componentDesign;
   if(!d||d.freeform||d.bomber||d.fit||d.lofts?.length||d.motion?.length||d.insertFrame||d.patchPocket||
     d.ornaments?.length||d.embroidery?.length||d.drafting?.shaping?.length||d.drafting?.states?.length||
@@ -193,7 +197,7 @@ function miter(incident:Vector3[]){
     if(!moved)break;
   }
   if(!incident.length||v.length()>5||incident.some(n=>v.dot(n)<.999))
-    invalid('A fold leaves too little room for the backing.');
+    throw new FoldContactError('A fold leaves too little room for the backing.');
   return v;
 }
 
@@ -271,8 +275,8 @@ function fit(mesh:Mesh,x:Float32Array,closed:boolean,settle=false,allowSlip=fals
     maxLiningTravelMm*=fraction;
     layerPenetrationMm=contact.layerPenetration(radii,depths);
   }
-  if(!(layerPenetrationMm<=.015))invalid('Layers overlap by '+layerPenetrationMm.toFixed(2)+' mm in this pose.');
-  if(contact.intersections())invalid('The backing crosses another fabric surface.');
+  if(!(layerPenetrationMm<=.015))throw new FoldContactError('Layers overlap by '+layerPenetrationMm.toFixed(2)+' mm in this pose.');
+  if(contact.intersections())throw new FoldContactError('The backing crosses another fabric surface.');
   let rmsStrain=0,maxStrain=0;
   for(const {paper,triangles:t,particles:ids} of panels){
     let squared=0;
@@ -294,7 +298,7 @@ function fit(mesh:Mesh,x:Float32Array,closed:boolean,settle=false,allowSlip=fals
     rmsStrain=Math.max(rmsStrain,Math.sqrt(squared/t.length));
   }
   if(!(rmsStrain<(closed?.09:.06)&&maxStrain<(closed?.8:.5)))
-    invalid('The layers would need excessive stretching around these folds.');
+    throw new FoldContactError('The layers would need excessive stretching around these folds.');
   return {position,rmsStrain,maxStrain,layerPenetrationMm,maxLiningTravelMm,freeLiningParticles};
 }
 
@@ -323,8 +327,10 @@ function pairedHost(base:Pattern,paired:PairedSolver):ClosedPlacement|undefined{
   return {panels,rest:Float32Array.from(p.rest),filled:Float32Array.from(p.filled),metrics:{...p.metrics,volumeMm3}};
 }
 function fitBacked(plan:Plan,swatch:Swatch,pose:ClosedPlacement|OpenPlacement,paired=false){
+  return fitMesh(stackMesh(pose.panels,pose.rest.length/3,plan,swatch),pose,paired);
+}
+function fitMesh(mesh:Mesh,pose:ClosedPlacement|OpenPlacement,paired=false){
   const closed='filled' in pose;
-  const mesh=stackMesh(pose.panels,pose.rest.length/3,plan,swatch);
   const sheet='supportedSheet' in pose.metrics&&pose.metrics.supportedSheet===true;
   const start=fit(mesh,pose.rest,closed,false,false,sheet);
   const end=fit(mesh,'filled' in pose?pose.filled:pose.draped,closed,true,paired,sheet);
@@ -338,6 +344,9 @@ function fitBacked(plan:Plan,swatch:Swatch,pose:ClosedPlacement|OpenPlacement,pa
     :{open:{...pose,...data,draped:end.position,metrics:{...pose.metrics,particles:layers.particles}},layers};
 }
 export function placeBacked(pattern:Pattern,swatch:Swatch,paired?:PairedSolver){
+  if(mountedCandidate(pattern)){
+    return placeMounted(pattern,swatch,normals,miter)??invalid('Check the adjuster anchor spans and cuts against the supporting cloth.');
+  }
   const plan=register(pattern,swatch);
   if(!plan)return invalid('Each backing needs one matching host copy and a complete registered perimeter.');
   const d=plan.base.draftSpec!.componentDesign!;
@@ -357,46 +366,78 @@ export type LayerMetrics=ReturnType<typeof placeBacked>['layers'];
 // using the first sheet's material coordinates as the common reference.
 export function turnedCandidate(p:Pattern){
   const d=p.draftSpec?.componentDesign;
-  if(!d?.drafting||d.panels.length!==2||d.panels.some(a=>a.quantity!==1||a.mirror)||
-    d.panels.filter(a=>a.material==='Lining').length!==1||!d.panels.some(a=>a.material==='Main')||
+  if(!d?.drafting||d.panels.length<2||d.panels.length>24||d.panels.some(a=>a.quantity!==1||a.mirror)||
+    d.panels.filter(a=>a.material==='Lining'||d.panels.length===2&&a.material==='Contrast').length!==d.panels.length-1||!d.panels.some(a=>a.material==='Main')||
     d.fill||d.features?.length||d.motion?.length||d.drafting.shaping?.length||d.drafting.states?.length||
     d.drafting.separate.length||d.lofts?.length||d.freeform||d.fit||d.bomber||d.insertFrame||d.patchPocket||
     d.embroidery?.length||d.ornaments?.length||p.draftSpec?.closures?.length)return false;
+  const front=d.panels.find(p=>p.material==='Main')!.id;
   return d.joins.some(j=>j.turningGapMm)&&d.finishes.every(f=>f.treatment==='hem')&&d.joins.every(j=>
-    j.mode==='match'&&j.orientation==='same'&&j.a.panel!==j.b.panel&&!j.overlay&&!j.zipperMm&&
+    j.mode==='match'&&j.orientation===(j.a.panel===front||j.b.panel===front?'same':'opposite')&&j.a.panel!==j.b.panel&&!j.overlay&&!j.zipperMm&&
     !j.a.window&&!j.b.window&&(!j.ratio||j.ratio===1));
 }
 export function placeTurned(p:Pattern,swatch:Swatch){
   if(!turnedCandidate(p)||!p.validation.passed||!registeredCutsMatch(p,true))return;
   const g=p.constructionGraph?.sizes.find(a=>a.size===p.baseSize);
+  if(g&&p.pieces.length>2&&g.openings.length&&g.openings.every(o=>/turning/i.test(o.label))){
+    const raw=registerCuts(p,'open');
+    const id=p.pieces.find(q=>q.fabricZone==='Main')?.pieceKey;
+    const front=raw?.panels.find(q=>q.piece===id);
+    if(!raw||!front)return;
+    const net=partitionSheet(front,raw.panels.filter(q=>q!==front));
+    if(!net)return;
+    const {face,parts}=net;
+    const pose=hangRegistered(face.paper,[face],face.outline.slice(0,-1),swatch,raw.tolerance);
+    if(!pose)return;
+    const count=face.paper.length,source=face.particles.slice(),mm=.3;
+    const linings=new Map<SewnPanel,Swatch>();
+    for(const panel of parts){
+      panel.backing={host:face.piece,hostCopy:0,level:1,thicknessMm:mm,offsetMm:(swatch.thicknessMm+mm)/2};
+      linings.set(panel,fabricSwatch(p.pieces.find(q=>q.pieceKey===panel.piece)?.materialSpec??'',{thicknessMm:mm}));
+    }
+    const panels=[face,...parts];
+    return fitMesh({count,source,panels,levels:[[face],parts],linings,copies:parts.length,
+      depths:source.map(()=>0).concat(source.map(()=>1)),
+      radii:source.map(()=>swatch.thicknessMm/2).concat(source.map(()=>mm/2)),
+      faces:panels.flatMap(p=>p.triangles.map(i=>3*p.particles[i]))},pose);
+  }
   if(!g||!g.openings.length||g.openings.some(o=>!/turning/i.test(o.label))||
       g.joins.some(j=>j.a.kind!=='rim'||j.b.kind!=='rim'||j.a.start!==j.b.start||j.a.end!==j.b.end))return;
-  const lining=p.pieces.find(a=>a.fabricZone==='Lining');
-  const pair=registerCuts(p,'open');
-  if(!lining||!pair||pair.panels.length!==2)return;
-  const b=pair.panels.find(a=>a.piece===lining.pieceKey),a=pair.panels.find(x=>x!==b);
-  if(!a||!b||a.paper.length!==b.paper.length||a.outline.length!==b.outline.length||
-    a.free.length!==b.free.length||a.free.some((v,i)=>v!==b.free[i])||
-    a.triangles.length!==b.triangles.length||a.triangles.some((t,i)=>t!==b.triangles[i])||
-    a.paper.some(({x,y},i)=>Math.hypot(x-b.paper[i].x,y-b.paper[i].y)>.0001))return;
-  const rim=a.outline.slice(0,-1),free=new Set(a.free);
-  let sewn=0,perimeter=0;
-  for(const [k,i] of rim.entries()){
-    const j=rim[(k+1)%rim.length],v=a.paper[i],w=a.paper[j];
-    const length=Math.hypot(v.x-w.x,v.y-w.y);
-    perimeter+=length;
-    if(!free.has(i)){
-      if(a.particles[i]!==b.particles[i]||a.particles[j]!==b.particles[j])return;
-      sewn+=length;
+  const lining=p.pieces.find(a=>a.fabricZone==='Lining'||a.fabricZone==='Contrast');
+  if(!lining)return;
+  const solve=(mode:'open'|'fine')=>{
+    const pair=registerCuts(p,mode);
+    if(!pair||pair.panels.length!==2)return;
+    const b=pair.panels.find(a=>a.piece===lining.pieceKey),a=pair.panels.find(x=>x!==b);
+    if(!a||!b||a.paper.length!==b.paper.length||a.outline.length!==b.outline.length||
+      a.free.length!==b.free.length||a.free.some((v,i)=>v!==b.free[i])||
+      a.triangles.length!==b.triangles.length||a.triangles.some((t,i)=>t!==b.triangles[i])||
+      a.paper.some(({x,y},i)=>Math.hypot(x-b.paper[i].x,y-b.paper[i].y)>.0001))return;
+    const rim=a.outline.slice(0,-1),free=new Set(a.free);
+    let sewn=0,perimeter=0;
+    for(const [k,i] of rim.entries()){
+      const j=rim[(k+1)%rim.length],v=a.paper[i],w=a.paper[j];
+      const length=Math.hypot(v.x-w.x,v.y-w.y);
+      perimeter+=length;
+      if(!free.has(i)){
+        if(a.particles[i]!==b.particles[i]||a.particles[j]!==b.particles[j])return;
+        sewn+=length;
+      }
     }
-  }
-  // Independent faces which share only a short join can turn away from
-  // one another. Do not infer a flat double skin in that case.
-  if(sewn<.65*perimeter)return;
-  const face={...a,particles:a.paper.map((_,i)=>i)};
-  const pose=hangRegistered(face.paper,[face],rim,swatch,pair.tolerance);
-  if(!pose)return;
-  const key=tag(face.piece,face.copy);
-  const layer:Layer={piece:lining,copy:b.copy,host:key,free:b.free,joins:b.seams,mm:.3,intervals:[]};
-  return fitBacked({base:p,stacks:new Map([[key,[layer]]])},swatch,pose);
+    // Independent faces which share only a short join can turn away from
+    // one another. Do not infer a flat double skin in that case.
+    if(sewn<.65*perimeter)return;
+    const face={...a,particles:a.paper.map((_,i)=>i)};
+    const pose=hangRegistered(face.paper,[face],rim,swatch,pair.tolerance);
+    if(!pose)return;
+    const key=tag(face.piece,face.copy);
+    const layer:Layer={piece:lining,copy:b.copy,host:key,free:b.free,joins:b.seams,mm:lining.fabricZone==='Contrast'?swatch.thicknessMm:.3,intervals:[]};
+    return fitBacked({base:p,stacks:new Map([[key,[layer]]])},swatch,pose);
+  };
+  // A short curved rim may fold between adjacent particles. Halve the
+  // permitted chord error and repeat registration and layer contact checks.
+  let first;
+  try{first=solve('open');}
+  catch(error){if(!(error instanceof FoldContactError))throw error;}
+  return first??solve('fine');
 }

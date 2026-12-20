@@ -34,8 +34,9 @@ const anthropicEnvelope = z.object({
 });
 
 function payload(provider: Provider, prompt: Prompt, photos: VisionImage[], schema: object, maximum: number) {
+  const effort=maximum>3000?'medium':'low';
   if (provider === 'openai') return {
-    model:externalModels.openai, store:false, service_tier:'default', prompt_cache_options:{mode:'explicit'}, reasoning:{effort:'low'}, max_output_tokens:maximum,
+    model:externalModels.openai, store:false, service_tier:'default', prompt_cache_options:{mode:'explicit'}, reasoning:{effort}, max_output_tokens:maximum,
     instructions:prompt.system, input:[{role:'user',content:[
       {type:'input_text',text:prompt.text},
       ...photos.map(image=>({type:'input_image',image_url:'data:image/jpeg;base64,'+image.base64,detail:'high'})),
@@ -43,7 +44,7 @@ function payload(provider: Provider, prompt: Prompt, photos: VisionImage[], sche
   };
   return {
     model:externalModels.anthropic, max_tokens:maximum, system:prompt.system,
-    output_config:{effort:'low',format:{type:'json_schema',schema}},
+    output_config:{effort,format:{type:'json_schema',schema}},
     messages:[{role:'user',content:[
       ...photos.map(image=>({type:'image',source:{type:'base64',media_type:'image/jpeg',data:image.base64}})),
       {type:'text',text:prompt.text},

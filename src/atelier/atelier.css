@@ -27,14 +27,16 @@
 .atelier button:enabled,.atelier summary {cursor:pointer}
 .atelier button:disabled {cursor:default}
 .atelier :focus-visible {outline:2px solid var(--at-accent);outline-offset:2px}
-.at-mast,.at-mast>div,.at-brand,.at-row,.at-tools,.at-desk,.at-foot,.at-textlink,.at-foot small,.at-open,.at-example footer,.at-pending,.at-evidence summary,.at-button,.at-file,.at-file button,.at-links>*,.at-units,.at-swatches,.at-error div {display:flex;align-items:center;gap:8px}
+.at-mast,.at-mast>div,.at-brand,.at-row,.at-tools,.at-foot,.at-textlink,.at-foot small,.at-open,.at-example footer,.at-pending,.at-evidence summary,.at-button,.at-file,.at-file button,.at-links>*,.at-units,.at-swatches,.at-error div {display:flex;align-items:center;gap:8px}
 .at-mast {padding:10px clamp(16px,3.4vw,62px);display:grid;grid-template-columns:minmax(max-content,1fr) minmax(0,auto) minmax(max-content,1fr);z-index:4}
 .at-end {grid-column:3;justify-content:end}
 .at-brand {padding:5px 0;letter-spacing:-.045em;font:600 21px var(--font-display);letter-spacing:-.04em}
 .at-brand b {font-weight:600}
 .anchored-brand .pattern-mark,.at-brand .pattern-mark,.at-pending .pattern-mark {width:34px;height:34px}
-.at-heading {justify-content:center;overflow:hidden;font-size:15px}
-.at-heading strong,.at-desk span,.at-mobile-chat span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.at-identity,.at-heading {min-width:0}
+.at-heading {display:grid;gap:0;overflow:hidden;font-size:15px;text-align:start}
+.at-heading small {color:var(--at-soft);font-size:12px}
+.at-heading strong,.at-heading small,.at-mobile-chat span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .at-start {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.14fr);align-items:center;gap:clamp(26px,6vw,112px);width:min(91%,1490px);margin:auto;padding:10px 0 6vh;height:100%;overflow:auto}
 .at-start-left {padding-left:clamp(0px,3.2vw,74px);min-width:0;align-self:center}
 .at-start h1 {font:450 clamp(44px,5.35vw,90px)/1.03 var(--font-display);letter-spacing:-.054em;margin:0 0 clamp(22px,4.4vh,58px)}
@@ -57,10 +59,9 @@
 .at-wait {height:100%;display:grid;place-items:center}
 .at-start .at-thread {max-height:26dvh;margin-bottom:12px}
 .at-start-left:has(.at-thread) h1 {font-size:clamp(26px,3.2vw,52px);margin-bottom:18px}
-.atelier[data-home=false] .at-mast {padding:6px 18px;background:var(--at-paper);border-bottom:1px solid var(--at-line)}
-.at-project {display:grid;grid-template-rows:auto minmax(0,1fr)}
-.at-row {display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);padding:5px 18px;background:var(--at-paper);border-bottom:1px solid var(--at-line);z-index:3}
-.at-desk {color:var(--at-soft);font-size:12px;min-width:0}
+.atelier[data-home=false] .at-mast {grid-template-columns:minmax(0,1fr) auto auto;column-gap:14px}
+.at-project {display:grid;grid-template-rows:minmax(0,1fr)}
+.at-mast>.at-row {display:grid;grid-template-columns:auto auto;align-items:center;column-gap:clamp(18px,3vw,72px)}
 .at-row nav {display:flex;align-items:center;gap:3px}
 .at-row nav button {display:flex;align-items:center;justify-content:center;gap:7px;font-size:13px;font-weight:600;color:var(--at-soft);padding:11px 15px;border-radius:13px;transition:color .17s,background .17s}
 .at-row nav button:hover {color:var(--at-text)}
@@ -118,12 +119,15 @@
  .atelier[data-chat=false] .at-work {grid-template-columns:0 minmax(0,1fr)}
  .atelier[data-chat=false] .at-collab {display:none}
 }
+@media(max-width:1249px){
+ .atelier[data-home=false] .at-mast {grid-template-columns:minmax(0,1fr) auto}
+ .at-mast:has(.at-heading) .at-end {grid-column:2;grid-row:1}
+ .at-mast>.at-row {grid-column:1/-1;grid-row:2;grid-template-columns:1fr auto;gap:4px}
+}
 @media(max-width:1100px){
  .at-row nav button {padding:12px 10px}
  .at-tools .studio-icon {width:39px}
- .at-desk span {display:none}
- .at-row {grid-template-columns:auto 1fr auto}
- .at-row nav {justify-content:center}
+ .at-row nav {justify-content:flex-start}
 }
 @media(max-width:800px){
  .at-mast,.atelier[data-home=false] .at-mast {padding:4px 9px;gap:2px}
@@ -150,13 +154,14 @@
  .at-start .at-thread {max-height:45vh;flex:auto;min-height:82px}
  .at-mast:has(.at-heading) .at-brand {display:none}
  .at-heading {justify-content:start;font-size:14px}
- .at-mast:has(.at-heading) {grid-template-columns:auto minmax(0,1fr) auto}
+ .at-mast:has(.at-heading) .at-heading small {display:none}
  .at-project {min-width:0}
- .at-row {display:flex;justify-content:center;padding:2px 5px}
+ .at-mast>.at-row {display:flex;justify-content:center;padding:2px 5px}
  .at-row nav {width:100%;max-width:490px}
  .at-row nav button {flex:auto;flex-direction:column;gap:2px;font-size:10px;padding:5px 3px;border-radius:9px}
- .at-row .at-tools,.at-desk,.at-desktop-chat,.at-collab .at-foot {display:none}
+ .at-row .at-tools,.at-desktop-chat,.at-collab .at-foot {display:none}
  .at-work {display:flex;flex-direction:column}
+ .atelier[data-chat=false] .at-collab {display:none}
  .at-surface {flex:1 1 0}
  .at-collab {border:0;border-top:1px solid var(--at-line);padding:0 10px max(env(safe-area-inset-bottom),9px);gap:0}
  .at-mobile-chat {display:flex;align-items:center;justify-content:space-between;gap:8px}

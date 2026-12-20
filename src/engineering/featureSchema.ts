@@ -36,7 +36,7 @@ export const programFeaturesSchema=z.array(z.discriminatedUnion('kind',[
   z.object({...surface,kind:z.literal('tab'),widthMm:mm.min(15),travelMm:mm.max(500),pitchMm:mm.min(8).optional(),
     fastener:z.enum(['button','snap','buckle','elastic','cord']),hardwareMm:mm.min(4),overlapMm:mm.min(10),
     stretchPct:mm.max(250).optional()}).strict(),
-])).min(1).max(16);
+])).min(1).max(32);
 export type ProgramFeature=z.infer<typeof programFeaturesSchema>[number];
 
 export const motionSchema=z.array(z.object({

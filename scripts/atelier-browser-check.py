@@ -25,6 +25,12 @@ def assembly():
     expect(page.locator('.at-error')).to_have_count(0)
     expect(page.locator('.at-project .assembly-webgl[data-ready] canvas, .at-project .assembly-placeholder')).to_be_visible(timeout=30000)
 
+def focus_and_restore():
+    click('Hide conversation')
+    expect(page.locator('.at-collab')).to_be_hidden()
+    click('Show conversation')
+    expect(page.get_by_role('textbox',name='Project description')).to_be_visible()
+
 def save(name):
     assert page.evaluate('document.body.scrollWidth <= innerWidth')
     page.screenshot(path=args.out / (name+'.png'), animations='disabled')
@@ -57,6 +63,7 @@ with sync_playwright() as browser_api:
     submit('An orange octopus, 12 inches tall')
     assembly()
     save('original')
+    focus_and_restore()
     original = download('original')
     click('Make a different one')
     expect(page.get_by_role('button',name='Undo revision')).to_be_enabled(timeout=30000)
@@ -101,7 +108,12 @@ with sync_playwright() as browser_api:
     click('Send')
     assembly()
     save('drawing')
+    focus_and_restore()
     assert set(download('drawing'))=={'face','base','wall'}
+    click('New project')
+    page.locator('.at-resume').click()
+    assembly()
+    assert set(download('resumed'))=={'face','base','wall'}
     assert not errors and not unexpected,(errors,unexpected)
     browser.close()
     print('Checked variation, undo, redo, reopening, changing projects, materials, full-scale export, failure recovery and mobile drawing.')

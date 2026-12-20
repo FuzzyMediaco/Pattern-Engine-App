@@ -1,3 +1,4 @@
+import {indexedTabs, type IndexedTab} from './tabStudy';
 import type {UniversalPatternBundle} from '../types/pattern';
 import {stitchSchema, type TrouserPlan} from './plan';
 import {formatLength} from '../local/intakeDimensions';
@@ -7,7 +8,7 @@ import {waistPlan} from './trouserWaist';
 
 // A cutaway is a teaching view of a verified subassembly. Dimensions are
 // supplied by the pattern's own layout functions, never inferred from pixels.
-export type StudyKind = 'waist'|'window'|'route'|'bays'|'extension';
+export type StudyKind = 'indexed'|'waist'|'window'|'route'|'bays'|'extension';
 export type StudyPart = {name:string; note:string; color:string};
 export const ink = {forest:'#346c63', flax:'#e5bb8c', wine:'#953e5a', brass:'#dc9944', charcoal:'#453d4a', cream:'#f7eddd'};
 export type Lift = {
@@ -15,6 +16,7 @@ export type Lift = {
   describe:(setting:number)=>string;
 };
 export type Study = {
+  tab?:IndexedTab;
   lift?:(part?:number)=>Lift;
   kind:StudyKind; title:string; slider:string; start:string; end:string;
   parts:StudyPart[]; max:number; initial:number;
@@ -41,6 +43,20 @@ function available(pattern:UniversalPatternBundle):Study[] {
   const has=(key:string)=>pattern.pieces.some(p=>p.pieceKey===(frame?'at-'+key:key));
   const dim=(mm:number)=>formatLength(mm,pattern.unitSystem);
   const list:Study[]=[];
+  for(const [i,tab] of indexedTabs(pattern).entries()){
+    const paired=tab.tight!==undefined,max=tab.slots.length-1,fastener=tab.fastener==='button'?'Button':'Snap';
+    list.push({kind:'indexed',tab,title:paired?'Adjust waistband':'Tab '+(i+1),slider:paired?'Matching stops':'Adjuster',max,
+      initial:0,start:'Snug',end:'Released',parts:[
+        tag('Tab','Secure the box end. Keep the free end clear of the fold.',ink.forest),
+        tag('Release fold','Bring the two marks together to shorten this side. Open the fold to extend it.',ink.flax),
+        tag(fastener,'Support the anchor on the wrong side. Check the hardware on scrap before fitting.',ink.brass)],
+      describe:setting=>{
+        const i=Math.round(setting),released=tab.slots[i]-tab.slots[0];
+        return 'Stop '+(i+1)+' / '+(max+1)+' · '+(paired?dim(tab.tight!+2*released)+' waist':'+'+dim(released));
+      },checks:[dim(tab.diameter)+' '+fastener.toLowerCase(),dim(tab.slots[max]-tab.slots[0])+' travel per tab',
+      paired?'Unbutton before sliding. Fasten both sides at the same stop. Check seated comfort.':
+        'Release the fastener before moving it. Keep the fold free between the two anchors.']});
+  }
   const run=leadService(spec);
   if(run){
     const {top,bottom}=run;

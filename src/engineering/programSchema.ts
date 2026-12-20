@@ -162,6 +162,9 @@ export const programTool = z
       .regex(/^#[a-fA-F0-9]{6}$/)
       .optional(),
     ...body,
+    panels:z.array(piece).max(64),
+    joins:z.array(join).max(180).optional(),
+    finishes:z.array(finish).max(200).optional(),
     lets:variables.optional(),
     methods:z.array(define).min(1).max(12).optional(),
     calls:z.array(apply).min(1).max(24).optional(),
@@ -172,7 +175,7 @@ export const programTool = z
     features:z.array(z.union([programFeaturesSchema.element, z.object({
       kind:z.literal('zip'), panel:id.optional(), copy:z.number().int().min(1).max(16).optional(),
       lengthMm:scalar, centerMm:scalar.optional(), topMm:scalar.optional(), hingeMm:scalar.optional(),
-    }).strict()])).min(1).max(16).optional(),
+    }).strict()])).min(1).max(32).optional(),
     fill: z.boolean().optional(),
     pocket: pocket.optional(),
   })

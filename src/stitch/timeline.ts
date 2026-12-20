@@ -88,6 +88,7 @@ export type ActionSpec = {
   loop?: { width: number; depth: number };
   ladder?: boolean;
   stayWidthMm?: number;
+  fixedStitchMm?: number;
   rolled?: boolean;
   pins?: number[];
   help?: string;
@@ -289,7 +290,7 @@ export function constructionTimeline(pattern: Pattern, options: TimelineOptions 
       try {
         stitches = planStitches(
           spec.paths[0],
-          spec.kind === 'baste' ? 4 : spec.kind === 'hand' ? Math.max(3, stitchMm) : stitchMm,
+          spec.kind === 'baste' ? 4 : spec.kind === 'hand' ? Math.max(3, stitchMm) : spec.fixedStitchMm ?? stitchMm,
         );
       } catch {
         spec.incomplete = 'The needle needs a measured path.';
@@ -557,6 +558,9 @@ export function constructionTimeline(pattern: Pattern, options: TimelineOptions 
           copies: [run.copy],
           paths: [run.path],
           reference: label,
+          // Registered stabilizing runs use the guide's 2 mm staystitch
+          // even when the user experiments with longer joining stitches.
+          fixedStitchMm: temporary ? undefined : 2,
           caption:
             label +
             ' · ' +

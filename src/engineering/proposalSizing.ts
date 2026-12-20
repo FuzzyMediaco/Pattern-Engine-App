@@ -1,5 +1,7 @@
+import {separateRepeats} from './pairedItems';
 import type {ProgramTool} from './programSchema';
 import type {Concept,Locks} from '../atelier/contract';
+import {registerSpan} from './railRegistration';
 import {DraftConstraint} from './diagnostic';
 import {completeProposal} from './finishProposal';
 import {layerDepth,minimumHem} from './turnDepth';
@@ -55,28 +57,58 @@ function freeDimension(c:Proposal,e:unknown,locks:Locks,request:string){
   return options.length===1?options[0]:undefined;
 }
 
-/** Transactional, one optional retry. Only an unambiguous unanchored literal
- * on an initial generated proposal is eligible. Never change the caller's
- * program or notes if revalidation fails. */
+// A polyline occasionally repeats the exact endpoint of the preceding
+// command. Drop no distance or controls. Never renumber a named subedge.
+function trimRepeatedStarts(tool:ProgramTool,notes:string[]){
+  const source=JSON.stringify(tool);
+  for(const p of tool.panels){
+    if(!p.path||!p.start)continue;
+    let cursor:unknown=p.start;
+    for(const command of p.path){
+      if(command.op==='polyline'){
+        const points=command.points;
+        if(points.length>1&&JSON.stringify(points[0])===JSON.stringify(cursor)&&
+           !new RegExp('\\b'+command.id+'_\\d+\\b').test(source)){
+          points.shift();
+          notes.push('Removed a repeated starting point on '+p.id+'.'+command.id+' without moving the seam.');
+        }
+        cursor=points.at(-1);
+      }else cursor='to'in command?command.to:undefined;
+    }
+  }
+}
+
+/** Bounded, transactional edits to fresh proposals only. Each round consumes
+ * a measured failure and records its repair on the editable program. Commit
+ * only after all seams, openings, locks and physical copies compile together. */
 export function sizeProposal(c:Proposal,locks:Locks,request:string,allowance:number,notes:string[],initial:boolean){
   const t=c.tool;
-  if(!initial||t.groups?.length||t.methods?.length||t.calls?.length||t.constraints?.length||t.variables?.length)
+  if(!initial||t.groups?.length||t.methods?.length||t.calls?.length||t.constraints?.length)
     return completeProposal(c,locks,request,allowance,notes,initial);
   const edits:string[]=[];
   const trial=structuredClone(c);
-  fitTurnUps(trial.tool,allowance,request,edits);
-  function issue(proposal:Proposal){
-    const changes:string[]=[];
-    const design=completeProposal(proposal,locks,request,allowance,changes,true);
-    Object.assign(c.tool,proposal.tool);
-    notes.push(...edits,...changes);
-    return design;
+  trimRepeatedStarts(trial.tool,edits);
+  if(!t.variables?.length)fitTurnUps(trial.tool,allowance,request,edits);
+  let original:unknown;
+  for(let round=0;round<=6;round++){
+    const proposal=structuredClone(trial),changes:string[]=[];
+    try{
+      const design=completeProposal(proposal,locks,request,allowance,changes,true);
+      Object.assign(c.tool,proposal.tool);
+      notes.push(...edits,...changes);
+      return design;
+    }catch(e){
+      original??=e;
+      if(round===6||!(e instanceof DraftConstraint))break;
+      if(trial.tool.groups)break;
+      if(separateRepeats(trial.tool,e,request,edits))continue;
+      if(registerSpan(trial.tool,e,request,edits))continue;
+      const edit=!t.variables?.length&&freeDimension(trial,e,locks,request);
+      if(!edit)break;
+      edit.p.size![edit.k]='fit()';
+      edits.push('Matched '+edit.ref+' to '+edit.mate.handle+' at '+edit.mate.finishedMm+' mm. Resizing now walks this seam again.');
+    }
   }
-  try{return issue(structuredClone(trial))}catch(e){
-    const edit=freeDimension(trial,e,locks,request);
-    if(!edit)throw e;
-    edit.p.size![edit.k]='fit()';
-    edits.push('Matched '+edit.ref+' to '+edit.mate.handle+' at '+edit.mate.finishedMm+' mm. Resizing now walks this seam again.');
-    try{return issue(trial)}catch{throw e}
-  }
+  // Only handles on the original proposal are visible to the next planner.
+  throw original;
 }

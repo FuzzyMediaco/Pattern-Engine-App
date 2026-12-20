@@ -167,12 +167,12 @@ function compileConcept(original:Concept,input:Inputs) {
   const t=c.tool;
   if(t.method==='program')return buildProgram(c,programInput(input));
   if(t.method==='block'&&(t.style==='tailoring'||t.style==='measured-skirt')){
-    if(c.operations?.length)throw Error('Set the measured block controls directly. Preserve the features requested.');
+    if(c.operations?.length&&t.style!=='measured-skirt')throw Error('Set the measured block controls directly. Preserve the features requested.');
     const v=input.prior?.constructionId===t.style?Number(input.prior?.options?.atelierVariant??0):0;
     const variation=/\b(different|another|alternative|new take|redo)\b/i.test(input.request)?v+1:0;
     const spec=measuredWearable(t.style,input.request,c.color,input.units,input.prior,variation,t.block,{
       height:input.locks.height??c.height,easePercent:t.easePercent,lengthBonusPercent:t.lengthBonusPercent,
-      material:c.material,allowance:input.allowance});
+      material:c.material,allowance:input.allowance,operations:c.operations});
     spec.sourceType=input.source;
     if(novice.test(input.request))spec.proficiencyLevel=1;
     return {spec,concept:conceptOf(spec)??c,notes};

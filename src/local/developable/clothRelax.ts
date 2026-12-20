@@ -35,6 +35,8 @@ const dt = 1/240;
  * the estimated placement. Joined boundaries share degrees of freedom. */
 export function relaxCloth(initial: number[], panels: ClothPanel[], swatch: Swatch, options: {
   fixed: Set<number>; body?: Contact; stuffed?: boolean; ticks?: number; pressureScale?:number;
+  /** Extra constraint sweeps for a dense or highly curved mesh. */
+  refine?: boolean;
   /** Project a free particle against its registered supporting surface. */
   support?:(position:Float64Array,offset:number)=>void;
 }) {
@@ -186,7 +188,7 @@ export function relaxCloth(initial: number[], panels: ClothPanel[], swatch: Swat
       prior[i]=now;
     }
     for(const link of all)link.lambda=0;
-    const passes=pressure?10:5;
+    const passes=pressure?10:options.refine?15:5;
     for(let pass=0;pass<passes;pass++) {
       for(const link of pass<passes-2?all:stretch) {
         const {a,b,rest,alpha}=link,wa=movable[a/3],wb=movable[b/3];

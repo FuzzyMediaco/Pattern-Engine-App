@@ -30,7 +30,7 @@ def command(*args):
 
 
 def save(path, data):
-    tmp = path.with_suffix('.partial')
+    tmp = path.with_suffix('.'+str(__import__('os').getpid())+'.partial')
     tmp.write_bytes(json.dumps(data,ensure_ascii=False,indent=2).encode())
     tmp.replace(path)
 
@@ -59,7 +59,7 @@ def fingerprint():
                 models=json.loads(command('node','--import','tsx','--input-type=module','-e',
                     "import {externalModels} from './worker/providers.ts';console.log(JSON.stringify(externalModels))")),
                 sharedWrites=False,blank={'methods':False,'catalog':False,'research':False,'retrieval':False},
-                authority='synthetic-only',rateLimit=120,capMicroUSD=20000000)
+                authority='synthetic-only',rateLimit=720,capMicroUSD=60000000)
 
 
 def freeze(out):
@@ -154,10 +154,10 @@ def report(out):
     print(counts,usage['settled'],usage['held'],flush=True)
 
 
-def run(out,wait,limit):
+def run(out,wait,limit,lanes=1,lane=0):
     cases,schedule=validate(out)
     attempted=0
-    for row in schedule:
+    for row in schedule[lane::lanes]:
         folder=out/'attempts'/name(row)
         if folder.exists():
             if not (folder/'exit.json').exists():
@@ -166,15 +166,15 @@ def run(out,wait,limit):
         if attempted>=limit: break
         while True:
             usage=meter()
-            if usage['held']+usage['settled']>=usage['budget']-65000:
+            if usage['held']+usage['settled']>=usage['budget']-400000:
                 print('Insufficient reservation margin. Stopping before a new attempt.')
                 return
             # Leave room for bounded repairs. The adapter remains authoritative.
-            if usage['recent']<=108: break
+            if usage['recent']<=700: break
             if not wait:
                 print('Pause at the hourly limit. Resume against the same seal.')
                 return
-            next_window=usage['rows'][-109]['at']/1000+3601
+            next_window=usage['rows'][-701]['at']/1000+3601
             seconds=max(2,next_window-time.time())
             print('Waiting for rolling window',round(seconds),'s',flush=True)
             time.sleep(seconds)
@@ -208,6 +208,8 @@ if __name__=='__main__':
     p.add_argument('--live-providers',action='store_true')
     p.add_argument('--wait',action='store_true')
     p.add_argument('--limit',type=int,default=120)
+    p.add_argument('--lanes',type=int,choices=range(1,5),default=1)
+    p.add_argument('--lane',type=int,default=0)
     a=p.parse_args()
     dest=a.out.resolve()
     if dest.is_relative_to(Path.cwd()): p.error('Store private proof outside the repo')
@@ -216,6 +218,7 @@ if __name__=='__main__':
     elif a.action=='summary': report(dest)
     elif not a.live_providers: p.error('Run requires explicit --live-providers and authorized spending')
     else:
-        try: run(dest,a.wait,a.limit)
+        if a.lane<0 or a.lane>=a.lanes: p.error('Choose a zero-based lane below the lane count.')
+        try: run(dest,a.wait,a.limit,a.lanes,a.lane)
         finally:
             if (dest/'seal.json').exists(): report(dest)

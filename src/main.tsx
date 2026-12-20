@@ -4,6 +4,7 @@ import { AccountGate } from './components/AccountGate';
 import { PatternLoading } from './components/PatternLoading';
 import './index.css';
 import './studio.css';
+import './silk.css';
 
 const Studio = lazy(() => import('./App'));
 

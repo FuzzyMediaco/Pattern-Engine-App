@@ -21,7 +21,8 @@ export type SewnSurface = CopyMesh & {
 };
 type Solved = {ring?:RingPlacement; cushion?:CushionPlacement; open?:OpenPlacement; layers?:LayerMetrics; error?:string};
 const cache=new WeakMap<Pattern,Solved>();
-const pending=new WeakMap<Pattern,Promise<void>>();
+type ClothJob={task:Promise<void>;waiters:number;cancel:()=>void};
+const pending=new WeakMap<Pattern,ClothJob>();
 // Only local mesh inputs go to the worker. Exclude the saved transcript,
 // previews, lesson, papers and any external references.
 function meshInput(pattern:Pattern){
@@ -42,6 +43,7 @@ export function backingRevision(pattern:Pattern){
   if(revisions.get(pattern)!==stamp){
     revisions.set(pattern,stamp);
     cache.delete(pattern);
+    pending.get(pattern)?.cancel();
     pending.delete(pattern);
   }
   return stamp;
@@ -74,31 +76,65 @@ export async function prepareAssembly(pattern:Pattern,signal?:AbortSignal):Promi
   if(cache.has(pattern)||!placementCandidate(pattern))return;
   if(typeof Worker==='undefined'){placement(pattern);return;}
   if(rigid(pattern))return;
-  if(!pending.has(pattern)) {
+  let job=pending.get(pattern);
+  if(!job) {
+    let cancel:()=>void=()=>{};
     const task=new Promise<void>(resolve=>{
       let worker:Worker|undefined;
-      const finish=(value?:Solved)=>{
+      let ended=false,solving=false;
+      const finish=(value?:Solved,cancelled=false)=>{
+        if(ended)return;
+        ended=true;
         clearTimeout(timer);
         worker?.terminate();
-        if(stamp===backingRevision(pattern)){
+        if(!cancelled&&stamp===backingRevision(pattern)){
           if(value)cache.set(pattern,value);
           else placement(pattern);
         }
         resolve();
       };
-      const timer=setTimeout(()=>finish({error:'Fabric calculation exceeded the time limit.'}),8500);
+      cancel=()=>finish(undefined,true);
+      // Downloading the worker and setting up its dependencies previously
+      // exhausted the solver clock on slow networks. Cap these independently.
+      let timer=setTimeout(()=>finish({error:'The fabric worker took too long to load.'}),15000);
       try{
         worker=new Worker(new URL('./placement.worker.ts',import.meta.url),{type:'module'});
-        worker.onmessage=({data})=>finish(data);
+        worker.onmessage=({data})=>{
+          if(ended)return;
+          if(data?.phase!=='solving'){finish(data);return}
+          if(solving)return;
+          solving=true;
+          clearTimeout(timer);
+          timer=setTimeout(()=>finish({error:'Fabric calculation exceeded the time limit.'}),30000);
+        };
         worker.onerror=()=>finish();
         worker.postMessage(meshInput(pattern));
       }catch{finish();}
     });
-    pending.set(pattern,task);
-    void task.finally(()=>{if(pending.get(pattern)===task)pending.delete(pattern);});
+    job={task,cancel,waiters:0};
+    pending.set(pattern,job);
+    void task.finally(()=>{if(pending.get(pattern)===job)pending.delete(pattern);});
   }
-  await pending.get(pattern);
-  signal?.throwIfAborted();
+  // Viewer and verification can ask for the same solve. Cancelling one
+  // stops its wait immediately, but leaves the other request intact.
+  job.waiters++;
+  let aborted:()=>void=()=>{};
+  try{
+    if(!signal)await job.task;
+    else {
+      const stopped=new Promise<void>(resolve=>{aborted=resolve});
+      signal.addEventListener('abort',aborted,{once:true});
+      signal.throwIfAborted();
+      await Promise.race([job.task,stopped]);
+      signal.throwIfAborted();
+    }
+  }finally{
+    signal?.removeEventListener('abort',aborted);
+    if(--job.waiters===0&&pending.get(pattern)===job){
+      job.cancel();
+      pending.delete(pattern);
+    }
+  }
 }
 
 export function textileGeometry(piece:PatternPiece,copy:number,points:T.Vector3[],paper:{x:number;y:number}[],index:number[],seams:string[]) {
@@ -172,7 +208,7 @@ export function sewnRing(pattern:Pattern,piece:PatternPiece,unit:number,pose:Gar
       const offset=ring.offset.get(s.piece+':'+s.copy)!;
       const weights:number[]=[];
       for(let i=0;i<points.length;i++){
-        const j=(i%(s.columns+1))+offset;
+        const j=s.bandStations?.[i%(s.columns+1)]??(i%(s.columns+1))+offset;
         const along=j/ring.width;
         const side=along<.5?-1:1;
         const weight=Math.max(0,1-4*Math.min(along,1-along));
@@ -261,7 +297,7 @@ export function ringMotion(pattern:Pattern,unit:number,meshes:T.Mesh[],pose:Garm
       // signed textile offset to keep the layers distinct on a snug waist.
       const source=original.slice(), layers=new Map<number,number>();
       if(ring.depth>0)for(const s of ring.surfaces){
-        if(s.piece==='gore')continue;
+        if(s.piece==='gore'||s.bandStations)continue;
         for(const [i,k] of s.particles.entries()){
           const base=(i%(s.columns+1))%ring.width;
           const offset=Math.hypot(original[3*k],original[3*k+2])-Math.hypot(original[3*base],original[3*base+2]);
@@ -365,7 +401,15 @@ export function sewnFabric(pattern:Pattern,piece:PatternPiece,unit:number,pose:G
         const column=shell.findIndex(p=>p.piece===(s.backing?.host??s.piece)&&p.copy===(s.backing?.hostCopy??s.copy));
         const center=new T.Box3().setFromPoints(points).getCenter(new T.Vector3());
         explode.set((column-(shell.length-1)/2)*(size.x+.55*size.z+.06),row*(size.y+.44*size.z+.06),0);
-        explode.sub(center).divideScalar(.86);
+        // A split facing or a set of mounted stays shares one row.
+        // Keep their registered offsets on the host instead of piling
+        // every fragment onto the centre of that row.
+        const siblings=s.backing&&solved.panels.some(other=>other!==s&&
+          other.backing?.host===s.backing?.host&&other.backing?.hostCopy===s.backing?.hostCopy&&
+          other.backing?.level===s.backing?.level);
+        if(siblings)explode.addScaledVector(center,.14);
+        else explode.sub(center);
+        explode.divideScalar(.86);
       }else explode.y=explode.y*.6+row*(size.y/.86+.54);
     }
     instances.push({position:new T.Vector3(),rotation:new T.Euler(),explode});

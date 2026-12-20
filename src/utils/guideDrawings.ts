@@ -1,5 +1,6 @@
 import type { ConstructionAction, Copy } from '../stitch/timeline';
 import { copyId, copyName } from '../stitch/timeline';
+import { endpointMarks, type markedEnds } from './guideMarkers';
 import type { Point2D } from '../types/pattern';
 
 const xml = (s:string) => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
@@ -8,7 +9,7 @@ const mm = (n:number) => Number(n.toFixed(4));
 /** A paper keyframe uses the very copies and tool paths the player follows.
  * Show each ply separately so an inner seam cannot be obscured by the shell. */
 type Layer = Copy & {paths:Map<string,string>};
-export function actionDiagrams(actions: ConstructionAction[]) {
+export function actionDiagrams(actions: ConstructionAction[], ends?:ReturnType<typeof markedEnds>) {
   const layers = new Map<string,Layer>();
   for (const action of actions) {
     const draw = !['pair','pin','layout','sample','check'].includes(action.kind);
@@ -34,11 +35,11 @@ export function actionDiagrams(actions: ConstructionAction[]) {
   }
   const ordered=[...layers.values()];
   const drawings:string[]=[];
-  for(let i=0;i<ordered.length;i+=6)drawings.push(layerPanel(ordered.slice(i,i+6),i,ordered.length));
+  for(let i=0;i<ordered.length;i+=6)drawings.push(layerPanel(ordered.slice(i,i+6),i,ordered.length,ends));
   return drawings;
 }
 
-function layerPanel(shown:Layer[],offset:number,total:number) {
+function layerPanel(shown:Layer[],offset:number,total:number,ends?:ReturnType<typeof markedEnds>) {
   const columns=Math.min(shown.length,3);
   const rows=Math.ceil(shown.length/columns);
   const content=shown.map(({piece,copy,paths},i)=>{
@@ -52,7 +53,7 @@ function layerPanel(shown:Layer[],offset:number,total:number) {
     const side=flip?' translate('+piece.widthMm+' 0) scale(-1 1)':'';
     return '<g transform="translate('+tx+' '+ty+') scale('+scale+')'+side+'">'+
       '<path d="'+xml(piece.pathD)+'" stroke="#53424B" stroke-width="'+1/scale+'" fill="'+tint+'"/>'+
-      '<g stroke-width="'+2.3/scale+'" stroke-linejoin="round" stroke-linecap="round">'+[...paths.values()].join('')+'</g></g>'+
+      '<g stroke-width="'+2.3/scale+'" stroke-linejoin="round" stroke-linecap="round">'+[...paths.values()].join('')+'</g>'+endpointMarks(ends?.get(copyId({piece,copy})),scale)+'</g>'+
       '<text x="'+(x+78)+'" y="'+(y+111)+'" font-size="8.4" font-weight="bold" text-anchor="middle">'+xml(name)+'</text>'+
       '<text x="'+(x+78)+'" y="'+(y+123)+'" font-size="8.3" text-anchor="middle">'+xml((piece.materialGroup??piece.fabricZone).slice(0,28))+'</text>';
   }).join('');

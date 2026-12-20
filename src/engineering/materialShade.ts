@@ -12,7 +12,7 @@ const shade='(#[0-9a-f]{6}|'+Object.keys(palette).sort((a,b)=>b.length-a.length)
 const stock=['Lining','Corduroy','Pocketing','Rib knit'] as const;
 type Zone=typeof stock[number];
 const cloth:Record<Zone,string>={
-  Lining:'(?:(?:silk|satin|woven|cotton|polyester|twill|rayon|viscose|taffeta) ){0,2}lining',
+  Lining:'(?:(?:silk|satin|woven|cotton|polyester|twill|rayon|viscose|taffeta) ){0,2}(?:lining|underside|reverse side|backing)',
   Corduroy:'(?:fine wale )?corduroy(?! lining)',
   Pocketing:'(?:(?:cotton|poplin) ){0,2}pocketing',
   'Rib knit':'(?:rib knit|ribbing)',

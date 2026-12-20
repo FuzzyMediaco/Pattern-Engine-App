@@ -1,3 +1,4 @@
+import {mountedHardware} from '../engineering/mountedHardware';
 import {bindingMesh} from '../engineering/bindingMesh';
 import {lapDriver} from '../engineering/lapSurface';
 import {elasticGeometry, type LoopFilm} from '../engineering/loopMesh';
@@ -566,6 +567,12 @@ const ReadyViewer: React.FC<Object3DViewerProps & {status:AssemblyStatus}> = ({
             }
           }
 
+          for(const part of mountedHardware(geometry,globalScaleFactor)){
+            const material=new THREE.MeshStandardMaterial({color:part.color,roughness:.36,metalness:.45});
+            const detail=new THREE.Mesh(part.geometry,material);
+            detail.castShadow=true;detail.userData.detail=true;mesh.add(detail);
+            disposableMats.push(material);disposableGeos.push(part.geometry);
+          }
           const driver=lapDriver(geometry);
           if(driver){
             bankDrivers.push(driver.apply);

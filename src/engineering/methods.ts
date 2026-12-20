@@ -219,7 +219,7 @@ export function expandProgram(source:ProgramTool, log:Drafting) {
         tool.constraints!.push({...c,id:handle(prefix,c.id),actual:expr(c.actual),target:expr(c.target)});
       if (tool.panels.length>64 || tool.joins!.length>180 || tool.finishes!.length>200 ||
         tool.constraints!.length>128 || Object.keys(tool.lets!).length>256 ||
-        (tool.states?.length??0)>48 || (tool.features?.length??0)>16)
+        (tool.states?.length??0)>48 || (tool.features?.length??0)>32)
         throw Error('Reduce the expanded method count or panel work.');
     }
   }
@@ -230,7 +230,7 @@ export function expandProgram(source:ProgramTool, log:Drafting) {
   tool.constraints!.push(...source.constraints ?? []);
   if (source.features) (tool.features??=[]).push(...source.features);
   if (source.states) (tool.states??=[]).push(...source.states);
-  if ((tool.features?.length??0)>16 || (tool.states?.length??0)>48)
+  if ((tool.features?.length??0)>32 || (tool.states?.length??0)>48)
     throw Error('Limit the complete assembly to 16 attachments and 48 state changes.');
   if (!tool.panels.length || tool.panels.length>64 || tool.constraints!.length>128 ||
     tool.joins!.length>180 || tool.finishes!.length>200)

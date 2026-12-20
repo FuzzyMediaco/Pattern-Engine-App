@@ -5,6 +5,8 @@ import {requireExportable} from '../utils/exportReadiness';
 import {buildPatternPdf, buildStandaloneSvg, buildTechPackPdf, paperManifest, type PrintOptions} from '../utils/patternExporter';
 import {canonicalJson,issueCode,paperFacts} from './issue';
 import {alternateStock,requireStock,type PurchaseRow} from './shopping';
+import {notionList} from './stockPlan';
+import {sewingWorkbook,type Workbook} from './kitWorkbook';
 import {buildPracticePdf} from './practice';
 
 type KitOptions = Pick<PrintOptions, 'multiSize'|'reuseTemplates'|'stock'> & {paper?:PaperFormat};
@@ -75,6 +77,12 @@ small{font-size:.88rem;display:block}footer{font-size:.9rem}
  * Serialize each PDF separately to release the document before the next one.
  * Only per-file facts and finished paper settings enter the manifest. */
 export async function buildIssueKit(pattern:Pattern, paper:PaperFormat, settings:KitOptions, report?:(text:string)=>void) {
+  return buildEdition(pattern,paper,settings,false,report);
+}
+
+// Preserve byte-for-byte verification for the original six-file kit. New
+// issues use the same board, marks and SVG with a richer guide and index.
+async function buildEdition(pattern:Pattern,paper:PaperFormat,settings:KitOptions,legacy:boolean,report?:(text:string)=>void){
   requireExportable(pattern);
   const options:PrintOptions={showSeamAllowance:true,multiSize:settings.multiSize,reuseTemplates:!!settings.reuseTemplates,stock:settings.stock};
   const snapshot=canonicalJson([settings,pattern.proficiencyLevel,paperFacts(pattern)]);
@@ -85,8 +93,10 @@ export async function buildIssueKit(pattern:Pattern, paper:PaperFormat, settings
     placements:r.placements.map(({piece,copy,transform,unfolded})=>({piece:piece.pieceKey,copy:copy+1,transform,unfolded})),
     practice:r.practice,
   });
-  const stock=requireStock(pattern,options.stock,options.multiSize).map(material);
-  const alternates=options.multiSize?alternateStock(pattern,options.stock).map(({size,rows})=>({size,stock:rows.map(material)})):[];
+  const rows=requireStock(pattern,options.stock,options.multiSize);
+  const stock=rows.map(material);
+  const sizes=options.multiSize?alternateStock(pattern,options.stock):[];
+  const alternates=sizes.map(({size,rows})=>({size,stock:rows.map(material)}));
   const stepPages:number[]=[];
   const issue=issueCode(pattern);
   const home=paper==='a0'?'a4':paper;
@@ -105,9 +115,10 @@ export async function buildIssueKit(pattern:Pattern, paper:PaperFormat, settings
     archive[path]=[data,{level:pdf?0:4}];
   }
 
+  const workbook:Workbook|undefined=legacy?undefined:{start:[],finish:[],sections:[]};
   report?.('Preparing the sewing guide…');
   await add('guide','Sewing guide','Supplies, cutting layout, seam matches and illustrated assembly steps.',
-    await buildTechPackPdf(pattern,true,options.stock,stepPages,false,options.multiSize));
+    await buildTechPackPdf(pattern,true,options.stock,stepPages,false,options.multiSize,{legacy,workbook}));
   report?.('Preparing the practice sheets…');
   await add('practice-'+home,'Practice · '+label(home),'Check the 1 inch square, then trace the practice marks at actual size.',
     buildPracticePdf(pattern,home,options.stock));
@@ -115,20 +126,21 @@ export async function buildIssueKit(pattern:Pattern, paper:PaperFormat, settings
   await add('pattern-'+paper,'Pattern · '+label(paper),
     (paper==='a0'?'Plot at full size.':'Align the crosses with a 5 mm overlap.')+
     (options.reuseTemplates?' Where two pieces share a template, use the marks before and after the slash for each copy.':''),
-    await buildPatternPdf(pattern,paper,options));
+    await buildPatternPdf(pattern,paper,options,legacy));
   report?.('Packing the full-scale artwork…');
   await add('vector','Full-size SVG','Separate templates in millimeters. This is an alternative to the pattern PDF.',
     buildStandaloneSvg(pattern,options));
 
-  const index=strToU8(startHere(issue,files));
+  const index=strToU8(workbook?sewingWorkbook(pattern,issue,files,
+    [{size:pattern.baseSize,rows,notions:notionList(pattern)},...sizes],stepPages,workbook):startHere(issue,files));
   const indexSha256=await fingerprint(index);
   requireExportable(pattern);
   if(issueCode(pattern)!==issue||snapshot!==canonicalJson([settings,pattern.proficiencyLevel,paperFacts(pattern)]))
     throw Error('The design changed while preparing these files. Download the new issue instead.');
   archive['00-START-HERE.html']=index;
   archive['manifest.json']=strToU8(JSON.stringify({
-    version:2,id,issue,paper,practicePaper:home,guidePaper:'letter',multiSize:options.multiSize,
-    board:paperManifest(pattern,paper,options),stock,baseSize:pattern.baseSize,alternates,
+    version:2,workbook:legacy?undefined:1,id,issue,paper,practicePaper:home,guidePaper:'letter',multiSize:options.multiSize,
+    board:paperManifest(pattern,paper,options,legacy),stock,baseSize:pattern.baseSize,alternates,
     stepPages,indexSha256,guideLevel:pattern.proficiencyLevel,
     pairedPrint:options.reuseTemplates,scale:1,units:'mm',allowancesIncluded:true,files,
   },null,2));
@@ -167,9 +179,9 @@ export async function verifyIssueKit(pattern:Pattern,bytes:Uint8Array,settings:K
      manifest.multiSize!==settings.multiSize || manifest.pairedPrint!==!!settings.reuseTemplates ||
      manifest.guideLevel!==pattern.proficiencyLevel || !Array.isArray(manifest.files)||manifest.files.length!==4)throw mismatch();
   const options={...settings,showSeamAllowance:true};
-  if(canonicalJson(manifest.board)!==canonicalJson(paperManifest(pattern,manifest.paper,options)))throw mismatch();
-  if(manifest.indexSha256!==await fingerprint(files['00-START-HERE.html'])||
-    strFromU8(files['00-START-HERE.html'])!==startHere(issue,manifest.files))throw mismatch();
+  if(canonicalJson(manifest.board)!==canonicalJson(paperManifest(pattern,manifest.paper,options,manifest.workbook===undefined)))throw mismatch();
+  if((manifest.workbook!==undefined&&manifest.workbook!==1)||
+     manifest.indexSha256!==await fingerprint(files['00-START-HERE.html']))throw mismatch();
   const keys=['guide','practice-'+(manifest.paper==='a0'?'a4':manifest.paper),'pattern-'+manifest.paper,'vector'];
   for(const [i,file] of manifest.files.entries()){
     const path='0'+(i+1)+'-'+keys[i]+'-'+issue+(i===3?'.svg':'.pdf');
@@ -177,7 +189,8 @@ export async function verifyIssueKit(pattern:Pattern,bytes:Uint8Array,settings:K
     if(file.path!==path||!data||data.byteLength!==file.bytes||await fingerprint(data)!==file.sha256)throw mismatch();
     if(i===3&&strFromU8(data)!==buildStandaloneSvg(pattern,options))throw mismatch();
   }
-  const rebuilt=unzipSync((await buildIssueKit(pattern,manifest.paper,settings)).bytes);
+  const rebuilt=unzipSync((await buildEdition(pattern,manifest.paper,settings,manifest.workbook===undefined)).bytes);
+  if(strFromU8(files['00-START-HERE.html'])!==strFromU8(rebuilt['00-START-HERE.html']))throw mismatch();
   const expected=JSON.parse(strFromU8(rebuilt['manifest.json']));
   for(const [i,file] of (manifest.files as Asset[]).entries()){
     if(i===3)continue;

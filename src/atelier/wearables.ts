@@ -1,3 +1,4 @@
+import {resolveBand} from '../engineering/bandAttachment';
 import {resolvePrimaryColorHex} from '../local/geometryTools';
 import bodies from '../../docs/qa/campaign-bodies.json';
 import type {ConfirmedDraftSpec,UnitSystem,UniversalPatternBundle} from '../types/pattern';
@@ -9,7 +10,7 @@ import {skirtFit,skirtLandmarks,skirtSpans} from '../stitch/sizing';
 import {styleShift} from './localVariation';
 
 type Kind='measured-skirt'|'tailoring';
-type Suggestion={height?:number,easePercent?:number,lengthBonusPercent?:number,material?:string,allowance?:number};
+type Suggestion={operations?:Actions,height?:number,easePercent?:number,lengthBonusPercent?:number,material?:string,allowance?:number};
 type Fields=Record<string,number>;
 type Options=NonNullable<ConfirmedDraftSpec['options']>;
 
@@ -26,7 +27,7 @@ export function wearableKind(text:string):Kind|undefined {
 }
 
 const bodyNames={
-  waist:'(?<!to )(?<!back )(?<!finished )waist(?! (?:to (?![0-9])|ease|height|band|adjustment|length|position|seam))(?: circumference)?',
+  waist:'(?<!to )(?<!back )(?<!finished )waist(?! (?:to (?![0-9])|ease|height|band|adjustment|travel|length|position|seam))(?: circumference)?',
   hip:'(?<!to )(?<!full )(?<!finished )(?:full )?hips?(?! (?:drop|ease|height|to (?![0-9])))(?: circumference)?',
   waistToHip:'waist to (?:full )?hips?|hip drop',
   waistToFloor:'waist to floor',
@@ -44,6 +45,7 @@ const suitNames={
 };
 
 export const wearableLabel:Record<string,string>={
+  bandTravelMm:'Total band adjustment',bandPitchMm:'Buttonhole spacing per tab',
   waist:'Waist',hip:'Full hip',hips:'Full hip',waistToHip:'Waist to full hip',waistToHips:'Waist to full hip',
   waistToFloor:'Waist to floor',waistToKnee:'Waist to knee',length:'Waist to hem',bandDepthMm:'Band depth',
   hipEaseMm:'Hip ease',waistEaseMm:'Waist ease',hemSweepMm:'Hem sweep',openingMm:'Zipper length',
@@ -152,7 +154,9 @@ function skirt(spec:ConfirmedDraftSpec,text:string,prior:ConfirmedDraftSpec|unde
   o.bandDepthMm=dimension('bandDepthMm','(?:waist)?band (?:depth|height|width)',35);
   o.waistEaseMm=dimension('waistEaseMm','waist ease',20);
   o.hipEaseMm=dimension('hipEaseMm','(?:full )?hip ease',hint.easePercent?clamped(Math.round(m.hip*hint.easePercent/100),35,150):50);
-  const waist=m.waist+o.waistEaseMm, hip=m.hip+o.hipEaseMm;
+  resolveBand(spec,text,fields,hint.operations);
+  const travel=Number(o.bandTravelMm??0);
+  const waist=m.waist+o.waistEaseMm+travel, hip=m.hip+o.hipEaseMm;
   const before=prior?.scaleMm.height;
   const lengthText=skirtLengthText(text);
   const requested=fields.length??(before?change(lengthText,'(?:skirt|finished|overall) length|length|it|skirt|waist to hem',before,unit):undefined)
@@ -202,9 +206,13 @@ function skirt(spec:ConfirmedDraftSpec,text:string,prior:ConfirmedDraftSpec|unde
   const title={mini:'Mini',knee:'Knee-length',midi:'Midi',maxi:'Maxi',floor:'Floor-length'}[landmark];
   spec.objectName=(!wanted&&!matchesLandmark(landmark,height,m)?'Measured':title)+(fit.circle?' circle skirt':' skirt');
   spec.subSilhouette=fit.circle?'Full circle with a fitted waistband':'Shaped hip and a flared A-line hem';
-  spec.targetDimensionsSummary='Waist to hem '+height+' mm including the '+fit.band+' mm band. Finished waist '+fit.waist+' mm, full hip '+round(fit.hip)+' mm, hem sweep '+fit.sweep+' mm. '+fit.count+' gores and a '+fit.opening+' mm zipper.';
+  spec.targetDimensionsSummary='Waist to hem '+height+' mm including the '+fit.band+' mm band. Finished waist '+(travel?round(fit.waist-travel)+'–':'')+fit.waist+' mm, full hip '+round(fit.hip)+' mm, hem sweep '+fit.sweep+' mm. '+fit.count+' gores and a '+fit.opening+' mm zipper.';
   spec.closures=['Concealed zipper through waistband'];
   spec.features=[fit.count+' joined gores','Supported folded band','Narrow hem'];
+  if(travel){
+    spec.features.push('Two button tabs with '+travel+' mm total adjustment');
+    spec.closures.push('Paired side tabs · '+round(Number(o.bandPitchMm))+' mm between buttonholes');
+  }
 }
 
 function tailoring(spec:ConfirmedDraftSpec,text:string,prior:ConfirmedDraftSpec|undefined,variation:number,hint:Suggestion,fields:Fields){
