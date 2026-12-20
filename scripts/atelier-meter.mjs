@@ -10,7 +10,10 @@ import {createHash} from 'node:crypto';
 import {externalModels} from '../worker/providers.ts';
 const directory=resolve(process.env.HOME,'.pattern-engine');
 const endpoints={openai:'https://api.openai.com/v1/responses',anthropic:'https://api.anthropic.com/v1/messages'};
-const budget=20_000_000;
+// Owner-authorized cumulative ATELIER II evaluation. Includes all ATELIER I
+// charges. The live Worker has separate account and spending controls.
+const budget=60_000_000;
+const rollingCalls=720;
 export function meterLedger(){
   mkdirSync(directory,{mode:0o700,recursive:true});
   const db=new DatabaseSync(resolve(directory,'atelier-synthetic-20261219.sqlite'));
@@ -41,7 +44,7 @@ export async function liveAdapter(){
     db.exec('BEGIN IMMEDIATE');
     try{
       const usage=totals();
-      if(usage.settled+usage.held+hold>budget||usage.recent>=120||
+      if(usage.settled+usage.held+hold>budget||usage.recent>=rollingCalls||
         db.prepare('SELECT COUNT(*) AS n FROM calls WHERE http IS NULL AND at>?').get(at-120000).n>=4)return false;
       db.prepare('INSERT INTO calls(id,at,provider,hold,info) VALUES(?,?,?,?,?)').run(id,at,provider,hold,JSON.stringify(info));
       return true;
@@ -83,7 +86,7 @@ export async function liveAdapter(){
     const body=await request.json(), open=provider==='openai', max=open?body.max_output_tokens:body.max_tokens;
     const parts=(open?body.input:body.messages)?.[0]?.content;
     if(!Array.isArray(parts)||parts.length>5||body.tools||body.model!==externalModels[provider]||
-       !Number.isInteger(max)||max<1||max>3000||open&&(body.service_tier!=='default'||body.store!==false))return denied('scope');
+       !Number.isInteger(max)||max<1||max>5400||open&&(body.service_tier!=='default'||body.store!==false))return denied('scope');
     const text=parts.find(p=>['input_text','text'].includes(p.type))?.text;
     if(!text||typeof text!=='string')return denied('scope');
     const state=JSON.parse(text);

@@ -28,7 +28,7 @@ export class ConstructionHold extends Error{
 export function replanDirection(id:Cause){return recovery[id][1]}
 export function retryOrder(order:Order,error:unknown):Order{
  return error instanceof ConstructionHold&&order.provider&&!order.edit?
-   {...order,id:undefined,replan:error.causeId}:order;
+   {...order,id:undefined,checkpoint:undefined,replan:error.causeId}:order;
 }
 
 // Carry only an explicitly relative text follow-up from an unissued draft.

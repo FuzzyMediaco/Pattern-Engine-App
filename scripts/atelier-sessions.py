@@ -89,7 +89,7 @@ def run(browser, args):
         data=base64.b64decode(reply["body"])
         if api:
             response=json.loads(data)
-            record(dict(type="answer",status=reply["status"],**{k:v for k,v in response.items() if k in ["check","turn","model","error","repair","inspect"]}))
+            record(dict(type="answer",status=reply["status"],**{k:v for k,v in response.items() if k in ["check","turn","model","error","repair","inspect","probe","inspection"]}))
             if args.live_providers and (response.get("learned") or response.get("methodTicket")):
                 errors.append("shared learning was enabled")
             if args.blank and (response.get("methodTicket") or response.get("context") or response.get("learned")):

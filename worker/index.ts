@@ -1,3 +1,4 @@
+import {runBench} from '../src/engineering/bench';
 import {measureProgram} from '../src/engineering/programCompile';
 import {applyProgramPatch} from '../src/engineering/patches';
 import {repairClass} from './solutionLibrary';
@@ -250,9 +251,15 @@ export default {
         try {
           return await attempt(prompt.system);
         } catch (error) {
-          if (!(error instanceof ConstructionResponseError) || !schemaRepairAvailable) throw error;
+          if(!schemaRepairAvailable)throw error;
+          if(data.stage==='atelier'&&data.state.bench&&!data.preview&&error instanceof ShapeError&&!(error instanceof ConstructionResponseError)){
+            schemaRepairAvailable=false;
+            return attempt(prompt.system+'\nThe previous transaction was incomplete. Send a small stable group with one stage call to continue later. For an edit patch only the relevant rows. Do not repeat a large attempt.');
+          }
+          if(!(error instanceof ConstructionResponseError))throw error;
           schemaRepairAvailable = false;
-          return attempt(prompt.system + '\nA prior response failed local validation. Rebuild your response and check these fields against the supplied constraints: ' + error.locations.join(', '));
+          return attempt(prompt.system + (data.stage==='atelier'&&data.state.bench&&!data.preview?
+            '\nUse a compact measured stage for complex work. Keep all design requirements in the brief for the next pass.':'') + '\nA prior response failed local validation. Rebuild your response and check these fields against the supplied constraints: ' + error.locations.join(', '));
         }
       };
       const modelName = (model:Model) => provider==='cloudflare' ? model.id : externalModels[provider];
@@ -299,7 +306,7 @@ export default {
           throw new RequestError(400,'Blank sessions require an independent panel program.');
         let turn;
         try {
-          turn=await run(models.complex,state.blind?blankTurnSchema:turnSchema,prompt,photos,3000);
+          turn=await run(models.complex,state.blind?blankTurnSchema:turnSchema,prompt,photos,state.bench&&state.intent!=='question'&&provider!=='cloudflare'?5400:3000);
         } catch(error) {
           if(!(error instanceof ShapeError))throw error;
           // Final, schema-rejected replies are terminal. Replay their status
@@ -308,7 +315,27 @@ export default {
           if(callId)await budget.finishDesign(callId,payload,JSON.stringify(failure));
           return json(failure,502);
         }
-        if(turn.calls?.length){
+        const actions=turn.calls;
+        if(state.bench&&actions?.length&&!actions.some(c=>c.op==='inspect')){
+          const source=turn.concept??state.current;
+          if(!source||source.tool.method!=='program'||turn.options?.length||state.intent==='question'||
+             !['edit','create','alternative'].includes(turn.action)||
+             (state.blind&&source.operations?.length))
+            return complete({stage:'atelier',repair:'Choose a single panel program for these operations.'});
+          try{
+            const submit=actions.some(c=>c.op==='submit');
+            if(submit&&(turn.concept||actions.length!==1||actions[0].value!==null||!state.inspection?.includes('"measure-only"')))
+              throw Error('Submit a measured checkpoint by itself.');
+            const edited=submit?{draft:source,inspection:undefined}:runBench(source,actions,state.locks);
+            if(edited.inspection)return complete({stage:'atelier',probe:edited.draft,inspection:edited.inspection,
+              observed:turn.observed,inferred:turn.inferred,context:work?.context});
+            turn.concept=edited.draft;
+          }catch(e){
+            const detail=e instanceof z.ZodError?e.issues.slice(0,2).map(i=>i.path.join('.')+' '+i.code).join(', '):
+              e instanceof Error?e.message:'Check the selected operations.';
+            return complete({stage:'atelier',repair:'Transaction unchanged. Correct '+detail.slice(0,410)+' using the current panel IDs and measured edges.'});
+          }
+        }else if(turn.calls?.length){
           if(turn.calls.some(c=>c.op==='measure')){
             const plan=turn.concept??state.current;
             if(!state.engineering||!plan||plan.tool.method!=='program'||turn.options?.length||

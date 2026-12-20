@@ -89,10 +89,11 @@ export const contextSchema=z.object({
   sources:z.array(researchSource).max(3)
 }).strict();
 export const workNotes=contextSchema.extend({
-  learned:z.boolean(), attempts:z.number().int().min(1).max(4), reviews:z.number().int().min(0).max(2),
+  learned:z.boolean(), attempts:z.number().int().min(1).max(9), reviews:z.number().int().min(0).max(2),
   checks:z.array(z.string().max(150)).max(12),reviewer:z.string().max(96).optional()
 });
 export const designState=z.object({
+  bench:z.object({version:z.literal(2),round:z.number().int().min(1).max(9),stepsLeft:z.number().int().min(0).max(8)}).strict().optional(),
   intent:turnKind.optional(),billingKey:z.uuid().optional(),blind:z.boolean().optional(),
   sketch:z.object({contour:z.array(pt).min(3).max(44),aspect:z.number().min(.01).max(100),smooth:z.boolean()}).strict().optional(),
   comparison:z.string().max(2400).optional(),inspection:z.string().max(3400).optional(),

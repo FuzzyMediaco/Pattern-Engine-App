@@ -1,3 +1,4 @@
+import {openingRevision,verifyOpening} from '../engineering/reposition';
 import {numericRevision} from './localVariation';
 import {onlyWorkOrder,workOrderSpec,verifiedOrderChange,retainOrderGeometry} from '../stitch/workOrder';
 import {fitAnswer,fitNote} from './fitDialogue';
@@ -7,7 +8,7 @@ import {repairReading} from '../engineering/diagnostic';
 import {optionFor,rankCandidates,selectAssembled} from '../engineering/candidates';
 import {buildRecord,inspectionText,type ProjectEvent,type ProjectRecord} from '../engineering/project';
 import {constructionDifference} from '../engineering/difference';
-import {turnKey} from '../engineering/checkpoint';
+import {turnKey,saveMeasuredStage,type StageCheckpoint} from '../engineering/checkpoint';
 import {photoEvidence,referenceMemory} from '../engineering/reference';
 import {executeDesign} from '../engineering/execute';
 import {another,assertRevision,fitChanged,orderState} from './revisionChecks';
@@ -41,7 +42,7 @@ type Progress=(stage:string)=>void;
 type Clarification={observations:string[];locks:Locks};
 type Response={carry?:Clarification;fresh?:boolean;pattern?:Pattern;working?:Pattern;turns:Thread};
 export type Change={program?:StitchPlan;concept?:Concept; spec?:ConfirmedDraftSpec; locks:Locks; measures?:Partial<GarmentMeasurements>};
-export type Order={replan?:ConstructionHold['causeId'];carry?:Clarification;selected?:string;id?:string;blind?:boolean;workspace?:string|null;entry:ComposerEntry; prior?:Pattern; turns:Thread; units:UnitSystem; provider:Provider|null; edit?:Change};
+export type Order={checkpoint?:StageCheckpoint;replan?:ConstructionHold['causeId'];carry?:Clarification;selected?:string;id?:string;blind?:boolean;workspace?:string|null;entry:ComposerEntry; prior?:Pattern; turns:Thread; units:UnitSystem; provider:Provider|null; edit?:Change};
 const reply=z.object({turn:turnSchema,context:contextSchema.optional(),methodTicket:z.uuid().optional(),model:z.string().min(1).max(120)});
 const visual=z.object({check:visualSchema,learned:z.boolean().optional(),model:z.string().max(120).optional()});
 export class ServiceError extends Error {constructor(message:string,public status:number){super(message)}}
@@ -243,6 +244,32 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
       return commit(pattern,'Saved your fit measurements. The cut lines are unchanged.',{current:built?.concept??conceptOf(spec)});
     return commit(pattern,entry.sketch?'I used your outline for the sewing line. The size and construction are editable.':!prior?'Your panels and seam lengths are ready. Open Fit & fabric to resize them.':'Updated your draft. You can compare it with the last version.',{current:built?.concept??conceptOf(spec),repairs:built?.notes});
   }
+  const openings=!entry.photos.length&&!entry.sketch&&prior?openingRevision(prompt,baseline):undefined;
+  if(openings&&prior){
+    progress('Checking where the opening will fit…');
+    for(const {concept,length,relocated} of openings){
+      try{
+        const built=await executeDesign(concept,{units,source:'prompt',request:prompt,prior:prior.draftSpec,locks},signal);
+        const physical=built.spec.componentDesign?.joins.find(j=>j.turningGapMm!=null);
+        if(!physical||Math.abs(physical.turningGapMm!-length)>.01)continue;
+        const pattern=await draft(built.spec);
+        verifyOpening(prior,pattern,length);
+        assertRevision(prior,pattern,prompt);
+        const {prepareAssembly,assemblyStatus}=await import('../utils/assemblyPreview');
+        await prepareAssembly(pattern,signal);
+        pose=assemblyStatus(pattern).kind;
+        if(pose!=='sewn'||assemblyStatus(pattern).defects?.length)continue;
+        if(prior.atelier?.check?.verdict==='revise')break;
+        note('inspect','Verified a '+length+' mm turning gap on '+physical.a.panel+'.'+physical.a.edge+' without moving the cuts.');
+        return commit(pattern,'I '+(relocated?'moved the opening to a longer seam and ':'')+'set the turning gap to '+Number(length.toFixed(2))+' mm. The cutting lines stayed the same. Use the new stop marks.',{
+          current:built.concept,source:'editor',repairs:built.notes,
+          check:{verdict:'uncertain',note:'The new stop marks and seam length were checked digitally. Test the opening on scrap.',correction:''}
+        });
+      }catch{signal.throwIfAborted()}
+    }
+    if(!provider)throw Error('The opening needs a longer smooth seam. Try another length or change the edge shape.');
+    state.feedback='No individual existing seam carries this exact gap safely. Try a continuous walk across tangent edges of both pieces. Keep the approved silhouette. Ask before changing the outline.';
+  }
   if(!provider){
     if(entry.photos.length)throw Error('Choose a connected designer or trace the image locally.');
     let spec:ConfirmedDraftSpec;
@@ -302,7 +329,8 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
   // of the previous failed edit. Keep the attempted measurements as evidence.
   const anchored=!!(baseline&&prior&&state.intent!=='new'&&/\b(?:by\s+\d+|more|less|lower|raise|higher|deepen|increase|decrease|add|remove|narrower|shorter|wider|reduce|longer|further|thicker|rounder|taller|smaller|bigger|larger|double|halve)\b/i.test(prompt));
   const parentProgram=state.program,parentFit=state.fit;
-  let measured=false,probeUsed=false;
+  let measured=false,steps=0;
+  const checkpoints=new Set<string>();
 
   // The fitter can apply an explicit dimensional edit to an existing measured
   // draft without accepting an invented replacement. The connected designer
@@ -324,7 +352,25 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
   const inspect=(p:Pattern)=>inspectionText(p,order.selected);
   if(prior&&state.intent!=='new')state.inspection=inspect(prior);
   let issue='',missing='';
-  for(let attempt=0;attempt<4;attempt++){
+  let start=0;
+  const resume=order.checkpoint;
+  if(resume&&!order.replan&&!order.blind&&!order.entry.photos.length&&!order.entry.sketch&&
+     !order.edit&&!privateContour&&!order.carry&&order.workspace!=null&&order.id&&
+     (['width','height','depth'] as const).every(k=>confirmed[k]==null||resume.draft[k]===confirmed[k])){
+    start=resume.pass;
+    steps=resume.steps;
+    call=resume.call;
+    measured=true;
+    reuseFit=false;
+    state.current=resume.draft;
+    state.observations=resume.observations;
+    state.inspection=resume.measurements;
+    state.feedback=resume.feedback;
+    checkpoints.add(JSON.stringify([resume.draft,resume.measurements]));
+    note('inspect','Resumed measured stage '+steps);
+  }
+  for(let attempt=start;attempt<4+steps;attempt++){
+    state.bench={version:2,round:attempt+1,stepsLeft:8-attempt};
     pose='pending';
     if(attempt&&anchored&&!restart&&!measured){
       state.current=baseline;
@@ -335,23 +381,33 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
       state.feedback=('The current design is the accepted parent. Apply the requested change exactly once from this parent. '+
         'Any inspection of a rejected attempt is diagnostic only. '+(state.feedback??'')).slice(0,1450);
     }
-    progress(attempt?'Refining the construction…':entry.photos.length?'Reading the silhouette…':'Designing your pattern…');
+    progress(measured?'Connecting the measured pieces…':attempt?'Refining the construction…':entry.photos.length?'Reading the silhouette…':'Designing your pattern…');
     try {
       const reuse=reuseFit;
       reuseFit=false;
       if(reuse)note('plan','Applied the requested dimensions to the approved body profile.');
       const data=reuse?{turn:{action:'edit',message:'I recalculated the pattern from the previous fit.',observed:[],inferred:[],concept:baseline},model:'Local measurement edit'}:await ask(state);
-      const probe=z.object({probe:conceptSchema,inspection:z.string().min(1).max(3400)}).safeParse(data);
+      const probe=z.object({probe:conceptSchema,inspection:z.string().min(1).max(3400),observed:turnSchema.shape.observed.optional(),inferred:turnSchema.shape.inferred.optional(),context:contextSchema.optional()}).safeParse(data);
       if(probe.success){
         const c=probe.data.probe;
-        if(probeUsed||c.tool.method!=='program'||state.intent==='question'||
+        const key=JSON.stringify([c,probe.data.inspection]);
+        if(steps>=5||checkpoints.has(key)||c.tool.method!=='program'||state.intent==='question'||
            order.blind&&c.operations?.length)throw Error('Complete the construction using the available measurements.');
-        measured=probeUsed=true;
+        if((['width','height','depth'] as const).some(k=>confirmed[k]!=null&&c[k]!==confirmed[k]))throw Error('Preserve the measured design dimensions.');
+        checkpoints.add(key);
+        steps++;
+        measured=true;
+        if(probe.data.context)references=probe.data.context;
+        if(probe.data.observed)state.observations=referenceMemory(state.observations,[],probe.data.observed);
+        if(probe.data.inferred?.length)checks.push(('Provisional: '+probe.data.inferred.join(' ')).slice(0,150));
         state.current=c;
         state.inspection=probe.data.inspection;
         delete state.comparison;
-        state.feedback='The provisional panel measurements are in inspection. No joins or finishes have been validated. Complete the proposal with all required seams and functions. Do not apply the same relative change twice.';
-        note('inspect','Measured a provisional program before resolving its connections.');
+        state.feedback='The provisional panel measurements are in inspection. No joins or finishes have been validated. Keep these panels and add the next measured subassembly or complete the proposal with all required seams and functions. Do not apply the same relative change twice.';
+        if(!reviews&&!rejected&&!restart&&!edit&&!lastDraft&&state.locks===locks)
+          saveMeasuredStage(order,{pass:attempt+1,steps,call,draft:c,measurements:probe.data.inspection,
+            observations:state.observations,feedback:state.feedback});
+        note('inspect','Measured stage '+steps+': '+c.tool.panels.map(p=>p.id).join(', '));
         continue;
       }
       measured=false;
@@ -422,6 +478,7 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
         }
         missing='';
         const result=await draft(built.spec);
+        if(openings?.length&&prior&&!restart)verifyOpening(prior,result,openings[0].length);
         if(!restart)assertRevision(prior,result,prompt,turn.action==='alternative');
         if(rejected&&rejectedPose==='sewn')assertRevision(rejected,result,'reshape');
         return {index,built,result};
@@ -464,7 +521,7 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
       lastDraft=result;
       state.inspection=inspect(result);delete state.comparison;
       note('inspect',draftSummary(result));
-      const receipt=info.engineering={...references,learned:false,attempts:attempt+1,reviews,checks:[...checks,draftSummary(result),'Draft checked for cutting and seam errors.']} as NonNullable<Revision['engineering']>;
+      const receipt=info.engineering={...references,learned:false,attempts:attempt+1,reviews,checks:[...checks.slice(-7),draftSummary(result),'Draft checked for cutting and seam errors.']} as NonNullable<Revision['engineering']>;
       pose=assembly.kind;
       note('verify',pose+' · '+assembly.reason);
       receipt.checks.push(assembly.reason.slice(0,150));
@@ -477,7 +534,7 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
         info.check={verdict:'revise',note:reason,correction:'Reposition pieces from their seams or alter only the unresolved join network.'};
         rejected=result;rejectedInfo=info;rejectedPose=pose;
         note('repair','Unresolved placement. '+reason);
-        if(attempt<2){
+        if(attempt-steps<2){
           state.feedback='The physical assembly could not be reconstructed from this join network: '+reason+'. Preserve every functional component and lock. Choose a more appropriate topology with clear attachment edges.';
           continue;
         }
@@ -503,7 +560,7 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
               rejected=result;
               rejectedInfo=info;rejectedPose=pose;
               note('repair',check.note);
-              if(!check.correction||attempt>=3||reviews>=2)return working();
+              if(!check.correction||attempt-steps>=3||reviews>=2)return working();
               checks.push(('Assembly review • '+check.note).slice(0,150));
 
               state.fit=result.draftSpec?.targetDimensionsSummary?.slice(0,600);
@@ -543,7 +600,7 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
       else if(state.inspection?.startsWith('{"candidate":"rejected"'))delete state.inspection;
       note('repair',issue);
       checks.push(issue.slice(0,150));
-      state.feedback='The draft failed this check: '+issue.slice(0,460)+'. '+(attempt?'Switch construction methods or use different panel topology. ':'Correct the failed constraint. ')+'Keep all requested features and locked sizes. Previous checks: '+checks.slice(-3).join(' / ');
+      state.feedback=('The draft failed this check: '+issue.slice(0,460)+'. '+(attempt?'Switch construction methods or use different panel topology. ':'Correct the failed constraint. ')+'Keep all requested features and locked sizes. Previous checks: '+checks.slice(-3).join(' / ')).slice(0,1450);
     }
   }
   if(rejected)return working();

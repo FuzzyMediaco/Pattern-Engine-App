@@ -1,0 +1,100 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {runBench} from '../src/engineering/bench';
+import {compileProgram} from '../src/engineering/programCompile';
+import {conceptSchema} from '../src/atelier/contract';
+import {type ModelCall} from '../src/engineering/patches';
+import {rememberJob,interruptedJob,saveMeasuredStage} from '../src/engineering/checkpoint';
+import {design, type Order} from '../src/atelier/session';
+import {shadeOptions} from '../src/engineering/materialShade';
+import {openingRevision} from '../src/engineering/reposition';
+
+const seed=conceptSchema.parse({title:'Test',color:'#935643',material:'cotton',width:270,height:125,depth:60,
+  tool:{method:'program',panels:[{id:'main',form:'rect',size:['width','height']}]}});
+const panel=(id:string,op:ModelCall['op'],input?:unknown):ModelCall=>({group:'panels',op,id,
+  value:input===undefined?null:JSON.stringify(input)});
+const inspect=panel('main','stage');
+const mate=panel('back','pair',{from:'main',gap:86,material:'Lining'});
+const order:Order={provider:'openai',turns:[],entry:{text:'Create a reversible cut',photos:[]},id:crypto.randomUUID(),workspace:'local',units:'mm'};
+
+test('a measured program accumulates real parts across transactions, never inventing a link',()=>{
+  const probe=runBench(seed,[inspect],{});
+  assert.equal(JSON.parse(probe.inspection!).rails.find((r:any)=>r.handle==='main.top').rawMm,270);
+  const second=runBench(probe.draft,[mate,panel('back','stage')],{width:270});
+  assert.equal(JSON.parse(second.inspection!).progress.joins,1);
+  assert.equal(second.draft.tool.method,'program');
+  if(second.draft.tool.method!=='program')throw Error();
+  const result=compileProgram(second.draft.tool,seed,8,'cotton');
+  assert.equal(result.panels.length,2);
+  assert.equal(result.joins.filter(j=>j.turningGapMm===86).length,1);
+  assert.throws(()=>runBench(seed,[mate,mate],{width:270}));
+  assert.throws(()=>runBench(seed,[mate],{width:260}));
+  assert.throws(()=>runBench(seed,[panel('bad','pair',{from:'absent',gap:80,material:'Main'})],{}));
+  assert.equal(seed.tool.method==='program'&&seed.tool.panels.length,1);
+  assert.equal(openingRevision('Set my turning gap to 112 mm',second.draft)?.[0].length,112);
+  assert.equal(openingRevision('Set my turning gap to 11 cm and move the pocket',second.draft),undefined);
+  assert.equal(shadeOptions('cream linen top and green cotton underside').shadeLining,'green');
+});
+test('two independently drafted faces can be connected by a seam-walked wall in one operation',()=>{
+  const face={id:'second',form:'path',profile:'main'};
+  const wall=panel('side','bridge',{from:'main',to:'second',depth:'depth',gap:90,material:'Contrast'});
+  const {draft}=runBench(seed,[panel('second','append',face),wall],{});
+  if(draft.tool.method!=='program')throw Error();
+  const result=compileProgram(draft.tool,draft,8,'cotton');
+  assert.equal(result.panels.length,3);
+  assert.ok(result.joins.length>=9);
+  assert.ok(result.joins.some(j=>j.turningGapMm===90));
+});
+test('a measured transaction can grow past the original single-reply envelope',()=>{
+  let draft=structuredClone(seed);
+  for(let pass=0;pass<5;pass++){
+    const rows=Array.from({length:6},(_,i)=>{
+      const id='cut'+(pass*6+i);
+      return panel(id,'append',{id,form:'rect',size:[String(127+i),'height']});
+    });
+    draft=runBench(draft,[...rows,inspect],{}).draft;
+  }
+  assert.equal(draft.tool.method==='program'&&draft.tool.panels.length,31);
+});
+test('repeat probes return fresh readings, resume skips already billed work, protected input stays local',async()=>{
+  const original=globalThis.fetch,storage=Object.getOwnPropertyDescriptor(globalThis,'sessionStorage');
+  const cache=new Map<string,string>();
+  Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:{
+    setItem:(k:string,v:string)=>cache.set(k,v),removeItem:(k:string)=>cache.delete(k),getItem:(k:string)=>cache.get(k)
+  }});
+  const rounds:number[]=[];
+  try{
+    rememberJob(order);
+    const p1=runBench(seed,[inspect],{}),p2=runBench(seed,[mate,inspect],{});
+    globalThis.fetch=async(_,req)=>{
+      const s=JSON.parse(String(req!.body)).state;
+      rounds.push(s.bench.round);
+      if(rounds.length<=2){
+        const r=rounds.length===1?p1:p2;
+        return Response.json({probe:r.draft,inspection:r.inspection});
+      }
+      if(rounds.length===3)throw new TypeError('lost network');
+      assert.equal(s.current.tool.panels.length,2);
+      return Response.json({model:'test',turn:{action:'question',message:'What is the finished size?',observed:[],inferred:[],concept:null}});
+    };
+    const run=(job:Order)=>design(job,new AbortController().signal,()=>{});
+    await assert.rejects(run(order),TypeError);
+    assert.equal(interruptedJob('different',[]),undefined);
+    const restored=interruptedJob(order.workspace,[])!;
+    assert.equal(restored.checkpoint?.steps,2);
+    await run(restored);
+    assert.deepEqual(rounds,[1,2,3,3]);
+    const next={...order,entry:{...order.entry,photos:[{mimeType:'image/jpeg' as const,base64:'test'}]}};
+    rememberJob(next);
+    saveMeasuredStage(next,restored.checkpoint!);
+    assert.equal(interruptedJob(next.workspace,[]),undefined);
+  }finally{
+    globalThis.fetch=original;
+    if(storage)Object.defineProperty(globalThis,'sessionStorage',storage);else Reflect.deleteProperty(globalThis,'sessionStorage');
+  }
+});
+import {readLocks} from '../src/ai/client';
+test('a size inside a relational part description cannot replace finished height',()=>{
+  assert.deepEqual(readLocks('A 28 cm wide textile. A 65 mm high ochre strip above the larger dark section.'),{width:280});
+  assert.equal(readLocks('A 65 mm high ochre strip.').height,65);
+});
