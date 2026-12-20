@@ -13,6 +13,7 @@ import math
 from pathlib import Path
 import re
 import statistics
+from atelier_playback import lesson_evidence
 
 def read_rows(folder):
     path = folder/'events.jsonl'
@@ -43,10 +44,11 @@ def area(feedback):
 
 def summarize(row,folder):
     data={k:row[k] for k in ('id','provider','blank','status','turns','calls','costMicroUSD',
-        'heldMicroUSD','seconds','repairs','playback','edits','browser','measured') if k in row}
+        'heldMicroUSD','seconds','repairs','edits','browser','measured') if k in row}
+    events=read_rows(folder)
+    data['lessonOpened'],data['playback']=lesson_evidence(events)
     if row['status'] not in ('incomplete','needs review'):
         return data
-    events=read_rows(folder)
     turns=[e for e in events if e.get('type')=='turn']
     replies=[e for e in events if e.get('type')=='answer']
     attempts=[e for e in events if e.get('event')=='design-inference']
@@ -59,7 +61,7 @@ def summarize(row,folder):
     final=replies[-1] if replies else {}
     intent=(final.get('turn') or {}).get('action')
     last=turns[-1] if turns else {}
-    if row['status']=='needs review':
+    if row['status']=='needs review' and data['playback']:
         stop='independent review needed'
     elif final.get('status',200)>=400:
         stop='provider schema' if failed else 'service'
@@ -79,8 +81,8 @@ def summarize(row,folder):
         stop='incomplete turns'
     elif not row['edits']:
         stop='revision evidence'
-    elif not row['playback']:
-        stop='lesson evidence'
+    elif not data['playback']:
+        stop='lesson opened only' if data['lessonOpened'] else 'lesson evidence'
     elif not row['browser']:
         stop='browser'
     else:
@@ -93,6 +95,7 @@ def group(rows):
     costs=sum(r['costMicroUSD'] for r in subset)
     latency=[r['seconds'] for r in subset if r['seconds']>0]
     return dict(status=Counter(r['status'] for r in rows),attempted=len(subset),
+        lessonsOpened=sum(r['lessonOpened'] for r in subset),playbackVerified=sum(r['playback'] for r in subset),
         turns=sum(r['turns'] for r in subset),calls=sum(r['calls'] for r in subset),
         costMicroUSD=costs,heldMicroUSD=sum(r['heldMicroUSD'] for r in subset),
         meanAttemptMicroUSD=round(costs/len(subset)) if subset else None,
@@ -119,6 +122,7 @@ def report(base):
          'Latency sums timed turns per attempt. Excludes quota waits and attempts without turn timing.',
          'The allLocalTrials ledger includes pilots, exploration and challenge calls. Costs use millionths of a US dollar.',
          'The outputLimit field counts invalid responses that reached 3,000 output tokens.',
+         'Archived statuses are unchanged. Playback requires advancing time and two distinct visible canvas captures. Older lessons show opening only.',
          'No automatic pass. Every eligible result still needs a separate independent review.'],
         sessions=rows)
 

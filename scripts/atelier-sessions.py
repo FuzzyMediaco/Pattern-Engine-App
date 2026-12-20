@@ -20,6 +20,7 @@ import time
 import uuid
 import zipfile
 from playwright.async_api import async_playwright, expect
+from atelier_playback import capture_lesson
 
 measure_project = importlib.import_module("measure-pattern-pdf").measure_project
 
@@ -276,11 +277,7 @@ async def run(browser, args):
                 break
         if args.lesson and await page.locator(".at-course").count():
             await page.locator(".at-course").first.click()
-            await snap("lesson")
-            await page.wait_for_timeout(2200)
-            await snap("lesson-2")
-            record(dict(type="lesson",canvas=await page.locator(".ls-screen canvas").count(),
-                clock=await page.locator(".ls-counter").first.inner_text() if await page.locator(".ls-counter").count() else None))
+            record(await capture_lesson(page,out,snap))
             (out/"lesson.txt").write_text((await page.locator("body").inner_text())[:2000])
         record(dict(type="browser",errors=errors))
         if errors:
