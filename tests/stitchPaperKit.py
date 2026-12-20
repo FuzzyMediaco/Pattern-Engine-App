@@ -24,6 +24,10 @@ def check_zip(path, paper, brief):
         index = z.read('00-START-HERE.html').decode()
         assert len(z.namelist()) == 6 and issue in index
         assert not re.search(r'<script|https?://', index, re.I)
+        assert manifest['workbook'] == 1
+        assert index.count('<details id="step-') == len(manifest['stepPages'])
+        assert re.findall(r'#page=(\d+)', index) == list(map(str, manifest['stepPages']))
+        assert 'type="checkbox"' in index and '<figure><svg' in index
         assert len(set(file['id'] for file in manifest['files'])) == 4
         assert manifest['practicePaper'] == ('a4' if paper == 'a0' else paper)
         texts = [index, json.dumps(manifest)]
@@ -77,6 +81,23 @@ def test_studio(browser, url, out, paper, brief, width):
         assert page.evaluate('document.body.scrollWidth<=innerWidth')
         assert not errors and not unexpected, (errors,unexpected)
         check_zip(path, paper, brief)
+        # Render the exact document in isolation. No scripts, service worker
+        # or studio state should be necessary to use the downloaded workbook.
+        with zipfile.ZipFile(path) as z:
+            html = z.read('00-START-HERE.html').decode()
+        book = browser.new_page(viewport={'width':width,'height':844},
+                                color_scheme='dark' if width < 750 else 'light',
+                                java_script_enabled=False, service_workers='block')
+        try:
+            book.set_content(html)
+            section = book.locator('details[id^="step-"]:has(input)').first
+            section.locator('summary').click()
+            section.locator('input').first.check()
+            expect(section.locator('input').first).to_be_checked()
+            assert book.evaluate('document.body.scrollWidth <= innerWidth')
+            book.screenshot(path=out / f'{paper}-workbook.png')
+        finally:
+            book.close()
     finally:
         page.screenshot(path=out / f'{paper}-after.png')
         page.close()
