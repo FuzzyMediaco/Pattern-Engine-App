@@ -3,7 +3,7 @@ import type {UniversalPatternBundle as Pattern} from '../types/pattern';
 import {sampleGeometry} from '../local/developable/geometry';
 import type {Surface} from './placement';
 
-type Cloth=Pick<Surface,'piece'|'copy'|'triangles'|'paper'|'outline'|'particles'>&{free?:number[]};
+type Cloth=Pick<Surface,'piece'|'copy'|'triangles'|'paper'|'outline'|'particles'>;
 type Leg={panel:string;copy:number;edge:string;reverse:boolean;mm:number};
 type Route={mm:number;legs:Leg[];diameterMm:number;tailMm:number};
 type Station={p:T.Vector3;n:T.Vector3;u:number;v:number};
@@ -58,7 +58,7 @@ function channelMap(pattern:Pattern,cloth:Cloth[],xyz:Float32Array,r:Route){
       const k=(i+1)%outline.length;
       const key=pair(s.particles[outline[i]],s.particles[outline[k]]);
       // Only a free boundary, never a joined segment, may carry the tape.
-      if(counts.get(key)!==1||occupied.has(key)||(s.free&&!s.free.includes(i)))return;
+      if(counts.get(key)!==1||occupied.has(key)||("free" in s&&Array.isArray(s.free)&&!s.free.includes(i)))return;
       occupied.add(key);
       ids.push(outline[k]);i=k;
     }
