@@ -113,3 +113,31 @@ test('a size inside a relational part description cannot replace finished height
   assert.deepEqual(readLocks('A 28 cm wide textile. A 65 mm high ochre strip above the larger dark section.'),{width:280});
   assert.equal(readLocks('A 65 mm high ochre strip.').height,65);
 });
+
+import {construct} from '../src/atelier/construct';
+import {draftLocalPattern} from '../src/local/construction';
+import {exportBlockers} from '../src/utils/exportReadiness';
+import {verifyOpening} from '../src/engineering/reposition';
+test('a saved curved pair relocates an enlarged access gap and preserves every cutting coordinate',async()=>{
+  const c=conceptSchema.parse({...seed,width:330,height:240,tool:{method:'program',
+    panels:[{id:'face',form:'path',points:[[128,'height'],[54,'height',0,198,0,129],[0,56,60,0,147,0],
+      [229,0,'width',21,'width',69],['width',72,310,83,310,102],[310,121,'width',131,'width',150],
+      ['width',211,281,'height',220,'height'],[128,'height']]},
+      {id:'back',form:'path',profile:'face',material:'Lining'}],
+    joins:Array.from({length:7},(_,i)=>({a:'face.e'+(i+1),b:'back.e'+(i+1),orientation:'same',...(i===6?{gap:70}:{})}))}});
+  const built=construct(c,{units:'mm',request:'Two curved layers',locks:{width:330,height:240},source:'prompt'});
+  const prior=JSON.parse(JSON.stringify(draftLocalPattern(built.spec)));
+  prior.atelier={version:1,current:built.concept,observations:[],assumptions:[],project:crypto.randomUUID(),
+    locks:{width:330,height:240},repairs:[],source:'device',revision:1};
+  const response=await design({...order,provider:null,prior,entry:{text:'Increase my turning opening to 125 mm. Keep the rest.',photos:[]}},new AbortController().signal,()=>{});
+  assert.ok(response.pattern);
+  const after=response.pattern;
+  verifyOpening(prior,after,125);
+  assert.equal(after.atelier?.record?.pose,'sewn');
+  assert.equal(after.atelier?.check?.verdict,'uncertain');
+  assert.deepEqual(exportBlockers(after),[]);
+  assert.notEqual(after.draftSpec?.componentDesign?.joins.find(j=>j.turningGapMm)?.a.edge,'e7');
+  assert.ok(response.turns.at(-1)?.text.includes('125 mm'));
+  const broken=structuredClone(after);broken.pieces[0].pathD+='L0 0';
+  assert.throws(()=>verifyOpening(prior,broken,125));
+});

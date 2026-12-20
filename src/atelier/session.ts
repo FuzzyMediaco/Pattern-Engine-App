@@ -260,11 +260,34 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
         pose=assemblyStatus(pattern).kind;
         if(pose!=='sewn'||assemblyStatus(pattern).defects?.length)continue;
         if(prior.atelier?.check?.verdict==='revise')break;
-        note('inspect','Verified a '+length+' mm turning gap on '+physical.a.panel+'.'+physical.a.edge+' without moving the cuts.');
-        return commit(pattern,'I '+(relocated?'moved the opening to a longer seam and ':'')+'set the turning gap to '+Number(length.toFixed(2))+' mm. The cutting lines stayed the same. Use the new stop marks.',{
-          current:built.concept,source:'editor',repairs:built.notes,
-          check:{verdict:'uncertain',note:'The new stop marks and seam length were checked digitally. Test the opening on scrap.',correction:''}
-        });
+        const evidence='Verified a '+length+' mm turning gap on '+physical.a.panel+'.'+physical.a.edge+' without moving the cuts.';
+        note('inspect',evidence);
+        const amount=units==='in'?Number((length/25.4).toFixed(3))+' in ('+Number(length.toFixed(2))+' mm)':Number(length.toFixed(2))+' mm';
+        const summary='I '+(relocated?'moved the opening to a longer seam and ':'')+'set the turning gap to '+amount+'. The cutting lines stayed the same. Use the new stop marks.';
+        const info:Partial<Revision>={current:built.concept,source:'editor',repairs:built.notes,
+          observations:state.observations,assumptions:prior.atelier?.assumptions??[],
+          check:{verdict:'uncertain',note:'The new stop marks and seam length were checked digitally. Test the opening on scrap.',correction:''}};
+        // The silhouette is invariant under this operation. Keep visual
+        // appraisal and numerical evidence separate, as for a full draft.
+        if(provider){
+          const receipt:NonNullable<Revision['engineering']>={attempts:1,reviews:0,learned:false,
+            methods:[],sources:[],checks:[evidence.slice(0,150)]};
+          info.engineering=receipt;
+          try{
+            const preview=await renderEvidence(pattern);
+            if(preview){
+              progress('Reviewing the updated seam…');
+              receipt.reviews=1;
+              const comparison=JSON.stringify(comparisonReport(pattern,prior));
+              const review=visual.parse(await ask({...state,current:built.concept,
+                ...(comparison&&comparison.length<=2400?{comparison}:{}),
+                inspection:inspectionText(pattern,order.selected),evidence:reviewPacket(pattern,evidence)},preview));
+              info.check=review.check;
+              receipt.reviewer=review.model?.slice(0,96);
+            }
+          }catch{signal.throwIfAborted();note('verify','Visual review unavailable. The stop marks were verified separately.')}
+        }
+        return commit(pattern,summary,info);
       }catch{signal.throwIfAborted()}
     }
     if(!provider)throw Error('The opening needs a longer smooth seam. Try another length or change the edge shape.');
