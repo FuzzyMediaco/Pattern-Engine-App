@@ -10,7 +10,7 @@ const rail=z.object({
 const diagnosticSchema=z.object({
   operation:z.enum(['join','finish','claim','register','access']),
   index:z.number().int().nonnegative().optional(),
-  constraint:z.enum(['length','free-edge','duplicate','handle','paired-copies','zip-length','turning-gap']),
+  constraint:z.enum(['length','free-edge','duplicate','handle','paired-copies','zip-length','turning-gap','detached','slot-length']),
   piece:z.string().max(60),
   rails:z.array(rail).max(14),
   actual:z.number().finite().optional(),

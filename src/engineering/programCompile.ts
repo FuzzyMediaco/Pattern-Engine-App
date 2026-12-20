@@ -532,15 +532,15 @@ function evaluate(input:ProgramTool,dimensions:Scope,allowanceMm:number,fabric:s
 
   // Claim each physical edge once. A backing uses the host as a non-consuming
   // overlay. A seam slot subdivides one claim rather than masking a second join.
-  const claims = new Set<string>();
-  function claim(r: Rail) {
+  const claims = new Map<string,string>();
+  function claim(r: Rail, owner:string) {
     for (const part of r.parts) {
       const k = r.id + '.' + (r.copy + 1) + '.' + part.edge;
       if (claims.has(k)) throw new DraftConstraint(k + ' was used twice. Split the edge or remove a duplicate join.',{
         operation:'claim',constraint:'duplicate',piece:r.id,rails:[reading(k,[part])],unit:'count',
-        actual:2,expected:1,choices:['Remove the overlapping claim.','Name two disjoint subedges and register each once.']
+        actual:2,expected:1,choices:[claims.get(k)+' and '+owner+' overlap this physical rail. Remove only the redundant claim.','Name two disjoint subedges and register each once.']
       });
-      claims.add(k);
+      claims.set(k,owner);
     }
   }
   function finish(edge: Endpoint, treatment: Design['finishes'][number]['treatment'], allowance?: number) {
@@ -572,7 +572,7 @@ function evaluate(input:ProgramTool,dimensions:Scope,allowanceMm:number,fabric:s
       for(const side of [target,...a]){
         if(Math.abs(folded(side.parts)-length(side.parts))>.00001||length(side.parts)<3)
           throw Error('Resolve shaping separately and allow at least 3 mm per chain interval.');
-        claim(side);
+        claim(side,'joins['+index+']');
       }
       const total=a.reduce((sum,row)=>sum+length(row.parts),0),goal=length(target.parts);
       const tolerance=sew.toleranceMm??1;
@@ -644,8 +644,8 @@ function evaluate(input:ProgramTool,dimensions:Scope,allowanceMm:number,fabric:s
       throw Error('Use only one opening, turning gap or zipper on a matched seam.');
     for (const [i, a] of left.entries()) {
       const b = right[i];
-      claim(a);
-      if (!overlay) claim(b);
+      claim(a,'joins['+index+']');
+      if (!overlay) claim(b,'joins['+index+']');
       const l = length(a.parts),
         r = length(b.parts);
       // Length ratios can be measured from physical copies, including
@@ -774,7 +774,13 @@ function evaluate(input:ProgramTool,dimensions:Scope,allowanceMm:number,fabric:s
             center > 0.9 ||
             Math.min(l, r) * Math.min(center, 1 - center) - size / 2 < 12 - 1e-6
           )
-            throw Error('Keep at least 12 mm of stitching on each end of a 15–1000 mm slot.');
+            throw new DraftConstraint('Keep at least 12 mm of stitching on each end of a 15–1000 mm slot.',{
+              operation:'access',index,constraint:'slot-length',piece:a.id,unit:'mm',actual:mm3(size),
+              expected:mm3(Math.max(0,Math.min(1000,2*(Math.min(l,r)*Math.min(center,1-center)-12)))),
+              rails:[describe(a),describe(b)],choices:[
+                'The expected value is the maximum slot at this center. Use at least 15 mm. Keep both anchors.',
+                'For a fixed opening use a longer run or move its center within the straight seam.']
+            });
           const flip = orientation === 'opposite';
           const sub = (rail: Rail, part: 'before' | 'after' | 'opening', c: number) => ({
             ...end(rail),
@@ -841,7 +847,16 @@ function evaluate(input:ProgramTool,dimensions:Scope,allowanceMm:number,fabric:s
         gapValue!==undefined?pairSubdivisions(a.parts,b.parts,opposite,tolerance):
         overlay||a.name==='all'&&b.name==='all'?undefined:[{a:a.parts,b:b.parts}];
       if (!pairs) throw Error('Match the corner sequence along '+names+' or name individual edges for the join.');
-      const seams=pairs.map(pair=>({...base,a:end(a,pair.a),b:end(b,pair.b)}));
+      // A short baste-on attachment can land wholly inside a longer host
+      // edge. Register both its ends in the print and the sewing guide.
+      // New registered spans have an explicit clearance constraint. Never
+      // rewrite the assembly instructions of pre-existing saved overlays.
+      const inset=overlay&&b.parts.length===1&&/^railFit\d+_\d+Span$/.test(b.name)&&
+        tool.constraints?.some(c=>c.id===b.name.slice(0,-4)+'Room');
+      const seams=pairs.map(pair=>({...base,a:end(a,pair.a),b:end(b,pair.b),
+        ...(inset&&{registerEnds:true,instruction:'Transfer both end marks to '+b.id+' copy '+(b.copy+1)+
+          '. Position '+a.id+' copy '+(a.copy+1)+' on the wrong side of the flat panel, matching A to A and B to B. '+
+          'Baste between the marks, then secure the '+mm(l)+' attachment with a second row of stitching in the allowance. Keep the rest of the panel free.'})}));
       seams.forEach(stitch);
       if (gapValue!==undefined) {
         const requested=gapValue==='auto'?undefined:n(gapValue,'mm');
@@ -870,9 +885,9 @@ function evaluate(input:ProgramTool,dimensions:Scope,allowanceMm:number,fabric:s
       }
     }
   }
-  for (const row of tool.finishes ?? []) {
+  for (const [index,row] of (tool.finishes ?? []).entries()) {
     for (const r of rails(row.edge)) {
-      claim(r);
+      claim(r,'finishes['+index+']');
       const turn=shaping.find(s=>s.panel===r.id&&s.allowanceMm&&r.parts.some(p=>p.edge===s.intervals[0].edge));
       const allowance = row.allowance !== undefined ? n(row.allowance,'mm') : turn?.allowanceMm ?? (row.how === 'bind' ? 0 : allowanceMm);
       if (turn && (r.parts.length!==1||row.how!=='hem'||Math.abs(allowance-turn.allowanceMm)>1e-6))
@@ -886,7 +901,7 @@ function evaluate(input:ProgramTool,dimensions:Scope,allowanceMm:number,fabric:s
       const edge=s.intervals[0].edge;
       if (!design.finishes.some(f=>f.edge.panel===s.panel&&f.edge.copy===copy&&f.edge.edge===edge&&f.treatment==='hem')) {
         const rail=rails(s.panel+'.'+(copy+1)+'.'+edge)[0];
-        claim(rail);
+        claim(rail,'shaped hem');
         finish(end(rail),'hem',s.allowanceMm);
       }
     }
@@ -935,8 +950,42 @@ function evaluate(input:ProgramTool,dimensions:Scope,allowanceMm:number,fabric:s
       throw Error('Keep all copies of detachable group '+separate.id+' connected to each other.');
     components.push(pending);
   }
-  for (const id of neighbors.keys())
-    if (!connected.has(id)) throw Error(id + ' is detached. Connect its sewing edges to the assembly.');
+  if (connected.size!==neighbors.size) {
+    // The model needs both sides of the fault. Identify components first.
+    // Report finished rails before occupied ones, without guessing a join.
+    const islands:Set<string>[]=[];
+    const seen=new Set(connected);
+    for(const id of neighbors.keys()){
+      if(seen.has(id))continue;
+      const group=new Set([id]);
+      for(const member of group){
+        seen.add(member);
+        for(const other of neighbors.get(member)!)group.add(other);
+      }
+      islands.push(group);
+    }
+    const id=[...islands[0]][0];
+    function sample(members:Set<string>){
+      const readings:Reading[]=[],sewn:Reading[]=[];
+      for(const copyId of members){
+        for(const e of lookup(copyId.split('.')[0]).edges){
+          const handle=copyId+'.'+e.edge;
+          const list=claims.get(handle)?.startsWith('finishes[')?readings:sewn;
+          if(list.length<7) list.push(reading(handle,[e]));
+        }
+      }
+      return readings.concat(sewn).slice(0,7);
+    }
+    const names=(group:Set<string>)=>[...group].join(', ').slice(0,56);
+    throw new DraftConstraint(id+' is detached. Connect its sewing edges to the assembly.',{
+      operation:'join',constraint:'detached',piece:id,unit:'count',
+      actual:components.length+islands.length,expected:components.length,
+      rails:[...sample(islands[0]),...sample(components[0])],choices:[
+        'Disconnected: '+names(islands[0])+'. Main: '+names(components[0])+'.',
+        'All edges already have claims. Replace a finish with a measured join or baste an attachment to an interval of its host using overlay.',
+        'Only an intended independent finished item may have its own detachable group. Never detach an intended attachment.']
+    });
+  }
 
   // Baste the backing and insert zippers while their hosts are still flat.
   // Preserve authored order within each phase, including paired slot seams.
