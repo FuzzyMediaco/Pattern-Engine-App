@@ -1,6 +1,7 @@
 import {shadeOptions} from './materialShade';
 import {centerMeasure,resolveCenter,pairDrop,stripPeaks,movePair} from './sectionMeasure';
-import {clothWidths,normalizeFractions} from '../local/intakeDimensions';
+import {resolveProgramAllowance} from './programCompile';
+import {clothWidths,namedLength,normalizeFractions} from '../local/intakeDimensions';
 import {reconcileSpan} from './joinedSpan';
 import {sizeProposal} from './proposalSizing';
 import {checkLapFit} from './fitLimits';
@@ -141,7 +142,18 @@ export function buildProgram(original:Concept,input:ProgramInput){
     movePair(c.tool,goal,notes);
     c.height=goal;
   }
-  const {width,height,depth}=c,{units,source,allowance=8}=input;
+  const {width,height,depth}=c,{units,source}=input;
+  // Keep joining stock independent of how far each finished edge turns.
+  // A direct edit wins over a tool guess. Preserve known stock on revisions.
+  const text=normalizeFractions(input.request);
+  const stated=namedLength(text,'(?:joining )?seam allowances?|sa|(?:at |on )?(?:each|both) (?:sides?|edges?) for (?:the )?(?:joining |joining the )?seams?',units);
+  const prior=input.previousDesign?.drafting;
+  const pinned=input.allowance??stated??(prior&&(!/\b(?:seam allowances?|joining seam|sa)\b/i.test(text)||c.tool.allowanceMm===undefined)?prior.allowanceMm:undefined);
+  if(pinned!==undefined&&(c.tool.allowanceMm!==undefined||pinned!==8)){
+    if(c.tool.allowanceMm!==undefined&&c.tool.allowanceMm!==pinned)notes.push('Used the confirmed '+pinned+' mm seam allowance.');
+    c.tool.allowanceMm=pinned;
+  }
+  const allowance=resolveProgramAllowance(c.tool,pinned);
   let design=input.proposalLocks?
     sizeProposal({...c,tool:c.tool},input.proposalLocks,input.request,allowance,notes,!input.isRevision&&!input.previous):
     compileProgram(c.tool,{width,height,depth},allowance,c.material);
@@ -197,6 +209,6 @@ export function buildProgram(original:Concept,input:ProgramInput){
   return {spec,concept:c,notes};
 }
 
-export function programSpec(c:Concept,units:UnitSystem,source:SourceType,allowance=8):ConfirmedDraftSpec{
+export function programSpec(c:Concept,units:UnitSystem,source:SourceType,allowance?:number):ConfirmedDraftSpec{
   return buildProgram(c,{units,source,allowance,request:''}).spec;
 }
