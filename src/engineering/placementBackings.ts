@@ -1,3 +1,4 @@
+import {unchangedRims} from './placementRevolved';
 import {mountedCandidate,placeMounted} from './placementMounts';
 import {partitionSheet} from './placementPartition';
 import {Vector3} from 'three';
@@ -18,12 +19,12 @@ export function backingCandidate(pattern:Pattern){
   if(mountedCandidate(pattern))return true;
   const d=pattern.draftSpec?.componentDesign;
   if(!d||d.freeform||d.bomber||d.fit||d.lofts?.length||d.motion?.length||d.insertFrame||d.patchPocket||
-    d.ornaments?.length||d.embroidery?.length||d.drafting?.shaping?.length||d.drafting?.states?.length||
+    d.ornaments?.length||d.embroidery?.length||!unchangedRims(pattern)||d.drafting?.states?.length||
     d.features?.some(f=>!layerKinds.includes(f.kind))||pattern.draftSpec?.closures?.length||
     (!d.joins.some(j=>!j.overlay)&&!boundSheet(pattern))||!(d.features?.length||d.joins.some(j=>j.overlay))||
     d.joins.some(j=>j.mode!=='match'||j.a.window||j.b.window||j.zipperMm||j.ratio!==undefined&&j.ratio!==1))return false;
   if(!d.fill&&(!d.finishes.length||d.panels.some(p=>p.form.kind==='band')))return false;
-  return d.panels.every(p=>['outline','panel','circle','ellipse','band'].includes(p.form.kind));
+  return d.panels.every(p=>['outline','panel','circle','ellipse','band','frustum'].includes(p.form.kind));
 }
 
 type Layer={free?:number[];piece:PatternPiece;copy:number;host:string;joins:string[];mm:number;intervals:[number,number][]};

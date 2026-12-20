@@ -4,6 +4,7 @@ import type {ProgramTool} from '../src/engineering/programSchema';
 import {programSpec} from '../src/engineering/workspace';
 import {placement} from '../src/engineering/sewnSurface';
 import {surfaceContact} from '../src/engineering/surfaceContact';
+import {mountedHardware} from '../src/engineering/mountedHardware';
 import {draftLocalPattern} from '../src/local/construction';
 import {traceRef} from '../src/local/graphBuilder';
 import {assemblyStatus,buildAssemblyPiece,renderAssemblyReview} from '../src/utils/assemblyPreview';
@@ -197,4 +198,84 @@ test('opposing cuts with different scallops keep all four free openings',()=>{
   assert.ok(pose.draped[3*panel.particles[upper]+1]>pose.draped[3*panel.particles[lower]+1]);
   assert.ok(pose.metrics.rmsStrain<.035);
   assert.equal(pose.metrics.seamGapMm,0);
+});
+
+test('independent curved faces share four seam rails while hanging from their upper stations',()=>{
+  const p=draft({panels:[
+    {id:'a',form:'path',points:[[0,0],[115,0],[140,100,250,160],[250,680],[-85,680],[-55,260]]},
+    {id:'c',form:'path',points:[[0,0],[115,0],[170,260],[200,680],[-135,680],[-135,160],[-20,100,0,0]]},
+    {id:'b',form:'path',points:[[0,0],[115,0],[160,50,340,50,385,0],[500,0],[555,260],[585,680],[-85,680],[-55,260]]},
+  ],joins:[
+    {a:'b.e1',b:'c.e1'},{a:'b.e3',b:'a.e1'},{a:'b.e7',b:'c.e3'},{a:'b.e5',b:'a.e5'}],
+    finishes:['a.e2:e4','a.e6','c.e2','c.e4:e6','b.e2','b.e4','b.e6','b.e8'].map(edge=>({edge,how:'bind'}))});
+  const s=audit(p,3);
+  assert.ok(s.metrics.rmsStrain<.02);
+  const [one,two]=s.panels;
+  // The two straight centre edges meet in the paper development. They
+  // have no seam and must be free to hang separately.
+  assert.ok(one.particles.every(id=>!two.particles.includes(id)));
+  const hem=[one,two].flatMap(q=>q.paper.flatMap((p,i)=>p.y>679?[q.particles[i]]:[]));
+  assert.ok(hem.some(i=>Math.abs(s.rest[3*i+1]-s.draped[3*i+1])>.01));
+});
+
+test('split straight rails on a custom curved sector keep the closed zipper and both end marks',()=>{
+  const p=draft({
+    panels:[{id:'strip',form:'tube',size:[256,96,192],transforms:[
+      {op:'split',edge:'seamStart',at:50,ids:['stubA','longA']},
+      {op:'split',edge:'seamEnd',at:158,ids:['longB','stubB']}]},
+      {id:'upper',form:'tube',size:[96,76,98]}],
+    joins:[{a:'strip.longA',b:'strip.longB',zip:158},{a:'strip.stubA',b:'strip.stubB'},
+      {a:'upper.seamStart',b:'upper.seamEnd'},{a:'strip.small',b:'upper.large'}],
+    finishes:[{edge:'strip.large',how:'hem',allowance:8},{edge:'upper.small',how:'bind'}]});
+  assert.equal(p.draftSpec!.componentDesign!.panels[0].form.kind,'outline');
+  const {panels:[panel],rest,draped}=audit(p,2);
+  const [rail]=panel.zippers!;
+  assert.equal(rail.mm,158);
+  for(const x of [rest,draped]){
+    let total=0;
+    for(let i=1;i<rail.stations.length;i++){
+      const a=3*panel.particles[rail.stations[i-1]],b=3*panel.particles[rail.stations[i]];
+      total+=Math.hypot(x[a]-x[b],x[a+1]-x[b+1],x[a+2]-x[b+2]);
+    }
+    assert.ok(Math.abs(total-158)<1.5);
+  }
+  const {geometry,seamLineGeometry}=buildAssemblyPiece(p,p.pieces[0],1);
+  const parts=mountedHardware(geometry,1);
+  assert.equal(parts.length,3);
+  assert.equal(parts[0].geometry.userData.seam,rail.seam);
+  for(const {geometry:g} of parts){
+    assert.ok(g.getAttribute('position').array.every(Number.isFinite));
+    g.dispose();
+  }
+  geometry.dispose();seamLineGeometry.dispose();
+  const altered=structuredClone(p);
+  altered.draftSpec!.componentDesign!.joins[0].zipperMm=171;
+  assert.equal(placement(altered).open,undefined);
+  p.pieces[0].constructionMarks=p.pieces[0].constructionMarks!.filter(m=>m.label!==rail.seam+' A');
+  assert.equal(placement(p).open,undefined);
+});
+
+test('hem and casing allowances without take-up preserve the joined hanging sheet',()=>{
+  const p=draft({panels:[
+    {id:'a',form:'rect',size:[250,120],shape:{op:'casing',edge:'top',amount:18}},
+    {id:'b',form:'rect',size:[250,190],shape:{op:'hem',edge:'bottom',amount:15}}],
+    joins:[{a:'a.bottom',b:'b.top'}],finishes:[
+      {edge:'a.top',how:'hem',allowance:18},{edge:'b.bottom',how:'hem',allowance:15},
+      ...['a.left','a.right','b.left','b.right'].map(edge=>({edge,how:'bind' as const}))]});
+  audit(p,1);
+  p.draftSpec!.componentDesign!.drafting!.shaping![0].takeUpMm=1;
+  assert.equal(placement(p).open,undefined);
+});
+
+test('a padded developed cut keeps one separate ply across a self seam',()=>{
+  const p=draft({panels:[{id:'a',form:'tube',size:[205,165,280]}],
+    joins:[{a:'a.seamStart',b:'a.seamEnd'}],
+    finishes:[{edge:'a.large',how:'bind'},{edge:'a.small',how:'bind'}],
+    features:[{kind:'padding',panel:'a'}]});
+  const {open,layers}=placement(p);
+  assert.equal(assemblyStatus(p).kind,'sewn');
+  assert.ok(open&&layers&&layers.copies===1&&layers.layerPenetrationMm<=.015);
+  assert.equal(open.panels.length,2);
+  assert.deepEqual(open.panels[0].paper,open.panels[1].paper);
+  assert.ok(open.panels[0].particles.every(i=>!open.panels[1].particles.includes(i)));
 });

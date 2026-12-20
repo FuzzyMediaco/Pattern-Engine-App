@@ -1,6 +1,6 @@
 import * as T from 'three';
 import type {PatternPiece} from '../types/pattern';
-import type {Backing} from './placementClosed';
+import type {Backing,SewnPanel} from './placementClosed';
 
 // The tab is displayed at the released stop. Use exactly the buttonhole
 // and socket bars sent to the cutting sheet. This also works on the
@@ -8,6 +8,34 @@ import type {Backing} from './placementClosed';
 // onto the three corresponding draped vertices.
 export function mountedHardware(g:T.BufferGeometry,unit:number){
   const result:{geometry:T.BufferGeometry;color:string}[]=[];
+  const zips=g.userData.zippers as SewnPanel['zippers'];
+  const positions=g.getAttribute('position');
+  // A zipper occupies the actual stitched span in its engaged pose. Each
+  // segment follows its particle pair without spline overshoot at the stops.
+  for(const z of zips??[]){
+    const path=new T.CurvePath<T.Vector3>();
+    const points=z.stations.map(id=>new T.Vector3().fromBufferAttribute(positions,id));
+    for(let i=1;i<points.length;i++)path.add(new T.LineCurve3(points[i-1],points[i]));
+    const verts:number[]=[],indices:number[]=[];
+    const {normals,binormals}=path.computeFrenetFrames(points.length-1,false);
+    for(const [i,p] of points.entries()){
+      for(let j=0;j<8;j++){
+        const a=j*Math.PI/4;
+        verts.push(...p.clone().addScaledVector(normals[i],1.2*unit*Math.cos(a))
+          .addScaledVector(binormals[i],1.2*unit*Math.sin(a)).toArray());
+        const m=8*i+j,n=8*i+(j+1)%8;
+        if(i)indices.push(m-8,n-8,m,m,n-8,n);
+      }
+    }
+    const coil=new T.BufferGeometry().setIndex(indices).setAttribute('position',new T.Float32BufferAttribute(verts,3));
+    coil.computeVertexNormals();
+    coil.userData={seam:z.seam,lengthMm:z.mm,closed:true};
+    result.push({geometry:coil,color:'#865c42'});
+    for(const [i,point] of [points[0],points.at(-1)!].entries()){
+      const stop=new T.SphereGeometry((i?1.9:2.8)*unit,12,8).translate(point.x,point.y,point.z);
+      result.push({geometry:stop,color:'#cc995c'});
+    }
+  }
   const layer=g.userData.backing as Backing|undefined;
   const marks=g.userData.marks as PatternPiece['constructionMarks'];
   if(layer?.level!==1||!marks||!g.index)return result;

@@ -38,7 +38,7 @@ function meshInput(pattern:Pattern){
 // including a worker response that predates that edit.
 const revisions=new WeakMap<Pattern,string>();
 export function backingRevision(pattern:Pattern){
-  if(!revisions.has(pattern)&&!boundSheet(pattern)&&!turnedCandidate(pattern)&&!backingCandidate(pattern)&&!pattern.draftSpec?.componentDesign?.drafting?.separate?.length)return;
+  if(!revisions.has(pattern)&&!pattern.draftSpec?.componentDesign?.joins.some(j=>j.zipperMm)&&!boundSheet(pattern)&&!turnedCandidate(pattern)&&!backingCandidate(pattern)&&!pattern.draftSpec?.componentDesign?.drafting?.separate?.length)return;
   const stamp=JSON.stringify([meshInput(pattern),pattern.techPack?.assemblySteps?.map(s=>s.joinIds)]);
   if(revisions.get(pattern)!==stamp){
     revisions.set(pattern,stamp);
@@ -388,6 +388,7 @@ export function sewnFabric(pattern:Pattern,piece:PatternPiece,unit:number,pose:G
     if(open&&'free' in s){
       geometry.userData.boundary=s.outline;
       geometry.userData.freeEdges=s.free;
+      if('zippers' in s&&s.zippers)geometry.userData.zippers=s.zippers;
     }
     const explode='area' in s
       ?points.reduce((sum,p)=>sum.add(p),new T.Vector3()).normalize().multiplyScalar(.35)

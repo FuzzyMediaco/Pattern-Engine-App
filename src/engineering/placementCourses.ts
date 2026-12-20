@@ -16,7 +16,7 @@ export function placeCourses(pattern:Pattern,swatch:Swatch,mesh:typeof quadMesh)
     d.joins.some(j=>j.zipperMm||j.turningGapMm||j.orientation!=='opposite'||j.overlay||j.a.window||j.b.window)||
     d.drafting.shaping?.some(s=>s.takeUpMm!==0||!['hem','casing'].includes(s.op)||!d.finishes.some(f=>
       f.edge.panel===s.panel&&f.edge.edge===s.edge&&f.treatment==='hem'&&f.allowanceMm===s.allowanceMm))||
-    !registeredCutsMatch(pattern,false,true))return;
+    !registeredCutsMatch(pattern,false,undefined,true))return;
   const patches:Patch[]=[];
   for(const piece of pattern.pieces){
     const {widthMm:w,heightMm:h,verticesMm:v}=piece;

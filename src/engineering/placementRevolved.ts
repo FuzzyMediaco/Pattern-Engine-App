@@ -1,4 +1,4 @@
-import type {UniversalPatternBundle as Pattern} from '../types/pattern';
+import type {PatternPiece,UniversalPatternBundle as Pattern} from '../types/pattern';
 import type {SewnPanel} from './placementClosed';
 
 const tau=2*Math.PI;
@@ -6,14 +6,48 @@ type Domain={panels:SewnPanel[];count:number;rims:{ids:number[]}[]};
 
 // A casing formed in the hem allowance does not shorten the stitch line.
 // Any take-up or separate fastener still needs its own mechanism.
+export function unchangedRims(pattern:Pattern){
+  const d=pattern.draftSpec?.componentDesign;
+  return !!d&&!d.drafting?.shaping?.some(s=>s.op!=='casing'&&s.op!=='hem'||s.takeUpMm!==0||
+    !(s.rawMm>0&&s.rawMm===s.finishedMm)||!d.finishes.some(f=>f.edge.panel===s.panel&&f.edge.edge===s.edge&&
+      f.treatment==='hem'&&f.allowanceMm===s.allowanceMm));
+}
+
+// Splitting a rail at closure stops produces a custom outline. Recover
+// an annular sector from the actual arcs, irrespective of labels. Both
+// straight sides may have extra stops but must remain radial.
+function sector(piece:PatternPiece){
+  const g=piece.geometry;
+  if(!g)return;
+  const arcs=g.edges.filter(e=>e.kind==='arc');
+  if(arcs.length<2)return;
+  const c=arcs[0].center,radius=(p:typeof c)=>Math.hypot(p.x-c.x,p.y-c.y);
+  let outer=0,inner=0,left=0,right=0;
+  let at=g.start,origin:typeof at|undefined;
+  let prior=g.edges.at(-1)!;
+  for(const e of g.edges){
+    if(e.kind==='arc'){
+      const r=radius(at);
+      if(Math.hypot(c.x-e.center.x,c.y-e.center.y)>.001||Math.abs(radius(e.to)-r)>.001)return;
+      if(e.radians>0){
+        if(prior.kind==='line'){
+          if(origin)return;
+          origin=at;
+        }
+        outer||=r;right+=e.radians;if(Math.abs(r-outer)>.001)return;}
+      else{inner||=r;left-=e.radians;if(Math.abs(r-inner)>.001)return;}
+    }else if(e.kind!=='line'||Math.abs(radius(at)-radius(e.to))<Math.hypot(at.x-e.to.x,at.y-e.to.y)-1e-6)return;
+    at=e.to;prior=e;
+  }
+  if(!origin||!(outer>inner&&inner>0&&right>0&&right<tau&&Math.abs(right-left)<1e-6))return;
+  const slope=right/tau;
+  return {c,outer,inner,slope,angle:Math.atan2(origin.x-c.x,c.y-origin.y)};
+}
 export function revolvedCandidate(pattern:Pattern){
   const d=pattern.draftSpec?.componentDesign;
-  return d&&d.panels.length>=2&&d.panels.some(p=>p.form.kind==='frustum')&&
+  return d&&(d.panels.some(p=>p.form.kind==='frustum')||pattern.pieces.some(p=>sector(p)))&&
     d.panels.every(p=>['frustum','panel','outline'].includes(p.form.kind))&&
-    d.joins.every(j=>j.orientation==='opposite')&&
-    !d.drafting?.shaping?.some(s=>s.op!=='casing'&&s.op!=='hem'||s.takeUpMm!==0||
-      s.rawMm!==s.finishedMm||!d.finishes.some(f=>f.edge.panel===s.panel&&f.edge.edge===s.edge&&
-        f.treatment==='hem'&&f.allowanceMm===s.allowanceMm));
+    d.joins.every(j=>j.orientation==='opposite')&&unchangedRims(pattern);
 }
 
 // Recover a radius, angle and axial distance for each material point from
@@ -26,27 +60,24 @@ export function revolvedSeed(pattern:Pattern,{panels,count,rims}:Domain){
   for(const panel of panels){
     const form=design.panels.find(p=>p.id===panel.piece)!.form;
     const piece=pattern.pieces.find(p=>p.pieceKey===panel.piece)!;
-    const g=piece.geometry!;
     const {widthMm:w,heightMm:h}=piece;
     let local:{r:number;angle:number;y:number}[];
-    if(form.kind==='frustum'&&form.largeDiameter!==form.smallDiameter){
-      const arc=g.edges[0];
-      if(arc.kind!=='arc'||arc.id!=='largeRimA'||form.smallDiameter<=0)return;
-      const {center:c}=arc;
-      const a=form.largeDiameter/2,b=form.smallDiameter/2;
-      const slant=Math.hypot(form.axialLength,a-b),slope=(a-b)/slant;
-      if(Math.abs(arc.radians-Math.PI*slope)>1e-6||
-        Math.abs(Math.hypot(c.x-g.start.x,c.y-g.start.y)-a/slope)>.001)return;
+    const annular=sector(piece);
+    if(annular){
+      const {c,outer,inner,slope,angle}=annular;
+      const rise=Math.sqrt(1-slope*slope);
+      if(form.kind==='frustum'&&(Math.abs(form.largeDiameter/2-outer*slope)>.001||
+        Math.abs(form.smallDiameter/2-inner*slope)>.001||Math.abs(form.axialLength-(outer-inner)*rise)>.001))return;
       local=panel.paper.map(p=>{
         const dx=p.x-c.x,dy=c.y-p.y,radial=Math.hypot(dx,dy);
-        const drop=(a/slope-radial)/slant;
-        return {r:radial*slope,angle:Math.PI+Math.atan2(dx,dy)/slope,y:-drop*form.axialLength};
+        const phi=Math.atan2(dx,dy)-angle;
+        return {r:radial*slope,angle:((phi+tau+1e-8)%tau-1e-8)/slope,y:(radial-outer)*rise};
       });
     }else{
       // A straight run can continue the axis as a cylindrical section.
       // A single split cuff keeps its two unsewn side hems distinct.
       if(Math.abs(panel.area-w*h)>.01||piece.verticesMm.some(p=>p.x>.001&&p.x<w-.001&&p.y>.001&&p.y<h-.001))return;
-      if(form.kind==='frustum'&&(Math.abs(w-Math.PI*form.largeDiameter)>.001||Math.abs(h-form.axialLength)>.001))return;
+      if(form.kind==='frustum'&&(form.largeDiameter!==form.smallDiameter||Math.abs(w-Math.PI*form.largeDiameter)>.001||Math.abs(h-form.axialLength)>.001))return;
       const split=panel.free.some(i=>Math.abs(panel.paper[panel.outline[i]].y-panel.paper[panel.outline[i+1]].y)>.001);
       const looseAtTop=panel.free.some(i=>panel.paper[panel.outline[i]].y<.001&&panel.paper[panel.outline[i+1]].y<.001);
       local=panel.paper.map(p=>{

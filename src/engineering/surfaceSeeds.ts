@@ -79,14 +79,10 @@ function sweepFrom({panels,count,rims}:Network,end:SewnPanel){
   return x.every(Number.isFinite)?x:undefined;
 }
 
-// Register two open shells with several cutouts. Their seam stations
-// constrain a planar rigid transform, including its parity. Leave every
-// free edge unpaired, even if the two free rails coincide on the paper.
-export function pairedSeed({count,panels}:Network){
-  if(panels.length!==2||count>2400)return;
-  const [front,back]=panels;
-  if(panels.some(p=>new Set(p.particles).size!==p.particles.length))return;
-  const fixed=new Map(front.particles.map((id,i)=>[id,front.paper[i]]));
+// Solve the rigid planar alignment from the paired stitch stations. The
+// two principal directions must both be constrained (one short seam would
+// leave the fold angle arbitrary).
+function opposingChart(front:SewnPanel,back:SewnPanel,fixed:Map<number,Point>){
   const common=back.particles.flatMap((id,i)=>fixed.has(id)?[{id,a:fixed.get(id)!,b:back.paper[i]}]:[]);
   if(common.length<4)return;
   const mean=(side:'a'|'b')=>common.reduce((o,p)=>({x:o.x+p[side].x/common.length,y:o.y+p[side].y/common.length}),{x:0,y:0});
@@ -110,27 +106,56 @@ export function pairedSeed({count,panels}:Network){
     const x=p.x-b.x,y=(p.y-b.y)*sign;
     return {x:a.x+(x*u-y*v)/norm,y:a.y+(x*v+y*u)/norm};
   });
-  const span=Math.sqrt(Math.min(front.area,back.area));
-  const anchors=new Map<number,Point>();
+  const limit=Math.sqrt(Math.min(front.area,back.area))*.06;
   for(const [i,id] of back.particles.entries()){
     const q=fixed.get(id);
-    if(!q)continue;
-    const r=mapped[i];
-    if(Math.hypot(q.x-r.x,q.y-r.y)>span*.06)return;
-    anchors.set(id,{x:(q.x+r.x)/2,y:(q.y+r.y)/2});
+    if(q&&Math.hypot(q.x-mapped[i].x,q.y-mapped[i].y)>limit)return;
+  }
+  return mapped;
+}
+
+// One broad cut may face several independent flaps. Align them on
+// their *own* stitches before releasing the free banks. Only merged
+// particles can create a seam. Even a zero-clearance slit stays open.
+function faceSeed({count,panels}:Network,steep:boolean){
+  if(panels.length<2||count>2400||panels.some(p=>new Set(p.particles).size!==p.particles.length))return;
+  const front=panels.length===2?panels[0]:panels.reduce((a,b)=>a.area>b.area?a:b);
+  const fixed=new Map(front.particles.map((id,i)=>[id,front.paper[i]]));
+  const charts=[{panel:front,local:front.paper}];
+  const anchors=new Map<number,Point>();
+  const banks=new Map<number,Point>();
+  const span=Math.sqrt(panels.length===2?Math.min(front.area,panels[1].area):front.area);
+  for(const back of panels){
+    if(back===front)continue;
+    const local=opposingChart(front,back,fixed);
+    if(!local)return;
+    charts.push({panel:back,local});
+    for(const [i,id] of back.particles.entries()){
+      const p=local[i],q=fixed.get(id),r=banks.get(id);
+      if(r&&Math.hypot(r.x-p.x,r.y-p.y)>span*.02)return;
+      banks.set(id,r?{x:(r.x+p.x)/2,y:(r.y+p.y)/2}:p);
+      if(q)anchors.set(id,{x:(q.x+p.x)/2,y:(q.y+p.y)/2});
+    }
   }
   const x=Array<number>(3*count).fill(NaN);
-  // Give opposing free banks a small separation based on the distance
-  // from their nearest attachment. Relaxation still uses the paper lengths.
   const targets=[...anchors.values()];
-  for(const [j,p] of panels.entries()){
-    for(const [i,id] of p.particles.entries()){
-      const q=anchors.get(id)??(j?mapped[i]:p.paper[i]);
+  const facing=panels.length>2?-1:1;
+  for(const [j,{panel,local}] of charts.entries()){
+    const mid=local.reduce((a,p)=>a+p.x,0)/local.length;
+    for(const [i,id] of panel.particles.entries()){
+      const q=anchors.get(id)??banks.get(id)??local[i];
       let d=anchors.has(id)?0:Infinity;
       if(d)for(const t of targets)d=Math.min(d,(q.x-t.x)**2+(q.y-t.y)**2);
-      x[3*id]=q.x*.953;x[3*id+1]=-q.y*.988;
-      x[3*id+2]=(j?-1:1)*Math.min(Math.sqrt(d)*.365,span*.16);
+      const h=Math.min(Math.sqrt(d)*(steep?Math.sin(Math.PI/6):.365),span*(steep?.22:.16));
+      const lateral=j&&panels.length>2&&!Number.isFinite(x[3*id])?(mid-q.x)*h/span*.16:0;
+      x[3*id]=facing*(q.x*(steep?Math.cos(Math.PI/6):.953)+lateral);
+      x[3*id+1]=-q.y*.988;
+      x[3*id+2]=facing*(j?-1:1)*h;
     }
   }
   return x.every(Number.isFinite)?x:undefined;
 }
+export const pairedSeed=(d:Network)=>faceSeed(d,false);
+// A second projection can separate a collapsed mouth on long, narrow
+// cuts. Both seeds undergo the identical mechanical solve and checks.
+export const rolledSeed=(d:Network)=>faceSeed(d,true);
