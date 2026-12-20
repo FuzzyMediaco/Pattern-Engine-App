@@ -1,3 +1,4 @@
+import {mountedHardware} from '../src/engineering/mountedHardware';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {draftLocalPattern} from '../src/local/construction';
@@ -63,4 +64,69 @@ test('a stale rail does not become a crease in a supported sheet',()=>{
   const j=g.joins.find(j=>j.a.piece==='header'&&j.b.piece==='drop')!;
   j.orientation='same';
   assert.notEqual(assemblyStatus(p).kind,'sewn');
+});
+
+function mounted(fastener:'snap'|'button'){
+  const tool:ProgramTool={method:'program',panels:[{id:'panel',form:'path',points:[[42,0],[275,0],[320,235],[0,235]]}],
+    finishes:[{edge:'panel.all',how:'hem'}],
+    features:[46,146].map(topMm=>({kind:'tab',panel:'panel',fastener,widthMm:42,hardwareMm:12,overlapMm:34,travelMm:36,pitchMm:18,topMm}))};
+  const spec=programSpec({title:'Variable closure',material:'canvas',width:320,height:235,depth:20,color:'#336677',tool},'mm','prompt');
+  return readProjectJson(JSON.stringify(draftLocalPattern(spec)));
+}
+for(const fastener of ['button','snap'] as const){
+  test('registered '+fastener+' tabs and their two backing patches follow the actual cut and relieved surface',()=>{
+    const p=mounted(fastener);
+    assert.deepEqual(exportBlockers(p),[]);
+    const status=assemblyStatus(p),s=placement(p);
+    assert.equal(status.kind,'sewn',status.reason);
+    const q=s.open!;
+    assert.equal(q.panels.length,7);
+    assert.equal(s.layers?.copies,6);
+    assert.ok(s.layers!.layerPenetrationMm<.015);
+    assert.equal(q.metrics.intersections,0);
+    const graph=p.constructionGraph!.sizes[0];
+    for(const j of graph.joins)assert.equal(q.panels.filter(panel=>panel.seams.includes(j.id)).length,2);
+    for(const panel of q.panels.slice(1)){
+      const piece=p.pieces.find(piece=>piece.pieceKey===panel.piece)!;
+      assert.ok(Math.abs(panel.area-piece.widthMm*piece.heightMm)<.001);
+      assert.equal(panel.outline[0],panel.outline.at(-1));
+      assert.ok(panel.particles.every(i=>q.rest[3*i+2]*(panel.side)>0));
+      if(piece.cutQty===1){
+        const view=buildAssemblyPiece(p,piece,1);
+        const studs=mountedHardware(view.geometry,1);
+        assert.equal(studs.length,fastener==='button'?3:6);
+        for(const stud of studs){
+          assert.ok(stud.geometry.getAttribute('position').array.every(Number.isFinite));
+          stud.geometry.dispose();
+        }
+        view.geometry.dispose();view.seamLineGeometry.dispose();
+      }
+      if(piece.cutQty>1){
+        const view=buildAssemblyPiece(p,piece,1);
+        assert.notDeepEqual(view.instances[0].explode,view.instances[1].explode);
+        for(const c of view.copies!){c.geometry.dispose();c.seamLineGeometry.dispose();}
+      }
+    }
+    const ref=graph.joins[0].b;
+    if(ref.kind!=='line')assert.fail('Expected an interior anchor.');
+    ref.points[0].x+=6;
+    assert.notEqual(assemblyStatus(p).kind,'sewn');
+  });
+}
+
+test('a deep inflection retains the turned fabric profiles under gravity',()=>{
+  const outer:ProgramTool['panels'][number]={id:'outer',form:'path',points:[
+    [128,240],[54,240,0,198,0,129],[0,56,60,0,147,0],[229,0,330,21,330,49],
+    [330,68,304,79,304,98],[304,117,330,127,330,146],[330,211,281,240,220,240],[128,240],
+  ]};
+  const tool:ProgramTool={method:'program',panels:[outer,{id:'inside',form:'path',profile:'outer',material:'Lining'}],
+    joins:Array.from({length:7},(_,i)=>({a:'outer.e'+(i+1),b:'inside.e'+(i+1),orientation:'same',...(i===6?{gap:70}:{})}))};
+  const spec=programSpec({title:'Inset bend',material:'linen',width:330,height:240,depth:20,color:'#336677',tool},'mm','prompt');
+  const p=draftLocalPattern(spec);
+  const status=assemblyStatus(p),s=placement(p);
+  assert.equal(status.kind,'sewn',status.reason);
+  assert.ok(s.layers!.layerPenetrationMm<.015);
+  assert.ok(s.open!.metrics.maxStrain<.25);
+  assert.equal(s.open!.metrics.intersections,0);
+  assert.deepEqual(s.open!.panels[0].paper,s.open!.panels[1].paper);
 });

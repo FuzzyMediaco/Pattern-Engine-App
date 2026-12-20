@@ -432,7 +432,12 @@ export function hangRegistered(plane:{x:number;y:number}[],panels:SewnPanel[],ri
   const upper=rim.slice().sort((a,b)=>ys[a]-ys[b]);
   const fixed=new Set(upper.filter(i=>ys[i]<=ys[upper[0]]+height*.12));
   if(fixed.size<2)fixed.add(upper[1]);
-  const relaxed=relaxCloth(initial,panels,swatch,{fixed,ticks:24});
+  // Short rails around tight bends can remain in tension after the
+  // ordinary five sweeps. Converge the same mesh under identical gravity,
+  // supports and elapsed time, then re-run every collision and strain test.
+  let relaxed=relaxCloth(initial,panels,swatch,{fixed,ticks:24});
+  if(relaxed.metrics.rmsStrain>.04||relaxed.metrics.maxStrain>.25)
+    relaxed=relaxCloth(initial,panels,swatch,{fixed,ticks:24,refine:true});
   const draped=Float32Array.from(relaxed.position),m=relaxed.metrics;
   if(!draped.every(Number.isFinite)||m.pressure||m.intersections||m.rmsStrain>.04||m.maxStrain>.25||
      surfaceContact(draped,faces).intersections())return;

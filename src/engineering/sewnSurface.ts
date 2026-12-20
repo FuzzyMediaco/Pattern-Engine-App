@@ -401,7 +401,15 @@ export function sewnFabric(pattern:Pattern,piece:PatternPiece,unit:number,pose:G
         const column=shell.findIndex(p=>p.piece===(s.backing?.host??s.piece)&&p.copy===(s.backing?.hostCopy??s.copy));
         const center=new T.Box3().setFromPoints(points).getCenter(new T.Vector3());
         explode.set((column-(shell.length-1)/2)*(size.x+.55*size.z+.06),row*(size.y+.44*size.z+.06),0);
-        explode.sub(center).divideScalar(.86);
+        // A split facing or a set of mounted stays shares one row.
+        // Keep their registered offsets on the host instead of piling
+        // every fragment onto the centre of that row.
+        const siblings=s.backing&&solved.panels.some(other=>other!==s&&
+          other.backing?.host===s.backing?.host&&other.backing?.hostCopy===s.backing?.hostCopy&&
+          other.backing?.level===s.backing?.level);
+        if(siblings)explode.addScaledVector(center,.14);
+        else explode.sub(center);
+        explode.divideScalar(.86);
       }else explode.y=explode.y*.6+row*(size.y/.86+.54);
     }
     instances.push({position:new T.Vector3(),rotation:new T.Euler(),explode});

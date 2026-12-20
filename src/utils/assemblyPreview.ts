@@ -1,3 +1,4 @@
+import {mountedHardware} from '../engineering/mountedHardware';
 import {materialShade} from '../engineering/materialShade';
 import {lapDriver} from '../engineering/lapSurface';
 import {elasticGeometry, type LoopFilm} from '../engineering/loopMesh';
@@ -558,10 +559,11 @@ function drawAssembly(pattern:UniversalPatternBundle,canvas:HTMLCanvasElement,vi
   }
   if(drawing){elevation=0;azimuth=drawing==='front'?0:Math.PI;}
   const inside=projection==='inside';
+  const supportedSheet=inside&&'supportedSheet' in (placement(pattern).open?.metrics??{});
   const lining=inside&&pattern.pieces.some(p=>p.fabricZone==='Lining');
   if(projection) {
     elevation=inside?.49:.035;
-    azimuth=projection==='front'?0:projection==='side'?-Math.PI/2:projection==='back'?Math.PI:-.33;
+    azimuth=projection==='front'?0:projection==='side'?-Math.PI/2:projection==='back'?Math.PI:supportedSheet&&!lining?Math.PI-.42:-.33;
   }
   const view = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(elevation,azimuth,0,'XYZ'));
   if(shark && viewIndex===1){
@@ -609,6 +611,12 @@ function drawAssembly(pattern:UniversalPatternBundle,canvas:HTMLCanvasElement,vi
           point.z-=2*pieceScale;
           zipTrack.push({point,drop:tape.getY(i)});
         }
+      }
+      for(const part of mountedHardware(geometry,pieceScale)){
+        const solid=part.geometry.index?part.geometry.toNonIndexed():part.geometry;
+        meshes.push({points:solid.getAttribute('position'),transform,color:new THREE.Color(part.color),grain,contrast:0});
+        solid.dispose();
+        if(solid!==part.geometry)part.geometry.dispose();
       }
       for(const cap of lapDriver(geometry)?.buttons??[]){
         const solid=cap.base.toNonIndexed();
@@ -699,7 +707,7 @@ function drawAssembly(pattern:UniversalPatternBundle,canvas:HTMLCanvasElement,vi
   // Keep the section plane at world z=0, as in the interactive viewer.
   // Express it in pixels to clip each fragment without a saw-tooth edge.
   const [nx,ny,nz]=view.elements.slice(8,11);
-  const section=inside&&(!lining||!!assemblyStatus(pattern).openings)
+  const section=inside&&!supportedSheet&&(!lining||!!assemblyStatus(pattern).openings)
     ?new THREE.Vector3(-nx,ny,nx*screenX-ny*screenY).divideScalar(nz*fit):undefined;
   // Project the same sewn triangles onto the support plane. Different arm
   // curls, fin placements and garment hems cast different contact shadows.
@@ -803,7 +811,7 @@ export function renderAssemblyReview(pattern:UniversalPatternBundle):string|unde
     ctx.drawImage(frame,x,y,512,340);
     ctx.fillStyle='#3a2934';ctx.font='600 16px sans-serif';
     const label=view==='inside'
-      ?pattern.pieces.some(p=>p.fabricZone==='Lining')?'Lining':'Interior section'
+      ?pattern.pieces.some(p=>p.fabricZone==='Lining')?'Lining':('supportedSheet' in (placement(pattern).open?.metrics??{})?'Reverse detail':'Interior section')
       :view[0].toUpperCase()+view.slice(1);
     ctx.fillText(label,x+16,y+26);
   }
