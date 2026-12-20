@@ -1,3 +1,7 @@
+import {constructionTimeline} from '../src/stitch/timeline';
+import {actionDiagrams} from '../src/utils/guideDrawings';
+import {sanitizeDiagramSvg} from '../src/local/librarySvg';
+import {instructionAtLevel} from '../src/local/skillGuide';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {programSpec} from '../src/engineering/workspace';
@@ -75,4 +79,31 @@ test('the reviewer and maker see casing travel through corners, separately from 
   // A long designer message cannot evict the measurements.
   assert.deepEqual(JSON.parse(reviewPacket(p,'x'.repeat(3200))).drawcord,c);
   assert.deepEqual(exportBlockers(p),[]);
+});
+
+test('guide and player follow the selected rim across seams and stop either side of the two exits',()=>{
+  for(const edge of ['e1','e3']){
+    const p=make([240,200,240,200],12,'p1.1.'+edge);
+    const cord=p.draftSpec!.componentDesign!.drafting!.drawcord!;
+    const {actions,list}=constructionTimeline(p);
+    const [mark,sew,thread]=list.slice(-3).map((_,i)=>actions.filter(a=>a.lessonIndex===list.length-3+i));
+    assert.equal(mark.length,4);
+    assert.equal(sew.length,10);
+    assert.equal(thread.length,5);
+    assert.deepEqual(thread.map(a=>a.copies[0].piece.pieceKey),[...cord.legs.map(l=>l.panel),'p1']);
+    const y=edge==='e1'?10:175;
+    for(const a of thread){
+      assert.equal(a.hardware,'thread');
+      assert.ok(!a.join&&a.paths[0].every(p=>Math.abs(p.y-y)<.01));
+    }
+    const start=thread[0].paths[0][0],end=thread.at(-1)!.paths[0].at(-1)!;
+    assert.ok(Math.abs(Math.abs(start.x-end.x)-12)<.001);
+    assert.ok(sew.every(a=>a.stitches&&!a.join&&a.paths[0].every(p=>Math.abs(Math.abs(p.y-y)-8)<.01)));
+    const totals=[sew.slice(0,5),sew.slice(5)].map(side=>side.reduce((n,a)=>n+a.tools[0].total,0));
+    assert.equal(totals[1]>totals[0],edge==='e1');
+    const [m,s,t]=[mark,sew,thread].map(group=>sanitizeDiagramSvg(actionDiagrams(group)[0]));
+    assert.match(m,/12 mm gap/);assert.match(s,/flanges/);assert.match(t,/Cord lock/);
+    assert.ok([m,s,t].every(svg=>svg.includes('OUTSIDE')&&svg.includes('p1')&&svg.includes('p3')));
+    assert.doesNotMatch(instructionAtLevel('Test the lock.',list.at(-1)!.title,4),/stitching the line/);
+  }
 });

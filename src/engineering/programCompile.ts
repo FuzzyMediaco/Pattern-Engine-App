@@ -266,11 +266,19 @@ export function measureProgram(input:ProgramTool,dimensions:Scope,allowanceMm:nu
     throw Error('Choose 1 to 12 named panels and a local edge or null to list its rails.');
   return evaluate(input,dimensions,allowanceMm,fabric,queries);
 }
+// A recorded allowance is part of the program. Disagreeing paper settings
+// must fail replay rather than quietly moving the cutting line.
+export function resolveProgramAllowance(tool:ProgramTool,explicit?:number){
+  if(explicit!==undefined&&tool.allowanceMm!==undefined&&Math.abs(explicit-tool.allowanceMm)>1e-7)
+    throw Error('Reconcile the saved program seam allowance with the paper settings.');
+  return explicit??tool.allowanceMm??8;
+}
 function evaluate(input:ProgramTool,dimensions:Scope,allowanceMm:number,fabric:string):Design;
 function evaluate(input:ProgramTool,dimensions:Scope,allowanceMm:number,fabric:string,queries:Query[]):Inspection;
 function evaluate(input:ProgramTool,dimensions:Scope,allowanceMm:number,fabric:string,queries?:Query[]):Design|Inspection {
   boundedTree(input);
   const source = programTool.parse(input);
+  resolveProgramAllowance(source,allowanceMm);
   if (
     ![dimensions.width, dimensions.height, dimensions.depth].every(
       (n) => Number.isFinite(n) && n > 0 && n <= 3500,
@@ -544,9 +552,11 @@ function evaluate(input:ProgramTool,dimensions:Scope,allowanceMm:number,fabric:s
       claims.set(k,owner);
     }
   }
-  function finish(edge: Endpoint, treatment: Design['finishes'][number]['treatment'], allowance?: number) {
+  function finish(edge: Endpoint, treatment: Design['finishes'][number]['treatment'], allowance?: number, folds?:2) {
     if (design.finishes.length >= 200) throw Error('Simplify the edge finishes.');
-    design.finishes.push({ edge, treatment, ...(allowance !== undefined && { allowanceMm: allowance }) });
+    if(folds===2&&(treatment!=='hem'||allowance===undefined||allowance<6))
+      throw Error('An equal double turn needs a hem with at least 3 mm of cloth per fold.');
+    design.finishes.push({ edge, treatment, ...(allowance !== undefined && { allowanceMm: allowance }),...(folds&&{folds}) });
   }
   function stitch(j: Design['joins'][number]) {
     if (design.joins.length >= 180) throw Error('Simplify the join groups.');
@@ -893,6 +903,7 @@ function evaluate(input:ProgramTool,dimensions:Scope,allowanceMm:number,fabric:s
       // A generic finish on a row of edges can include an already shaped
       // hem. Split the run at the turn and keep its full measured extension.
       // A contradictory finish or an explicit nonzero mismatch still fails.
+      if(turn&&row.folds===2)throw Error('Specify the double turn as a hem finish only. Remove the second shaping operation on that edge.');
       if(turn&&((row.how==='finish'&&(row.allowance===undefined||n(row.allowance,'mm')===0))||
           (row.how==='hem'&&r.parts.length>1&&row.allowance===undefined))){
         for(const edge of r.parts){
@@ -906,7 +917,7 @@ function evaluate(input:ProgramTool,dimensions:Scope,allowanceMm:number,fabric:s
       if (turn && (r.parts.length!==1||row.how!=='hem'||Math.abs(allowance-turn.allowanceMm)>1e-6))
         throw Error('Finish '+turn.panel+'.'+turn.edge+' separately with a '+mm(turn.allowanceMm)+' turn-up.');
       if (row.how === 'hem' && allowance < 5) throw Error('A turned hem needs at least 5 mm.');
-      finish(end(r), row.how, allowance);
+      finish(end(r), row.how, allowance, row.folds);
     }
   }
   for (const s of shaping) if (s.allowanceMm) {

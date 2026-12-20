@@ -71,7 +71,7 @@ export function runBench(source:Concept,calls:ModelCall[],locks:Locks) {
     throw Error('Keep the confirmed '+k+' of '+locks[k]+' mm.');
   if(!reads.length)return {draft};
   if(reads.some(c=>c.group!=='panels'))throw Error('To measure, select panels by ID.');
-  const edges=measureProgram(t,draft,8,draft.material,reads.map(({id,value})=>({id,edge:value})));
+  const edges=measureProgram(t,draft,t.allowanceMm??8,draft.material,reads.map(({id,value})=>({id,edge:value})));
   const inspection=serialized({...edges,progress:{panels:t.panels.length,joins:t.joins?.length??0,finishes:t.finishes?.length??0,
     groups:t.groups?.length??0,features:t.features?.length??0},unverified:['connections','finishes','access','assembly']});
   if(inspection.length>3400)throw Error('Request a shorter list of edge IDs.');

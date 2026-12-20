@@ -261,6 +261,9 @@ function decodeResponse(value: unknown, schema: JsonSchema, anthropic: boolean, 
     const required = new Set(schema.required);
     return Object.fromEntries(Object.entries(value).flatMap(([key,item])=>{
       const child = Object.hasOwn(schema.properties!,key) ? schema.properties![key] : undefined;
+      // This field is only carried in a user-authored program or encoded
+      // setting. Strict wire decoders do not require it as a null placeholder.
+      if (program && key==='allowanceMm' && item===null) return [[key,item]];
       if (child && !required.has(key) && (item===null ||
           (program && optionalLists.has(key) && child.type==='array' && child.minItems===1 &&
            Array.isArray(item) && item.length===0))) return [];

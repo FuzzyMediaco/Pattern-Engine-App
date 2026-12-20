@@ -309,11 +309,14 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
     if(entry.photos.length)throw Error('Choose a connected designer or trace the image locally.');
     let spec:ConfirmedDraftSpec;
     if(state.current?.tool.method==='program'&&prior&&(resize||!classify(prompt))){
-      if(!Object.keys(latest).length)throw Error('Edit the panel sizes in Fit & fabric or connect a designer to change the seams.');
+      const seamOnly=/^(?:please\s+)?(?:(?:use|set|change|adjust|give me|make)\s+)?(?:the\s+)?(?:seam allowances?|sa)\s*(?:(?:to|of|at)\s+)?[\d\s./¼½¾]+(?:cm|mm|in(?:ch(?:es)?)?|["″])?\s*[.!]?$/i.test(prompt.trim())||
+        /^(?:please\s+)?(?:(?:use|set|change to|give me|make)\s+)?(?:a\s+)?[\d\s./¼½¾]+(?:cm|mm|in(?:ch(?:es)?)?|["″])?\s+(?:seam allowances?|sa)\s*[.!]?$/i.test(prompt.trim());
+      const allowance=seamOnly?namedLength(prompt,'seam allowances?|sa',units):undefined;
+      if(allowance===undefined&&!Object.keys(latest).length)throw Error('Edit the panel sizes in Fit & fabric or connect a designer to change the seams.');
       const revised=await executeDesign(state.current,{request:prompt,units,locks,source:'prompt',prior:prior.draftSpec},signal);
       const p=await draft(revised.spec);
       assertRevision(prior,p,prompt);
-      const changed=Object.entries(latest).map(([name,n])=>name+' '+n+' mm').join(', ');
+      const changed=allowance!==undefined?'seam allowance to '+p.seamAllowanceMm+' mm':Object.entries(latest).map(([name,n])=>name+' '+n+' mm').join(', ');
       return commit(p,'Updated '+changed+'. I reused your panel layout and recalculated the seams on this device.',{
         current:revised.concept,engineering:{attempts:1,reviews:0,learned:false,sources:[],methods:[],
           checks:['Reused your own panel plan without an AI call.',draftSummary(p),'Recalculated cuts and seam lengths. Check the revised assembly.']}});

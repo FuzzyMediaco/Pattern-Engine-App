@@ -347,6 +347,12 @@ function instructions(design: Design, surfaces: Map<string, Surface>, allowance:
       step('Finish edge '+(i+1),cutLabel(f.edge,piece)+'. Press the full printed casing allowance to the wrong side along the finished edge. Turn 5 mm under at its raw edge. Match the folds across adjacent panels before stitching a continuous waist or wrist casing. Leave access for threading elastic.',[f.edge.panel]);
       continue;
     }
+    if(f.folds===2){
+      if(f.treatment!=='hem'||f.allowanceMm===undefined||f.allowanceMm<6)throw Error('Check the fabric for both hem turns.');
+      const depth=Number((f.allowanceMm/2).toFixed(3))+' mm';
+      step('Finish edge '+(i+1),cutLabel(f.edge,piece)+'. Turn the raw edge '+depth+' to the wrong side and press. Turn another '+depth+' at the finished edge. The raw edge is now inside. Press and stitch close to the inner fold. Use the full '+f.allowanceMm+' mm hem allowance.',[f.edge.panel]);
+      continue;
+    }
     const hem=f.allowanceMm ? f.allowanceMm+' mm' : 'marked';
     const finish=f.treatment==='bind'
       ? binding || 'Start away from a seam. Open one fold of the bias tape and align the raw edges, right sides together. Sew in the crease, continuing across joined sections without cutting the tape. On a closed edge, turn under the starting end and overlap it with the tail. On an open edge, tuck both ends inside. Wrap the tape over the edge and stitch down the other fold.'

@@ -50,6 +50,7 @@ const finish = z.object({
   edge: endpoint,
   treatment: z.enum(['finish', 'hem', 'open', 'bind']),
   allowanceMm: z.number().min(0).max(50).optional(),
+  folds:z.literal(2).optional(),
 }).strict();
 const join = z.object({
   a: endpoint,
