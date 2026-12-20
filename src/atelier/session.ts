@@ -1,3 +1,4 @@
+import {poseEvidence} from '../engineering/poseEvidence';
 import {openingRevision,verifyOpening} from '../engineering/reposition';
 import {numericRevision} from './localVariation';
 import {onlyWorkOrder,workOrderSpec,verifiedOrderChange,retainOrderGeometry} from '../stitch/workOrder';
@@ -353,6 +354,7 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
   const anchored=!!(baseline&&prior&&state.intent!=='new'&&/\b(?:by\s+\d+|more|less|lower|raise|higher|deepen|increase|decrease|add|remove|narrower|shorter|wider|reduce|longer|further|thicker|rounder|taller|smaller|bigger|larger|double|halve)\b/i.test(prompt));
   const parentProgram=state.program,parentFit=state.fit;
   let measured=false,steps=0;
+  const failedPoses:string[]=[];
   const checkpoints=new Set<string>();
 
   // The fitter can apply an explicit dimensional edit to an existing measured
@@ -573,7 +575,8 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
         rejected=result;rejectedInfo=info;rejectedPose=pose;
         note('repair','Unresolved placement. '+reason);
         if(attempt-steps<2){
-          state.feedback='The physical assembly could not be reconstructed from this join network: '+reason+'. Preserve every functional component and lock. Choose a more appropriate topology with clear attachment edges.';
+          state.feedback=poseEvidence(result,assembly,failedPoses);
+          failedPoses.push(reason.replace(/[.\s]+$/,'').slice(0,235));
           continue;
         }
         return working();
