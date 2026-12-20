@@ -147,6 +147,16 @@ export function arithmetic(dims: Dims, sa: number, lets: Record<string, Scalar>,
       }
       // Handle these only in function position so older designs with a
       // variable of the same name keep their original meaning.
+      if(id==='mm'||id==='cm'||id==='inches'){
+        // A unit annotation qualifies a scalar, never converts an already
+        // measured edge or an angle. In particular inches(walk(...)) is an
+        // accidental second conversion, even in untyped compatibility mode.
+        const arg=sum(depth+1);
+        expect(')');
+        if(arg.length!==undefined&&(arg.length!==0||arg.angle!==0))
+          throw Error('Apply '+id+'() only to a number. Walked edges and overall dimensions are already in mm.');
+        return quantity(checked(arg.n*(id==='inches'?25.4:id==='cm'?10:1)),'mm');
+      }
       if(id==='arcLength'||id==='sweep'){
         const first=requireUnit(sum(depth+1),'mm').n;
         expect(',');
@@ -217,6 +227,11 @@ export function arithmetic(dims: Dims, sa: number, lets: Record<string, Scalar>,
     try {
       const q = evaluate(expression);
       return (unit ? requireUnit(q,unit) : q).n;
+    } catch(error){
+      if(error instanceof Error&&error.message.startsWith('Incompatible measurement units')){
+        throw Error(error.message+' At '+String(expression).slice(0,100)+'. Qualify a fixed distance with mm(n), cm(n) or inches(n). Use sweep(run,radius) for an angle.');
+      }
+      throw error;
     } finally { parameter = undefined; }
   }
   return { calculate, verify: () => Object.keys(lets).forEach(value) };
