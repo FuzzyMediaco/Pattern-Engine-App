@@ -5,13 +5,15 @@ import type {GraphBuilder} from '../local/graphBuilder';
 import {containsPlacement} from '../local/surfaceContainment';
 import {rectangle} from '../stitch/jacketWindow';
 import type {PatternPiece, TechPack} from '../types/pattern';
+import {DraftConstraint} from './diagnostic';
+import {mountingOrigins,type Area} from './mountIntervals';
 import type {Motion,ProgramFeature} from './featureSchema';
 
 export type Feature<K extends ProgramFeature['kind']>=Extract<ProgramFeature,{kind:K}>;
 export type Measurements={width:number;height:number;depth:number};
 type SurfaceTarget={panel?:string;copy?:number;centerMm?:number;topMm?:number};
 type Surface=ReturnType<typeof measureSurface>;
-type Area={left:number;top:number;width:number;height:number};
+type Mount={s:Surface;copy:number;corners:number[]};
 type Step={title:string;text:string;pieces:string[]};
 type WorkStep=(title:string,instruction:string,keys:string[])=>void;
 
@@ -47,6 +49,7 @@ export class FeatureWork {
   private readonly partial=new Set<string>();
   private readonly occupied=new Map<string,Area[]>();
   private checks=0;
+  private sweepWork=0;
 
   constructor(readonly base:Design,readonly allowance:number,readonly dimensions:Measurements){
     this.hosts=base.panels
@@ -121,6 +124,9 @@ export class FeatureWork {
     for(const write of this.declarations)write(g);
   }
   reserve(s:Surface,copy:number,a:Area,pad:number,footprint?:Point[]){
+    return this.clear(s,copy,a,pad,true,footprint);
+  }
+  private clear(s:Surface,copy:number,a:Area,pad:number,commit:boolean,footprint?:Point[]){
     const rect={left:a.left-pad,top:a.top-pad,width:a.width+2*pad,height:a.height+2*pad};
     const key=s.panel.id+'.'+copy,used=this.occupied.get(key)??[];
     if(used.some(b=>rect.left<b.left+b.width&&rect.left+rect.width>b.left&&rect.top<b.top+b.height&&rect.top+rect.height>b.top))return false;
@@ -128,13 +134,16 @@ export class FeatureWork {
     if(x<-.0001||y<-.0001||x+w>s.width+.0001||y+h>s.height+.0001)return false;
     if((this.checks+=s.points.length*(footprint?.length??1))>2_000_000)throw Error('Specify the host, copy and transfer coordinates to reduce the placement search.');
     if(!containsPlacement(s.points,footprint??rectangle(x+w/2,y+h/2,w,h),.01))return false;
-    this.occupied.set(key,[...used,rect]);
+    if(commit)this.occupied.set(key,[...used,rect]);
     return true;
   }
   place(label:string,target:SurfaceTarget,width:number,height:number,pad=6,preferBand=false,minLeftMm=0){
     const candidates=this.hosts.filter(s=>!target.panel||s.panel.id===target.panel);
     if(!candidates.length)throw Error('No compatible attachment surface named '+target.panel+'. Check the material and panel ID.');
     candidates.sort((a,b)=>(preferBand?Number(b.panel.form.kind==='band')-Number(a.panel.form.kind==='band'):0)||b.width*b.height-a.width*a.height);
+    // Preserve every already-issued result, including which physical copy
+    // was chosen. Only search continuously if no prior station works.
+    const missed:Mount[]=[];
     for(const s of candidates){
       const w=s.width-width-2*pad,h=s.height-height-2*pad;
       if(w<0||h<0)continue;
@@ -163,6 +172,7 @@ export class FeatureWork {
       const ys=target.topMm!==undefined?[target.topMm]:[.5,.25,.75,0,1].map(t=>pad+h*t);
       for(let copy=0;copy<s.panel.quantity;copy++){
         if(target.copy!==undefined&&target.copy!==copy+1)continue;
+        missed.push({s,copy,corners});
         for(const top of ys)for(const left of xs){
           if(left<minLeftMm)continue;
           if(corners.some(x=>left<x&&x<left+width))continue;
@@ -170,7 +180,56 @@ export class FeatureWork {
         }
       }
     }
-    throw Error(label+' needs '+(width+pad*2)+' × '+(height+pad*2)+' mm of clear fabric on '+
-      (target.panel??'a shell panel')+(target.copy?' copy '+target.copy:'')+'. Move the attachment or enlarge the surface.');
+    const fixed=target.centerMm===undefined?undefined:target.centerMm-width/2;
+    const search=(site:Mount,left?:number,top?:number,suggest=false)=>{
+      const {s,copy,corners}=site;
+      const used=this.occupied.get(s.panel.id+'.'+copy)??[];
+      let work=0;
+      const spend=(cost:number)=>(work+=cost)<=150_000&&(this.sweepWork+=cost)<=2_000_000;
+      for(const pos of mountingOrigins({host:s,used,corners,width,height,pad,minLeft:minLeftMm,left,top,spend})){
+        // A suggestion is checked in the exact numeric representation the
+        // planner will receive, and must fit the public measurement schema.
+        const x=pos.left+width/2,at=suggest?x-width/2:pos.left;
+        if(suggest&&(x<=0||x>3500||pos.top<=0||pos.top>3500))continue;
+        if(at<minLeftMm||corners.some(c=>at<c&&c<at+width))continue;
+        if(this.checks+s.points.length>2_000_000)return;
+        if(this.clear(s,copy,{left:at,top:pos.top,width,height},pad,!suggest))
+          return {s,host:s.panel.id,copy,left:at,top:pos.top,x,y:pos.top+height/2};
+      }
+    };
+    for(const site of missed){
+      const found=search(site,fixed,target.topMm);
+      if(found)return found;
+    }
+
+    // No move is authorized when it would change an explicit coordinate.
+    // Probe the same copy without reserving it to return a usable alternative.
+    let alternative:ReturnType<typeof search>;
+    if(fixed!==undefined||target.topMm!==undefined){
+      for(const site of missed){
+        if(fixed!==undefined&&target.topMm!==undefined)
+          alternative=search(site,fixed,undefined,true)??search(site,undefined,target.topMm,true);
+        alternative??=search(site,undefined,undefined,true);
+        if(alternative)break;
+      }
+    }
+    const s=alternative?.s??missed[0]?.s??candidates[0];
+    const copy=alternative?.copy??missed[0]?.copy??(target.copy??1)-1;
+    const required=[width+2*pad,height+2*pad] as const;
+    const frame=[s.width,s.height] as const;
+    const next=alternative&&{centerMm:alternative.x,topMm:alternative.top};
+    const choices=[next?
+      'If placement is editable, use the checked alternative on this copy. Keep confirmed positions fixed.':
+      'Keep confirmed dimensions. Find a straight, unoccupied interval or mount on another compatible panel.'];
+    if(copy>=s.panel.quantity)choices.unshift('Choose a physical copy from 1 to '+s.panel.quantity+'.');
+    const side=Math.max(minLeftMm-pad,0);
+    choices.push('Reserve at least '+Math.ceil(required[0]+side)+' × '+Math.ceil(required[1])+' mm on a clear rectangular face including margins.');
+    throw new DraftConstraint(label+' needs '+required[0]+' × '+required[1]+' mm of clear fabric on '+
+      (target.panel??'a shell panel')+(target.copy?' copy '+target.copy:'')+'. '+choices[0],{
+      operation:'mount',constraint:'clearance',unit:'mm',piece:s.panel.id,rails:[],choices,
+      mount:{copy:copy+1,frameMm:[...frame],requiredMm:[...required],padMm:pad,minLeftMm,
+        occupied:this.occupied.get(s.panel.id+'.'+copy)?.length??0,
+        centerMm:target.centerMm,topMm:target.topMm,alternative:next},
+    });
   }
 }

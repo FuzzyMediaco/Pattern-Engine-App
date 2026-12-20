@@ -7,10 +7,18 @@ const rail=z.object({
   rawMm:z.number().finite().nonnegative(),
   finishedMm:z.number().finite().nonnegative(),
 }).strict();
+const mm=z.number().finite().nonnegative();
+const mount=z.object({
+  copy:z.number().int().positive().max(16),occupied:z.number().int().nonnegative(),
+  frameMm:z.tuple([mm,mm]),requiredMm:z.tuple([mm,mm]),padMm:mm,minLeftMm:mm,
+  centerMm:mm.optional(),topMm:mm.optional(),
+  alternative:z.object({centerMm:mm,topMm:mm}).strict().optional(),
+}).strict();
 const diagnosticSchema=z.object({
-  operation:z.enum(['join','finish','claim','register','access']),
+  mount:mount.optional(),
+  operation:z.enum(['join','finish','claim','register','access','mount']),
   index:z.number().int().nonnegative().optional(),
-  constraint:z.enum(['length','free-edge','duplicate','handle','paired-copies','zip-length','turning-gap','detached','slot-length']),
+  constraint:z.enum(['length','free-edge','duplicate','handle','paired-copies','zip-length','turning-gap','detached','slot-length','clearance']),
   piece:z.string().max(60),
   rails:z.array(rail).max(14),
   actual:z.number().finite().optional(),
