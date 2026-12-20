@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {blankTurnSchema,turnSchema,type DesignState} from '../src/atelier/contract';
+import {runBench} from '../src/engineering/bench';
 import {programTool} from '../src/engineering/programSchema';
 import {atelierPrompt} from '../worker/atelier';
 import {boundedJson} from '../worker/programWire';
@@ -218,6 +219,51 @@ const packedSeam={a:'P.1.all',b:'P.2.all',kind:'match',json:'{"gap":90}'};
 const packedRows={panels:[packedPanel],joins:[packedSeam],finishes:[],features:[],settings:[]};
 const packedTurn=(construction:unknown,blank:boolean)=>({...base,concept:{...info,...(blank?{}:{operations:[]}),
   tool:{method:'program',encoding:'rows',construction}}});
+
+test('v2 stages decode compact additions with and without a provisional concept on both providers',()=>{
+  for(const provider of ['anthropic','openai'] as const)for(const blank of [true,false]){
+    const schema=blank?blankTurnSchema:turnSchema;
+    const {decode}=providerSchema(schema,provider);
+    const first=provider==='anthropic'?packedTurn({...packedRows,joins:[]},blank):turn({...rows,joins:[]},blank);
+    const source=schema.parse(decode(first)).concept!;
+    const row=provider==='anthropic'?packedSeam:seam;
+    const stage={op:'stage',group:'panels',id:'P',value:null};
+    const append={op:'append',group:'joins',id:'0',value:JSON.stringify(row)};
+    for(const action of ['edit','alternative','create'])for(const concept of [first.concept,null]){
+      const transaction={...first,action,concept,calls:[append,stage]};
+      const proposal=schema.parse(decode(transaction));
+      const measured=runBench(proposal.concept??source,proposal.calls!,{});
+      assert.deepEqual(programInventory(measured.draft,'mm').inventory,[['P',2]]);
+      assert.equal(JSON.parse(measured.inspection!).progress.joins,1);
+      assert.equal(JSON.parse(proposal.calls![0].value!).gap,90);
+      const bad={...append,value:JSON.stringify({...row,a:'P.1.all,P.1.top',b:'P.2.all,P.2.top'})};
+      const failed=schema.parse(decode({...transaction,calls:[bad,stage]}));
+      assert.throws(()=>runBench(failed.concept??source,failed.calls!,{}));
+    }
+    assert.equal(source.tool.method==='program'&&source.tool.joins?.length,0);
+  }
+});
+
+test('v2 guidance makes measured stages incremental and bounds design and review prose',()=>{
+  for(const provider of ['anthropic','openai'] as const){
+    const staged:DesignState={...state,bench:{version:2,round:2,stepsLeft:7},
+      inspection:'{"candidate":"measure-only"}',feedback:'The provisional panel measurements are in inspection.'};
+    const current=turnSchema.parse(providerSchema(turnSchema,provider).decode(turn(rows))).concept!;
+    for(const design of [{...staged,current},{...staged,blind:true}]){
+      const guide=atelierPrompt(design,false,0,provider).system;
+      assert.match(guide,/stage or measure call reads .* after all edits/);
+      assert.match(guide,/Continue from the measured program/);
+      assert.doesNotMatch(guide,/measurement probe is separate|No simultaneous edit|Complete the program on the next attempt|Only measurement probes|reported failed check/);
+      assert.match(guide,/510 characters/);
+      assert.match(guide,/160 characters per phrase/);
+      const review=atelierPrompt(design,true,0,provider).system;
+      assert.match(review,/note of at most 320 characters/);
+      assert.match(review,/correction of at most 390 characters/);
+    }
+    assert.match(atelierPrompt(state,false,0,provider).system,/No simultaneous edit calls/);
+    assert.match(atelierPrompt({...staged,feedback:'The draft failed this check'},false,0,provider).system,/reported failed check/);
+  }
+});
 
 for(const blank of [true,false]){
   const schema=blank?blankTurnSchema:turnSchema;
