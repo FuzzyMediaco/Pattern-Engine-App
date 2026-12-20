@@ -1,5 +1,6 @@
 import {interruptedJob} from './checkpoint';
 import type {UniversalPatternBundle as Pattern} from '../types/pattern';
+import type {Concept} from '../atelier/contract';
 import type {Order} from '../atelier/session';
 
 // A service retry is the same billable request. An explicit maker decision
@@ -21,8 +22,20 @@ export function constructionCause(issue:string):Cause{
  if(/dimension|circumference|size|ease|clearance|waist|hip|rise|height/i.test(issue))return 'fit';
  return 'general';
 }
+// Session-only evidence from a failed plan. No submitted assets, account
+// credentials, model replies, billing keys or persistent solution writes.
+export type RepairMemo={
+ provider:NonNullable<Order['provider']>; prior?:string; units:Order['units'];
+ workspace:Order['workspace']; blind:boolean; problem:string; inspection?:string; proposal?:Concept;
+};
+export function canResumePlan(order:Order,memo?:RepairMemo):memo is RepairMemo{
+ return !!memo&&memo.provider===order.provider&&memo.workspace===order.workspace&&
+   memo.prior===order.prior?.id&&memo.units===order.units&&memo.blind===!!order.blind&&
+   !order.entry.photos.length&&!order.entry.sketch&&!order.entry.sharePriorWith&&!order.edit&&
+   !order.prior?.atelier?.privateContour&&order.prior?.atelier?.source!=='drawing';
+}
 export class ConstructionHold extends Error{
- constructor(readonly causeId:Cause,prior:boolean){
+ constructor(readonly causeId:Cause,prior:boolean,readonly memo?:RepairMemo){
   super(recovery[causeId][0]+(prior?' Your saved version is unchanged.':' I kept your request.'));
   this.name='ConstructionHold';
  }
@@ -30,7 +43,8 @@ export class ConstructionHold extends Error{
 export function replanDirection(id:Cause){return recovery[id][1]}
 export function retryOrder(order:Order,error:unknown,library:Pattern[]=[]):Order{
  if(error instanceof ConstructionHold&&order.provider&&!order.edit)
-   return {...order,id:undefined,checkpoint:undefined,replan:error.causeId};
+   return {...order,id:undefined,checkpoint:undefined,replan:error.causeId,
+     rejectedPlan:canResumePlan(order,error.memo)?error.memo:undefined};
  // The async designer journals measured steps without mutating the order
  // that the Retry button holds. Carry the latest one through rememberJob.
  if(order.workspace==null||!order.id||!order.provider||order.edit||order.replan||order.blind||
@@ -52,9 +66,10 @@ export function recoverFollowup(next:Order,held?:Order):Order{
       held.prior?.atelier?.privateContour||held.prior?.atelier?.source==='drawing')return next;
   const current=next.entry.text.trim(),previous=held.entry.text.trim();
   if(!previous||!current||/\b(new (?:project|design|item)|start over|from scratch)\b/i.test(current))return next;
-  if(current===previous)return {...next,replan:held.replan};
+  const rejectedPlan=canResumePlan({...next,workspace:next.workspace??held.workspace},held.rejectedPlan)?held.rejectedPlan:undefined;
+  if(current===previous)return {...next,replan:held.replan,...(rejectedPlan&&{rejectedPlan})};
   if(!/^(?:please\s+)?(?:(?:try|do)(?: it| that)? again|another way|yes|fix (?:it|that)|just do it|keep (?:it|the|that)|make (?:it|that|the same)|change (?:it|the)|but |can you instead)\b/i.test(current))return next;
   const text=previous+'\nRevision to that request — '+current;
   if(text.length>1500)return next;
-  return {...next,entry:{...next.entry,text},replan:held.replan};
+  return {...next,entry:{...next.entry,text},replan:held.replan,...(rejectedPlan&&{rejectedPlan})};
 }

@@ -81,3 +81,36 @@ test('a failed relative edit always starts from the accepted design and never ac
    assert.equal(c.height,130);
  }finally{globalThis.fetch=raw}
 });
+
+test('a fresh engineering attempt sees the rejected construction and measured failure without changing the accepted project',async()=>{
+ const {recoverFollowup}=await import('../src/engineering/recovery');
+ const raw=globalThis.fetch;
+ const job={...order,workspace:'workspace-A',entry:{text:'Draft an irregular fabric envelope',photos:[]}};
+ const states:any[]=[];
+ try{
+   globalThis.fetch=async(_url,req)=>{
+     const {state}=JSON.parse(String(req?.body));
+     states.push(state);
+     const concept={title:'Experimental envelope',color:'#564411',material:'cotton',width:170,height:140,depth:20,
+       tool:{method:'program',panels:[{id:'front',form:'rect',size:[170+states.length,140]}],finishes:[{edge:'front.absent',how:'bind'}]}};
+     return Response.json({model:'design',turn:{action:'create',message:'Working',observed:[],inferred:[],concept}});
+   };
+   const run=(o:Order)=>design(o,new AbortController().signal,()=>{});
+   const failure=await run(job).catch(e=>e);
+   assert.ok(failure instanceof ConstructionHold);
+   assert.doesNotMatch(failure.message,/absent/);
+   const retry=retryOrder(job,failure);
+   assert.equal(retry.rejectedPlan?.proposal?.title,'Experimental envelope');
+   assert.equal(retryOrder({...job,workspace:'other'},failure).rejectedPlan,undefined);
+   assert.equal(retryOrder({...job,provider:'anthropic'},failure).rejectedPlan,undefined);
+   assert.equal(retryOrder({...job,entry:{...job.entry,sharePriorWith:'openai'}},failure).rejectedPlan,undefined);
+   const follow=(text:string)=>recoverFollowup({...job,id:undefined,entry:{text,photos:[]}},retry);
+   assert.equal(follow('New project, design a sail').rejectedPlan,undefined);
+   const i=states.length;
+   await assert.rejects(run(follow('Just do it')),ConstructionHold);
+   assert.equal(states[i].current?.tool.panels[0].size[0],170+i);
+   assert.match(states[i].feedback,/absent/);
+   assert.equal(JSON.parse(states[i].inspection).candidate,'rejected');
+   assert.notEqual(states[i].billingKey,states[0].billingKey);
+ }finally{globalThis.fetch=raw}
+});

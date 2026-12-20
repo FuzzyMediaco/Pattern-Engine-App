@@ -3,7 +3,7 @@ import {numericRevision} from './localVariation';
 import {onlyWorkOrder,workOrderSpec,verifiedOrderChange,retainOrderGeometry} from '../stitch/workOrder';
 import {fitAnswer,fitNote} from './fitDialogue';
 import {runDraftJob} from '../local/draftClient';
-import {ConstructionHold,constructionCause,replanDirection} from '../engineering/recovery';
+import {ConstructionHold,constructionCause,replanDirection,canResumePlan,type RepairMemo} from '../engineering/recovery';
 import {repairReading} from '../engineering/diagnostic';
 import {optionFor,rankCandidates,selectAssembled} from '../engineering/candidates';
 import {buildRecord,inspectionText,type ProjectEvent,type ProjectRecord} from '../engineering/project';
@@ -42,7 +42,7 @@ type Progress=(stage:string)=>void;
 type Clarification={observations:string[];locks:Locks};
 type Response={carry?:Clarification;fresh?:boolean;pattern?:Pattern;working?:Pattern;turns:Thread};
 export type Change={program?:StitchPlan;concept?:Concept; spec?:ConfirmedDraftSpec; locks:Locks; measures?:Partial<GarmentMeasurements>};
-export type Order={checkpoint?:StageCheckpoint;replan?:ConstructionHold['causeId'];carry?:Clarification;selected?:string;id?:string;blind?:boolean;workspace?:string|null;entry:ComposerEntry; prior?:Pattern; turns:Thread; units:UnitSystem; provider:Provider|null; edit?:Change};
+export type Order={rejectedPlan?:RepairMemo;checkpoint?:StageCheckpoint;replan?:ConstructionHold['causeId'];carry?:Clarification;selected?:string;id?:string;blind?:boolean;workspace?:string|null;entry:ComposerEntry; prior?:Pattern; turns:Thread; units:UnitSystem; provider:Provider|null; edit?:Change};
 const reply=z.object({turn:turnSchema,context:contextSchema.optional(),methodTicket:z.uuid().optional(),model:z.string().min(1).max(120)});
 const visual=z.object({check:visualSchema,learned:z.boolean().optional(),model:z.string().max(120).optional()});
 export class ServiceError extends Error {constructor(message:string,public status:number){super(message)}}
@@ -374,6 +374,21 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
   const working=()=>{pose=rejectedPose;return commit(rejected!,'',rejectedInfo)};
   const inspect=(p:Pattern)=>inspectionText(p,order.selected);
   if(prior&&state.intent!=='new')state.inspection=inspect(prior);
+  // The last failing graph can be patched in place on a new project. On
+  // edits keep the accepted parent authoritative, even after several retries.
+  if(order.replan&&canResumePlan(order,order.rejectedPlan)){
+    const {problem,proposal,inspection}=order.rejectedPlan;
+    if(!prior&&proposal){
+      state.current=proposal;
+      tried.add(JSON.stringify([proposal.tool,proposal.operations,proposal.width,proposal.height,proposal.depth,proposal.material]));
+    }
+    if(inspection)state.inspection=inspection;
+    state.feedback=(replanDirection(order.replan)+' '+(!prior&&proposal?
+      'Current is the rejected attempt. Patch the failed operation or replace the approach. ':
+      'Use the accepted project as the baseline. Any rejected measurements describe the failed attempt only. ')+
+      'Last failed checks: '+problem).slice(0,1450);
+    note('inspect','Loaded the previous failed checks for this request.');
+  }
   let issue='',missing='';
   let start=0;
   const resume=order.checkpoint;
@@ -628,5 +643,9 @@ export async function design(order:Order,signal:AbortSignal,progress:Progress):P
   }
   if(rejected)return working();
   if(missing)return {turns:respond(missing),fresh:!!order.prior&&!prior,carry:{observations:state.observations,locks:confirmed}};
-  throw new ConstructionHold(constructionCause(issue),!!order.prior);
+  const memo:RepairMemo={provider,prior:order.prior?.id,units,workspace:order.workspace,blind:!!order.blind,
+    problem:[...new Set([issue,...checks.slice(-4).reverse()])].join(' / ').slice(0,840),
+    ...(state.inspection?.startsWith('{"candidate":"rejected"')?{inspection:state.inspection}:{}),
+    ...(!prior&&state.current?.tool.method==='program'?{proposal:state.current}:{})};
+  throw new ConstructionHold(constructionCause(issue),!!order.prior,canResumePlan(order,memo)?memo:undefined);
 }
