@@ -24,6 +24,8 @@ test('gesture training follows the current arc, catches drift, backtracking and 
   assert.equal(traceMove(plan, 20, { x: 26, y: 2 }, 4).distance, 26);
   assert.equal(traceMove(plan, 117, { x: 120, y: 4 }, 4).distance, 120);
   assert.equal(traceMove(plan, 298, { x: 0, y: 0.5 }, 4).distance, 300);
+  assert.equal(tracingFrame(plan, true).box, tracingFrame(plan).box);
+  assert.match(tracingFrame(plan, true).transform, /scale\(1 -1\)/);
   assert.ok(tracingFrame(plan).box.split(' ').map(Number).every(Number.isFinite));
 });
 

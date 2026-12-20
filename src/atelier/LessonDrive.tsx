@@ -28,7 +28,11 @@ type DriveProps = {
 export function LessonDrive({ action, pose, seek, under, changeView, close, still }: DriveProps) {
   const plan = action.stitches!,
     { path, marks, starts, cycle, pivots } = plan;
-  const { angle, box, unit } = useMemo(() => tracingFrame(plan), [plan]);
+  const first = action.copies[0],
+    crossing = action.crossing;
+  const mirrored = !!first.piece.mirror && first.copy % 2 === 1;
+  const { transform, box, unit } = useMemo(() => tracingFrame(plan, mirrored), [plan, mirrored]);
+  const nextPanel = crossing?.transforms[0];
   const guide = useRef<SVGGElement>(null);
   const rail = useMemo(() => path.points.map((q) => q.x + ',' + q.y).join(' '), [path]);
   const pointer = useRef<number | null>(null);
@@ -129,7 +133,11 @@ export function LessonDrive({ action, pose, seek, under, changeView, close, stil
   return (
     <div className="ls-drive" role="group" aria-label="Interactive seam rehearsal">
       <div className="ls-drive-head">
-        <strong>{wheel ? 'One stitch in slow motion' : copyName(action.copies[0])}</strong>
+        <strong>
+          {wheel
+            ? 'One stitch in slow motion'
+            : copyName(crossing && distance >= crossing.offset ? crossing.to.copies[0] : first)}
+        </strong>
         <IconButton
           label="Restart seam rehearsal"
           onClick={() => {
@@ -201,8 +209,15 @@ export function LessonDrive({ action, pose, seek, under, changeView, close, stil
                 <stop offset="1" stopColor="#936daf" stopOpacity=".08" />
               </linearGradient>
             </defs>
-            <g ref={guide} transform={'rotate(' + angle + ')'}>
-              <path d={action.copies[0].piece.seamAllowancePathD} fill={'url(#' + gradientId + ')'} />
+            <g ref={guide} transform={transform}>
+              <path d={first.piece.seamAllowancePathD} fill={'url(#' + gradientId + ')'} />
+              {crossing && nextPanel && (
+                <path
+                  d={crossing.to.copies[0].piece.seamAllowancePathD}
+                  transform={`translate(${nextPanel.x} ${nextPanel.y}) rotate(${(nextPanel.angle * 180) / Math.PI}) scale(1 ${nextPanel.flip})`}
+                  fill={'url(#' + gradientId + ')'}
+                />
+              )}
               <polyline
                 points={rail}
                 fill="none"

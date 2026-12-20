@@ -3,7 +3,7 @@ import type { Point2D as Point } from '../types/pattern';
 
 // Keep the plate in millimetres. Rotate long seams to use the available
 // screen width and use one uniform scale for cloth, route and cursor.
-export function tracingFrame(plan: StitchPlan) {
+export function tracingFrame(plan: StitchPlan, mirrored = false) {
   const points = plan.path.points;
   const farthest = (p: Point) =>
     points.reduce((best, q) =>
@@ -30,7 +30,8 @@ export function tracingFrame(plan: StitchPlan) {
   const margin = width * 0.07;
   const height = Math.max(y1 - y0 + 2 * margin, width * 0.21);
   return {
-    angle: (angle * 180) / Math.PI,
+    transform:
+      (mirrored ? `translate(0 ${y0 + y1}) scale(1 -1) ` : '') + `rotate(${(angle * 180) / Math.PI})`,
     box: [x0 - (width - (x1 - x0)) / 2 - margin, (y0 + y1 - height) / 2, width + 2 * margin, height].join(
       ' ',
     ),
