@@ -1,4 +1,5 @@
 import {unchangedRims} from './placementRevolved';
+import {unfoldExtensions} from './placementExtensions';
 import {mountedCandidate,placeMounted} from './placementMounts';
 import {partitionSheet} from './placementPartition';
 import {Vector3} from 'three';
@@ -371,12 +372,59 @@ function fitMesh(mesh:Mesh,pose:ClosedPlacement|OpenPlacement,pressure?:number){
     ?{cushion:{...pose,...data,filled:end.position,metrics:{...pose.metrics,particles:layers.particles}},layers}
     :{open:{...pose,...data,draped:end.position,metrics:{...pose.metrics,particles:layers.particles}},layers};
 }
+// Flat doubled regions may carry smaller tabs or ties. The front and
+// extension share their real anchor stitches. Every other rear particle
+// follows the front net at one material offset, under the same contact,
+// strain, orientation and free-edge checks as a perimeter-basted cloth.
+function extendedPose(pattern:Pattern,swatch:Swatch){
+  const net=unfoldExtensions(pattern);
+  if(!net)return;
+  const {plane,source,faces,backs,tolerance}=net;
+  const rim=faces.flatMap(p=>p.outline.slice(0,-1).map(i=>p.particles[i]));
+  const pose=hangRegistered(plane,faces,rim,swatch,tolerance);
+  if(!pose)return;
+  const count=plane.length;
+  const radii=plane.map(()=>swatch.thicknessMm/2),linings=new Map<SewnPanel,Swatch>();
+  for(const panel of backs){
+    const host=net.hosts.get(panel);
+    const part=pattern.pieces.find(q=>q.pieceKey===panel.piece);
+    if(!part||!host||part.fabricZone==='Interfacing')return;
+    const mm=part.fabricZone==='Lining'?.3:swatch.thicknessMm;
+    panel.backing={host:host.piece,hostCopy:host.copy,thicknessMm:mm,offsetMm:(swatch.thicknessMm+mm)/2,level:1};
+    for(const i of panel.particles)radii[i]=Math.max(radii[i]??0,mm/2);
+    linings.set(panel,fabricSwatch(part.materialSpec??pattern.draftSpec!.fabricType,{thicknessMm:mm}));
+  }
+  const panels=[...faces,...backs];
+  return fitMesh({count,source,panels,levels:[faces,backs],linings,copies:backs.length,
+    radii,depths:radii.map((_,i)=>i<count?0:1),
+    faces:panels.flatMap(p=>p.triangles.map(i=>3*p.particles[i]))},pose);
+}
 export function placeBacked(pattern:Pattern,swatch:Swatch,paired?:PairedSolver){
   if(mountedCandidate(pattern)){
     return placeMounted(pattern,swatch,normals,miter)??invalid('Check the adjuster anchor spans and cuts against the supporting cloth.');
   }
   const plan=register(pattern,swatch);
-  if(!plan)return invalid('Each backing needs one matching host copy and a complete registered perimeter.');
+  if(!plan){
+    const d=pattern.draftSpec!.componentDesign!;
+    const extension=d.joins.find(j=>j.overlay&&d.finishes.some(f=>f.edge.panel===j.a.panel));
+    if(extension){
+      const result=extendedPose(pattern,swatch);
+      if(result)return result;
+      const part=extension.a.panel;
+      const host=extension.b.panel;
+      const n=d.joins.filter(j=>j.a.panel===part&&j.a.copy===extension.a.copy&&j.overlay).length;
+      if(n>1)return invalid(part+' is bridged across '+n+' anchors on '+host+
+        '. This pose needs a measured span and bend between anchors. Keep both attachments and check the clearance.');
+      if(d.features?.length)return invalid('The '+part+' attachment must pass through the extra layers of '+host+
+        '. Check the stack and the order for inserting this edge before closing the seam.');
+      if(d.joins.some(j=>j.a.panel===host&&j.b.panel===host&&!j.overlay))
+        return invalid('The '+part+' hinge follows a joined edge of '+host+
+          '. The flat assembly cannot show its angle after that seam closes. Check the attachment direction.');
+      return invalid('Check the '+part+' attachment to '+host+
+        '. The unfolded pose needs a single straight hinge on a matched double edge. Confirm both attachment lengths and directions.');
+    }
+    return invalid('Each backing needs one matching host copy and a complete registered perimeter.');
+  }
   const d=plan.base.draftSpec!.componentDesign!;
   // For a measured strip between two faces, incident supports can
   // legitimately differ in gauge. Use the exact paired strip grid if
