@@ -52,6 +52,10 @@ export function arithmetic(dims: Dims, sa: number, lets: Record<string, Scalar>,
     return a.length !== undefined ? a : b;
   }
   function requireUnit(q:Quantity, unit:Unit) {
+    // A sweep in radians is the dimensionless ratio of a walked arc
+    // to its radius. It is valid only in angle slots. A pure distance,
+    // a squared length or an angle used as a cut length still fails.
+    if(unit==='rad'&&q.length===0&&q.angle===0)return quantity(q.n,'rad');
     compatible(q, quantity(0, unit), unit);
     return quantity(q.n, unit);
   }
@@ -140,6 +144,23 @@ export function arithmetic(dims: Dims, sa: number, lets: Record<string, Scalar>,
         expect(')');
         const point = options.crossing(a,b);
         return quantity(checked(id === 'crossX' ? point.x : point.y),'mm');
+      }
+      // Handle these only in function position so older designs with a
+      // variable of the same name keep their original meaning.
+      if(id==='arcLength'||id==='sweep'){
+        const first=requireUnit(sum(depth+1),'mm').n;
+        expect(',');
+        const second=requireUnit(sum(depth+1),id==='sweep'?'mm':'rad').n;
+        expect(')');
+        if((id==='sweep'?second:first)<=0)throw Error('Use a positive arc radius.');
+        return id==='sweep'?quantity(checked(first/second),'rad'):quantity(checked(first*second),'mm');
+      }
+      if(id==='asin'||id==='acos'||id==='radians'||id==='tan'){
+        const arg=requireUnit(sum(depth+1),id==='tan'?'rad':'ratio').n;
+        expect(')');
+        if((id==='asin'||id==='acos')&&Math.abs(arg)>1)throw Error('The chord exceeds the available diameter.');
+        if(id==='tan')return quantity(checked(Math.tan(arg)),'ratio');
+        return quantity(checked(id==='asin'?Math.asin(arg):id==='acos'?Math.acos(arg):arg*Math.PI/180),'rad');
       }
       const one = unary.get(id), two = binary.get(id);
       if (!one && !two) throw Error('Unknown measurement function ' + id + '.');

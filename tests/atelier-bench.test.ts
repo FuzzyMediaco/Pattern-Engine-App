@@ -141,3 +141,20 @@ test('a saved curved pair relocates an enlarged access gap and preserves every c
   const broken=structuredClone(after);broken.pieces[0].pathD+='L0 0';
   assert.throws(()=>verifyOpening(prior,broken,125));
 });
+
+import {arithmetic} from '../src/engineering/programArithmetic';
+test('arc tools recover radii and seam walks without conflating angles and lengths',()=>{
+  const {calculate}=arithmetic({width:320,height:210,depth:30},8,
+    {radius:'width/2',angle:'pi*height/width',tan:4},()=>96,{typed:true});
+  assert.equal(calculate('tan','mm'),4);
+  assert.equal(calculate('angle','rad'),Math.PI*210/320);
+  assert.equal(calculate('2*asin(1)','rad'),Math.PI);
+  assert.equal(calculate('acos(0)','rad'),Math.PI/2);
+  assert.equal(calculate('arcLength(radius,sweep(walk(cuff.top),radius))','mm'),96);
+  assert.ok(Math.abs(calculate('tan(radians(45))*height','mm')-210)<1e-10);
+  for(const formula of ['width/height','arcLength(0,1)','arcLength(radius,height)','sweep(1,0)',
+    'acos(1.1)','asin(width)','radians(height)','tan(width)','atan2(width,height)'])
+    assert.throws(()=>calculate(formula,'mm'),formula);
+  assert.throws(()=>calculate('width','rad'));
+  assert.throws(()=>calculate('width*height','rad'));
+});
