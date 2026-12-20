@@ -21,7 +21,8 @@ export type SewnSurface = CopyMesh & {
 };
 type Solved = {ring?:RingPlacement; cushion?:CushionPlacement; open?:OpenPlacement; layers?:LayerMetrics; error?:string};
 const cache=new WeakMap<Pattern,Solved>();
-const pending=new WeakMap<Pattern,Promise<void>>();
+type ClothJob={task:Promise<void>;waiters:number;cancel:()=>void};
+const pending=new WeakMap<Pattern,ClothJob>();
 // Only local mesh inputs go to the worker. Exclude the saved transcript,
 // previews, lesson, papers and any external references.
 function meshInput(pattern:Pattern){
@@ -42,6 +43,7 @@ export function backingRevision(pattern:Pattern){
   if(revisions.get(pattern)!==stamp){
     revisions.set(pattern,stamp);
     cache.delete(pattern);
+    pending.get(pattern)?.cancel();
     pending.delete(pattern);
   }
   return stamp;
@@ -74,31 +76,65 @@ export async function prepareAssembly(pattern:Pattern,signal?:AbortSignal):Promi
   if(cache.has(pattern)||!placementCandidate(pattern))return;
   if(typeof Worker==='undefined'){placement(pattern);return;}
   if(rigid(pattern))return;
-  if(!pending.has(pattern)) {
+  let job=pending.get(pattern);
+  if(!job) {
+    let cancel:()=>void=()=>{};
     const task=new Promise<void>(resolve=>{
       let worker:Worker|undefined;
-      const finish=(value?:Solved)=>{
+      let ended=false,solving=false;
+      const finish=(value?:Solved,cancelled=false)=>{
+        if(ended)return;
+        ended=true;
         clearTimeout(timer);
         worker?.terminate();
-        if(stamp===backingRevision(pattern)){
+        if(!cancelled&&stamp===backingRevision(pattern)){
           if(value)cache.set(pattern,value);
           else placement(pattern);
         }
         resolve();
       };
-      const timer=setTimeout(()=>finish({error:'Fabric calculation exceeded the time limit.'}),8500);
+      cancel=()=>finish(undefined,true);
+      // Downloading the worker and setting up its dependencies previously
+      // exhausted the solver clock on slow networks. Cap these independently.
+      let timer=setTimeout(()=>finish({error:'The fabric worker took too long to load.'}),15000);
       try{
         worker=new Worker(new URL('./placement.worker.ts',import.meta.url),{type:'module'});
-        worker.onmessage=({data})=>finish(data);
+        worker.onmessage=({data})=>{
+          if(ended)return;
+          if(data?.phase!=='solving'){finish(data);return}
+          if(solving)return;
+          solving=true;
+          clearTimeout(timer);
+          timer=setTimeout(()=>finish({error:'Fabric calculation exceeded the time limit.'}),30000);
+        };
         worker.onerror=()=>finish();
         worker.postMessage(meshInput(pattern));
       }catch{finish();}
     });
-    pending.set(pattern,task);
-    void task.finally(()=>{if(pending.get(pattern)===task)pending.delete(pattern);});
+    job={task,cancel,waiters:0};
+    pending.set(pattern,job);
+    void task.finally(()=>{if(pending.get(pattern)===job)pending.delete(pattern);});
   }
-  await pending.get(pattern);
-  signal?.throwIfAborted();
+  // Viewer and verification can ask for the same solve. Cancelling one
+  // stops its wait immediately, but leaves the other request intact.
+  job.waiters++;
+  let aborted:()=>void=()=>{};
+  try{
+    if(!signal)await job.task;
+    else {
+      const stopped=new Promise<void>(resolve=>{aborted=resolve});
+      signal.addEventListener('abort',aborted,{once:true});
+      signal.throwIfAborted();
+      await Promise.race([job.task,stopped]);
+      signal.throwIfAborted();
+    }
+  }finally{
+    signal?.removeEventListener('abort',aborted);
+    if(--job.waiters===0&&pending.get(pattern)===job){
+      job.cancel();
+      pending.delete(pattern);
+    }
+  }
 }
 
 export function textileGeometry(piece:PatternPiece,copy:number,points:T.Vector3[],paper:{x:number;y:number}[],index:number[],seams:string[]) {
