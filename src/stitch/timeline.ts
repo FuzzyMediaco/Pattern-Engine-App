@@ -21,6 +21,7 @@ import {
   type Adjustment,
 } from './timelineTeaching';
 import {across,boundEdge,connectedLayers,crossingOrder,fuseStations,type Grade,type Crossing} from './timelineFinishing';
+import {cordLessons,type CordLesson} from './drawcordLesson';
 import { actionHash } from './operationBinding';
 
 export type Copy = { piece: PatternPiece; copy: number };
@@ -62,6 +63,7 @@ export type ActionKind = keyof typeof actionNames;
 type Edge = { label: string; copy: Copy; path: Point[] };
 export type Cue = { at: number; label: string; text: string; hint: string };
 export type ActionSpec = {
+  cord?: CordLesson;
   kind: ActionKind;
   copies: Copy[];
   paths: Point[][];
@@ -519,6 +521,7 @@ export function constructionTimeline(pattern: Pattern, options: TimelineOptions 
   const stitched = new Set<(typeof stitching)[number]>();
   const tapes = new Set<Edge>();
   const shellSeams = new Set(seams.map((j) => j.id));
+  const channels=cordLessons(pattern,list);
   for (const [i, l] of list.entries()) {
     if (i === prep || prelim.includes(i)) continue;
     const { techniques, joins, finishes, openings } = l.operation;
@@ -540,6 +543,8 @@ export function constructionTimeline(pattern: Pattern, options: TimelineOptions 
       });
       continue;
     }
+    const channel=channels.get(i);
+    if(channel){channel.forEach(insert);continue;}
     if (
       !joins.length &&
       !finishes.length &&

@@ -113,6 +113,9 @@ const specialistTerms: typeof terms = [
 ];
 
 const checkpoints: [RegExp, string][] = [
+  [/mark the two cord exits/i, 'Check the marks on the outside. Keep the fabric between them intact.'],
+  [/stitch the drawcord channel/i, 'Pin both edges of flexible tape. Ease the longer edge around a flare and test on a scrap first.'],
+  [/thread and test the lock/i, 'Pull each end separately. Release the lock and check the opening returns to full size.'],
   [
     /cut|mark|prepare|layout/i,
     'Check the piece name, quantity and grain direction before cutting.',

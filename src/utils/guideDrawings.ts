@@ -1,3 +1,4 @@
+import {cordDiagrams} from './guideCord';
 import type { ConstructionAction, Copy } from '../stitch/timeline';
 import { copyId, copyName } from '../stitch/timeline';
 import { endpointMarks, type markedEnds } from './guideMarkers';
@@ -10,6 +11,7 @@ const mm = (n:number) => Number(n.toFixed(4));
  * Show each ply separately so an inner seam cannot be obscured by the shell. */
 type Layer = Copy & {paths:Map<string,string>};
 export function actionDiagrams(actions: ConstructionAction[], ends?:ReturnType<typeof markedEnds>) {
+  if(actions[0]?.cord)return cordDiagrams(actions[0].cord);
   const layers = new Map<string,Layer>();
   for (const action of actions) {
     const draw = !['pair','pin','layout','sample','check'].includes(action.kind);
