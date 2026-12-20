@@ -1,3 +1,4 @@
+import {tabKinematics} from './tabStudy';
 import {leadService} from './leadService';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -77,6 +78,36 @@ export function spatialModel(spec:ConfirmedDraftSpec, study:Study) {
   let pose:(p:number,station?:number,selected?:number)=>void=()=>{};
   let eye=new T.Vector3(.22,.32,1);
   let top=new T.Vector3(0,0,1);
+  if(study.kind==='indexed'&&study.tab){
+    const t=study.tab;
+    const [tab,fold,button]=groups;
+    const w=t.width,h=t.height,d=t.diameter,last=t.slots.at(-1)!;
+    const first=t.slots[0],left=(first+t.anchor)/2,right=last-(first-t.anchor)/2;
+    const snap=t.fastener==='snap';
+    panel(tab,ink.forest,w/2,0,2,w,h,snap?[]:t.slots.map(x=>[x-w/2,0,1.6,d+2]));
+    if(snap)for(const x of t.slots)disk(tab,ink.brass,x,0,3.5,d/2,.9);
+    for(const y of [-1,1])running(tab,2,y*(h/2-2),3.3,w-4);
+    for(const x of [2,t.anchor-2])running(tab,x,-h/2+2,3.3,h-4,true);
+    const side=10;
+    panel(fold,ink.flax,(left-side)/2,0,-1.5,left+side,t.band);
+    const leaf=(last-first)/2;
+    const a=panel(fold,ink.flax,0,0,-1.5,leaf,t.band);
+    const b=panel(fold,ink.flax,0,0,-1.5,leaf,t.band);
+    const moving=panel(fold,ink.flax,0,0,-1.5,w-right+side,t.band);
+    disk(button,ink.brass,0,0,4.8,d/2,1.9);
+    disk(button,ink.charcoal,0,0,1.3,.7,4.8);
+    if(!snap)for(const x of [-1,1])disk(button,ink.charcoal,x*d/7,0,5.8,.68,.24);
+    pose=p=>{
+      const {x,angle,z,dx,take,active}=tabKinematics(t,p*study.max);
+      a.position.set(left+dx/2,0,-1.5-z/2);
+      b.position.set(right-take-dx/2,0,-1.5-z/2);
+      a.rotation.y=angle;b.rotation.y=-angle;
+      moving.position.x=(right+w+side)/2-take;
+      button.position.x=x;
+      tab.rotation.y=active?0:-Math.asin(Math.min(.45,7/first));
+    };
+    eye.set(.14,.71,1);
+  }
   if(study.kind==='extension'){
     const {top:a,bottom:b,R,diameter,spacing,sleeveTop,sleeveLength:h,sleeveRadius:r}=leadService(spec)!;
     const [first,last,channel,lead]=groups;

@@ -1,3 +1,4 @@
+import {readAdjustment,pairedBand} from '../../engineering/bandAttachment';
 import type {ConfirmedDraftSpec} from '../../types/pattern';
 import {skirtFit} from '../../stitch/sizing';
 import {strip,surface} from '../../stitch/trouserBlock';
@@ -34,17 +35,28 @@ export function draftGoredSkirt(spec:ConfirmedDraftSpec) {
     [pt(0,drop*.12),pt(0,drop*.8)]);
   const B=strip(size,'band','Folded waistband',waist,band*2,1,'Fold lengthwise. Both short ends meet at the zipper.');
   const C=strip(size,'bandCanvas','Waistband support',waist,band,1,'Cut without seam allowance. Fuse or baste to the outer half of the band.',true);
-  const kit=garmentKit(spec,[A.piece,B.piece,C.piece],[
+  const plan=readAdjustment(spec.options!);
+  const tabs=plan?pairedBand(B,size,spec.seamAllowanceMm,plan):undefined;
+  const kit=garmentKit(spec,[A.piece,B.piece,C.piece,...(tabs?.parts.map(p=>p.piece)??[])],[
+    ...(tabs?.work.hardware??[]),
     {item:'Concealed zipper',spec:'Closed end, '+mm(opening)+' between stops. Shorten at the foot if necessary.',quantity:'1'},
     {item:'Thread',spec:'Matching all-purpose thread for the shell, band and zipper',quantity:'1 spool'},
   ],['Prewash the cloth. Allow for shrinkage. Check the waist, hip and length on a test garment.']);
   kit.step('Mark and staystitch the waist','Match the grain arrow to the selvedge. Transfer the hip level and zipper stops only to the indicated copies. Staystitch each waist just inside the allowance before handling the curved edges.',A);
   const support=kit.step('Support the band','Test the support on a scrap. Match it to the outer half of the band between the seam lines. Fuse following the manufacturer’s directions or baste. Press the lengthwise fold, then reopen.',B,C);
+  if(tabs){
+    kit.step('Lay out both adjusters','Unfold the waistband and work only on its supported outer half. Keep the inner half free. The folded edge will be the top when worn. Use a light, pliable support and test the layers on scrap first.',B,C);
+    tabs.add('before',kit.step);
+  }
   const sides=kit.step('Join the gores','With right sides together, sew each numbered right edge to the next left edge. Match the hip marks, finish the raw edges and press the seams open. Leave the first and last edges free at the back.',A);
   const attach=kit.step('Fit the waistband','Pin the supported long edge to the skirt waist with right sides together. Match each numbered interval to its gore. Sew at '+mm(spec.seamAllowanceMm)+' and press allowances into the band.',A,B);
   const zip=kit.step('Insert the back zipper','Open the zipper. With the coil facing the cloth, line up both top stops just below the pressed band fold. Use an invisible zipper foot to sew each tape to its marked edge for '+mm(opening)+'. Match the two band seams across the closed zipper. Keep the loose ends clear of the next seam.',A,B);
   const close=kit.step('Close the centre back','With the zipper closed, stitch from the lower stop to the hem, overlapping the last stitches slightly. Finish both seam allowances and press them open below the zipper. Check the open skirt passes over the full hip.',A);
   const inside=kit.step('Turn the inner band','Turn the inner half over the zipper ends, right sides together. Sew the short ends beside the coils. Grade the corners, turn and press. Fold the long edge in by the seam allowance, then slipstitch it over the waist seam. Check the zipper runs freely.',B);
+  if(tabs&&plan){
+    tabs.add('after',kit.step);
+    kit.step('Check the release folds','Close the zipper and use the same buttonhole number on each side. Fold the extra fabric at each centre mark. Let the fold soften out towards the hip, without sewing it shut. With the first pair fastened, measure '+mm(waist-plan.travel)+' around the band. The last pair should measure '+mm(waist)+'. Check seated comfort and release both tabs before dressing.',A,B,...tabs.parts);
+  }
   const finish=kit.step('Level and sew the hem','Hang the skirt overnight so bias edges can relax. Measure '+mm(length)+' from the band fold along the centre grain. Level the hem on the wearer. Ease the curve with a long stitch, press two 6 mm turns to the inside and stitch the inner fold.',A);
   return kit.build(g=>{
     const copies=Array.from({length:count},(_,i)=>i);
@@ -71,7 +83,16 @@ export function draftGoredSkirt(spec:ConfirmedDraftSpec) {
     g.opening('Zipper travel',[topA,openA],opening,zip);
     g.opening('Dressing clearance',[edge(B,0,'outer'),openA,openB],spec.measurements!.hip+40,close);
     g.dimension('Fold the band',waist,[{ref:line('band',0,[pt(0,band),pt(waist,band)])}],'exact','Band fold');
-    g.dimension('Finished waist',waist,ring.map(ref=>({ref})));
+    g.dimension(plan?'Released waist':'Finished waist',waist,ring.map(ref=>({ref})));
+    if(tabs&&plan){
+      tabs.work.declare(g);
+      // Each setting subtracts the distance still folded away on both
+      // sides. Read the actual registered adjustment lines from the cuts.
+      const takeUp=g.data.measures.filter(m=>/^Adjustment [12] travel$/.test(m.label));
+      if(takeUp.length!==2)throw Error('The band needs two matching adjustment intervals.');
+      g.dimension('Finished waist',waist-plan.travel,[...ring.map(ref=>({ref})),
+        ...takeUp.map(m=>({ref:m.terms[0].ref,factor:-1}))]);
+    }
     g.dimension('Waist to finished hem',length,[{ref:topA},{ref:line('gore',0,[A.place(pt(0,0)),A.place(pt(0,drop))])}]);
     const hipLine=circle?Array.from({length:65},(_,i)=>{
       const a=half*(i/32-1), r=rWaist+hipDrop;

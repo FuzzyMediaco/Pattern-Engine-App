@@ -1,3 +1,4 @@
+import {adjustmentRequest,removeTabs} from '../engineering/bandAttachment';
 import {featureClauses} from './featureClauses';
 import {requestedPatch} from './patchRequest';
 import {wearableKind,skirtLengthNames,skirtLengthText,skirtText} from './wearables';
@@ -77,6 +78,10 @@ export function missingConstruction(spec:ConfirmedDraftSpec,description:string){
     return {missing:['a shaped suit jacket with lapel facings, sleeves and canvas'],available:'a measured tailored jacket'};
   if(wearable==='measured-skirt'&&!skirt&&/\b(?:mini|maxi|midi)\b/i.test(description)&&spec.constructionId!=='components')
     return {missing:['the requested skirt hem landmark'],available:'a skirt measured from the waist'};
+  if(skirt&&!removeTabs.test(description)&&(
+     adjustmentRequest.test(description)&&!spec.options?.bandTravelMm||
+     /\b(?:snaps?|buckles?|drawcords?)\b/i.test(description.replace(/\b(?:without|no|remove|omit) (?:any |the )?\w+/gi,''))))
+    return {missing:['the requested waistband fastener'],available:'reinforced button tabs with an adjustable waist'};
   if(skirt&&/\b(?:tiered|pleated|pockets?|elastic|drawstring|gathered|button placket)\b/i.test(description.replace(/\b(?:no|without|omit|remove) (?:any |the )?\w+\b/gi,'')))
     return {missing:['the additional skirt shaping or fastening details'],available:'a flared skirt with a fitted waistband and concealed zipper'};
   const intent=featureClauses(description);
@@ -137,6 +142,11 @@ export function correctedChange(before:ConfirmedDraftSpec|undefined,after:Confir
   if(before&&after&&before.constructionId===after.constructionId&&
       (after.constructionId==='measured-skirt'||after.constructionId==='tailoring')){
     if(after.constructionId==='measured-skirt')differences.push(delta('waist to hem',before.scaleMm.height,after.scaleMm.height));
+    if(after.constructionId==='measured-skirt'){
+      const from=Number(before.options?.bandTravelMm??0),to=Number(after.options?.bandTravelMm??0);
+      if(from!==to)differences.push(!from?'added paired tabs with '+length(to)+' total travel':!to?'removed both tabs and their extra waist allowance':delta('band adjustment',from,to));
+      differences.push(delta('tab spacing',Number(before.options?.bandPitchMm),Number(after.options?.bandPitchMm)));
+    }
     const resizedSample=before.baseSize!==after.baseSize&&after.constructionId==='tailoring';
     const measured=new Set(String(after.options?.confirmedFields??'').split(','));
     for(const [key,name] of [['waist','body waist'],['hip','full hip'],['hips','full hip'],['chest','chest'],['seat','seat'],['inseam','inseam']])

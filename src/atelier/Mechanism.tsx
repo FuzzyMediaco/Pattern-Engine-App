@@ -1,3 +1,4 @@
+import {tabKinematics} from '../stitch/tabStudy';
 import {leadService} from '../stitch/leadService';
 import {lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState} from 'react';
 import {Layers, Minus, Plus, RotateCcw, SlidersHorizontal} from 'lucide-react';
@@ -13,6 +14,16 @@ const Stage=lazy(()=>import('./MechanismStage').catch(()=>({default:()=><></>}))
 
 function Sketch({spec,study,value,station,selected}:{selected:number;spec:ConfirmedDraftSpec;study:Study;value:number;station:number}){
   const s=spec.stitch!, p=value/study.max;
+  if(study.kind==='indexed'&&study.tab){
+    const t=study.tab;
+    const {x,take}=tabKinematics(t,value);
+    return <svg viewBox={[-12,-t.band,t.width+24,2*t.band].join(' ')}>
+      <rect x={-10} y={-t.band/2} width={t.width+20-take} height={t.band} fill={ink.flax}/>
+      <rect y={-t.height/2} width={t.width} height={t.height} fill={ink.forest}/>
+      {t.slots.map(u=><rect key={u} x={u-1} y={-t.diameter/2-1} width={2} height={t.diameter+2} fill={ink.cream}/>)}
+      <circle cx={x} r={t.diameter/2} fill={ink.brass}/>
+    </svg>;
+  }
   if(study.kind==='extension'){
     const {top:a,bottom:b,R,spacing,sleeveRadius:r,sleeveTop,sleeveLength,diameter}=leadService(spec)!;
     const w=Math.max(a.length,b.length)+12,h=spacing/2+Math.max(a.slotH,b.slotH)/2+20;
@@ -107,7 +118,8 @@ function Inspector({pattern,study}:{pattern:UniversalPatternBundle;study:Study})
     const start=performance.now(), duration=study.kind==='waist'?850:570;
     const travel=(time:number)=>{
       const t=Math.max(0,Math.min(1,(time-start)/duration));
-      set(Math.round(value+(target-value)*t*t*(3-2*t)));
+      const current=value+(target-value)*t*t*(3-2*t);
+      set(study.tab?current:Math.round(current));
       if(t<1)movement.current=requestAnimationFrame(travel);
     };
     movement.current=requestAnimationFrame(travel);
@@ -159,8 +171,8 @@ export function Mechanism({pattern}:{pattern:UniversalPatternBundle}){
   return <>
     <button type="button" className="mech-launch" onClick={()=>open(0)} aria-haspopup="dialog"><SlidersHorizontal size={16}/>{label}</button>
     {item&&<StudioSheet title={item.title} className="at-dialog mech-dialog" onClose={()=>open(null)}>
-      {available.length>1&&<div className="mech-rail">{available.map(({kind,title},i)=><button key={kind} onClick={()=>open(i)} aria-pressed={index===i}><Layers size={15}/>{title}</button>)}</div>}
-      <Inspector key={pattern.id+item.kind} pattern={pattern} study={item}/>
+      {available.length>1&&<div className="mech-rail">{available.map(({kind,title},i)=><button key={kind+i} onClick={()=>open(i)} aria-pressed={index===i}><Layers size={15}/>{title}</button>)}</div>}
+      <Inspector key={pattern.id+item.kind+index} pattern={pattern} study={item}/>
     </StudioSheet>}
   </>;
 }

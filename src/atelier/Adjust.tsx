@@ -162,6 +162,13 @@ export function Adjust({pattern,cancel,apply}:{pattern:Pattern;cancel:()=>void;a
       <h3>Finished skirt</h3>
       <p>Measure from the top of the waistband to the finished hem. Ease adds room around the body. Seam allowance is outside the stitch line.</p>
       {controls(['length','hemSweepMm','bandDepthMm','openingMm','waistEaseMm','hipEaseMm'])}
+      <label><input type="checkbox" checked={!!(fields.bandTravelMm??garment.bandTravelMm)}
+        onChange={e=>setFields({...fields,bandTravelMm:e.target.checked?Number(garment.bandTravelMm??80):0})}/> Adjustable side tabs</label>
+      {!!(fields.bandTravelMm??garment.bandTravelMm)&&<>
+        <p>The first buttonholes fit your waist plus ease. Both tabs open by the same number of stops.</p>
+        <div className="at-fields">{number('bandTravelMm','Total expansion',Number(garment.bandTravelMm??80))}
+          {number('bandPitchMm','Spacing on each tab',Number(garment.bandPitchMm??20))}</div>
+      </>}
       <p>{garment.circle?'The full circle sets the sweep from length and waist. Entering a new sweep changes it to a shaped flare.':'Change the hem sweep to adjust the flare below the hip.'}</p>
     </>}
     {suit&&<>

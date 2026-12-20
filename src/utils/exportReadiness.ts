@@ -1,3 +1,4 @@
+import {bandProof} from '../engineering/bandProof';
 import {verifyCenter} from '../engineering/sectionMeasure';
 import {kitBlockers} from '../stitch/shopping';
 import {projectProblems} from '../engineering/project';
@@ -68,6 +69,7 @@ export function exportBlockers(pattern: UniversalPatternBundle): string[] {
   try {
     try { verifyCenter(pattern); }
     catch { problems.add('Recheck the specified height halfway across the actual stitch line.'); }
+    bandProof(pattern).forEach(p=>problems.add(p));
     kitBlockers(pattern).forEach(p=>problems.add(p));
     projectProblems(pattern).forEach(p=>problems.add(p));
     const spec = pattern.draftSpec;
