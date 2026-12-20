@@ -144,7 +144,7 @@ export function correctedChange(before:ConfirmedDraftSpec|undefined,after:Confir
     if(after.constructionId==='measured-skirt')differences.push(delta('waist to hem',before.scaleMm.height,after.scaleMm.height));
     if(after.constructionId==='measured-skirt'){
       const from=Number(before.options?.bandTravelMm??0),to=Number(after.options?.bandTravelMm??0);
-      if(from!==to)differences.push(!from?'added paired tabs with '+length(to)+' total travel':!to?'removed both tabs and their extra waist allowance':delta('band adjustment',from,to));
+      if(from!==to)differences.push(!from?'the waistband to use paired tabs with '+length(to)+' total travel':!to?'the adjustable waistband back to a fixed band':delta('band adjustment',from,to));
       differences.push(delta('tab spacing',Number(before.options?.bandPitchMm),Number(after.options?.bandPitchMm)));
     }
     const resizedSample=before.baseSize!==after.baseSize&&after.constructionId==='tailoring';
