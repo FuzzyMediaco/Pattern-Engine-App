@@ -8,6 +8,7 @@ import {openCandidate,placeOpen} from './placementOpen';
 import {backingCandidate,placeBacked,placeTurned,turnedCandidate} from './placementBackings';
 import {bodyContact, bodyLandmarks, bodySection, fitStudy} from './mannequin';
 
+import {mountBandSurfaces} from './bandSurfaces';
 type Rim = Extract<ConstructionRef, {kind:'rim'}>;
 const tau=2*Math.PI;
 const key = (piece:string,copy:number)=>piece+':'+copy;
@@ -191,10 +192,10 @@ export function placementCandidate(pattern:Pattern) {
 
 export type Surface = {
   piece:string; copy:number; columns:number; rows:number; paper:Point[]; triangles:number[];
-  particles:number[]; outline:number[]; seams:string[];
+  particles:number[]; outline:number[]; seams:string[]; bandStations?:number[];
 };
 
-function quadMesh(rows:number,columns:number,point:(i:number,j:number)=>[number,Point]) {
+export function quadMesh(rows:number,columns:number,point:(i:number,j:number)=>[number,Point]) {
   const triangles:number[]=[], paper:Point[]=[], particles:number[]=[], outline:number[]=[];
   for(let i=0;i<=rows;i++)for(let j=0;j<=columns;j++) {
     const [particle,p]=point(i,j);
@@ -364,6 +365,7 @@ export function placeRing(pattern:Pattern) {
     surfaces.push({...mesh,piece:band.pieceKey,copy:0,seams:pattern.constructionGraph!.sizes
       .find(g=>g.size===pattern.baseSize)!.joins.filter(j=>[j.a.piece,j.b.piece].includes(band.pieceKey)).map(j=>j.id)});
   }
+  if(bands.length&&!mountBandSurfaces(pattern,surfaces,closed,draped,swatch.thicknessMm,quadMesh))return;
   const p=body?clamp((body.hipDrop-depth)/length):0;
   const idx=stations.findIndex(t=>t>=p);
   const hip=idx<=0?girths[0]:lerp(girths[idx-1],girths[idx],(p-stations[idx-1])/(stations[idx]-stations[idx-1]));

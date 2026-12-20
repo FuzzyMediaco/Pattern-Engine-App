@@ -172,7 +172,7 @@ export function sewnRing(pattern:Pattern,piece:PatternPiece,unit:number,pose:Gar
       const offset=ring.offset.get(s.piece+':'+s.copy)!;
       const weights:number[]=[];
       for(let i=0;i<points.length;i++){
-        const j=(i%(s.columns+1))+offset;
+        const j=s.bandStations?.[i%(s.columns+1)]??(i%(s.columns+1))+offset;
         const along=j/ring.width;
         const side=along<.5?-1:1;
         const weight=Math.max(0,1-4*Math.min(along,1-along));
@@ -261,7 +261,7 @@ export function ringMotion(pattern:Pattern,unit:number,meshes:T.Mesh[],pose:Garm
       // signed textile offset to keep the layers distinct on a snug waist.
       const source=original.slice(), layers=new Map<number,number>();
       if(ring.depth>0)for(const s of ring.surfaces){
-        if(s.piece==='gore')continue;
+        if(s.piece==='gore'||s.bandStations)continue;
         for(const [i,k] of s.particles.entries()){
           const base=(i%(s.columns+1))%ring.width;
           const offset=Math.hypot(original[3*k],original[3*k+2])-Math.hypot(original[3*base],original[3*base+2]);
