@@ -619,7 +619,10 @@ function drawAssembly(pattern:UniversalPatternBundle,canvas:HTMLCanvasElement,vi
       }
       for(const part of mountedHardware(geometry,pieceScale)){
         const solid=part.geometry.index?part.geometry.toNonIndexed():part.geometry;
-        meshes.push({points:solid.getAttribute('position'),transform,color:new THREE.Color(part.color),grain,contrast:0});
+        const partPoints=solid.getAttribute('position');
+        if(part.geometry.userData.drawcordKind)for(let i=0;i<partPoints.count;i++)
+          extent.expandByPoint(point.fromBufferAttribute(partPoints,i).applyMatrix4(transform));
+        meshes.push({points:partPoints,transform,color:new THREE.Color(part.color),grain,contrast:0});
         solid.dispose();
         if(solid!==part.geometry)part.geometry.dispose();
       }

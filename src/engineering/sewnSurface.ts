@@ -1,3 +1,4 @@
+import {mountDrawcord} from './drawcordSurface';
 import * as T from 'three';
 import type { PatternPiece, UniversalPatternBundle as Pattern } from '../types/pattern';
 import type {FabricPose} from '../utils/sewnForms';
@@ -197,6 +198,7 @@ export function sewnRing(pattern:Pattern,piece:PatternPiece,unit:number,pose:Gar
     const points=s.particles.map(k=>new T.Vector3().fromArray(positions,k*3).multiplyScalar(unit));
     const geometry=textileGeometry(piece,s.copy,points,s.paper,s.triangles.slice(),s.seams);
     const band=ring.depth>0&&s.piece!=='gore';
+    if(!ring.zipper&&!bodyLandmarks(pattern))mountDrawcord(geometry,pattern,ring.surfaces,positions,s);
     if(!band)smoothRing(geometry,s,positions,ring.width);
     const seamLineGeometry=new T.BufferGeometry().setFromPoints(s.outline.map(k=>points[k]));
     const away=points[Math.floor(s.rows*.58)*(s.columns+1)+Math.floor(s.columns*.5)].clone();
@@ -388,6 +390,7 @@ export function sewnFabric(pattern:Pattern,piece:PatternPiece,unit:number,pose:G
     if(open&&'free' in s){
       geometry.userData.boundary=s.outline;
       geometry.userData.freeEdges=s.free;
+      mountDrawcord(geometry,pattern,open.panels,positions,s);
       if('zippers' in s&&s.zippers)geometry.userData.zippers=s.zippers;
     }
     const explode='area' in s
