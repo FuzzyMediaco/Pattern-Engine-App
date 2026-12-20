@@ -139,8 +139,8 @@ test('gathered courses share seam particles while preserving the raw paper and s
     assert.ok(open);
     assert.equal(open.metrics.seamGapMm,0);
     for(let i=0;i<count;i++){
-      const a=open.panels.find(q=>q.piece==='a'&&q.copy===i)!;
-      const b=open.panels.find(q=>q.piece==='b'&&q.copy===i)!;
+      const a:import('../src/engineering/placementClosed').RegisteredPanel=open.panels.find(q=>q.piece==='a'&&q.copy===i)!;
+      const b:import('../src/engineering/placementClosed').RegisteredPanel=open.panels.find(q=>q.piece==='b'&&q.copy===i)!;
       assert.equal(b.gatheredTop,2/3);
       const run=(q:import('../src/local/developable/clothRelax').ClothPanel,y:number)=>q.paper.flatMap((v,j)=>v.y===y?[q.particles[j]]:[]);
       assert.deepEqual(run(a,190),run(b,0));
