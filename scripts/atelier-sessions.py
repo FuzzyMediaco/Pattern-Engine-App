@@ -176,7 +176,7 @@ async def run(browser, args):
             topology=fingerprint(sorted(fingerprint((side(j["a"]),side(j["b"]),j.get("orientation"),
                       j.get("mechanics"),j.get("easeRatio"))) for j in joins)),
             mechanism=fingerprint(p.get("draftSpec",{}).get("componentDesign",{}).get("motion")))
-    async def export(name):
+    async def export(name,previous=None):
         await click("My projects")
         async with page.expect_download() as dl:
             await page.locator(".at-file").first.get_by_role("button",name=re.compile("Download project")).click()
@@ -187,6 +187,10 @@ async def run(browser, args):
         meta=p["atelier"]
         result=dict(title=p["title"],project=meta["project"],id=p["id"],revision=meta["record"]["issue"],source=meta["source"],state=meta["record"]["state"],pose=meta["record"]["pose"],
                     cuts=sum(piece["cutQty"] for piece in p["pieces"]),steps=len(p["techPack"]["assemblySteps"]),verdict=meta.get("check",{}).get("verdict"))
+        if previous and (result["project"]!=previous["project"] or result["id"]==previous["id"] or result["revision"]==previous["revision"]):
+            # A rejected prompt can leave the last approved document open.
+            # Do not attribute its measurements, verdict or guide to this edit.
+            return dict(interrupted="This change did not yield a distinct revision of the same project.")
         result.update(evidence(p))
         if meta["record"]["state"]=="working":
             assert await page.get_by_role("button",name="Print",exact=True).first.is_disabled()
@@ -263,19 +267,17 @@ async def run(browser, args):
             if await page.locator(".at-error").count() or not await page.locator(".at-project").count() or await page.locator(".at-rejected").count():
                 info["interrupted"]=contents[:650]
             else:
-                info.update(await export(name))
-                if actual:
-                    previous=actual[-1]
-                    info["changes"]=[k for k in ["geometry","topology","mechanism"] if info[k]!=previous[k]]
-                    if info["project"]!=previous["project"] or info["id"]==previous["id"] or info["revision"]==previous["revision"]:
-                        info["interrupted"]="This change did not yield a distinct revision of the same project."
-                        errors.append(info["interrupted"])
+                info.update(await export(name,actual[-1] if actual else None))
+                if "interrupted" in info:
+                    errors.append(info["interrupted"])
+                elif actual:
+                    info["changes"]=[k for k in ["geometry","topology","mechanism"] if info[k]!=actual[-1][k]]
             print(name,json.dumps(info)[:900],flush=True)
             actual.append(info)
             record(dict(type="turn",**info))
             if not info.get('id') or info.get('interrupted') or info.get('state')=='working':
                 break
-        if args.lesson and await page.locator(".at-course").count():
+        if args.lesson and not actual[-1].get("interrupted") and await page.locator(".at-course").count():
             await page.locator(".at-course").first.click()
             record(await capture_lesson(page,out,snap))
             (out/"lesson.txt").write_text((await page.locator("body").inner_text())[:2000])

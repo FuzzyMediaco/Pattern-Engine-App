@@ -146,7 +146,7 @@ def report(out):
                         seconds=sum(t.get('seconds',0) for t in turns),
                         repairs=sum(bool(e.get('feedback')) for e in logs if e.get('type')=='request'),
                         reason=next((e.get('interrupted') or e.get('issues') for e in turns if e.get('interrupted') or e.get('issues')),None),
-                        lessonOpened=opened,playback=playback,edits=edits,browser=browser,measured=sum(bool(t.get('measured')) for t in turns))
+                        lessonOpened=opened,playback=playback,edits=edits,browser=browser,measured=sum(bool(t.get('measured') and not t.get('interrupted')) for t in turns))
         rows.append(state)
     counts=dict(Counter(x['status'] for x in rows))
     save(out/'summary.json',dict(build=seal['build'],set=seal['set'],counts=counts,
