@@ -1,5 +1,6 @@
+import {cornerDiagnostic} from './pairedRails';
 import {revolvedCandidate,revolvedSeed,unchangedRims} from './placementRevolved';
-import {sweptSeed,pairedSeed,rolledSeed} from './surfaceSeeds';
+import {sweptSeed,splitSeed,pairedSeed,rolledSeed} from './surfaceSeeds';
 import {walkRange} from '../local/developable/walk';
 import {Vector3} from 'three';
 import type {ConstructionRef, UniversalPatternBundle as Pattern} from '../types/pattern';
@@ -412,7 +413,10 @@ function settle(pattern:Pattern,domain:Domain,swatch:Swatch,tolerance:number,ini
     const ys=Array.from({length:domain.count},(_,i)=>rest[3*i+1]);
     const top=Math.max(...ys),limit=top-.06*(top-Math.min(...ys));
     const high=new Set(domain.rims.flatMap(r=>r.ids).filter(i=>ys[i]>=limit));
-    if(high.size<3){
+    // With several loose fronts, support the span between the open
+    // edges too. Otherwise gravity pulls the upper junctions down into
+    // the free apertures, even on an unstretched registration.
+    if(high.size<3||panels.length>2){
       const seen=new Set<number>();
       for(const p of panels)for(const i of p.particles){
         if(seen.has(i)&&ys[i]>=limit)high.add(i);
@@ -513,17 +517,19 @@ export function placeOpen(pattern:Pattern,swatch:Swatch){
     // planar pairing, especially with several backing layers on a tube.
     const revolved=(network:Domain)=>revolvedSeed(pattern,network);
     const methods=pattern.draftSpec!.componentDesign!.panels.some(p=>p.form.kind==='frustum')?[revolved]
-      :[...(revolvedCandidate(pattern)?[revolved]:[]),periodicSeed,sweptSeed,pairedSeed,rolledSeed,seed];
+      :[...(revolvedCandidate(pattern)?[revolved]:[]),periodicSeed,sweptSeed,splitSeed,pairedSeed,rolledSeed,seed];
     for(const method of methods){
       const initial=method(domain);
       if(!initial)continue;
-      const oriented=method===sweptSeed||method===pairedSeed||method===rolledSeed||method===revolved;
-      const result=settle(pattern,domain,swatch,registered.tolerance,initial,oriented,method===pairedSeed||method===rolledSeed);
+      const opposing=method===splitSeed||method===pairedSeed||method===rolledSeed;
+      const oriented=method===sweptSeed||opposing||method===revolved;
+      const result=settle(pattern,domain,swatch,registered.tolerance,initial,oriented,opposing);
       if(typeof result!=='string')return result;
       failure=result;
     }
     if(domain.count>1800)break;
   }
-  if(failure)throw Error(failure);
+  const issue=cornerDiagnostic(pattern.draftSpec!.componentDesign!);
+  if(issue||failure)throw Error(issue??failure);
 }
 export type OpenPlacement=NonNullable<ReturnType<typeof placeOpen>>;

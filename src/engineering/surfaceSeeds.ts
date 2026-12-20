@@ -117,7 +117,7 @@ function opposingChart(front:SewnPanel,back:SewnPanel,fixed:Map<number,Point>){
 // One broad cut may face several independent flaps. Align them on
 // their *own* stitches before releasing the free banks. Only merged
 // particles can create a seam. Even a zero-clearance slit stays open.
-function faceSeed({count,panels}:Network,steep:boolean){
+function faceSeed({count,panels}:Network,steep:boolean,shallow=false){
   if(panels.length<2||count>2400||panels.some(p=>new Set(p.particles).size!==p.particles.length))return;
   const front=panels.length===2?panels[0]:panels.reduce((a,b)=>a.area>b.area?a:b);
   const fixed=new Map(front.particles.map((id,i)=>[id,front.paper[i]]));
@@ -140,21 +140,29 @@ function faceSeed({count,panels}:Network,steep:boolean){
   const x=Array<number>(3*count).fill(NaN);
   const targets=[...anchors.values()];
   const facing=panels.length>2?-1:1;
+  // A broad split face has multiple nonparallel joints and no single
+  // circumferential axis. Large transverse compression buckles corners
+  // before contact can release the independent banks. Seed it close to
+  // the isometric alignment, minimising compression along BOTH axes.
+  const lift=shallow?.3:steep?Math.sin(Math.PI/6):.365;
+  const across=shallow?.991:steep?Math.cos(Math.PI/6):.953;
+  const along=shallow?.994:.988;
   for(const [j,{panel,local}] of charts.entries()){
     const mid=local.reduce((a,p)=>a+p.x,0)/local.length;
     for(const [i,id] of panel.particles.entries()){
       const q=anchors.get(id)??banks.get(id)??local[i];
       let d=anchors.has(id)?0:Infinity;
       if(d)for(const t of targets)d=Math.min(d,(q.x-t.x)**2+(q.y-t.y)**2);
-      const h=Math.min(Math.sqrt(d)*(steep?Math.sin(Math.PI/6):.365),span*(steep?.22:.16));
+      const h=Math.min(Math.sqrt(d)*lift,span*(steep?.22:.16));
       const lateral=j&&panels.length>2&&!Number.isFinite(x[3*id])?(mid-q.x)*h/span*.16:0;
-      x[3*id]=facing*(q.x*(steep?Math.cos(Math.PI/6):.953)+lateral);
-      x[3*id+1]=-q.y*.988;
+      x[3*id]=facing*(q.x*across+lateral);
+      x[3*id+1]=-q.y*along;
       x[3*id+2]=facing*(j?-1:1)*h;
     }
   }
   return x.every(Number.isFinite)?x:undefined;
 }
+export const splitSeed=(d:Network)=>d.rims.length>=3?faceSeed(d,false,true):undefined;
 export const pairedSeed=(d:Network)=>faceSeed(d,false);
 // A second projection can separate a collapsed mouth on long, narrow
 // cuts. Both seeds undergo the identical mechanical solve and checks.
