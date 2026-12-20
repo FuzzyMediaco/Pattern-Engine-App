@@ -3,7 +3,7 @@ import { jsPDF } from 'jspdf';
 import { compactPrintBoard } from './printPacking';
 import { canonicalJson, issueCode, paperFacts } from '../stitch/issue';
 import { alternateStock, machineSetup, materialList, notionList, openingWalks, practiceList, requireStock, type KitStock } from '../stitch/shopping';
-import { constructionTimeline } from '../stitch/timeline';
+import { constructionTimeline, copyId } from '../stitch/timeline';
 import { actionDiagrams } from './guideDrawings';
 import { markedEnds, matchKey } from './guideMarkers';
 import { fabricUse, yardage, type Workbook } from '../stitch/kitWorkbook';
@@ -1244,12 +1244,18 @@ export async function buildTechPackPdf(pattern: UniversalPatternBundle, shareabl
     }
     const panels=actionDiagrams(actions,ends);
     book?.sections.push({actions,art:panels,hasEndpoints:!!ends});
-    const figures=(panels.length?panels:[step.diagramSvg]).map(s=>prepareDiagram(s,ends&&actions.every(a=>a.copies.length<=2)?55:76));
+    // Fit short lessons two to a page. Use only single-row app drawings
+    // where the smallest 8.3-unit label still prints at least 8.3 points.
+    const textHeight=2+heightOf(title,13,true)+notes.reduce((sum,text)=>sum+heightOf(text,9),0)
+      +heightOf(shareable?publicGuideText(step.instruction,pattern.draftSpec):step.instruction,10);
+    const available=(bottom-22)/2-textHeight-5.1;
+    const oneRow=panels.length===1&&new Set(actions.flatMap(a=>a.copies.map(copyId))).size<=3;
+    const figureHeight=modern&&oneRow&&available>=48?Math.min(available,76):76;
+    const figures=(panels.length?panels:[step.diagramSvg]).map(s=>prepareDiagram(s,figureHeight));
     if(figures.some(d=>!d))throw Error('Rebuild the illustration for '+title+' before printing.');
     // Reserve the actual wrapped text and figure, so a step's directions
     // stay with its picture whenever the complete operation fits one page.
-    const total = 2 + heightOf(title,13,true) + notes.reduce((sum,text)=>sum+heightOf(text,9),0)
-      + figures.reduce((n,art)=>n+art!.h+5,0) + heightOf(shareable?publicGuideText(step.instruction,pattern.draftSpec):step.instruction,10);
+    const total = textHeight+figures.reduce((n,art)=>n+art!.h+5,0);
     space(Math.min(total, bottom - 20));
     heading(title);
     if(stepPages)stepPages[index]=pdf.getCurrentPageInfo().pageNumber;
