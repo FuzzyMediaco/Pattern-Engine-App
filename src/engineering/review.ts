@@ -1,4 +1,5 @@
 import type {UniversalPatternBundle as Pattern,Point2D} from '../types/pattern';
+import {cordMeasurements} from './drawcord';
 import {lapDimensions} from './wrapClosure';
 import {sewingEvidence} from '../ai/sewingEvidence';
 import {constructionDifference} from './difference';
@@ -104,9 +105,10 @@ export function reviewPacket(result:Pattern,message:string){
   const dyeInfo=Object.keys(dyes).length?{dyes}:{};
   const binding=result.techPack.notions.find(n=>n.item==='Bias binding');
   const cord=d?.drafting?.drawcord;
-  const measured=binding&&d?.drafting?{binding:{calculation:binding.spec,stock:binding.quantity},...(cord?{
-    drawcord:{openRimMm:cord.mm,legs:cord.legs.length,diameterMm:cord.diameterMm,tailMm:cord.tailMm,
-      display:'Fully released. Gathered fit is unverified.'}}:{})}:{};
+  const channel=cord?{drawcord:{...cordMeasurements(cord),
+    path:'One continuous strip. Inset placement guides plus unmarked crossings over joins equal the finished coverage. Only the outlet is open.',
+    display:'Fully released. Gathered fit is unverified.'}}:{};
+  const measured={...(binding&&d?.drafting?{binding:{calculation:binding.spec,stock:binding.quantity}}:{}),...channel};
   // The concept envelope has a required third axis even for 2D panels.
   // Report the actual stock, shape landmarks and access for a checked
   // perimeter pair. Never convert its display extent into padded thickness.
@@ -122,7 +124,7 @@ export function reviewPacket(result:Pattern,message:string){
   const mechanisms=result.draftSpec?.stitch;
   // Omission is explicit, so a reviewer cannot interpret an elided list as
   // proof that a closure or other notion has not been specified.
-  const info={...closed,...turned,inventoryCount:inventory.length,notionCount:notions.length,joins,partial:true};
+  const info={...channel,...closed,...turned,inventoryCount:inventory.length,notionCount:notions.length,joins,partial:true};
   const full=sewingEvidence(result);
   for(const option of [
     {...details,mechanisms,review:full,links},

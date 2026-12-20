@@ -23,8 +23,20 @@ export function resolveCord(design:Design,anchor:string):Cord{
   return {mm,legs:legs.slice(i).concat(legs.slice(0,i)),diameterMm:3,tailMm:150};
 }
 
+// Guide segments sit clear of thick corners. They are positioning marks,
+// not a series of short tape cuts. One strip crosses every seam.
+const guideInset=(length:number)=>Math.min(length/4,width+2);
+const rounded=(x:number)=>Number(x.toFixed(3));
+export function cordMeasurements(c:Cord){
+  const coverage=c.mm-gap;
+  const across=c.legs.reduce((sum,e)=>sum+2*guideInset(e.mm),0);
+  return {openRimMm:rounded(c.mm),coverageMm:rounded(coverage),outletMm:gap,
+    cutTapeMm:Math.ceil(coverage+2*turn),endTurnMm:turn,guideInkMm:rounded(coverage-across),
+    acrossJoinsMm:rounded(across),legs:c.legs.length,diameterMm:c.diameterMm,tailMm:c.tailMm};
+}
+
 export function cordStock(c:Cord){
-  const tape=Math.ceil(c.mm-gap+2*turn),cord=Math.ceil(c.mm-gap+2*c.tailMm);
+  const tape=cordMeasurements(c).cutTapeMm,cord=Math.ceil(c.mm-gap+2*c.tailMm);
   return [
     {item:'Drawcord channel tape',spec:'20 mm wide flexible sew-on casing with two stitching flanges. Cut '+tape+' mm including two 10 mm end turns.',quantity:50*Math.ceil(tape/50)+' mm'},
     {item:'Drawcord',spec:'Round '+c.diameterMm+' mm braided cord. Cut '+cord+' mm including '+c.tailMm+' mm per free end.',quantity:50*Math.ceil(cord/50)+' mm'},
@@ -35,7 +47,8 @@ export function cordStock(c:Cord){
 export function cordSteps(c:Cord,step:(title:string,instruction:string,keys:string[])=>void){
   const ids=c.legs.map(e=>e.panel),first=name(c.legs[0]);
   step('Mark the two cord exits','On the outside of the finished binding find '+first+'. Mark 6 mm to either side of the midpoint. This 12 mm gap is between tape ends. Do not cut the fabric. Check the full rim measures '+display(c.mm)+'.',ids);
-  step(apply,'Cut '+Math.ceil(c.mm-gap+2*turn)+' mm of 20 mm flexible casing tape. Turn 10 mm under at each short end. Leave both mouths open. Pin the tape flush with the bound edge from one mark around to the other. Ease over joins without closing the channel. Stitch just inside both flanges and backstitch each end. Test with a bodkin.',ids);
+  const travel=cordMeasurements(c);
+  step(apply,'Cut one continuous '+travel.cutTapeMm+' mm strip of 20 mm casing tape. Turn 10 mm under at each end. From one exit, pin '+display(travel.coverageMm)+' around the bound rim to the other exit. The printed guides stop short of seams. Carry the tape across every seam. Leave only the 12 mm outlet clear. Stitch both flanges, keeping the tunnel open. Backstitch each end and test with a bodkin.',ids);
   step(thread,'Cut '+Math.ceil(c.mm-gap+2*c.tailMm)+' mm of '+c.diameterMm+' mm cord. Feed through the full casing with a bodkin, securing the free tail. Bring both ends through the two-hole lock and knot each separately. Check the lock slides and the opening releases fully. Keep tails clear of moving parts. This is the open setting. Test the gathered fit on a sample.',ids);
 }
 
@@ -55,7 +68,7 @@ export function declareCord(c:Cord,g:GraphBuilder,locate:Locate){
       g.dimension(label,to-from,[{ref:r}],'exact',label);
       return r;
     };
-    const pad=Math.min(length/4,width+2);
+    const pad=guideInset(length);
     if(!i){
       const left=(length-gap)/2,right=left+gap;
       const opening=mark('Cord outlet',left,right,width/2);
