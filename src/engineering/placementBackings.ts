@@ -130,12 +130,13 @@ function stackMesh(shell:SewnPanel[],count:number,plan:Plan,swatch:Swatch){
       if(!layer)continue;
       const {piece,copy,joins,mm}=layer,prior=previous[i];
       const offsetMm=prior.backing?prior.backing.offsetMm+(prior.backing.thicknessMm+mm)/2:(swatch.thicknessMm+mm)/2;
-      // Share the lining station using its original shell id. Different
-      // gauges at the same depth still require an explicit graded seam.
+      // Share the stitch even where the incident panels have different
+      // backing gauges. Keep the thicker ply's clearance at the stitch.
+      // The face contact audit below still uses each panel's own gauge.
       const particles=host.particles.map(id=>{
         const existing=stitch.get(id);
         if(existing!==undefined){
-          if(radii[existing]!==mm/2)invalid('A backing changes thickness at a shared stitch.');
+          radii[existing]=Math.max(radii[existing],mm/2);
           return existing;
         }
         stitch.set(id,radii.length);
@@ -232,7 +233,7 @@ function relaxLining(panel:SewnPanel,swatch:Swatch,mesh:Mesh,points:Vector3[],in
   return {travel,free:ids.length-fixed.size};
 }
 
-function fit(mesh:Mesh,x:Float32Array,closed:boolean,settle=false,allowSlip=false,sheet=false){
+function fit(mesh:Mesh,x:Float32Array,closed:boolean,settle=false,allowSlip=false,sheet=false,reference?:Float32Array){
   const {count,panels,source,levels,radii,depths,faces}=mesh;
   const points=Array.from({length:count},(_,i)=>new Vector3().fromArray(x,i*3));
   // A cut suspended from a rail has no volume. Its registered front
@@ -248,7 +249,14 @@ function fit(mesh:Mesh,x:Float32Array,closed:boolean,settle=false,allowSlip=fals
     const loose=allowSlip&&levels[level].every(s=>mesh.linings.has(s));
     for(let i=points.length;depths[i]===level;i++){
       const from=source[i-count],gap=(radii[from]+radii[i])*(loose?1.5:1);
-      points.push(points[from].clone().addScaledVector(miter(incident[from]),gap));
+      // At a graded junction, computing an unrelated miter after
+      // inflation can reverse short triangles. Transport the verified
+      // relaxed offset with each corresponding host point. Reserve 10%
+      // clearance for curvature, then recheck contact, turn and strain.
+      const step=reference?new Vector3().fromArray(reference,i*3)
+        .sub(new Vector3().fromArray(reference,from*3)).multiplyScalar(1.1)
+        :miter(incident[from]).multiplyScalar(gap);
+      points.push(points[from].clone().add(step));
     }
     if(settle)for(const panel of levels[level]){
       const swatch=mesh.linings.get(panel);
@@ -262,7 +270,25 @@ function fit(mesh:Mesh,x:Float32Array,closed:boolean,settle=false,allowSlip=fals
   const position=Float32Array.from(points.flatMap(p=>p.toArray()));
   if(!position.every(Number.isFinite))invalid('The backing did not settle to a finite shape.');
   const contact=surfaceContact(position,faces);
-  let layerPenetrationMm=contact.layerPenetration(radii,depths);
+  // A shared stitch uses the larger bend clearance. Test each incoming
+  // face at its own material gauge. Contact comparisons use distinct
+  // particle indices on a gauge boundary, with identical world positions.
+  const varying=panels.some(p=>p.backing&&p.particles.some(i=>radii[i]!==p.backing!.thicknessMm/2));
+  function penetration(){
+    if(!varying)return contact.layerPenetration(radii,depths);
+    const xyz:number[]=[],radius:number[]=[],level:number[]=[],triangles:number[]=[];
+    for(const p of panels){
+      const start=radius.length;
+      for(const id of p.particles){
+        xyz.push(position[3*id],position[3*id+1],position[3*id+2]);
+        radius.push(p.backing?p.backing.thicknessMm/2:radii[id]);
+        level.push(depths[id]);
+      }
+      for(const i of p.triangles)triangles.push(3*(start+i));
+    }
+    return surfaceContact(Float32Array.from(xyz),triangles).layerPenetration(radius,level);
+  }
+  let layerPenetrationMm=penetration();
   // At a rounded seam a moving interior edge may graze a remote facet
   // between particles. Limit free travel toward the registered pose, then
   // audit every triangle again. Bound the extra BVH work to one retry.
@@ -273,7 +299,7 @@ function fit(mesh:Mesh,x:Float32Array,closed:boolean,settle=false,allowSlip=fals
       points[id].toArray(position,3*id);
     }
     maxLiningTravelMm*=fraction;
-    layerPenetrationMm=contact.layerPenetration(radii,depths);
+    layerPenetrationMm=penetration();
   }
   if(!(layerPenetrationMm<=.015))throw new FoldContactError('Layers overlap by '+layerPenetrationMm.toFixed(2)+' mm in this pose.');
   if(contact.intersections())throw new FoldContactError('The backing crosses another fabric surface.');
@@ -309,10 +335,11 @@ type PairedSolver=(pattern:Pattern,pressureScale:number)=>{panels:RegisteredPane
 // A long continuous wall can exhaust the cap triangulation budget even
 // when its two rails have a direct paired development. Verify that mesh
 // independently, before applying the same backing fit and contact tests.
-function pairedHost(base:Pattern,paired:PairedSolver):ClosedPlacement|undefined{
+const gradedPreload=1/16;
+function pairedHost(base:Pattern,paired:PairedSolver,pressure=.25):ClosedPlacement|undefined{
   // Loose fill has no specified pressure. On the strip grid use a
   // light, positive preload and require measurable volume gain.
-  const p=paired(base,.25);
+  const p=paired(base,pressure);
   if(!p||!p.metrics.pressure||p.metrics.intersections||p.metrics.rmsStrain>.09||p.metrics.maxStrain>.8)return;
   const panels=p.panels.map(q=>{
     let area=0;
@@ -326,15 +353,15 @@ function pairedHost(base:Pattern,paired:PairedSolver):ClosedPlacement|undefined{
   if(!(volumeMm3>volume(p.rest,panels)*1.001&&volumeMm3>panels.reduce((s,q)=>s+q.area,0)**1.5*.001))return;
   return {panels,rest:Float32Array.from(p.rest),filled:Float32Array.from(p.filled),metrics:{...p.metrics,volumeMm3}};
 }
-function fitBacked(plan:Plan,swatch:Swatch,pose:ClosedPlacement|OpenPlacement,paired=false){
-  return fitMesh(stackMesh(pose.panels,pose.rest.length/3,plan,swatch),pose,paired);
+function fitBacked(plan:Plan,swatch:Swatch,pose:ClosedPlacement|OpenPlacement,pressure?:number){
+  return fitMesh(stackMesh(pose.panels,pose.rest.length/3,plan,swatch),pose,pressure);
 }
-function fitMesh(mesh:Mesh,pose:ClosedPlacement|OpenPlacement,paired=false){
+function fitMesh(mesh:Mesh,pose:ClosedPlacement|OpenPlacement,pressure?:number){
   const closed='filled' in pose;
   const sheet='supportedSheet' in pose.metrics&&pose.metrics.supportedSheet===true;
   const start=fit(mesh,pose.rest,closed,false,false,sheet);
-  const end=fit(mesh,'filled' in pose?pose.filled:pose.draped,closed,true,paired,sheet);
-  const layers={pressureScale:closed?(paired ? .25 : 1):undefined,copies:mesh.copies,levels:mesh.levels.length-1,particles:mesh.radii.length,
+  const end=fit(mesh,'filled' in pose?pose.filled:pose.draped,closed,true,pressure!==undefined,sheet,pressure===gradedPreload?start.position:undefined);
+  const layers={pressureScale:closed?(pressure??1):undefined,copies:mesh.copies,levels:mesh.levels.length-1,particles:mesh.radii.length,
     maxLiningTravelMm:end.maxLiningTravelMm,freeLiningParticles:end.freeLiningParticles,
     layerPenetrationMm:Math.max(start.layerPenetrationMm,end.layerPenetrationMm),
     rmsStrain:Math.max(start.rmsStrain,end.rmsStrain),maxStrain:Math.max(start.maxStrain,end.maxStrain)};
@@ -350,12 +377,26 @@ export function placeBacked(pattern:Pattern,swatch:Swatch,paired?:PairedSolver){
   const plan=register(pattern,swatch);
   if(!plan)return invalid('Each backing needs one matching host copy and a complete registered perimeter.');
   const d=plan.base.draftSpec!.componentDesign!;
+  // For a measured strip between two faces, incident supports can
+  // legitimately differ in gauge. Use the exact paired strip grid if
+  // possible. Loose fill has no requested pressure: start with a gentle
+  // positive load, and retain the minimum pressure-volume and all other
+  // checks. A rejected fit can still use the general pressure solver.
+  const gauges=new Set([...plan.stacks.values()].map(s=>s[0].mm));
+  if(paired&&d.fill&&gauges.size>1&&d.panels.some(p=>p.form.kind==='band')){
+    try {
+      const light=pairedHost(plan.base,paired,gradedPreload);
+      if(light)return fitBacked(plan,swatch,light,gradedPreload);
+    }catch(error){
+      if(!(error instanceof FoldContactError))throw error;
+    }
+  }
   let longBand=false;
   const pose=d.fill?placeClosed(plan.base,swatch,true,()=>{longBand=true;}):placeOpen(plan.base,swatch);
   if(pose)return fitBacked(plan,swatch,pose);
   if(paired&&longBand){
     const other=pairedHost(plan.base,paired);
-    if(other)return fitBacked(plan,swatch,other,true);
+    if(other)return fitBacked(plan,swatch,other,.25);
   }
   return invalid('Could not verify a sewn host surface for the backing.');
 }
