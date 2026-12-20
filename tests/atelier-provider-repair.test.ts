@@ -150,3 +150,25 @@ test('overlapping feature variants expose only shared errors and the repair coun
   assert.match(hints[1],/features\.1\.lengthMm /);
   assert.doesNotMatch(hints.join(),/private/);
 });
+
+for(const provider of ['openai','anthropic'] as const)for(const schema of [turnSchema,blankTurnSchema]){
+  test(provider+': resolve explicit group membership to unique physical panel rows in declaration order',()=>{
+    const adapter=providerSchema(schema,provider);
+    const shape={op:'casing',edge:'top',amount:18};
+    const q={...panel,id:'Q',shape:[shape]},r={...panel,id:'R'};
+    const front={id:'join',panels:['Q']},rear={id:'next',panels:['R'],detachable:true};
+    const cut={panels:[panel,q,r],groups:[front,rear]};
+    const input=encoded(provider,cut),snapshot=structuredClone(input);
+    const tool=schema.parse(adapter.decode(input)).concept?.tool;
+    assert.deepEqual(input,snapshot);
+    assert.deepEqual(tool,{method:'program',panels:[panel],groups:[
+      {...front,panels:[{...q,shape}]},{...rear,panels:[r]}]});
+    for(const invalid of [
+      {...cut,groups:[front,front]}, {...cut,groups:[rear,front]},
+      {...cut,groups:[{id:'unknown',panels:['bogus']}]},
+      {...cut,panels:[panel,q,q]}, {...cut,panels:[panel,{...q,shape:[shape,shape]},r]},
+      {...cut,panels:[panel,{...q,shape:[{...shape,unknown:'bad'}]},r]},
+      {...cut,panels:[panel,{...q,shape:[null]},r]},
+    ])assert.equal(schema.safeParse(adapter.decode(encoded(provider,invalid))).success,false);
+  });
+}
