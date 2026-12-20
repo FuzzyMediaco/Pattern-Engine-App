@@ -175,7 +175,8 @@ async def run(browser, args):
         return dict(geometry=fingerprint(sorted(map(fingerprint,outlines))),
             topology=fingerprint(sorted(fingerprint((side(j["a"]),side(j["b"]),j.get("orientation"),
                       j.get("mechanics"),j.get("easeRatio"))) for j in joins)),
-            mechanism=fingerprint(p.get("draftSpec",{}).get("componentDesign",{}).get("motion")))
+            mechanism=fingerprint([p.get("draftSpec",{}).get("componentDesign",{}).get("motion"),
+                p.get("draftSpec",{}).get("componentDesign",{}).get("drafting",{}).get("drawcord")]))
     async def export(name,previous=None):
         await click("My projects")
         async with page.expect_download() as dl:
