@@ -1,3 +1,4 @@
+import {measureRef} from '../local/graphBuilder';
 import type {ConstructionJoin, ConstructionRef, UniversalPatternBundle as Pattern} from '../types/pattern';
 import type {AssemblyStatus} from '../utils/assemblyPreview';
 
@@ -71,7 +72,22 @@ export function poseEvidence(p:Pattern, status:AssemblyStatus, previous:string[]
     lines.push('Walk the corners where two seams meet. Verify each adjoining end goes to the corresponding end on the same physical copy. Check the remaining openings.');
   }
   if(missing.size)lines.push('Unplaced cuts: '+[...missing].slice(0,5).join(', ').slice(0,160)+'.');
-  const edge=(e:ConstructionRef)=>ref(e)+(e.kind==='rim'?'['+(+e.start.toFixed(2))+'→'+(+e.end.toFixed(2))+']':'[interior]');
+  // A rim position is a fractional boundary edge index. Walk the actual
+  // stitch path from the origin to the start, then through the seam. A
+  // seam crossing the origin can end beyond one perimeter.
+  const pieces=new Map(p.pieces.map(c=>[c.pieceKey,c]));
+  const edge=(e:ConstructionRef)=>{
+    const piece=pieces.get(e.piece);
+    if(!piece)return ref(e);
+    try{
+      const length=measureRef(e,piece);
+      if(!Number.isFinite(length))return ref(e);
+      if(e.kind==='line')return ref(e)+'[interior '+(+length.toFixed(2))+']';
+      const start=e.start===0?0:measureRef({...e,start:0,end:e.start},piece);
+      if(!Number.isFinite(start))return ref(e);
+      return ref(e)+'['+(+start.toFixed(2))+'→'+(+(start+length).toFixed(2))+']';
+    }catch{return ref(e)}
+  };
   const list=conflict??(local.length?local:g.joins);
   const format=(j:ConstructionJoin)=>j.id+': '+edge(j.a)+' '+j.orientation+' '+edge(j.b)+(j.overlay?' overlay':'');
   const summary='Stitch stations in mm, copies numbered from 1: ';
