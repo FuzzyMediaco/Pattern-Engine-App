@@ -10,7 +10,7 @@ import {Mechanism} from './Mechanism';
 import {portableProject,resumeImported,workReview,pocketAdvice,pocketChoices,windowConflict,liningQuestion} from '../stitch/continuity';
 import {impact,physicalChanged,reportPocket} from '../stitch/progress';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import {Play, PencilLine,SquareDashed,Split,ArrowLeft,ArrowRight,Box,BookOpen,Check,ChevronDown,Download,FolderOpen,History,Layers,Menu,MessageCircle,Palette,PanelLeftClose,PanelLeftOpen,Plus,Redo2,Scissors,Search,Settings2,Shuffle,Undo2,Upload,X} from 'lucide-react';
+import {Play, PencilLine,SquareDashed,Split,ArrowLeft,ArrowRight,Box,BookOpen,Check,ChevronDown,Download,FolderOpen,History,Layers,Menu,MessageCircle,Palette,Maximize2,Minimize2,Plus,Redo2,Scissors,Search,Settings2,Shuffle,Undo2,Upload,X} from 'lucide-react';
 import {useStudioAccount} from '../components/AccountGate';
 import {AccountMenu} from '../components/AccountMenu';
 import {Object3DViewer} from '../components/Object3DViewer';
@@ -358,6 +358,8 @@ export default function Atelier(){
   };
   const home=!item;
   const revise=()=>submit(textEntry('Make a different one. Keep my confirmed measurements and change the silhouette and construction.'));
+  const conversationToggle=<IconButton label={expanded?'Hide conversation':'Show conversation'}
+    aria-expanded={expanded} onClick={()=>expand(!expanded)}>{expanded?<Maximize2/>:<Minimize2/>}</IconButton>;
   const revisionTools=<div className="at-tools">
     <IconButton label="Undo revision" disabled={!previous||busy} onClick={()=>{if(previous&&item){setRedo(a=>[item,...a]);load(previous)}}}><Undo2/></IconButton>
     <IconButton label="Redo revision" disabled={!redo.length||busy} onClick={()=>{load(redo[0]);setRedo(redo.slice(1))}}><Redo2/></IconButton>
@@ -367,11 +369,21 @@ export default function Atelier(){
   </div>;
   return <div className="atelier" style={{height:viewport}} data-home={home} data-chat={expanded}>
     <header className="at-mast">
-      <div><IconButton label="Studio menu" onClick={()=>open('menu')}><Menu/></IconButton>
-        <button type="button" className="at-brand" onClick={newDesign} aria-label="Pattern Engine home"><PatternMark/> <b>Pattern Engine</b></button></div>
-      {item&&<div className="at-heading"><strong>{item.title}</strong></div>}
+      <div className="at-identity">
+        <IconButton label="Studio menu" onClick={()=>open('menu')}><Menu/></IconButton>
+        <button type="button" className="at-brand" onClick={newDesign} aria-label="Pattern Engine home"><PatternMark intro/>{home&&<b>Pattern Engine</b>}</button>
+        {item&&<div className="at-heading">
+          <strong title={item.title}>{item.title}</strong>
+          <small>{draftSummary(item)}</small>
+        </div>}
+      </div>
+      {item&&<div className="at-row">
+        <nav aria-label="Workspace">{modes.map(([id,label,Icon])=><button key={id} type="button" aria-label={label} title={label} aria-current={id===mode?'page':undefined} disabled={!!blocked.length&&(id==='print'||id==='sew')} onClick={()=>navigate(id)}>
+          <Icon size={17}/><span>{label}</span></button>)}</nav>
+        {revisionTools}
+      </div>}
       <div className="at-end">
-        {item&&<IconButton label="New project" onClick={newDesign}><Plus/></IconButton>}
+        {item&&<>{conversationToggle}<IconButton label="New project" onClick={newDesign}><Plus/></IconButton></>}
         <IconButton label="My projects" onClick={()=>open('projects')}><FolderOpen/></IconButton>
         <AccountMenu/>
       </div>
@@ -385,7 +397,10 @@ export default function Atelier(){
           <button onClick={()=>{forgetJob(workspace);resumeLater(undefined)}}>Dismiss</button>
         </div></div>}
         {pending}{errorPanel}{composer(false)}
-        <div className="at-foot">{providerSwitch}<button className="at-textlink" onClick={()=>open('projects')}><FolderOpen size={15}/> My projects</button></div>
+        <div className="at-foot">{providerSwitch}
+          {library.length>0&&<button className="at-textlink at-resume" disabled={busy} onClick={()=>void reopen(library[0],++currentImport.current,false)}>
+            <History size={15}/> <span>Resume {library[0].title}</span></button>}
+        </div>
       </div>
       <section aria-label="Explore a sample pattern" className="at-example">
         <div className="at-example-view">
@@ -403,13 +418,6 @@ export default function Atelier(){
           <IconButton label="Next example" tip="above" onClick={()=>cycle((sample+1)%options.length)}><ArrowRight/></IconButton></footer>
       </section>
     </main>:<main className="at-project">
-      <div className="at-row"><div className="at-desk">
-        <IconButton label={expanded?'Hide conversation':'Show conversation'} onClick={()=>expand(!expanded)}>{expanded?<PanelLeftClose/>:<PanelLeftOpen/>}</IconButton>
-        <span>{draftSummary(item)}</span></div>
-        <nav aria-label="Workspace">{modes.map(([id,label,Icon])=><button key={id} type="button" aria-label={label} title={label} aria-current={id===mode?'page':undefined} disabled={!!blocked.length&&(id==='print'||id==='sew')} onClick={()=>navigate(id)}>
-          <Icon size={17}/><span>{label}</span></button>)}</nav>
-        {revisionTools}
-      </div>
       <div className="at-work">
         <section className="at-surface" aria-label={item.title}>
           {mode==='3d'?<><Stage item={item} selected={selected} select={select} onShowPattern={()=>navigate('pattern')}/><div className="st-interact"><Mechanism pattern={item}/></div></>:<Make autoPlay={autoPlay} onNavigate={navigate} pattern={item} selected={selected} onSelect={select} provider={provider} mode={mode} onView3D={()=>setMode('3d')}/>}

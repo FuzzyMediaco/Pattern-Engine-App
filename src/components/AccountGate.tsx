@@ -1,11 +1,9 @@
 import {createContext,Fragment,useContext,useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
-import wordmark from '../../brand/pattern-engine/wordmark-horizontal.svg?inline';
-import reversedWordmark from '../../brand/pattern-engine/wordmark-horizontal-reversed.svg?inline';
 import {z} from 'zod';
 import { Eye, EyeOff, LoaderCircle, LogIn, RotateCcw, UserRoundPlus } from 'lucide-react';
 import {plans,type StudioSession} from '../ai/plans';
 import sampleAssembly from '../assets/studio-octopus.webp';
-import { PatternLoading } from './PatternLoading';
+import { PatternLoading, PatternMark } from './PatternLoading';
 import { IconButton } from './StudioControls';
 import './studioAccount.css';
 
@@ -48,8 +46,7 @@ export function useStudioAccount(){return useContext(AccountContext).session;}
 export function useAccountControls(){return useContext(AccountContext);}
 
 function Wordmark(){
-  return <picture><source media="(prefers-color-scheme: dark)" srcSet={reversedWordmark}/>
-    <img className="account-wordmark" src={wordmark} alt="Pattern Engine" width="195" height="42"/></picture>;
+  return <div className="account-wordmark"><PatternMark intro/>Pattern Engine</div>;
 }
 
 function Credentials({apply,notice}:{apply:(session:StudioSession)=>void;notice:string}){
@@ -73,7 +70,7 @@ function Credentials({apply,notice}:{apply:(session:StudioSession)=>void;notice:
   }
   return <main className="account-entry account-credentials"><section className="account-entry-card" aria-labelledby="account-title">
     <Wordmark/>
-    <h1 id="account-title">{signup?'Create your studio account':'Sign in to your studio'}</h1>
+    <h1 id="account-title">{signup?<>Create your <em>studio</em> account</>:<>Sign in to your <em>studio</em></>}</h1>
     {signup && <p className="account-muted">Draft and export sewing patterns from your account.</p>}
     {notice&&!signup&&<p role="status">{notice}</p>}
     <form className="account-form" onSubmit={submit}>
@@ -98,6 +95,17 @@ function Credentials({apply,notice}:{apply:(session:StudioSession)=>void;notice:
       {signup ? <LogIn aria-hidden /> : <UserRoundPlus aria-hidden />}
     </button>
   </section><figure className="account-sample" aria-label="Example from the drafting studio">
+    {/* Feather the neutral studio paper on dark backgrounds while preserving
+        the warm surface and shadows of this existing sample render. */}
+    <svg width="0" height="0" aria-hidden="true" className="account-key">
+      <filter id="studio-key" colorInterpolationFilters="sRGB">
+        <feColorMatrix in="SourceGraphic" type="matrix" result="paper"
+          values="1 0 0 0 0   0 1 0 0 0   0 0 1 0 0   -1.6 0 -15 13.9 0"/>
+        <feColorMatrix in="SourceGraphic" type="matrix" result="warm"
+          values="1 0 0 0 0   0 1 0 0 0   0 0 1 0 0   22 0 -22 -1.35 0"/>
+        <feComposite in="paper" in2="warm" operator="in"/>
+      </filter>
+    </svg>
     <img src={sampleAssembly} alt="Approximate assembly of the octopus plush pattern" width="585" height="400" />
     <figcaption>Octopus plush <span>Approximate assembly</span></figcaption>
   </figure></main>;
